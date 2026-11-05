@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>io.github.jinzheyi</groupId>
+        <artifactId>shengyu-core</artifactId>
+        <version>1.0.0</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>io.github.jinzheyi</groupId>
+    <artifactId>shengyu-spring-boot-starter-protection</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>${project.artifactId}</name>
+    <description>服务保证，提供分布式锁、幂等、限流、熔断等等功能</description>
+    <url>https://github.com/jinzheyi/shengyu-core</url>
+
+    
+    <licenses>
+        <license>
+            <name>The Apache Software License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>jinzheyi</id>
+            <name>Jin Zheyi</name>
+            <email>jin_zheyicn@qq.com</email>
+            <roles>
+                <role>Project Manager</role>
+                <role>Architect</role>
+            </roles>
+            <timezone>+8</timezone>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:git://github.com/jinzheyi/shengyu-core.git</connection>
+        <developerConnection>scm:git:ssh://github.com/jinzheyi/shengyu-core.git</developerConnection>
+        <url>https://github.com/jinzheyi/shengyu-core</url>
+        <tag>HEAD</tag>
+    </scm>
+
+    <dependencies>
+        <!-- Web 相关 -->
+        <dependency>
+            <groupId>io.github.jinzheyi</groupId>
+            <artifactId>shengyu-spring-boot-starter-web</artifactId>
+            <version>1.0.0</version>
+            <scope>provided</scope> <!-- 设置为 provided，只有限流、幂等使用到 -->
+        </dependency>
+
+        <!-- DB 相关 -->
+        <dependency>
+            <groupId>io.github.jinzheyi</groupId>
+            <artifactId>shengyu-spring-boot-starter-redis</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+
+        <!-- 服务保障相关 -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>lock4j-redisson-spring-boot-starter</artifactId>
+            <version>2.2.7</version>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Test 测试相关 -->
+        <dependency>
+            <groupId>io.github.jinzheyi</groupId>
+            <artifactId>shengyu-spring-boot-starter-test</artifactId>
+            <version>1.0.0</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

@@ -13,10 +13,10 @@ import com.shengyu.framework.tenant.core.redis.TenantRedisCacheManager;
 import com.shengyu.framework.tenant.core.security.TenantSecurityWebFilter;
 import com.shengyu.framework.tenant.core.service.TenantFrameworkService;
 import com.shengyu.framework.tenant.core.service.TenantFrameworkServiceImpl;
+import com.shengyu.framework.tenant.core.service.TenantProvider;
 import com.shengyu.framework.tenant.core.web.TenantContextWebFilter;
 import com.shengyu.framework.web.config.WebProperties;
 import com.shengyu.framework.web.core.handler.GlobalExceptionHandler;
-import com.shengyu.module.platform.api.tenant.TenantApi;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -41,8 +41,8 @@ import java.util.Objects;
 public class ShengyuTenantAutoConfiguration {
 
     @Bean
-    public TenantFrameworkService tenantFrameworkService(TenantApi tenantApi) {
-        return new TenantFrameworkServiceImpl(tenantApi);
+    public TenantFrameworkService tenantFrameworkService(TenantProvider tenantProvider) {
+        return new TenantFrameworkServiceImpl(tenantProvider);
     }
 
     // ========== AOP ==========

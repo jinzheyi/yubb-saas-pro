@@ -2,7 +2,6 @@ package com.shengyu.framework.tenant.core.service;
 
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.framework.common.util.cache.CacheUtils;
-import com.shengyu.module.platform.api.tenant.TenantApi;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +20,7 @@ public class TenantFrameworkServiceImpl implements TenantFrameworkService {
 
     private static final ServiceException SERVICE_EXCEPTION_NULL = new ServiceException();
 
-    private final TenantApi tenantApi;
+    private final TenantProvider tenantProvider;
 
     /**
      * 针对 {@link #getTenantIds()} 的缓存
@@ -32,7 +31,7 @@ public class TenantFrameworkServiceImpl implements TenantFrameworkService {
 
                 @Override
                 public List<Long> load(Object key) {
-                    return tenantApi.getTenantIdList();
+                    return tenantProvider.getTenantIds();
                 }
 
             });
@@ -47,7 +46,7 @@ public class TenantFrameworkServiceImpl implements TenantFrameworkService {
                 @Override
                 public ServiceException load(Long id) {
                     try {
-                        tenantApi.validateTenant(id);
+                        tenantProvider.validateTenant(id);
                         return SERVICE_EXCEPTION_NULL;
                     } catch (ServiceException ex) {
                         return ex;

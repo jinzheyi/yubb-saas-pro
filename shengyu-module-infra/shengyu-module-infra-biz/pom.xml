@@ -29,6 +29,12 @@
             <artifactId>shengyu-module-infra-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- infra 业务源码（代码生成等）直接使用 platform 对外合同，必须显式声明以保证独立/反应堆构建正确。 -->
+        <dependency>
+            <groupId>com.shengyu.boot</groupId>
+            <artifactId>shengyu-module-platform-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- 业务组件 -->
         <dependency>
@@ -44,6 +50,10 @@
         <dependency>
             <groupId>com.shengyu.boot</groupId>
             <artifactId>shengyu-spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.shengyu.boot</groupId>
+            <artifactId>shengyu-spring-boot-starter-web</artifactId>
         </dependency>
 
         <dependency>

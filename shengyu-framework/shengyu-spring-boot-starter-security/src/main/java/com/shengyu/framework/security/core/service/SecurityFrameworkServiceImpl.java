@@ -3,8 +3,6 @@ package com.shengyu.framework.security.core.service;
 import cn.hutool.core.collection.CollUtil;
 import com.shengyu.framework.security.core.LoginUser;
 import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
-import com.shengyu.module.system.api.permission.PermissionApi;
-import com.shengyu.module.system.api.plug.PlugTenantApi;
 import lombok.AllArgsConstructor;
 
 import java.util.Arrays;
@@ -19,9 +17,9 @@ import static com.shengyu.framework.security.core.util.SecurityFrameworkUtils.ge
 @AllArgsConstructor
 public class SecurityFrameworkServiceImpl implements SecurityFrameworkService {
 
-    private final PermissionApi permissionApi;
+    private final PermissionChecker permissionChecker;
 
-    private final PlugTenantApi plugTenantApi;
+    private final PluginAccessChecker pluginAccessChecker;
 
     @Override
     public boolean hasPermission(String permission) {
@@ -30,7 +28,7 @@ public class SecurityFrameworkServiceImpl implements SecurityFrameworkService {
 
     @Override
     public boolean hasAnyPermissions(String... permissions) {
-        return permissionApi.hasAnyPermissions(getLoginUserId(), permissions);
+        return permissionChecker.hasAnyPermissions(getLoginUserId(), permissions);
     }
 
     @Override
@@ -40,7 +38,7 @@ public class SecurityFrameworkServiceImpl implements SecurityFrameworkService {
 
     @Override
     public boolean hasAnyRoles(String... roles) {
-        return permissionApi.hasAnyRoles(getLoginUserId(), roles);
+        return permissionChecker.hasAnyRoles(getLoginUserId(), roles);
     }
 
     @Override
@@ -64,7 +62,7 @@ public class SecurityFrameworkServiceImpl implements SecurityFrameworkService {
      */
     @Override
     public boolean hasAllPlugApp(String... plugAppSns) {
-        return plugTenantApi.hasAllPlugApp(getLoginUserId(), plugAppSns);
+        return pluginAccessChecker.hasAllPlugApps(getLoginUserId(), plugAppSns);
     }
 
 }

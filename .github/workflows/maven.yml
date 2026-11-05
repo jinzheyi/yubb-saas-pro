@@ -20,6 +20,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v2
+    - name: Verify framework boundary
+      run: ./scripts/verify-framework-boundary.sh
     - name: Set up JDK ${{ matrix.Java }}
       uses: actions/setup-java@v2
       with:

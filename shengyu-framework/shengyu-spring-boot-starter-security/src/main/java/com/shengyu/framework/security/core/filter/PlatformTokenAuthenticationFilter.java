@@ -7,13 +7,13 @@ import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.common.util.servlet.ServletUtils;
 import com.shengyu.framework.security.config.SecurityProperties;
 import com.shengyu.framework.security.core.PlatformLoginUser;
+import com.shengyu.framework.security.core.token.AccessToken;
+import com.shengyu.framework.security.core.token.PlatformAccessTokenVerifier;
 import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
 import com.shengyu.framework.web.config.WebProperties;
 import com.shengyu.framework.web.core.filter.PlatformApiRequestFilter;
 import com.shengyu.framework.web.core.handler.GlobalExceptionHandler;
 import com.shengyu.framework.web.core.util.WebFrameworkUtils;
-import com.shengyu.module.platform.api.oauth2.PlatformOAuth2TokenApi;
-import com.shengyu.module.platform.api.oauth2.dto.OAuth2AccessTokenCheckRespDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -36,16 +36,16 @@ public class PlatformTokenAuthenticationFilter extends PlatformApiRequestFilter 
 
     private final GlobalExceptionHandler globalExceptionHandler;
 
-    private final PlatformOAuth2TokenApi oauth2TokenApi;
+    private final PlatformAccessTokenVerifier accessTokenVerifier;
 
     public PlatformTokenAuthenticationFilter(WebProperties webProperties,
                                              SecurityProperties securityProperties,
                                              GlobalExceptionHandler globalExceptionHandler,
-                                             PlatformOAuth2TokenApi oauth2TokenApi) {
+                                             PlatformAccessTokenVerifier accessTokenVerifier) {
         super(webProperties);
         this.securityProperties = securityProperties;
         this.globalExceptionHandler = globalExceptionHandler;
-        this.oauth2TokenApi = oauth2TokenApi;
+        this.accessTokenVerifier = accessTokenVerifier;
     }
 
     @Override
@@ -76,7 +76,7 @@ public class PlatformTokenAuthenticationFilter extends PlatformApiRequestFilter 
 
     private PlatformLoginUser buildLoginUserByToken(String token, Integer userType) {
         try {
-            OAuth2AccessTokenCheckRespDTO accessToken = oauth2TokenApi.checkAccessToken(token);
+            AccessToken accessToken = accessTokenVerifier.verify(token);
             if (accessToken == null) {
                 return null;
             }

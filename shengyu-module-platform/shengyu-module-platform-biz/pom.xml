@@ -32,6 +32,12 @@
             <artifactId>shengyu-module-infra-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- platform 业务源码直接使用 system 对外合同，必须显式声明。 -->
+        <dependency>
+            <groupId>com.shengyu.boot</groupId>
+            <artifactId>shengyu-module-system-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- 业务组件 -->
         <dependency>
@@ -49,6 +55,10 @@
         <dependency>
             <groupId>com.shengyu.boot</groupId>
             <artifactId>shengyu-spring-boot-starter-biz-tenant</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.shengyu.boot</groupId>
+            <artifactId>shengyu-spring-boot-starter-biz-error-code</artifactId>
         </dependency>
         <dependency>
             <groupId>com.shengyu.boot</groupId>

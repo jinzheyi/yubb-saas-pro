@@ -6,15 +6,15 @@ import com.shengyu.framework.security.core.filter.TokenAuthenticationFilter;
 import com.shengyu.framework.security.core.handler.AccessDeniedHandlerImpl;
 import com.shengyu.framework.security.core.handler.AuthenticationEntryPointImpl;
 import com.shengyu.framework.security.core.service.PlatformSecurityFrameworkServiceImpl;
+import com.shengyu.framework.security.core.service.PlatformPermissionChecker;
+import com.shengyu.framework.security.core.service.PluginAccessChecker;
 import com.shengyu.framework.security.core.service.SecurityFrameworkService;
 import com.shengyu.framework.security.core.service.SecurityFrameworkServiceImpl;
+import com.shengyu.framework.security.core.service.SystemPermissionChecker;
+import com.shengyu.framework.security.core.token.AccessTokenVerifier;
+import com.shengyu.framework.security.core.token.PlatformAccessTokenVerifier;
 import com.shengyu.framework.web.config.WebProperties;
 import com.shengyu.framework.web.core.handler.GlobalExceptionHandler;
-import com.shengyu.module.platform.api.oauth2.PlatformOAuth2TokenApi;
-import com.shengyu.module.platform.api.permission.PlatformPermissionApi;
-import com.shengyu.module.system.api.oauth2.OAuth2TokenApi;
-import com.shengyu.module.system.api.permission.PermissionApi;
-import com.shengyu.module.system.api.plug.PlugTenantApi;
 import org.springframework.beans.factory.config.MethodInvokingFactoryBean;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureOrder;
@@ -76,24 +76,24 @@ public class ShengyuSecurityAutoConfiguration {
      */
     @Bean
     public TokenAuthenticationFilter authenticationTokenFilter(WebProperties webProperties, GlobalExceptionHandler globalExceptionHandler,
-                                                               OAuth2TokenApi oauth2TokenApi) {
-        return new TokenAuthenticationFilter(webProperties, securityProperties, globalExceptionHandler, oauth2TokenApi);
+                                                               AccessTokenVerifier accessTokenVerifier) {
+        return new TokenAuthenticationFilter(webProperties, securityProperties, globalExceptionHandler, accessTokenVerifier);
     }
 
     @Bean
     public PlatformTokenAuthenticationFilter platformAuthenticationFilter(WebProperties webProperties, GlobalExceptionHandler globalExceptionHandler,
-                                                                          PlatformOAuth2TokenApi platformOAuth2TokenApi) {
-        return new PlatformTokenAuthenticationFilter(webProperties, securityProperties, globalExceptionHandler, platformOAuth2TokenApi);
+                                                                          PlatformAccessTokenVerifier accessTokenVerifier) {
+        return new PlatformTokenAuthenticationFilter(webProperties, securityProperties, globalExceptionHandler, accessTokenVerifier);
     }
 
     @Bean("ss") // 使用 Spring Security 的缩写，方便使用
-    public SecurityFrameworkService securityFrameworkService(PermissionApi permissionApi, PlugTenantApi plugTenantApi) {
-        return new SecurityFrameworkServiceImpl(permissionApi, plugTenantApi);
+    public SecurityFrameworkService securityFrameworkService(SystemPermissionChecker permissionChecker, PluginAccessChecker pluginAccessChecker) {
+        return new SecurityFrameworkServiceImpl(permissionChecker, pluginAccessChecker);
     }
 
     @Bean("ps")
-    public SecurityFrameworkService securityFrameworkService(PlatformPermissionApi platformPermissionApi) {
-        return new PlatformSecurityFrameworkServiceImpl(platformPermissionApi);
+    public SecurityFrameworkService securityFrameworkService(PlatformPermissionChecker permissionChecker) {
+        return new PlatformSecurityFrameworkServiceImpl(permissionChecker);
     }
 
     /**

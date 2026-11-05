@@ -11,7 +11,35 @@
 
     <name>${project.artifactId}</name>
     <description>基础 bom 文件，管理整个项目的依赖版本</description>
-    <url>https://gitee.com/jinzheyi/yubb-saas-pro</url>
+    <url>https://github.com/jinzheyi/shengyu-core</url>
+
+    <licenses>
+        <license>
+            <name>The Apache Software License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>jinzheyi</id>
+            <name>Jin Zheyi</name>
+            <email>jin_zheyicn@qq.com</email>
+            <roles>
+                <role>Project Manager</role>
+                <role>Architect</role>
+            </roles>
+            <timezone>+8</timezone>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:git://github.com/jinzheyi/shengyu-core.git</connection>
+        <developerConnection>scm:git:ssh://github.com:jinzheyi/shengyu-core.git</developerConnection>
+        <url>https://github.com/jinzheyi/shengyu-core</url>
+        <tag>HEAD</tag>
+    </scm>
 
 <!--    <properties>-->
 <!--        <revision>2.0.0-jdk8-snapshot</revision>-->

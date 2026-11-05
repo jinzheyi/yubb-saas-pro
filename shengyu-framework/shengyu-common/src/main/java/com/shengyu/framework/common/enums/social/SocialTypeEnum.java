@@ -44,7 +44,7 @@ public enum SocialTypeEnum implements ArrayValuable<Integer> {
     /**
      * 微信开放平台 - 网站应用 PC 端扫码授权登录
      *
-     * @see <a href="https://justauth.wiki/guide/oauth/wechat_open/#_2-申请开发者资质认证">接入文档</a>
+     * @see <a href="https://justauth.wiki/guide/oauth/wechat_open/">接入文档</a>
      */
     WECHAT_OPEN(32, "WECHAT_OPEN"),
     /**

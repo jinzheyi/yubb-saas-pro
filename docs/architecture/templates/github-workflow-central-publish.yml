@@ -1,0 +1,49 @@
+name: Publish shengyu-core to Maven Central
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      auto_publish:
+        description: 'Auto publish in Central Portal after validation (true/false)'
+        required: true
+        default: 'true'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          java-version: '8'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Verify Framework Boundary (Zero Business Dependencies)
+        run: |
+          if [ -f "./scripts/verify-framework-boundary.sh" ]; then
+            bash ./scripts/verify-framework-boundary.sh
+          fi
+
+      - name: Set up GPG Key for Signing
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+
+      - name: Deploy to Maven Central Portal
+        env:
+          CENTRAL_PORTAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_PORTAL_TOKEN_USERNAME }}
+          CENTRAL_PORTAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_PORTAL_TOKEN_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          mvn clean deploy \
+            -Pcentral-release \
+            --settings ./settings-central.xml \
+            -DskipTests=true \
+            -B

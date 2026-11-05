@@ -3,8 +3,8 @@ package com.shengyu.framework.errorcode.core.loader;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.exceptions.ExceptionUtil;
 import com.shengyu.framework.common.util.date.DateUtils;
-import com.shengyu.module.platform.api.errorcode.ErrorCodeApi;
-import com.shengyu.module.platform.api.errorcode.dto.ErrorCodeRespDTO;
+import com.shengyu.framework.errorcode.core.registry.ErrorCodeItem;
+import com.shengyu.framework.errorcode.core.registry.ErrorCodeRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -38,7 +38,7 @@ public class ErrorCodeLoaderImpl implements ErrorCodeLoader {
     /**
      * 错误码 Api
      */
-    private final ErrorCodeApi errorCodeApi;
+    private final ErrorCodeRegistry errorCodeRegistry;
 
     /**
      * 缓存错误码的最大更新时间，用于后续的增量轮询，判断是否有更新
@@ -61,17 +61,17 @@ public class ErrorCodeLoaderImpl implements ErrorCodeLoader {
     private void loadErrorCodes0() {
         try {
             // 加载错误码
-            List<ErrorCodeRespDTO> errorCodeRespDTOs = errorCodeApi.getErrorCodeList(applicationName, maxUpdateTime);
-            if (CollUtil.isEmpty(errorCodeRespDTOs)) {
+            List<ErrorCodeItem> errorCodes = errorCodeRegistry.find(applicationName, maxUpdateTime);
+            if (CollUtil.isEmpty(errorCodes)) {
                 return;
             }
 
             // 刷新错误码的缓存
-            errorCodeRespDTOs.forEach(errorCodeRespDTO -> {
+            errorCodes.forEach(errorCode -> {
                 // 写入到错误码的缓存
-                putErrorCode(errorCodeRespDTO.getCode(), errorCodeRespDTO.getMessage());
+                putErrorCode(errorCode.getCode(), errorCode.getMessage());
                 // 记录下更新时间，方便增量更新
-                maxUpdateTime = DateUtils.max(maxUpdateTime, errorCodeRespDTO.getUpdateTime());
+                maxUpdateTime = DateUtils.max(maxUpdateTime, errorCode.getUpdateTime());
             });
         } catch (Exception ex) {
             log.error("[loadErrorCodes0][加载错误码失败({})]", ExceptionUtil.getRootCauseMessage(ex));

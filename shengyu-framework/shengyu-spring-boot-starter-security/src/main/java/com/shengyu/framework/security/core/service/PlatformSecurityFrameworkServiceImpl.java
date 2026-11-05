@@ -3,7 +3,6 @@ package com.shengyu.framework.security.core.service;
 import cn.hutool.core.collection.CollUtil;
 import com.shengyu.framework.security.core.PlatformLoginUser;
 import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
-import com.shengyu.module.platform.api.permission.PlatformPermissionApi;
 import lombok.AllArgsConstructor;
 
 import java.util.Arrays;
@@ -18,7 +17,7 @@ import static com.shengyu.framework.security.core.util.SecurityFrameworkUtils.ge
 @AllArgsConstructor
 public class PlatformSecurityFrameworkServiceImpl implements SecurityFrameworkService {
 
-    private final PlatformPermissionApi permissionApi;
+    private final PermissionChecker permissionChecker;
 
     @Override
     public boolean hasPermission(String permission) {
@@ -27,7 +26,7 @@ public class PlatformSecurityFrameworkServiceImpl implements SecurityFrameworkSe
 
     @Override
     public boolean hasAnyPermissions(String... permissions) {
-        return permissionApi.hasAnyPermissions(getPlatformLoginUserId(), permissions);
+        return permissionChecker.hasAnyPermissions(getPlatformLoginUserId(), permissions);
     }
 
     @Override
@@ -37,7 +36,7 @@ public class PlatformSecurityFrameworkServiceImpl implements SecurityFrameworkSe
 
     @Override
     public boolean hasAnyRoles(String... roles) {
-        return permissionApi.hasAnyRoles(getPlatformLoginUserId(), roles);
+        return permissionChecker.hasAnyRoles(getPlatformLoginUserId(), roles);
     }
 
     @Override

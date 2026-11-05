@@ -4,8 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.shengyu.framework.common.util.cache.CacheUtils;
-import com.shengyu.module.platform.api.dict.DictDataApi;
-import com.shengyu.module.platform.api.dict.dto.DictDataRespDTO;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
@@ -23,24 +21,24 @@ import static com.shengyu.framework.common.util.collection.CollectionUtils.conve
 @Slf4j
 public class DictFrameworkUtils {
 
-    private static DictDataApi dictDataApi;
+    private static DictionaryProvider dictionaryProvider;
 
     /**
      * 针对 dictType 的字段数据缓存
      */
-    private static final LoadingCache<String, List<DictDataRespDTO>> GET_DICT_DATA_CACHE = CacheUtils.buildAsyncReloadingCache(
+    private static final LoadingCache<String, List<DictionaryItem>> GET_DICT_DATA_CACHE = CacheUtils.buildAsyncReloadingCache(
             Duration.ofMinutes(1L), // 过期时间 1 分钟
-            new CacheLoader<String, List<DictDataRespDTO>>() {
+            new CacheLoader<String, List<DictionaryItem>>() {
 
                 @Override
-                public List<DictDataRespDTO> load(String dictType) {
-                    return dictDataApi.getDictDataList(dictType);
+                public List<DictionaryItem> load(String dictType) {
+                    return dictionaryProvider.getDictionaryItems(dictType);
                 }
 
             });
 
-    public static void init(DictDataApi dictDataApi) {
-        DictFrameworkUtils.dictDataApi = dictDataApi;
+    public static void init(DictionaryProvider dictionaryProvider) {
+        DictFrameworkUtils.dictionaryProvider = dictionaryProvider;
         log.info("[init][初始化 DictFrameworkUtils 成功]");
     }
 
@@ -58,27 +56,27 @@ public class DictFrameworkUtils {
 
     @SneakyThrows
     public static String parseDictDataLabel(String dictType, String value) {
-        List<DictDataRespDTO> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
-        DictDataRespDTO dictData = CollUtil.findOne(dictDatas, data -> Objects.equals(data.getValue(), value));
+        List<DictionaryItem> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
+        DictionaryItem dictData = CollUtil.findOne(dictDatas, data -> Objects.equals(data.getValue(), value));
         return dictData != null ? dictData.getLabel(): null;
     }
 
     @SneakyThrows
     public static List<String> getDictDataLabelList(String dictType) {
-        List<DictDataRespDTO> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
-        return convertList(dictDatas, DictDataRespDTO::getLabel);
+        List<DictionaryItem> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
+        return convertList(dictDatas, DictionaryItem::getLabel);
     }
 
     @SneakyThrows
     public static String parseDictDataValue(String dictType, String label) {
-        List<DictDataRespDTO> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
-        DictDataRespDTO dictData = CollUtil.findOne(dictDatas, data -> Objects.equals(data.getLabel(), label));
+        List<DictionaryItem> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
+        DictionaryItem dictData = CollUtil.findOne(dictDatas, data -> Objects.equals(data.getLabel(), label));
         return dictData!= null ? dictData.getValue(): null;
     }
 
     @SneakyThrows
     public static List<String> getDictDataValueList(String dictType) {
-        List<DictDataRespDTO> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
-        return convertList(dictDatas, DictDataRespDTO::getValue);
+        List<DictionaryItem> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
+        return convertList(dictDatas, DictionaryItem::getValue);
     }
 }

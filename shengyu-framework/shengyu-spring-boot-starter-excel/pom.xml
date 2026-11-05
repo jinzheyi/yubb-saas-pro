@@ -57,13 +57,6 @@
             <optional>true</optional> <!-- 设置为 optional，只有在 AreaConvert 的时候使用 -->
         </dependency>
 
-        <!-- 平台业务组件 -->
-        <dependency>
-            <groupId>com.shengyu.boot</groupId>
-            <artifactId>shengyu-module-platform-api</artifactId> <!-- 需要使用它，进行数据权限的获取 -->
-            <version>${revision}</version>
-        </dependency>
-
         <!-- Spring 核心 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

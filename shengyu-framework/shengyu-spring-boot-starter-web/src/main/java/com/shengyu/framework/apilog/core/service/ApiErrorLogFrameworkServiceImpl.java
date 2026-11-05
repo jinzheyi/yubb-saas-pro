@@ -1,28 +1,24 @@
 package com.shengyu.framework.apilog.core.service;
 
-import cn.hutool.core.bean.BeanUtil;
-import com.shengyu.module.infra.api.logger.ApiErrorLogApi;
-import com.shengyu.module.infra.api.logger.dto.ApiErrorLogCreateReqDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 
 /**
  * API 错误日志 Framework Service 实现类
  *
- * 基于 {@link ApiErrorLogApi} 服务，记录错误日志
+ * 基于 {@link ApiErrorLogSink} 记录错误日志。
  *
  * @author 圣钰科技
  */
 @RequiredArgsConstructor
 public class ApiErrorLogFrameworkServiceImpl implements ApiErrorLogFrameworkService {
 
-    private final ApiErrorLogApi apiErrorLogApi;
+    private final ApiErrorLogSink apiErrorLogSink;
 
     @Override
     @Async
     public void createApiErrorLog(ApiErrorLog apiErrorLog) {
-        ApiErrorLogCreateReqDTO reqDTO = BeanUtil.copyProperties(apiErrorLog, ApiErrorLogCreateReqDTO.class);
-        apiErrorLogApi.createApiErrorLog(reqDTO);
+        apiErrorLogSink.append(apiErrorLog);
     }
 
 }

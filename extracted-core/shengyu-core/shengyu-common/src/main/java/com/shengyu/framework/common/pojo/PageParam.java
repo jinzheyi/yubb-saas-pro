@@ -1,0 +1,36 @@
+package com.shengyu.framework.common.pojo;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import javax.validation.constraints.Min;
+import javax.validation.constraints.Max;
+import javax.validation.constraints.NotNull;
+import java.io.Serializable;
+
+@Schema(description="分页参数")
+@Data
+public class PageParam implements Serializable {
+
+    private static final Integer PAGE_NO = 1;
+    private static final Integer PAGE_SIZE = 10;
+
+    /**
+     * 每页条数 - 不分页
+     *
+     * 例如说，导出接口，可以设置 {@link #pageSize} 为 -1 不分页，查询所有数据。
+     */
+    public static final Integer PAGE_SIZE_NONE = -1;
+
+    @Schema(description = "页码，从 1 开始", requiredMode = Schema.RequiredMode.REQUIRED,example = "1")
+    @NotNull(message = "{validation.page.page_no.required}")
+    @Min(value = 1, message = "{validation.page.page_no.min}")
+    private Integer pageNo = PAGE_NO;
+
+    @Schema(description = "每页条数，最大值为 200", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @NotNull(message = "{validation.page.page_size.required}")
+    @Min(value = 1, message = "{validation.page.page_size.min}")
+    @Max(value = 200, message = "{validation.page.page_size.max}")
+    private Integer pageSize = PAGE_SIZE;
+
+}

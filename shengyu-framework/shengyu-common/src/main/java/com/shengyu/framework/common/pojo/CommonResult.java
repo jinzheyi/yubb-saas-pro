@@ -31,7 +31,7 @@ public class CommonResult<T> implements Serializable {
     /**
      * 错误提示，用户可阅读
      *
-     * @see ErrorCode#getMsg() ()
+     * @see ErrorCode#getMsg()
      */
     private String msg;
 

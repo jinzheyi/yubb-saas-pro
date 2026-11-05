@@ -28,6 +28,12 @@
             <artifactId>shengyu-module-infra-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- system 业务源码直接使用 platform 对外合同，必须显式声明以保证独立/反应堆构建顺序。 -->
+        <dependency>
+            <groupId>com.shengyu.boot</groupId>
+            <artifactId>shengyu-module-platform-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- 业务组件 -->
         <dependency>
