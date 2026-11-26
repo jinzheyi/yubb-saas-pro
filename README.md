@@ -363,15 +363,7 @@ docker-compose up -d
 
 ```
 yubb-saas-pro/
-├── shengyu-dependencies/          # 依赖版本管理
-├── shengyu-framework/             # 框架核心组件
-│   ├── shengyu-common/           # 通用工具类
-│   ├── shengyu-spring-boot-starter-web/        # Web 核心配置
-│   ├── shengyu-spring-boot-starter-security/   # 安全认证
-│   ├── shengyu-spring-boot-starter-mybatis/    # 数据库持久层
-│   ├── shengyu-spring-boot-starter-redis/      # Redis 缓存
-│   ├── shengyu-spring-boot-starter-flowlong/   # 工作流引擎
-│   └── ...                       # 其他组件
+├── shengyu-dependencies/          # 依赖版本管理（引入远程 shengyu-core-bom）
 ├── shengyu-module-system/         # 租户端业务模块
 │   ├── shengyu-module-system-api/ # 对外 API
 │   └── shengyu-module-system-biz/ # 业务实现
@@ -535,7 +527,7 @@ src/
 | `shengyu-module-system` | 租户侧账号、组织、角色与权限、流程、通知、插件、敏感词，以及 App 所需的 IM 会话、消息、群组、设备、搜索、收藏、回执和通话业务 |
 | `shengyu-module-platform` | 平台账号、租户/套餐、平台权限、字典、公告、短信邮件、OAuth2、插件运营与平台级日志 |
 | `shengyu-module-infra` | 文件与文件配置、代码生成、数据源和数据库文档、定时任务、Redis 运维、API 访问与错误日志 |
-| `shengyu-framework` | Web、安全认证、MyBatis、Redis、数据权限、租户、WebSocket、工作流、文件、监控、限流/保护、验证码、脱敏、短信、Excel、MQ 等通用启动组件 |
+| `shengyu-core` (外部依赖) | 独立的中央仓库依赖组件库（Web、安全认证、MyBatis、Redis、数据权限、租户、WebSocket、工作流、监控等） |
 
 系统以租户上下文和数据权限贯穿业务访问；登录、操作、接口访问和异常日志帮助定位问题，验证码、敏感词、脱敏、文件与消息审计等能力为企业管理和通讯场景提供基础治理支撑。
 
