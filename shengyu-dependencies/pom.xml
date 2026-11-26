@@ -110,6 +110,7 @@
 
     <properties>
         <revision>2025.09-jdk8-SNAPSHOT</revision>
+        <shengyu.core.version>1.0.0</shengyu.core.version>
         <flatten-maven-plugin.version>1.5.0</flatten-maven-plugin.version>
         <!-- 统一依赖管理 -->
         <spring.framework.version>5.3.39</spring.framework.version>
@@ -248,55 +249,14 @@
                     </exclusion>
                 </exclusions>
             </dependency>
+
+            <!-- 圣钰 SaaS 独立核心框架 BOM -->
             <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-banner</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-biz-operatelog</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-biz-sms</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-biz-tenant</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-biz-data-permission</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-biz-error-code</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-biz-ip</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-captcha</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-desensitize</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-file</artifactId>
-                <version>${revision}</version>
+                <groupId>io.github.jinzheyi</groupId>
+                <artifactId>shengyu-core-bom</artifactId>
+                <version>${shengyu.core.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
 
             <!-- Spring 核心 -->
@@ -309,24 +269,6 @@
 
             <!-- Web 相关 -->
             <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-web</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-security</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-websocket</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
-            <dependency>
                 <groupId>com.github.xiaoymin</groupId>
                 <artifactId>knife4j-openapi3-spring-boot-starter</artifactId>
                 <version>${knife4j.version}</version>
@@ -338,12 +280,6 @@
             </dependency>
 
             <!-- DB 相关 -->
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-mybatis</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
             <dependency>
                 <groupId>com.alibaba</groupId>
                 <artifactId>druid-spring-boot-starter</artifactId>
@@ -407,11 +343,7 @@
                 <version>${easy-trans.version}</version>
             </dependency>
 
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-redis</artifactId>
-                <version>${revision}</version>
-            </dependency>
+
 
             <dependency>
                 <groupId>org.redisson</groupId>
@@ -459,19 +391,7 @@
                 <version>${taos.version}</version>
             </dependency>
 
-            <!-- Job 定时任务相关 -->
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-job</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
             <!-- 消息队列相关 -->
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-mq</artifactId>
-                <version>${revision}</version>
-            </dependency>
             <dependency>
                 <groupId>org.apache.rocketmq</groupId>
                 <artifactId>rocketmq-spring-boot-starter</artifactId>
@@ -479,12 +399,6 @@
             </dependency>
 
             <!-- 服务保障相关 -->
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-protection</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>lock4j-redisson-spring-boot-starter</artifactId>
@@ -498,12 +412,6 @@
             </dependency>
 
             <!-- 监控相关 -->
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-monitor</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
             <dependency>
                 <groupId>org.apache.skywalking</groupId>
                 <artifactId>apm-toolkit-trace</artifactId>
@@ -564,13 +472,6 @@
 
             <!-- Test 测试相关 -->
             <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-test</artifactId>
-                <version>${revision}</version>
-                <scope>test</scope>
-            </dependency>
-
-            <dependency>
                 <groupId>org.mockito</groupId>
                 <artifactId>mockito-inline</artifactId>
                 <version>${mockito-inline.version}</version> <!-- 支持 Mockito 的 final 类与 static 方法的 mock -->
@@ -615,26 +516,9 @@
                 <artifactId>flowable-spring-boot-starter-actuator</artifactId>
                 <version>${flowable.version}</version>
             </dependency>
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-flowlong</artifactId>
-                <version>${revision}</version>
-            </dependency>
             <!-- 工作流相关结束 -->
 
             <!-- 工具类相关 -->
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-common</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>com.shengyu.boot</groupId>
-                <artifactId>shengyu-spring-boot-starter-excel</artifactId>
-                <version>${revision}</version>
-            </dependency>
-
             <dependency>
                 <groupId>org.projectlombok</groupId>
                 <artifactId>lombok</artifactId>

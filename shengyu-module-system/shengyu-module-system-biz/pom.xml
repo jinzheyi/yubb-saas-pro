@@ -37,35 +37,35 @@
 
         <!-- 业务组件 -->
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-biz-operatelog</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-biz-sms</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-biz-data-permission</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-biz-tenant</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-biz-ip</artifactId>
         </dependency>
 
         <!-- WebSocket 中间件（IM 即时通讯） -->
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-websocket</artifactId>
         </dependency>
 
         <!-- Web 相关 -->
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-security</artifactId>
         </dependency>
 
@@ -81,47 +81,47 @@
 
         <!-- DB 相关 -->
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-mybatis</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-flowlong</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-redis</artifactId>
         </dependency>
 
         <!-- Job 定时任务相关 -->
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-job</artifactId>
         </dependency>
 
         <!-- 消息队列相关 -->
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-mq</artifactId>
         </dependency>
 
         <!-- Test 测试相关 -->
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
 
         <!-- 工具类相关 -->
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-excel</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>com.shengyu.boot</groupId>
+            <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-captcha</artifactId>
         </dependency>
 

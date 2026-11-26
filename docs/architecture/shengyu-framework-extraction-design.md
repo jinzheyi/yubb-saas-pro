@@ -1,6 +1,6 @@
 # `shengyu-framework` 独立化为私有 `shengyu-core` 的改造设计
 
-> 状态：阶段 B 源码解耦已完成，阶段 C 发布准备中  
+> 状态：阶段 B 源码解耦完成，阶段 C Central 发布与阶段 D 业务工程切换已全部完成并全量验证通过  
 > 日期：2026-10-07  
 > 范围：`/Users/zsy/IdeaProjects/shengyu/yubb-saas-pro/shengyu-framework` 及其 Maven 消费方式
 
