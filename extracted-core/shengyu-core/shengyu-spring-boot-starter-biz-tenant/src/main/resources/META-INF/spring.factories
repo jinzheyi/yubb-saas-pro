@@ -1,2 +1,0 @@
-org.springframework.boot.env.EnvironmentPostProcessor=\
-  com.shengyu.framework.tenant.core.mq.kafka.TenantKafkaEnvironmentPostProcessor
