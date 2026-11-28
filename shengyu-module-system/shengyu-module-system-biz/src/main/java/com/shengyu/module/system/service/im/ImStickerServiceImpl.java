@@ -30,9 +30,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -88,10 +90,55 @@ public class ImStickerServiceImpl implements ImStickerService {
             }
         }
 
+        // 批量预加载去重后的文件与外部来源消息 URL，避免 150+ 贴纸重复调用 fileApi.getFile
+        Set<Long> fileIdsToFetch = new HashSet<>();
+        Set<Long> fallbackSourceMsgIds = new HashSet<>();
+        for (ImUserStickerDO item : stickerMap.values()) {
+            if (item.getFileId() != null && item.getFileId() > 0) {
+                fileIdsToFetch.add(item.getFileId());
+            } else if (item.getSourceMessageId() != null && item.getSourceMessageId() > 0) {
+                fallbackSourceMsgIds.add(item.getSourceMessageId());
+            }
+            if (item.getThumbFileId() != null && item.getThumbFileId() > 0) {
+                fileIdsToFetch.add(item.getThumbFileId());
+            }
+        }
+        Map<Long, FileDTO> fileCache = new HashMap<>(fileIdsToFetch.size());
+        for (Long fid : fileIdsToFetch) {
+            try {
+                FileDTO dto = fileApi.getFile(fid);
+                if (dto != null) {
+                    fileCache.put(fid, dto);
+                }
+            } catch (Exception ignore) {
+            }
+        }
+        Map<Long, String> sourceUrlCache = new HashMap<>(fallbackSourceMsgIds.size());
+        if (!fallbackSourceMsgIds.isEmpty()) {
+            List<ImChatMessageDO> sourceMsgs = chatMessageMapper.selectBatchIds(fallbackSourceMsgIds);
+            if (CollUtil.isNotEmpty(sourceMsgs)) {
+                for (ImChatMessageDO srcMsg : sourceMsgs) {
+                    if (srcMsg == null || srcMsg.getId() == null) {
+                        continue;
+                    }
+                    try {
+                        JSONObject payload = resolveCollectPayload(srcMsg);
+                        String fallbackUrl = payload.getStr("url", "");
+                        if (StrUtil.isNotBlank(fallbackUrl)) {
+                            sourceUrlCache.put(srcMsg.getId(), fallbackUrl);
+                        }
+                    } catch (Exception ignore) {
+                    }
+                }
+            }
+        }
+
         AppImStickerListRespVO respVO = new AppImStickerListRespVO();
         respVO.setVersion(System.currentTimeMillis());
-        respVO.setFavorites(favorites.stream().map(item -> toRespVO(item, false)).collect(Collectors.toList()));
-        respVO.setRecent(buildRecentList(recentList, stickerMap));
+        respVO.setFavorites(favorites.stream()
+                .map(item -> toRespVO(item, false, fileCache, sourceUrlCache))
+                .collect(Collectors.toList()));
+        respVO.setRecent(buildRecentList(recentList, stickerMap, fileCache, sourceUrlCache));
         return respVO;
     }
 
@@ -99,7 +146,7 @@ public class ImStickerServiceImpl implements ImStickerService {
     @Transactional(rollbackFor = Exception.class)
     public AppImStickerRespVO uploadSticker(Long userId, AppImStickerUploadReqVO reqVO) {
         return upsertSticker(userId, reqVO.getFileId(), null, reqVO.getUrl(), buildStickerKey(reqVO.getMd5(), reqVO.getFileId(), reqVO.getUrl()),
-                reqVO.getWidth(), reqVO.getHeight(), reqVO.getMimeType(), reqVO.getName(), STICKER_SOURCE_UPLOAD, false);
+                reqVO.getWidth(), reqVO.getHeight(), reqVO.getMimeType(), reqVO.getName(), STICKER_SOURCE_UPLOAD, null, false);
     }
 
     @Override
@@ -124,7 +171,7 @@ public class ImStickerServiceImpl implements ImStickerService {
         String mimeType = payload.getStr("mimeType", payload.getStr("fileType", null));
         String name = payload.getStr("name", payload.getStr("fileName", null));
 
-        AppImStickerRespVO respVO = upsertSticker(userId, fileId, thumbFileId, url, md5, width, height, mimeType, name, STICKER_SOURCE_COLLECT, false);
+        AppImStickerRespVO respVO = upsertSticker(userId, fileId, thumbFileId, url, md5, width, height, mimeType, name, STICKER_SOURCE_COLLECT, message.getId(), false);
         respVO.setDuplicated(Boolean.TRUE.equals(respVO.getDuplicated()));
         return respVO;
     }
@@ -185,11 +232,11 @@ public class ImStickerServiceImpl implements ImStickerService {
 
     private AppImStickerRespVO upsertSticker(Long userId, Long fileId, Long thumbFileId, String url, String md5,
                                              Integer width, Integer height, String mimeType, String name,
-                                             Integer sourceType, boolean duplicated) {
+                                             Integer sourceType, Long sourceMessageId, boolean duplicated) {
         String key = buildStickerKey(md5, fileId, url);
         ImUserStickerDO existing = userStickerMapper.selectUndeletedByUserIdAndMd5(userId, key);
         if (existing != null) {
-            return handleExistingSticker(userId, existing, fileId, thumbFileId, url, width, height, mimeType, name, sourceType, duplicated);
+            return handleExistingSticker(userId, existing, fileId, thumbFileId, url, width, height, mimeType, name, sourceType, sourceMessageId, duplicated);
         }
 
         ImUserStickerDO sticker = ImUserStickerDO.builder()
@@ -202,6 +249,7 @@ public class ImStickerServiceImpl implements ImStickerService {
                 .height(height)
                 .mimeType(mimeType)
                 .sourceType(sourceType)
+                .sourceMessageId(sourceMessageId)
                 .sortNo(nextSortNo(userId))
                 .status(STICKER_STATUS_ACTIVE)
                 .build();
@@ -211,7 +259,7 @@ public class ImStickerServiceImpl implements ImStickerService {
             ImUserStickerDO conflict = userStickerMapper.selectUndeletedByUserIdAndMd5(userId, key);
             if (conflict != null) {
                 log.warn("[ImStickerService] duplicate sticker upsert resolved by query, userId={}, key={}", userId, key);
-                return handleExistingSticker(userId, conflict, fileId, thumbFileId, url, width, height, mimeType, name, sourceType, duplicated);
+                return handleExistingSticker(userId, conflict, fileId, thumbFileId, url, width, height, mimeType, name, sourceType, sourceMessageId, duplicated);
             }
             throw ex;
         }
@@ -227,7 +275,7 @@ public class ImStickerServiceImpl implements ImStickerService {
     private AppImStickerRespVO handleExistingSticker(Long userId, ImUserStickerDO existing,
                                                      Long fileId, Long thumbFileId, String url,
                                                      Integer width, Integer height, String mimeType, String name,
-                                                     Integer sourceType, boolean duplicated) {
+                                                     Integer sourceType, Long sourceMessageId, boolean duplicated) {
         if (existing == null) {
             return null;
         }
@@ -257,6 +305,9 @@ public class ImStickerServiceImpl implements ImStickerService {
         if (sourceType != null) {
             existing.setSourceType(sourceType);
         }
+        if (sourceMessageId != null && existing.getSourceMessageId() == null) {
+            existing.setSourceMessageId(sourceMessageId);
+        }
         if (existing.getSortNo() == null || existing.getSortNo() <= 0) {
             existing.setSortNo(nextSortNo(userId));
         }
@@ -271,7 +322,10 @@ public class ImStickerServiceImpl implements ImStickerService {
         return respVO;
     }
 
-    private List<AppImStickerRespVO> buildRecentList(List<ImUserStickerRecentDO> recentList, Map<Long, ImUserStickerDO> stickerMap) {
+    private List<AppImStickerRespVO> buildRecentList(List<ImUserStickerRecentDO> recentList,
+                                                     Map<Long, ImUserStickerDO> stickerMap,
+                                                     Map<Long, FileDTO> fileCache,
+                                                     Map<Long, String> sourceUrlCache) {
         if (CollUtil.isEmpty(recentList)) {
             return new ArrayList<>();
         }
@@ -279,11 +333,16 @@ public class ImStickerServiceImpl implements ImStickerService {
                 .sorted(Comparator.comparing(ImUserStickerRecentDO::getLastUsedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(item -> stickerMap.get(item.getStickerId()))
                 .filter(item -> item != null && Objects.equals(item.getStatus(), STICKER_STATUS_ACTIVE))
-                .map(item -> toRespVO(item, false))
+                .map(item -> toRespVO(item, false, fileCache, sourceUrlCache))
                 .collect(Collectors.toList());
     }
 
     private AppImStickerRespVO toRespVO(ImUserStickerDO sticker, boolean duplicated) {
+        return toRespVO(sticker, duplicated, null, null);
+    }
+
+    private AppImStickerRespVO toRespVO(ImUserStickerDO sticker, boolean duplicated,
+                                        Map<Long, FileDTO> fileCache, Map<Long, String> sourceUrlCache) {
         AppImStickerRespVO respVO = new AppImStickerRespVO();
         respVO.setStickerId(sticker.getId());
         respVO.setFileId(sticker.getFileId());
@@ -296,13 +355,19 @@ public class ImStickerServiceImpl implements ImStickerService {
         respVO.setSourceType(sticker.getSourceType());
         respVO.setSortNo(sticker.getSortNo());
         respVO.setDuplicated(duplicated);
-        fillFileUrls(respVO, sticker.getFileId(), sticker.getThumbFileId());
+        fillFileUrls(respVO, sticker.getFileId(), sticker.getThumbFileId(), fileCache);
+        if (StrUtil.isBlank(respVO.getUrl()) && sticker.getSourceMessageId() != null && sourceUrlCache != null) {
+            String fallbackUrl = sourceUrlCache.get(sticker.getSourceMessageId());
+            if (StrUtil.isNotBlank(fallbackUrl)) {
+                respVO.setUrl(fallbackUrl);
+            }
+        }
         return respVO;
     }
 
-    private void fillFileUrls(AppImStickerRespVO respVO, Long fileId, Long thumbFileId) {
+    private void fillFileUrls(AppImStickerRespVO respVO, Long fileId, Long thumbFileId, Map<Long, FileDTO> fileCache) {
         if (fileId != null && fileId > 0) {
-            FileDTO fileDTO = fileApi.getFile(fileId);
+            FileDTO fileDTO = fileCache != null ? fileCache.get(fileId) : fileApi.getFile(fileId);
             if (fileDTO != null) {
                 respVO.setUrl(fileDTO.getUrl());
                 if (StrUtil.isBlank(respVO.getName())) {
@@ -314,7 +379,7 @@ public class ImStickerServiceImpl implements ImStickerService {
             }
         }
         if (thumbFileId != null && thumbFileId > 0) {
-            FileDTO thumbFile = fileApi.getFile(thumbFileId);
+            FileDTO thumbFile = fileCache != null ? fileCache.get(thumbFileId) : fileApi.getFile(thumbFileId);
             if (thumbFile != null) {
                 respVO.setThumbUrl(thumbFile.getUrl());
             }
@@ -324,19 +389,28 @@ public class ImStickerServiceImpl implements ImStickerService {
     private JSONObject resolveCollectPayload(ImChatMessageDO message) {
         Integer messageType = message.getMessageType();
         JSONObject extra = parseJson(message.getExtra());
-        if (Objects.equals(messageType, 8)) {
+        JSONObject contentJson = parseJson(message.getContent());
+        if (Objects.equals(messageType, 8) || Objects.equals(messageType, 7) || Objects.equals(messageType, 2)) {
+            JSONObject payload = JSONUtil.createObj();
+            if (contentJson != null) {
+                payload.putAll(contentJson);
+            }
             if (extra != null) {
-                return extra;
+                payload.putAll(extra);
             }
-            throw exception(STICKER_COLLECT_NOT_SUPPORTED);
-        }
-        if (Objects.equals(messageType, 2)) {
-            JSONObject payload = extra != null ? extra : JSONUtil.createObj();
-            if (StrUtil.isBlank(payload.getStr("url"))) {
-                payload.set("url", message.getContent());
+            if (StrUtil.isBlank(payload.getStr("url")) && contentJson == null && StrUtil.isNotBlank(message.getContent())) {
+                String rawContent = message.getContent().trim();
+                if (rawContent.startsWith("http://") || rawContent.startsWith("https://") || rawContent.startsWith("/")) {
+                    payload.set("url", rawContent);
+                }
             }
-            if (payload.getLong("fileId", null) == null) {
+            Long fileId = payload.getLong("fileId", 0L);
+            if (fileId == null) {
+                fileId = 0L;
                 payload.set("fileId", 0L);
+            }
+            if (fileId <= 0L && StrUtil.isBlank(payload.getStr("url"))) {
+                throw exception(STICKER_COLLECT_NOT_SUPPORTED);
             }
             return payload;
         }

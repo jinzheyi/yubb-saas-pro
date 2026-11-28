@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,18 +12,33 @@ class ImNotificationEventStore {
   static const _pendingClickKey = 'im.notification.pending-click.v1';
   static const _maxEvents = 300;
 
+  LinkedHashSet<String>? _seenCache;
+
+  Future<LinkedHashSet<String>> _ensureSeenCache(
+    SharedPreferences prefs,
+  ) async {
+    final existing = _seenCache;
+    if (existing != null) {
+      return existing;
+    }
+    final loaded = LinkedHashSet<String>.from(
+      prefs.getStringList(_seenKey) ?? const <String>[],
+    );
+    _seenCache = loaded;
+    return loaded;
+  }
+
   Future<bool> markIfNew(String scope, String eventId) async {
     final prefs = await SharedPreferences.getInstance();
-    final values = prefs.getStringList(_seenKey) ?? <String>[];
+    final cache = await _ensureSeenCache(prefs);
     final key = '$scope:$eventId';
-    if (values.contains(key)) return false;
-    values.add(key);
-    await prefs.setStringList(
-      _seenKey,
-      values.length > _maxEvents
-          ? values.sublist(values.length - _maxEvents)
-          : values,
-    );
+    if (!cache.add(key)) {
+      return false;
+    }
+    while (cache.length > _maxEvents) {
+      cache.remove(cache.first);
+    }
+    await prefs.setStringList(_seenKey, cache.toList(growable: false));
     return true;
   }
 
@@ -30,11 +46,9 @@ class ImNotificationEventStore {
     final parts = scope.split(':');
     if (parts.length != 2) return;
     final prefs = await SharedPreferences.getInstance();
-    final values = prefs.getStringList(_seenKey) ?? <String>[];
-    await prefs.setStringList(
-      _seenKey,
-      values.where((value) => !value.startsWith('$scope:')).toList(),
-    );
+    final cache = await _ensureSeenCache(prefs);
+    cache.removeWhere((value) => value.startsWith('$scope:'));
+    await prefs.setStringList(_seenKey, cache.toList(growable: false));
     await _clearScopedPayloads(prefs, _pendingKey, parts);
     await _clearScopedPayloads(prefs, _pendingClickKey, parts);
   }

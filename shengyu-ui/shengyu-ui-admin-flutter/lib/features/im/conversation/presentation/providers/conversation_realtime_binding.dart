@@ -165,6 +165,9 @@ bool _shouldSkipSyncForLocalUpdate(String chatId) {
   return now - updateTime < _localUpdateCooldownMs;
 }
 
+Timer? _trailingSyncTimer;
+bool _hasPendingTrailingSync = false;
+
 bool _shouldThrottleSync(String key) {
   final now = DateTime.now().millisecondsSinceEpoch;
   final lastSync = _syncThrottleTimestamps[key] ?? 0;
@@ -173,6 +176,34 @@ bool _shouldThrottleSync(String key) {
   }
   _syncThrottleTimestamps[key] = now;
   return false;
+}
+
+void _triggerConversationSyncWithTrailing(Ref ref) {
+  if (!_shouldThrottleSync('conversation_sync')) {
+    _hasPendingTrailingSync = false;
+    _trailingSyncTimer?.cancel();
+    _trailingSyncTimer = null;
+    ref.read(conversationListControllerProvider.notifier).syncIncrementally();
+    return;
+  }
+
+  // 在冷却期内到达新事件：标记待补拉，窗口结束后立即补拉一次，彻底消除漏更新
+  _hasPendingTrailingSync = true;
+  if (_trailingSyncTimer?.isActive == true) {
+    return;
+  }
+  final lastSync = _syncThrottleTimestamps['conversation_sync'] ?? 0;
+  final elapsed = DateTime.now().millisecondsSinceEpoch - lastSync;
+  final remainingMs = (_syncThrottleIntervalMs - elapsed).clamp(50, _syncThrottleIntervalMs);
+  _trailingSyncTimer = Timer(Duration(milliseconds: remainingMs), () {
+    _trailingSyncTimer = null;
+    if (!_hasPendingTrailingSync) {
+      return;
+    }
+    _hasPendingTrailingSync = false;
+    _syncThrottleTimestamps['conversation_sync'] = DateTime.now().millisecondsSinceEpoch;
+    ref.read(conversationListControllerProvider.notifier).syncIncrementally();
+  });
 }
 
 void _handleConversationSocketEvent(Ref ref, ImSocketEvent event) {
@@ -201,12 +232,8 @@ void _handleConversationSocketEvent(Ref ref, ImSocketEvent event) {
         break;
       }
 
-      // 严格节流：避免高频事件触发频繁同步
-      if (!_shouldThrottleSync('conversation_sync')) {
-        ref
-            .read(conversationListControllerProvider.notifier)
-            .syncIncrementally();
-      }
+      // 带 trailing 补偿的节流：既避免请求风暴，又保证窗口期内新会话更新不丢失
+      _triggerConversationSyncWithTrailing(ref);
       break;
     case SocketEventTypes.reconnecting:
       // 优化：重连事件不触发 sync，等待 authSucceeded 后再处理

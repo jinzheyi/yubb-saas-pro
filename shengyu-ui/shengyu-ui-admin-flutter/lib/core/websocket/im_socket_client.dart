@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,6 +94,8 @@ class ImSocketClient {
   // ACK tracking: pending requests keyed by clientMessageId
   final Map<String, Completer<Map<String, dynamic>>> _pendingAcks =
       <String, Completer<Map<String, dynamic>>>{};
+  // 服务端回推确认索引：messageId -> clientMessageId
+  final Map<String, String> _pendingAckMessageIds = <String, String>{};
 
   int get reconnectAttempts => _reconnectAttempts;
   Stream<int> get reconnectAttemptsStream => _reconnectAttemptsController.stream;
@@ -155,6 +158,7 @@ class ImSocketClient {
     _cancelReconnectTimer();
     _clearHeartbeatTimers();
     _completeAuthWithError(StateError('Socket disconnected'));
+    _failAllPendingAcks(StateError('Socket disconnected'));
     await _closeChannel();
     _setState(ImSocketConnectionState.disconnected);
     _dispatcher.dispatch(
@@ -327,6 +331,7 @@ class ImSocketClient {
 
   void notifyHeartbeatTimeout() {
     _clearHeartbeatTimers();
+    _failAllPendingAcks(TimeoutException('Socket heartbeat timeout'));
     _dispatcher.dispatch(
       const ImSocketEvent(type: SocketEventTypes.heartbeatTimeout),
     );
@@ -353,21 +358,36 @@ class ImSocketClient {
       return false;
     }
     final ackType = header['ackType']?.toString().trim().toUpperCase() ?? '';
-    if (ackType != 'MSG_SEND_ACK' && ackType != 'ACK') {
+    final isStandardAck = ackType == 'MSG_SEND_ACK' || ackType == 'ACK';
+
+    if (isStandardAck) {
+      final clientMessageId =
+          (header['clientMessageId'] ?? json['clientMessageId'])
+              ?.toString()
+              .trim() ??
+          '';
+      if (clientMessageId.isEmpty) {
+        return false;
+      }
+      final completer = _pendingAcks.remove(clientMessageId);
+      if (completer != null && !completer.isCompleted) {
+        completer.complete(json);
+        return true;
+      }
       return false;
     }
-    final clientMessageId =
-        (header['clientMessageId'] ?? json['clientMessageId'])
-            ?.toString()
-            .trim() ??
-        '';
-    if (clientMessageId.isEmpty) {
-      return false;
-    }
-    final completer = _pendingAcks.remove(clientMessageId);
-    if (completer != null && !completer.isCompleted) {
-      completer.complete(json);
-      return true;
+
+    // 兼容服务端 TextMessageProcessor 原样回推给发送者的确认帧（messageType=100, header.messageId 匹配）
+    final incomingMessageId = header['messageId']?.toString().trim() ?? '';
+    if (incomingMessageId.isNotEmpty) {
+      final mappedClientId = _pendingAckMessageIds.remove(incomingMessageId);
+      if (mappedClientId != null) {
+        final completer = _pendingAcks.remove(mappedClientId);
+        if (completer != null && !completer.isCompleted) {
+          completer.complete(json);
+          return true;
+        }
+      }
     }
     return false;
   }
@@ -426,6 +446,7 @@ class ImSocketClient {
   Future<Map<String, dynamic>> sendEnvelopeWithAck(
     Map<String, Object?> envelope, {
     required String clientMessageId,
+    String? messageId,
     bool requireAuthenticated = true,
     Duration? timeout,
   }) async {
@@ -437,12 +458,19 @@ class ImSocketClient {
     }
     final completer = Completer<Map<String, dynamic>>();
     _pendingAcks[clientMessageId] = completer;
+    final trimmedMessageId = messageId?.trim() ?? '';
+    if (trimmedMessageId.isNotEmpty) {
+      _pendingAckMessageIds[trimmedMessageId] = clientMessageId;
+    }
     try {
       _sendEnvelope(envelope);
       final deadline = timeout ?? AppConfig.socketAuthTimeout;
       return await completer.future.timeout(deadline);
     } finally {
       _pendingAcks.remove(clientMessageId);
+      if (trimmedMessageId.isNotEmpty) {
+        _pendingAckMessageIds.remove(trimmedMessageId);
+      }
     }
   }
 
@@ -522,6 +550,7 @@ class ImSocketClient {
   void _handleTransportError(Object error, StackTrace stackTrace) {
     _clearHeartbeatTimers();
     _completeAuthWithError(error);
+    _failAllPendingAcks(error);
     _setState(ImSocketConnectionState.reconnectWaiting);
     unawaited(_scheduleReconnect());
   }
@@ -531,6 +560,7 @@ class ImSocketClient {
     if (_authCompleter != null) {
       _completeAuthWithError(StateError('Socket transport closed'));
     }
+    _failAllPendingAcks(StateError('Socket transport closed'));
     if (_manualDisconnect || _disposed) {
       return;
     }
@@ -591,9 +621,19 @@ class ImSocketClient {
       }
       try {
         await auth(session);
-      } catch (_) {
-        // Auth failed during reconnect, _completeAuthWithError already dispatched events
-        // Reconnect will be scheduled via _handleTransportError or notifyHeartbeatTimeout
+      } catch (e) {
+        debugPrint('[ImSocketClient] Reconnect auth failed: $e');
+        if (_allowReconnect &&
+            !_disposed &&
+            !_manualDisconnect &&
+            _state != ImSocketConnectionState.invalidated &&
+            _reconnectAttempts < AppConfig.socketMaxReconnectAttempts) {
+          _reconnectFuture = null;
+          if (!completer.isCompleted) {
+            completer.complete();
+          }
+          unawaited(_scheduleReconnect());
+        }
       }
     } finally {
       _reconnectFuture = null;
@@ -603,12 +643,17 @@ class ImSocketClient {
     }
   }
 
+  static final math.Random _jitterRandom = math.Random();
+
   Duration _nextReconnectDelay(int attempt) {
     final base = AppConfig.socketReconnectBaseDelay.inMilliseconds;
     final max = AppConfig.socketReconnectMaxDelay.inMilliseconds;
     final exponent = attempt <= 1 ? 0 : attempt - 1;
     final next = base * (1 << exponent.clamp(0, 10));
-    final millis = next > max ? max : next;
+    final capped = next > max ? max : next;
+    // 添加 ±20% 随机抖动，防止服务端重启或网络恢复时海量客户端同时重连产生惊群效应
+    final jitterFactor = 0.8 + (_jitterRandom.nextDouble() * 0.4);
+    final millis = (capped * jitterFactor).round().clamp(100, max);
     return Duration(milliseconds: millis);
   }
 
@@ -632,7 +677,16 @@ class ImSocketClient {
   void _startHeartbeat() {
     _clearHeartbeatTimers();
     _heartbeatTimer = Timer.periodic(AppConfig.socketHeartbeatInterval, (_) {
-      _sendEnvelope(_authPayloadBuilder.buildHeartbeatEnvelope());
+      if (_disposed || _channel == null) {
+        _clearHeartbeatTimers();
+        return;
+      }
+      try {
+        _sendEnvelope(_authPayloadBuilder.buildHeartbeatEnvelope());
+      } catch (_) {
+        notifyHeartbeatTimeout();
+        return;
+      }
       _heartbeatTimeoutTimer?.cancel();
       _heartbeatTimeoutTimer = Timer(
         AppConfig.socketHeartbeatTimeout,

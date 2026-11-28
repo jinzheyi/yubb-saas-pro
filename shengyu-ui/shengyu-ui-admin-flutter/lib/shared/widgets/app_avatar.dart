@@ -37,6 +37,8 @@ class AppAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final resolvedAvatar = normalizeAvatarUrl(avatarUrl);
     if (resolvedAvatar.isNotEmpty) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final cachePx = (size * dpr).round().clamp(32, 512);
       return ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
         child: CachedNetworkImage(
@@ -44,22 +46,11 @@ class AppAvatar extends StatelessWidget {
           cacheManager: ImCacheManager.instance,
           width: size,
           height: size,
+          memCacheWidth: cachePx,
+          memCacheHeight: cachePx,
           fit: fit,
-          // 使用圆形加载指示器作为占位符
-          placeholder: (context, url) => Container(
-            width: size,
-            height: size,
-            color: backgroundColor ?? getUserAvatarColor(seed ?? name),
-            alignment: Alignment.center,
-            child: SizedBox(
-              width: size * 0.4,
-              height: size * 0.4,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(textColor.withOpacity(0.6)),
-              ),
-            ),
-          ),
+          // 使用静态首字母头像作为占位符，避免列表滚动时大量 CircularProgressIndicator Ticker 动画开销
+          placeholder: (context, url) => _buildFallback(),
           errorWidget: (context, url, error) {
             if (onImageError != null) {
               WidgetsBinding.instance.addPostFrameCallback((_) {

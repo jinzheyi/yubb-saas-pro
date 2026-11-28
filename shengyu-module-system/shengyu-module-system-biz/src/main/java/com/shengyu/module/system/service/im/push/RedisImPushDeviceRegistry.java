@@ -44,20 +44,37 @@ public class RedisImPushDeviceRegistry implements ImPushDeviceRegistry {
 
     @Override
     public List<ImPushDevice> list(Long tenantId, Long userId, String provider) {
-        Set<Object> members = redisTemplate.opsForSet().members(indexKey(tenantId, userId));
+        String idxKey = indexKey(tenantId, userId);
+        Set<Object> members = redisTemplate.opsForSet().members(idxKey);
         List<ImPushDevice> result = new ArrayList<>();
-        if (members == null) return result;
+        if (members == null || members.isEmpty()) return result;
+        String suffix = ":" + provider;
+        List<String> matchedMembers = new ArrayList<>();
+        List<String> deviceIds = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
         for (Object member : members) {
             String value = String.valueOf(member);
-            if (!value.endsWith(":" + provider)) continue;
-            String deviceId = value.substring(0, value.length() - provider.length() - 1);
-            Object metadata = redisTemplate.opsForValue().get(deviceKey(tenantId, userId, deviceId, provider));
+            if (!value.endsWith(suffix)) continue;
+            String deviceId = value.substring(0, value.length() - suffix.length());
+            matchedMembers.add(value);
+            deviceIds.add(deviceId);
+            keys.add(deviceKey(tenantId, userId, deviceId, provider));
+        }
+        if (keys.isEmpty()) return result;
+        List<Object> values = redisTemplate.opsForValue().multiGet(keys);
+        List<Object> staleMembers = new ArrayList<>();
+        for (int i = 0; i < keys.size(); i++) {
+            Object metadata = values != null && i < values.size() ? values.get(i) : null;
             if (metadata instanceof ImPushDevice) {
                 ImPushDevice device = (ImPushDevice) metadata;
-                device.setDeviceId(deviceId);
+                device.setDeviceId(deviceIds.get(i));
                 result.add(device);
+            } else {
+                staleMembers.add(matchedMembers.get(i));
             }
-            else redisTemplate.opsForSet().remove(indexKey(tenantId, userId), value);
+        }
+        if (!staleMembers.isEmpty()) {
+            redisTemplate.opsForSet().remove(idxKey, staleMembers.toArray());
         }
         return result;
     }

@@ -51,6 +51,21 @@ public interface ImChatMessageTombstoneMapper extends BaseMapperX<ImChatMessageT
     }
 
     /**
+     * 批量查询用户在给定消息 ID 集合中已删除的消息 ID（用于转发等批量可见性过滤）
+     */
+    @Select({"<script>",
+            "SELECT message_id FROM im_chat_message_tombstone",
+            "WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0",
+            "AND message_id IN",
+            "<foreach collection='messageIds' item='id' open='(' separator=',' close=')'>",
+            "#{id}",
+            "</foreach>",
+            "</script>"})
+    Set<Long> selectDeletedMessageIdsByUserAndMessageIds(@Param("tenantId") Long tenantId,
+                                                         @Param("userId") Long userId,
+                                                         @Param("messageIds") java.util.Collection<Long> messageIds);
+
+    /**
      * 批量查询用户在某会话中已删除的消息ID（用于搜索时过滤墓碑消息）
      */
     @Select("SELECT message_id FROM im_chat_message_tombstone " +

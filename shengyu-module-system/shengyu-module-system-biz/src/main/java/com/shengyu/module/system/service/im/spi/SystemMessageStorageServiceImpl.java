@@ -41,15 +41,19 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.session.ExecutorType;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -133,6 +137,10 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
 
     @Resource
     private ImNotificationEventPublisher imNotificationEventPublisher;
+
+    @Resource
+    @Qualifier("imTaskExecutor")
+    private Executor imTaskExecutor;
 
     /**
      * 是否启用会话快照 Redis 缓存（默认 false）
@@ -387,16 +395,7 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public MessageSaveResult saveMessageWithResult(ImMessage message) {
-        MessageHeader header = message.getHeader();
-        Long id = saveMessageWithId(message);
-        Long chatId = getOrCreateChatId(header);
-        ImChatMessageDO existing = chatMessageMapper.selectById(id);
-        Long seq = existing != null ? existing.getSequence() : null;
-        return MessageSaveResult.builder()
-                .messageId(id)
-                .chatId(chatId)
-                .sequence(seq)
-                .build();
+        return saveMessageInternal(message);
     }
 
     private String buildExtraForDb(ImMessage message) {
@@ -542,6 +541,11 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long saveMessageWithId(ImMessage message) {
+        MessageSaveResult result = saveMessageInternal(message);
+        return result != null ? result.getMessageId() : null;
+    }
+
+    private MessageSaveResult saveMessageInternal(ImMessage message) {
         MessageHeader header = message.getHeader();
         
         try {
@@ -583,14 +587,18 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
                 if (header.getMessageId() > 0) {
                     ImChatMessageDO existing = chatMessageMapper.selectById(header.getMessageId());
                     if (existing != null) {
-                        return existing.getId();
+                        return MessageSaveResult.builder()
+                                .messageId(existing.getId())
+                                .chatId(existing.getChatId())
+                                .sequence(existing.getSequence())
+                                .build();
                     }
                 }
                 throw e;
             }
 
-            // 5. 异步更新会话信息（不阻塞消息保存）
-            updateChatUserAsync(header, messageDO, message);
+            // 5. 事务提交后再异步更新会话状态与实时扇出推送（彻底解除行锁持有与 ACK 返回阻塞）
+            dispatchChatUserUpdateAfterCommit(header, messageDO, message);
             // Network delivery is intentionally deferred until this transaction
             // commits.  The event includes no message body or credentials.
             imNotificationEventPublisher.publishMessageCommitted(
@@ -601,7 +609,11 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
             log.debug("[MessageStorage] 消息保存成功, messageId: {}, type: {}", 
                     header.getMessageId(), header.getMessageType());
             
-            return messageDO.getId();
+            return MessageSaveResult.builder()
+                    .messageId(messageDO.getId())
+                    .chatId(chatId)
+                    .sequence(sequence)
+                    .build();
             
         } catch (Exception e) {
             log.error("[MessageStorage] 消息保存失败, messageId: {}", header.getMessageId(), e);
@@ -609,6 +621,23 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
                 throw (RuntimeException) e;
             }
             throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * 在当前数据库事务提交并释放 im_chat 行锁后，再将扇出更新与推送任务提交到 imTaskExecutor 异步执行
+     */
+    private void dispatchChatUserUpdateAfterCommit(MessageHeader header, ImChatMessageDO messageDO, ImMessage rawMessage) {
+        Runnable task = () -> imTaskExecutor.execute(() -> updateChatUserAsync(header, messageDO, rawMessage));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
         }
     }
 
@@ -885,10 +914,11 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
 
                 // 【混合扇出模型】区分群规模，小群用写扩散，大群用读扩散
                 if (memberIds.size() >= LARGE_GROUP_THRESHOLD) {
-                    // 大群：采用读扩散模型（消息状态写入 Redis，定时任务合并到 MySQL）
-                    updateChatUserAsyncForLargeGroup(tenantId, chatId, header.getSenderId(), memberIds, messageDO, mentionParsed);
+                    // 大群：采用读扩散模型（消息状态写入 Redis，定时任务合并到 MySQL），并对在线成员实时推送业务消息
+                    updateChatUserAsyncForLargeGroup(header, tenantId, chatId, header.getSenderId(), memberIds,
+                            messageDO, mentionParsed, bizBody, extraWithRev);
                 } else {
-                    // 小群/单聊：保持现有的写扩散（遍历成员逐推）
+                    // 小群/单聊：保持现有的写扩散（批量预加载与游标分配后逐推）
                     updateChatUserAsyncForSmallGroup(header, chatId, tenantId, memberIds, messageDO, rawMessage,
                             basePreview, senderName, mentionParsed, bizBody, extraWithRev);
                 }
@@ -1188,10 +1218,12 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
     }
 
     /**
-     * 大群读扩散：仅更新发送者状态 + 将未读记录写入 Redis，延迟批量合并到 MySQL。
+     * 大群读扩散：仅更新发送者状态 + 将未读记录写入 Redis，延迟批量合并到 MySQL；同时为在线成员提供实时业务消息推送。
      */
-    private void updateChatUserAsyncForLargeGroup(Long tenantId, Long chatId, Long senderId, List<Long> memberIds,
-                                                   ImChatMessageDO messageDO, MentionParseResult mentionParsed) {
+    private void updateChatUserAsyncForLargeGroup(MessageHeader header, Long tenantId, Long chatId, Long senderId,
+                                                   List<Long> memberIds, ImChatMessageDO messageDO,
+                                                   MentionParseResult mentionParsed, MessageLite bizBody,
+                                                   String extraWithRev) {
 
         // 发送者仍然写扩散，保证自身状态正确
         Long senderCursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, senderId);
@@ -1208,14 +1240,22 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
             // ignore
         }
 
-        // 其余成员采用读扩散：未读状态写入 Redis
+        // 预加载当前会话已有的 chatUser 记录，消除循环内 N 次 SELECT 查库
+        Map<Long, ImChatUserDO> chatUserMap = chatUserMapper.selectListByChatId(chatId)
+                .stream()
+                .filter(item -> item.getUserId() != null)
+                .collect(Collectors.toMap(ImChatUserDO::getUserId, item -> item, (a, b) -> a));
+
+        // 其余成员采用读扩散：未读状态写入 Redis，同时实时推送业务消息给在线成员
         for (Long memberId : memberIds) {
             if (memberId.equals(senderId)) {
                 continue;
             }
             try {
-                // 确保 chat_user 记录存在（大群读扩散不需要操作 chatUser）
-                ensureChatUser(memberId, chatId);
+                // 确保 chat_user 记录存在（优先命中预加载 Map）
+                if (!chatUserMap.containsKey(memberId)) {
+                    ensureChatUser(memberId, chatId);
+                }
 
                 // 将未读消息写入 Redis
                 largeGroupUnreadRedisDAO.recordUnread(
@@ -1227,11 +1267,30 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
                         senderId
                 );
 
-                // @所有人或被@的用户，立即推送实时通知（保持体验）
+                // @所有人或被@的用户，立即推送实时通知
                 boolean lastMessageHasAtMe = mentionParsed != null && (mentionParsed.atAll
                         || (mentionParsed.userIds != null && mentionParsed.userIds.contains(memberId)));
                 if (lastMessageHasAtMe) {
                     imBadgeService.pushIncrementalBadgeUpdate(memberId, chatId, 1);
+                }
+
+                // 补齐大群普通成员的实时业务消息推送（在线成员毫秒级直达，不在线由 NettyMessageSender O(1) 跳过）
+                if (bizBody != null) {
+                    nettyMessageSender.sendToUserWithExtra(
+                            memberId,
+                            header.getMessageType(),
+                            bizBody,
+                            senderId,
+                            memberId,
+                            header.getGroupId(),
+                            tenantId,
+                            messageDO.getId(),
+                            messageDO.getSequence(),
+                            chatId,
+                            0L,
+                            null,
+                            extraWithRev
+                    );
                 }
             } catch (Exception e) {
                 log.warn("[MessageStorage] 大群未读记录失败, chatId: {}, memberId: {}, messageId: {}",
@@ -1241,7 +1300,7 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
     }
 
     /**
-     * 小群写扩散：保持现有的逐成员推送逻辑。
+     * 小群写扩散：批量预加载 chatUser 与批量分配游标版本后逐成员更新并推送。
      * 【快照缓存优化】启用后先写 Redis，定时任务批量合并到 MySQL，减少 DB 压力
      */
     private void updateChatUserAsyncForSmallGroup(MessageHeader header, Long chatId, Long tenantId,
@@ -1249,17 +1308,38 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
                                                    ImMessage rawMessage, String basePreview,
                                                    String senderName, MentionParseResult mentionParsed,
                                                    MessageLite bizBody, String extraWithRev) {
+        // 1. 批量分配所有群成员 cursorVersion，消除循环内 N 次 SELECT ... FOR UPDATE 行锁竞争
+        Map<Long, Long> cursorVerMap;
+        try {
+            cursorVerMap = cursorVersionService.allocateNextCursorVersions(tenantId, memberIds);
+        } catch (Exception e) {
+            cursorVerMap = Collections.emptyMap();
+            log.warn("[MessageStorage] 小群批量分配 cursorVersion 失败, chatId: {}", chatId, e);
+        }
+
+        // 2. 批量预加载本会话已有 chatUser，消除循环内 N 次 SELECT
+        Map<Long, ImChatUserDO> chatUserMap = chatUserMapper.selectListByChatId(chatId)
+                .stream()
+                .filter(item -> item.getUserId() != null)
+                .collect(Collectors.toMap(ImChatUserDO::getUserId, item -> item, (a, b) -> a));
+
         for (Long memberId : memberIds) {
             boolean isSender = memberId.equals(header.getSenderId());
             String finalPreview = buildGroupConversationPreview(
                     basePreview, isSender, senderName, header.getSenderId());
 
-            // 预分配 cursorVersion（用于后续实时推送）
-            Long cursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, memberId);
+            Long cursorVersion = cursorVerMap.get(memberId);
+            if (cursorVersion == null) {
+                cursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, memberId);
+            }
+
+            ImChatUserDO chatUser = chatUserMap.get(memberId);
+            if (chatUser == null) {
+                chatUser = ensureChatUser(memberId, chatId);
+            }
 
             if (snapshotCacheEnabled) {
                 // 快照缓存模式：先写 Redis，定时任务批量合并到 MySQL
-                ImChatUserDO chatUser = ensureChatUser(memberId, chatId);
                 conversationSnapshotService.writeSnapshot(
                         memberId,
                         chatId,
@@ -1274,7 +1354,6 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
                 );
             } else {
                 // 传统模式：直接写 MySQL
-                ImChatUserDO chatUser = ensureChatUser(memberId, chatId);
                 chatUserMapper.updateLastMessageAndIncrementUnread(
                         chatUser.getId(),
                         messageDO.getId(),

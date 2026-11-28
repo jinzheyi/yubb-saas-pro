@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -124,7 +123,6 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                     child: TextField(
                       controller: _searchController,
                       textInputAction: TextInputAction.search,
-                      onChanged: (_) => setState(() {}),
                       style: TextStyle(
                         fontSize: 14,
                         color: ThemeColors.searchText(context),
@@ -145,15 +143,22 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                       ),
                     ),
                   ),
-                  if (_searchController.text.trim().isNotEmpty)
-                    InkWell(
-                      onTap: () => _search(reset: true),
-                      child: Icon(
-                        ShengyuIconFont.fasong,
-                        size: 16,
-                        color: ThemeColors.searchIcon(context),
-                      ),
-                    ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _searchController,
+                    builder: (context, value, _) {
+                      if (value.text.trim().isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return InkWell(
+                        onTap: () => _search(reset: true),
+                        child: Icon(
+                          ShengyuIconFont.fasong,
+                          size: 16,
+                          color: ThemeColors.searchIcon(context),
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

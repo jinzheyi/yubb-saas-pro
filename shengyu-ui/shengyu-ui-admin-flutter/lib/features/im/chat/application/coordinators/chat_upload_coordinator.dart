@@ -253,7 +253,11 @@ class ChatUploadCoordinator {
     onTaskChanged(task);
     _notifyProgress(task, clientMessageId);
 
-    final sent = await sendUploaded(uploaded, task.taskId);
+    final effectiveClientMessageId =
+        (clientMessageId != null && clientMessageId.trim().isNotEmpty)
+        ? clientMessageId.trim()
+        : task.taskId;
+    final sent = await sendUploaded(uploaded, effectiveClientMessageId);
 
     task = task.copyWith(status: UploadTaskStatus.sent);
     onTaskChanged(task);

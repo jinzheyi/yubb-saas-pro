@@ -649,13 +649,13 @@ public class ImGroupServiceImpl implements ImGroupService {
                 .collect(Collectors.toSet());
         Map<Long, AdminUserDO> userMap = imCacheService.batchGetUserCache(new ArrayList<>(allMemberUserIds));
 
-        // 3. 批量查询群信息
-        Map<Long, ImGroupDO> groupMap = groupIds.stream()
-                .collect(Collectors.toMap(
-                        groupId -> groupId,
-                        imCacheService::getGroupCache,
-                        (v1, v2) -> v1
-                ));
+        // 3. 批量查询群信息（替代逐群循环查询）
+        Map<Long, ImGroupDO> groupMap = groupIds.isEmpty()
+                ? Collections.emptyMap()
+                : imCacheService.batchGetGroupCache(groupIds);
+        Map<Long, ImGroupUserDO> currentMemberMap = groupUsers.stream()
+                .filter(item -> item.getGroupId() != null)
+                .collect(Collectors.toMap(ImGroupUserDO::getGroupId, item -> item, (v1, v2) -> v1));
 
         // 4. 构建结果
         List<AppImGroupRespVO> result = new ArrayList<>();
@@ -663,10 +663,7 @@ public class ImGroupServiceImpl implements ImGroupService {
             ImGroupDO group = groupMap.get(groupId);
             if (group != null) {
                 AppImGroupRespVO respVO = BeanUtils.toBean(group, AppImGroupRespVO.class);
-                ImGroupUserDO currentMember = groupUsers.stream()
-                        .filter(item -> Objects.equals(item.getGroupId(), groupId))
-                        .findFirst()
-                        .orElse(null);
+                ImGroupUserDO currentMember = currentMemberMap.get(groupId);
                 if (currentMember != null) {
                     respVO.setMyRole(currentMember.getRole());
                     if (ImGroupMemberRoleEnum.isOwner(currentMember.getRole()) || ImGroupMemberRoleEnum.isAdmin(currentMember.getRole())) {

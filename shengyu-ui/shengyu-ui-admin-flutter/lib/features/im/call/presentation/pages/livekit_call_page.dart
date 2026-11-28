@@ -361,15 +361,17 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
       return Padding(
         // 群视频控制区始终位于网格之外，9 格时也不会遮挡最后一行昵称。
         padding: const EdgeInsets.only(bottom: 190),
-        child: GroupVideoGrid(participants: participants),
+        child: RepaintBoundary(child: GroupVideoGrid(participants: participants)),
       );
     }
     final local = participants.where((p) => p.isLocal).firstOrNull;
     final remote = participants.where((p) => !p.isLocal).firstOrNull;
-    return DirectVideoStage(
-      local: local,
-      remote: remote,
-      waitingForRemote: visual.phase == CallVisualPhase.waitingRemote,
+    return RepaintBoundary(
+      child: DirectVideoStage(
+        local: local,
+        remote: remote,
+        waitingForRemote: visual.phase == CallVisualPhase.waitingRemote,
+      ),
     );
   }
 
@@ -419,15 +421,43 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
             alignment: Alignment.topLeft,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 132, 0),
-              child: CallIdentityPanel(
-                name: visual.displayName,
-                status: visual.statusText,
+              child: _buildLiveIdentityPanel(
+                visual: visual,
                 compact: true,
               ),
             ),
           ),
         ),
     ];
+  }
+
+  Widget _buildLiveIdentityPanel({
+    required CallVisualState visual,
+    String? avatarUrl,
+    Widget? avatar,
+    bool compact = false,
+  }) {
+    if (visual.phase != CallVisualPhase.connected) {
+      return CallIdentityPanel(
+        name: visual.displayName,
+        status: visual.statusText,
+        avatarUrl: avatarUrl,
+        avatar: avatar,
+        compact: compact,
+      );
+    }
+    return ValueListenableBuilder<int>(
+      valueListenable: _controller.elapsedSecondsNotifier,
+      builder: (context, elapsedSeconds, _) {
+        return CallIdentityPanel(
+          name: visual.displayName,
+          status: formatCallDuration(elapsedSeconds),
+          avatarUrl: avatarUrl,
+          avatar: avatar,
+          compact: compact,
+        );
+      },
+    );
   }
 
   Widget _audioContent(
@@ -443,9 +473,8 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CallIdentityPanel(
-                name: visual.displayName,
-                status: visual.statusText,
+              _buildLiveIdentityPanel(
+                visual: visual,
                 avatarUrl: visual.avatarUrl,
                 avatar: _groupIdentityAvatar(visual, groupMembers),
               ),

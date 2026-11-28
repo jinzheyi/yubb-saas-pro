@@ -33,6 +33,8 @@ class ChatComposer extends StatelessWidget {
     this.onToggleExpand,
     this.quoteInfo,
     this.onClearQuote,
+    this.onContentInserted,
+    this.includeBottomSafeArea = true,
   });
 
   final ChatComposerController composer;
@@ -58,6 +60,27 @@ class ChatComposer extends StatelessWidget {
   final VoidCallback? onToggleExpand;
   final QuoteInfo? quoteInfo;
   final VoidCallback? onClearQuote;
+  final Future<void> Function(KeyboardInsertedContent content)?
+      onContentInserted;
+  final bool includeBottomSafeArea;
+
+  ContentInsertionConfiguration? _buildContentInsertionConfiguration() {
+    final handler = onContentInserted;
+    if (handler == null) {
+      return null;
+    }
+    return ContentInsertionConfiguration(
+      onContentInserted: handler,
+      allowedMimeTypes: const <String>[
+        'image/gif',
+        'image/webp',
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+        'image/*',
+      ],
+    );
+  }
 
   static const StrutStyle _composerStrutStyle = StrutStyle(
     fontSize: 15,
@@ -84,6 +107,7 @@ class ChatComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = composer.textController;
+    final contentInsertionConfig = _buildContentInsertionConfiguration();
     final composerFillColor = ThemeColors.inputFill(context);
     final composerBorder = OutlineInputBorder(
       borderRadius: const BorderRadius.all(Radius.circular(4)),
@@ -147,6 +171,8 @@ class ChatComposer extends StatelessWidget {
                             controller: controller,
                             focusNode: focusNode,
                             specialTextSpanBuilder: _fullExpandedEmojiBuilder,
+                            contentInsertionConfiguration:
+                                contentInsertionConfig,
                             expands: true,
                             maxLines: null,
                             minLines: null,
@@ -252,8 +278,11 @@ class ChatComposer extends StatelessWidget {
       );
     }
 
+    final shouldApplyBottomSafeArea = includeBottomSafeArea &&
+        MediaQuery.of(context).viewInsets.bottom == 0;
     return SafeArea(
       top: false,
+      bottom: shouldApplyBottomSafeArea,
       child: Container(
         decoration: BoxDecoration(
           color: ThemeColors.surface(context),
@@ -305,6 +334,8 @@ class ChatComposer extends StatelessWidget {
                               controller: controller,
                               focusNode: focusNode,
                               specialTextSpanBuilder: _composerEmojiBuilder,
+                              contentInsertionConfiguration:
+                                  contentInsertionConfig,
                               minLines: 1,
                               maxLines: null,
                               textInputAction: TextInputAction.send,

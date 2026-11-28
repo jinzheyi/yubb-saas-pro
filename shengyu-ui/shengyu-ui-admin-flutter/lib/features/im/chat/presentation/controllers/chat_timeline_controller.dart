@@ -56,6 +56,27 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
     }
   }
 
+  /// 【增量缓存写穿 Helper】仅对变更的单条/少数消息落盘，消除 500 行全量重写开销
+  void _writeIncrementalToCache(List<Message> changedMessages) {
+    if (_unifiedCacheManager != null &&
+        _currentUserId != null &&
+        state.messages.isNotEmpty &&
+        changedMessages.isNotEmpty) {
+      final fullRecent = state.messages.length > 500
+          ? state.messages.sublist(state.messages.length - 500)
+          : state.messages;
+      unawaited(
+        _unifiedCacheManager.upsertIncrementalMessages(
+          _currentUserId,
+          changedMessages.first.chatId,
+          fullRecent,
+          changedMessages,
+          state.viewportState,
+        ),
+      );
+    }
+  }
+
   /// 批量添加消息（直接处理，无二次缓冲）
   void appendMessagesBatch(List<Message> messages) {
     if (messages.isEmpty) {
@@ -121,8 +142,8 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
         messages: nextMessages,
         quotePreviewCache: _buildQuotePreviewCache(nextMessages),
       );
-      // 【缓存写穿】
-      _writeMessagesToCache();
+      // 【缓存增量写穿】
+      _writeIncrementalToCache(<Message>[nextMessages[index]]);
       return;
     }
 
@@ -132,8 +153,8 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       messages: nextMessages,
       quotePreviewCache: _buildQuotePreviewCache(nextMessages),
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[normalizedMessage]);
   }
 
   /// 合并多条消息到时间线（批量去重 + 有序插入）
@@ -447,19 +468,45 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       return;
     }
 
-    final nextMessages = [...state.messages];
-    nextMessages[index] = _mergeMessage(nextMessages[index], normalizedMessage);
+    final mergedItem = _mergeMessage(state.messages[index], normalizedMessage);
+    final resolvedMessageId = mergedItem.messageId.trim();
+    final nextMessages = <Message>[];
+    var replacedInserted = false;
+    for (var i = 0; i < state.messages.length; i++) {
+      if (i == index) {
+        nextMessages.add(mergedItem);
+        replacedInserted = true;
+        continue;
+      }
+      final existing = state.messages[i];
+      // 如果 WS 推送抢先插入了同一 messageId 的消息，自动合并去重，防止重复气泡
+      if (resolvedMessageId.isNotEmpty &&
+          existing.messageId.trim() == resolvedMessageId) {
+        if (replacedInserted) {
+          nextMessages[nextMessages.length - 1] = _mergeMessage(
+            existing,
+            nextMessages[nextMessages.length - 1],
+          );
+        }
+        continue;
+      }
+      nextMessages.add(existing);
+    }
     state = state.copyWith(
       status: ChatTimelineStatus.ready,
       messages: nextMessages,
       error: null,
       quotePreviewCache: _buildQuotePreviewCache(nextMessages),
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[mergedItem]);
   }
 
-  void markSentByClientMessageId({required String clientMessageId}) {
+  void markSentByClientMessageId({
+    required String clientMessageId,
+    String? messageId,
+    String? sequence,
+  }) {
     final index = state.messages.indexWhere(
       (item) =>
           item.clientMessageId == clientMessageId ||
@@ -469,23 +516,37 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       return;
     }
 
-    // 如果已经是已读或更高状态，跳过（避免降级）
     final current = state.messages[index];
-    if (current.status == MessageStatus.read ||
-        current.status == MessageStatus.sent) {
+    final nextMessageId = (messageId != null && messageId.trim().isNotEmpty)
+        ? messageId.trim()
+        : null;
+    final nextSequence = (sequence != null && sequence.trim().isNotEmpty)
+        ? sequence.trim()
+        : null;
+    final needsStatusUpdate =
+        current.status != MessageStatus.read &&
+        current.status != MessageStatus.sent;
+    final needsIdBackfill =
+        nextMessageId != null && current.messageId != nextMessageId;
+    final needsSeqBackfill =
+        nextSequence != null && current.sequence != nextSequence;
+
+    if (!needsStatusUpdate && !needsIdBackfill && !needsSeqBackfill) {
       return;
     }
 
     final nextMessages = [...state.messages];
-    nextMessages[index] = nextMessages[index].copyWith(
-      status: MessageStatus.sent,
+    nextMessages[index] = current.copyWith(
+      status: needsStatusUpdate ? MessageStatus.sent : current.status,
+      messageId: nextMessageId ?? current.messageId,
+      sequence: nextSequence ?? current.sequence,
     );
     state = state.copyWith(
       status: ChatTimelineStatus.ready,
       messages: nextMessages,
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[nextMessages[index]]);
   }
 
   void markFailedByClientMessageId({required String clientMessageId}) {
@@ -506,8 +567,8 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       status: ChatTimelineStatus.ready,
       messages: nextMessages,
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[nextMessages[index]]);
   }
 
   void markSendingByClientMessageId({required String clientMessageId}) {
@@ -528,8 +589,8 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       status: ChatTimelineStatus.ready,
       messages: nextMessages,
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[nextMessages[index]]);
   }
 
   Message? findByAnyMessageId(String messageId) {
@@ -559,8 +620,8 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       status: ChatTimelineStatus.ready,
       messages: nextMessages,
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[nextMessages[index]]);
   }
 
   void markVoicePlayed({required String messageId}) {
@@ -581,8 +642,8 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       messages: nextMessages,
       error: null,
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[nextMessages[index]]);
   }
 
   void applyRecalledMessage(Message message) {
@@ -644,8 +705,8 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       messages: nextMessages,
       error: null,
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[nextMessages[index]]);
   }
 
   void removeByAnyMessageId(String messageId) {
@@ -698,8 +759,8 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       messages: nextMessages,
       error: null,
     );
-    // 【缓存写穿】
-    _writeMessagesToCache();
+    // 【缓存增量写穿】
+    _writeIncrementalToCache(<Message>[nextMessages[index]]);
   }
 
   void clearAll() {
@@ -773,11 +834,12 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
     // 追加 existing 中未在 incoming 出现的新消息（如刚发送的乐观消息）
     for (final item in existing) {
       final isInIncoming =
-          item.messageId.isNotEmpty &&
-              processedIncomingIds.contains(item.messageId) ||
+          (item.messageId.isNotEmpty &&
+              processedIncomingIds.contains(item.messageId)) ||
           (item.clientMessageId != null &&
               item.clientMessageId!.isNotEmpty &&
-              processedIncomingIds.contains(item.clientMessageId));
+              processedIncomingIds.contains(item.clientMessageId)) ||
+          incoming.any((inc) => _isSameMessage(item, inc));
       if (!isInIncoming) {
         result.add(item);
       }
@@ -924,7 +986,42 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
         previous.sequence == next.sequence) {
       return true;
     }
-    return _isLikelySameOutgoingMediaMessage(previous, next);
+    if (_isLikelySameOutgoingMediaMessage(previous, next)) {
+      return true;
+    }
+    return _isLikelySameOutgoingTextMessage(previous, next);
+  }
+
+  /// 兜底识别：同一会话内自己刚发的本地乐观文本消息（尚未携带服务端 sequence 或仍用本地临时 ID）
+  /// 与服务端拉回/推送的真实文本消息（同内容且时间差 <= 30s，且一方缺少 sequence）
+  bool _isLikelySameOutgoingTextMessage(Message previous, Message next) {
+    if (!previous.isOutgoing || !next.isOutgoing) {
+      return false;
+    }
+    if (previous.chatId.trim() != next.chatId.trim()) {
+      return false;
+    }
+    if (previous.type != MessageType.text || next.type != MessageType.text) {
+      return false;
+    }
+    final prevHasSeq = (previous.sequence?.trim().isNotEmpty ?? false);
+    final nextHasSeq = (next.sequence?.trim().isNotEmpty ?? false);
+    if (prevHasSeq && nextHasSeq && previous.sequence != next.sequence) {
+      return false;
+    }
+    if (prevHasSeq == nextHasSeq) {
+      // 双方都有（或都无）sequence 且前面未匹配，则只有一方是本地临时 ID 才视为同一条
+      final prevLocal = previous.messageId.startsWith('local-');
+      final nextLocal = next.messageId.startsWith('local-');
+      if (prevLocal == nextLocal) {
+        return false;
+      }
+    }
+    if (previous.content.trim() != next.content.trim()) {
+      return false;
+    }
+    final deltaSeconds = previous.sentAt.difference(next.sentAt).inSeconds.abs();
+    return deltaSeconds <= 30;
   }
 
   bool _isLikelySameOutgoingMediaMessage(Message previous, Message next) {

@@ -21,6 +21,14 @@ public interface ImMessageFavoriteMapper extends BaseMapperX<ImMessageFavoriteDO
                 .last("LIMIT 1"));
     }
 
+    default ImMessageFavoriteDO selectByUserIdAndMessageId(Long tenantId, Long userId, Long messageId) {
+        return selectOne(new LambdaQueryWrapperX<ImMessageFavoriteDO>()
+                .eq(ImMessageFavoriteDO::getTenantId, tenantId)
+                .eq(ImMessageFavoriteDO::getUserId, userId)
+                .eq(ImMessageFavoriteDO::getMessageId, messageId)
+                .last("LIMIT 1"));
+    }
+
     @Select("SELECT COUNT(1) FROM im_message_favorite WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0")
     Long countByUserId(@Param("tenantId") Long tenantId, @Param("userId") Long userId);
 

@@ -72,11 +72,31 @@ class FilePreviewController extends StateNotifier<FilePreviewState> {
     }
     final fileName = _resolveSuggestedFileName();
 
-    state = state.copyWith(pendingAction: FilePreviewAction.downloading);
+    state = state.copyWith(
+      pendingAction: FilePreviewAction.downloading,
+      downloadProgress: 0,
+    );
     try {
-      await _downloadService.download(uri, suggestedFileName: fileName);
+      await _downloadService.download(
+        uri,
+        suggestedFileName: fileName,
+        onProgress: (received, total) {
+          if (!mounted) {
+            return;
+          }
+          state = state.copyWith(
+            downloadProgress:
+                total > 0 ? (received / total).clamp(0.0, 1.0) : null,
+          );
+        },
+      );
     } finally {
-      state = state.copyWith(pendingAction: FilePreviewAction.none);
+      if (mounted) {
+        state = state.copyWith(
+          pendingAction: FilePreviewAction.none,
+          clearDownloadProgress: true,
+        );
+      }
     }
   }
 

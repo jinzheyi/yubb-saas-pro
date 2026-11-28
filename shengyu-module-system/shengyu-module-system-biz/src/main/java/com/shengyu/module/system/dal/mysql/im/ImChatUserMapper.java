@@ -34,9 +34,28 @@ public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
                 .eq(ImChatUserDO::getDeletedByUser, false));
     }
 
+    /**
+     * 批量查询用户有权限访问的会话 ID 列表（排除已删除会话）
+     */
+    @Select({"<script>",
+            "SELECT chat_id FROM im_chat_user",
+            "WHERE user_id = #{userId} AND deleted_by_user = 0 AND deleted = 0",
+            "AND chat_id IN",
+            "<foreach collection='chatIds' item='cid' open='(' separator=',' close=')'>",
+            "#{cid}",
+            "</foreach>",
+            "</script>"})
+    java.util.Set<Long> selectAccessibleChatIds(@Param("userId") Long userId,
+                                                @Param("chatIds") java.util.Collection<Long> chatIds);
+
     default ImChatUserDO selectAnyByUserIdAndChatId(Long userId, Long chatId) {
         return selectOne(new LambdaQueryWrapperX<ImChatUserDO>()
                 .eq(ImChatUserDO::getUserId, userId)
+                .eq(ImChatUserDO::getChatId, chatId));
+    }
+
+    default List<ImChatUserDO> selectListByChatId(Long chatId) {
+        return selectList(new LambdaQueryWrapperX<ImChatUserDO>()
                 .eq(ImChatUserDO::getChatId, chatId));
     }
 

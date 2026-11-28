@@ -1,14 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:intl/intl.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
-import 'package:shengyu_ui_admin_im/infrastructure/cache/im_cache_manager.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/browser_page_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/chat_entry_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/file_preview_route_args.dart';
@@ -20,6 +17,7 @@ import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/conta
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/chat_history_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message_extra.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/presentation/controllers/chat_voice_playback_coordinator.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/message_bubble_factory.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/call_launch_args.dart';
@@ -74,21 +72,29 @@ class _ChatHistoryPageState extends ConsumerState<ChatHistoryPage> {
   _HistoryFilter _filter = _HistoryFilter.all;
   String _currentKeyword = '';
 
-  // Voice playback state
-  String? _activePlayingVoiceMessageId;
-  String? _activePausedVoiceMessageId;
-  int _activeVoicePlaybackProgressMs = 0;
-  int _activeVoicePlaybackDurationMs = 0;
+  late final ChatVoicePlaybackCoordinator _voiceCoordinator;
 
   @override
   void initState() {
     super.initState();
+    _voiceCoordinator = ChatVoicePlaybackCoordinator(
+      ref: ref,
+      chatId: '',
+      onError: (msg) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(msg)),
+          );
+        }
+      },
+    );
     _scrollController.addListener(_handleScroll);
     _loadInitialData();
   }
 
   @override
   void dispose() {
+    _voiceCoordinator.dispose();
     _searchController.dispose();
     _scrollController
       ..removeListener(_handleScroll)
@@ -151,7 +157,6 @@ class _ChatHistoryPageState extends ConsumerState<ChatHistoryPage> {
                     child: TextField(
                       controller: _searchController,
                       textInputAction: TextInputAction.search,
-                      onChanged: (_) => setState(() {}),
                       style: TextStyle(
                         fontSize: 14,
                         color: ThemeColors.searchText(context),
@@ -172,15 +177,22 @@ class _ChatHistoryPageState extends ConsumerState<ChatHistoryPage> {
                       ),
                     ),
                   ),
-                  if (_searchController.text.trim().isNotEmpty)
-                    InkWell(
-                      onTap: () => _search(reset: true),
-                      child: Icon(
-                        ShengyuIconFont.fasong,
-                        size: 16,
-                        color: ThemeColors.searchIcon(context),
-                      ),
-                    ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _searchController,
+                    builder: (context, value, _) {
+                      if (value.text.trim().isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return InkWell(
+                        onTap: () => _search(reset: true),
+                        child: Icon(
+                          ShengyuIconFont.fasong,
+                          size: 16,
+                          color: ThemeColors.searchIcon(context),
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
@@ -345,20 +357,6 @@ class _ChatHistoryPageState extends ConsumerState<ChatHistoryPage> {
     );
   }
 
-  IconData? _messageTypeIcon(MessageType type) {
-    return switch (type) {
-      MessageType.image => Icons.image_outlined,
-      MessageType.video => Icons.videocam_outlined,
-      MessageType.file => Icons.attach_file_outlined,
-      MessageType.voice => Icons.mic_outlined,
-      MessageType.location => Icons.location_on_outlined,
-      MessageType.emoji => Icons.emoji_emotions_outlined,
-      MessageType.sticker => Icons.sticky_note_2_outlined,
-      MessageType.contactCard => Icons.person_outlined,
-      _ => null,
-    };
-  }
-
   Message _toMessage(ChatHistoryItem item) {
     final extra = _parseMessageExtra(item);
     return Message(
@@ -503,31 +501,47 @@ class _ChatHistoryPageState extends ConsumerState<ChatHistoryPage> {
     }
 
     if (isVoiceMessage) {
-      final messageKey = message.messageId;
-      final isPlaying =
-          messageKey.isNotEmpty && _activePlayingVoiceMessageId == messageKey;
-      final isPaused =
-          messageKey.isNotEmpty && _activePausedVoiceMessageId == messageKey;
-      final progressMs = (isPlaying || isPaused)
-          ? _activeVoicePlaybackProgressMs
-          : 0;
-      final durationMs = (isPlaying || isPaused)
-          ? _activeVoicePlaybackDurationMs
-          : 0;
-      return MessageBubbleFactory.build(
-        message,
-        strings: AppLocalizations.of(context),
-        onRetryMessage: (_) {},
-        onOpenMessage: (_) => _handleMessageTap(item),
-        onPauseMessage: (_) => _pauseVoiceMessage(message),
-        onResumeMessage: (_) => _resumeVoiceMessage(message),
-        onReplayMessage: (_) => _replayVoiceMessage(message),
-        voiceIsPlaying: isPlaying,
-        voiceIsPaused: isPaused,
-        voicePlaybackProgressMs: progressMs,
-        voicePlaybackDurationMs: durationMs,
-        onLongPressMessage: (_, __) => _showItemMenu(item),
-        showOutgoingStatusFooter: false,
+      final strings = AppLocalizations.of(context);
+      return ListenableBuilder(
+        listenable: _voiceCoordinator,
+        builder: (context, _) {
+          final messageKey = message.messageId;
+          final isPlaying = _voiceCoordinator.isPlaying(messageKey);
+          final isPaused = _voiceCoordinator.isPaused(messageKey);
+          final progressMs = (isPlaying || isPaused)
+              ? _voiceCoordinator.progressMs
+              : 0;
+          final durationMs = (isPlaying || isPaused)
+              ? _voiceCoordinator.durationMs
+              : 0;
+          return MessageBubbleFactory.build(
+            message,
+            strings: strings,
+            onRetryMessage: (_) {},
+            onOpenMessage: (_) => _handleMessageTap(item),
+            onPauseMessage: (_) => unawaited(_voiceCoordinator.pause(message)),
+            onResumeMessage: (_) => unawaited(
+              _voiceCoordinator.resume(
+                message,
+                fileUnavailableMsg: strings.chatVoicePlayUrlFailed,
+                playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
+              ),
+            ),
+            onReplayMessage: (_) => unawaited(
+              _voiceCoordinator.replay(
+                message,
+                fileUnavailableMsg: strings.chatVoicePlayUrlFailed,
+                playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
+              ),
+            ),
+            voiceIsPlaying: isPlaying,
+            voiceIsPaused: isPaused,
+            voicePlaybackProgressMs: progressMs,
+            voicePlaybackDurationMs: durationMs,
+            onLongPressMessage: (_, _) => _showItemMenu(item),
+            showOutgoingStatusFooter: false,
+          );
+        },
       );
     }
 
@@ -540,7 +554,7 @@ class _ChatHistoryPageState extends ConsumerState<ChatHistoryPage> {
         strings: AppLocalizations.of(context),
         onRetryMessage: (_) {},
         onOpenMessage: (_) => _handleMessageTap(item),
-        onLongPressMessage: (_, __) => _showItemMenu(item),
+        onLongPressMessage: (_, _) => _showItemMenu(item),
         showOutgoingStatusFooter: false,
         highlightKeyword: keyword.isNotEmpty ? keyword : null,
         showFileName: true,
@@ -569,150 +583,27 @@ class _ChatHistoryPageState extends ConsumerState<ChatHistoryPage> {
   }
 
   void _handleVoiceMessageTap(Message message) {
+    final strings = AppLocalizations.of(context);
     final messageKey = message.messageId;
-    if (messageKey.isNotEmpty && _activePlayingVoiceMessageId == messageKey) {
-      _pauseVoiceMessage(message);
-    } else if (messageKey.isNotEmpty &&
-        _activePausedVoiceMessageId == messageKey) {
-      _resumeVoiceMessage(message);
+    if (_voiceCoordinator.isPlaying(messageKey)) {
+      unawaited(_voiceCoordinator.pause(message));
+    } else if (_voiceCoordinator.isPaused(messageKey)) {
+      unawaited(
+        _voiceCoordinator.resume(
+          message,
+          fileUnavailableMsg: strings.chatVoicePlayUrlFailed,
+          playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
+        ),
+      );
     } else {
-      _playVoiceMessage(message);
+      unawaited(
+        _voiceCoordinator.play(
+          message,
+          fileUnavailableMsg: strings.chatVoicePlayUrlFailed,
+          playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
+        ),
+      );
     }
-  }
-
-  Future<void> _playVoiceMessage(Message message) async {
-    if (!mounted) return;
-    final playback = ref.read(audioPlaybackServiceProvider);
-    final messageKey = message.messageId;
-    StreamSubscription<Duration>? positionSub;
-    StreamSubscription<PlayerState>? stateSub;
-    try {
-      if (messageKey.isNotEmpty && _activePlayingVoiceMessageId == messageKey) {
-        await playback.pause();
-      } else if (_activePlayingVoiceMessageId != null ||
-          _activePausedVoiceMessageId != null) {
-        await playback.stop();
-      }
-      final url = message.extra.fileUrl;
-      if (url == null || url.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context).chatVoicePlayUrlFailed,
-              ),
-            ),
-          );
-        }
-        return;
-      }
-      // Web 端不能将浏览器缓存的 file:// 路径交给播放器；直接使用
-      // 服务端签发的 HTTPS 地址。原生端继续复用本地缓存以减少重复下载。
-      final playbackSource = kIsWeb
-          ? url
-          : await AudioCacheManager.getAudioFile(url);
-      if (playbackSource == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context).chatVoicePlayUrlFailed,
-              ),
-            ),
-          );
-        }
-        return;
-      }
-      if (kIsWeb) {
-        await playback.setUrl(playbackSource);
-      } else if (playbackSource.startsWith('/') ||
-          playbackSource.startsWith('file://')) {
-        await playback.setFilePath(playbackSource);
-      } else {
-        await playback.setUrl(playbackSource);
-      }
-      if (!mounted) return;
-      positionSub = playback.positionStream.listen((pos) {
-        if (!mounted) return;
-        setState(() {
-          _activeVoicePlaybackProgressMs = pos.inMilliseconds;
-        });
-      });
-      stateSub = playback.playerStateStream.listen((state) {
-        if (!mounted) return;
-        if (state.processingState == ProcessingState.completed ||
-            state.processingState == ProcessingState.idle) {
-          positionSub?.cancel();
-          stateSub?.cancel();
-          setState(() {
-            _activePlayingVoiceMessageId = null;
-            _activePausedVoiceMessageId = null;
-            _activeVoicePlaybackProgressMs = 0;
-          });
-        } else if (!state.playing &&
-            _activePlayingVoiceMessageId == messageKey) {
-          setState(() {
-            _activePlayingVoiceMessageId = null;
-            _activePausedVoiceMessageId = messageKey;
-          });
-        }
-      });
-      setState(() {
-        _activePlayingVoiceMessageId = messageKey;
-        _activePausedVoiceMessageId = null;
-        _activeVoicePlaybackProgressMs = 0;
-        _activeVoicePlaybackDurationMs =
-            message.extra.durationMs ??
-            ((message.extra.duration ?? 1).clamp(1, 60) * 1000);
-      });
-      await playback.play();
-    } catch (_) {
-      positionSub?.cancel();
-      stateSub?.cancel();
-      if (mounted) {
-        setState(() {
-          _activePlayingVoiceMessageId = null;
-          _activePausedVoiceMessageId = null;
-          _activeVoicePlaybackProgressMs = 0;
-        });
-      }
-    }
-  }
-
-  Future<void> _pauseVoiceMessage(Message message) async {
-    final messageKey = message.messageId;
-    if (messageKey.isEmpty || _activePlayingVoiceMessageId != messageKey) {
-      return;
-    }
-    final playback = ref.read(audioPlaybackServiceProvider);
-    await playback.pause();
-  }
-
-  Future<void> _resumeVoiceMessage(Message message) async {
-    final messageKey = message.messageId;
-    if (messageKey.isEmpty || _activePausedVoiceMessageId != messageKey) {
-      return;
-    }
-    final playback = ref.read(audioPlaybackServiceProvider);
-    await playback.play();
-    if (mounted) {
-      setState(() {
-        _activePlayingVoiceMessageId = messageKey;
-        _activePausedVoiceMessageId = null;
-      });
-    }
-  }
-
-  Future<void> _replayVoiceMessage(Message message) async {
-    final playback = ref.read(audioPlaybackServiceProvider);
-    await playback.stop();
-    if (!mounted) return;
-    setState(() {
-      _activePlayingVoiceMessageId = null;
-      _activePausedVoiceMessageId = null;
-      _activeVoicePlaybackProgressMs = 0;
-    });
-    await _playVoiceMessage(message);
   }
 
   void _handleLinkTap(String url) {

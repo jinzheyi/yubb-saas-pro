@@ -14,6 +14,7 @@ class FilePreviewState {
     this.openPlan,
     this.capability,
     this.pendingAction = FilePreviewAction.none,
+    this.downloadProgress,
     this.error,
   });
 
@@ -23,6 +24,7 @@ class FilePreviewState {
   final ResolvedFileOpenPlan? openPlan;
   final FileCapability? capability;
   final FilePreviewAction pendingAction;
+  final double? downloadProgress;
   final AppError? error;
 
   FilePreviewState copyWith({
@@ -32,6 +34,8 @@ class FilePreviewState {
     ResolvedFileOpenPlan? openPlan,
     FileCapability? capability,
     FilePreviewAction? pendingAction,
+    double? downloadProgress,
+    bool clearDownloadProgress = false,
     AppError? error,
   }) {
     return FilePreviewState(
@@ -41,6 +45,9 @@ class FilePreviewState {
       openPlan: openPlan ?? this.openPlan,
       capability: capability ?? this.capability,
       pendingAction: pendingAction ?? this.pendingAction,
+      downloadProgress: clearDownloadProgress
+          ? null
+          : (downloadProgress ?? this.downloadProgress),
       error: error ?? this.error,
     );
   }

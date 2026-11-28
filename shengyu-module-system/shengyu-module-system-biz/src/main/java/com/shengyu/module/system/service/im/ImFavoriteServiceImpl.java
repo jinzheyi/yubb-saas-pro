@@ -61,6 +61,16 @@ public class ImFavoriteServiceImpl implements ImFavoriteService {
             throw exception(MESSAGE_NOT_EXISTS);
         }
 
+        Long tenantId = TenantContextHolder.getTenantId();
+        if (tenantId == null) {
+            tenantId = 0L;
+        }
+        // 幂等校验：同一消息已收藏时直接返回，避免重复插入或触发唯一键异常
+        ImMessageFavoriteDO existing = favoriteMapper.selectByUserIdAndMessageId(tenantId, userId, messageId);
+        if (existing != null) {
+            return;
+        }
+
         ImMessageFavoriteDO favorite = ImMessageFavoriteDO.builder()
                 .userId(userId)
                 .messageId(messageId)

@@ -3,7 +3,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 abstract class FileDownloadService {
-  Future<void> download(Uri uri, {String? suggestedFileName});
+  Future<void> download(
+    Uri uri, {
+    String? suggestedFileName,
+    void Function(int received, int total)? onProgress,
+  });
 }
 
 class DioFileDownloadService implements FileDownloadService {
@@ -12,12 +16,17 @@ class DioFileDownloadService implements FileDownloadService {
   final Dio _dio;
 
   @override
-  Future<void> download(Uri uri, {String? suggestedFileName}) async {
+  Future<void> download(
+    Uri uri, {
+    String? suggestedFileName,
+    void Function(int received, int total)? onProgress,
+  }) async {
     final fileName = _resolveFileName(uri, suggestedFileName);
     if (kIsWeb) {
       final response = await _dio.getUri<List<int>>(
         uri,
         options: Options(responseType: ResponseType.bytes),
+        onReceiveProgress: onProgress,
       );
       final bytes = response.data;
       if (bytes == null || bytes.isEmpty) {
@@ -33,7 +42,11 @@ class DioFileDownloadService implements FileDownloadService {
     if (savePath == null || savePath.trim().isEmpty) {
       return;
     }
-    await _dio.downloadUri(uri, savePath);
+    await _dio.downloadUri(
+      uri,
+      savePath,
+      onReceiveProgress: onProgress,
+    );
   }
 
   String _resolveFileName(Uri uri, String? suggestedFileName) {

@@ -5,7 +5,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shengyu_ui_admin_im/app/l10n/app_strings.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
@@ -44,7 +43,7 @@ class ImageMessageBubble extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final strings = ref.watch(appStringsProvider);
+    final strings = AppLocalizations.of(context);
     final width = message.extra.width ?? 0;
     final height = message.extra.height ?? 0;
     final aspectRatio = width > 0 && height > 0 ? width / height : 1;
@@ -166,15 +165,21 @@ class ImageMessageBubble extends ConsumerWidget {
   }) {
     final localPath = message.extra.localPath?.trim() ?? '';
     final remoteUrl = _resolveImageUrl();
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final memCacheWidth = (150 * dpr).round().clamp(150, 600);
 
-    // 本地路径：使用 FileImage 或 MemoryImage
+    // 本地路径：使用 FileImage 或 MemoryImage（限制解码尺寸避免大图 OOM / 掉帧）
     if (localPath.isNotEmpty) {
       final imageProvider = _resolveLocalImageProvider(localPath);
       if (imageProvider != null) {
         return Container(
           decoration: BoxDecoration(
             image: DecorationImage(
-              image: imageProvider,
+              image: ResizeImage.resizeIfNeeded(
+                memCacheWidth,
+                null,
+                imageProvider,
+              ),
               fit: BoxFit.contain,
             ),
           ),
@@ -182,11 +187,12 @@ class ImageMessageBubble extends ConsumerWidget {
       }
     }
 
-    // 远程 URL：使用 CachedNetworkImage（三级缓存）
+    // 远程 URL：使用 CachedNetworkImage（三级缓存 + 缩略解码尺寸限制）
     if (remoteUrl != null) {
       return CachedNetworkImage(
         imageUrl: remoteUrl,
         cacheManager: ImCacheManager.instance,
+        memCacheWidth: memCacheWidth,
         fit: BoxFit.contain,
         placeholder: (context, url) => _buildPlaceholder(context, theme, strings),
         errorWidget: (context, url, error) => _buildPlaceholder(context, theme, strings),

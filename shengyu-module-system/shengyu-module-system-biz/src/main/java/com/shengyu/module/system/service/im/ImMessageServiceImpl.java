@@ -36,11 +36,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -1322,8 +1325,26 @@ public class ImMessageServiceImpl implements ImMessageService {
                         chat.getId(), chat.getGroupId(), e);
             }
 
+            Long voiceGroupId = resolveVoiceGroupId(chat);
+            PreparedPushPayload pushPayload = preparePushPayload(chat, finalRev, senderId, sendReqVO, voiceGroupId);
+
+            // 批量预加载群成员 chatUser，避免在循环中对每个成员重复执行 selectByUserIdAndChatId (消除 N 次 SELECT)
+            Map<Long, ImChatUserDO> chatUserMap = chatUserMapper.selectListByChatId(chat.getId())
+                    .stream()
+                    .filter(item -> item.getUserId() != null)
+                    .collect(Collectors.toMap(ImChatUserDO::getUserId, item -> item, (a, b) -> a));
+            List<Long> badgeTargetUserIds = new ArrayList<>(memberIds.size());
+
             for (Long memberId : memberIds) {
-                ImChatUserDO chatUser = ensureChatUser(memberId, chat.getId());
+                ImChatUserDO chatUser = chatUserMap.get(memberId);
+                if (chatUser != null) {
+                    if (Boolean.TRUE.equals(chatUser.getDeletedByUser())) {
+                        chatUserMapper.reviveSoftDeleted(chatUser.getId());
+                        chatUser.setDeletedByUser(false);
+                    }
+                } else {
+                    chatUser = ensureChatUser(memberId, chat.getId());
+                }
                 boolean isSender = Objects.equals(memberId, senderId);
                 String finalPreview = buildGroupConversationPreview(
                         lastMessageContent, isSender, senderDisplayName, senderId);
@@ -1375,11 +1396,13 @@ public class ImMessageServiceImpl implements ImMessageService {
                 }
 
                 if (!isSender) {
-                    imBadgeService.pushBadgeUpdate(memberId);
+                    badgeTargetUserIds.add(memberId);
                 }
-                pushMessageToUser(memberId, chat.getId(), lastMessageId, lastMessageSequence, finalRev,
-                        senderId, sendReqVO, resolveVoiceGroupId(chat));
+                pushMessageToUser(memberId, chat.getId(), lastMessageId, lastMessageSequence, senderId, pushPayload);
             }
+
+            // 将大群角标推送移至事务提交后异步执行，避免阻塞发送主事务并释放数据库连接
+            dispatchBadgeUpdatesAfterCommit(tenantId, badgeTargetUserIds);
             
             // 处理@提及强提醒：被@用户即使群免打扰也收到推送
             handleMentionNotifications(chat, lastMessageId, lastMessageSequence, finalRev, senderId, sendReqVO, memberIds);
@@ -1452,10 +1475,9 @@ public class ImMessageServiceImpl implements ImMessageService {
 
             imBadgeService.pushBadgeUpdate(receiverId);
             Long effectiveGroupId = resolveVoiceGroupId(chat);
-            pushMessageToUser(senderId, chat.getId(), lastMessageId, lastMessageSequence, finalRev,
-                    senderId, sendReqVO, effectiveGroupId);
-            pushMessageToUser(receiverId, chat.getId(), lastMessageId, lastMessageSequence, finalRev,
-                    senderId, sendReqVO, effectiveGroupId);
+            PreparedPushPayload pushPayload = preparePushPayload(chat, finalRev, senderId, sendReqVO, effectiveGroupId);
+            pushMessageToUser(senderId, chat.getId(), lastMessageId, lastMessageSequence, senderId, pushPayload);
+            pushMessageToUser(receiverId, chat.getId(), lastMessageId, lastMessageSequence, senderId, pushPayload);
         }
 
         // REST sends and forwarded messages do not pass through the WebSocket
@@ -1720,251 +1742,327 @@ public class ImMessageServiceImpl implements ImMessageService {
         return null;
     }
 
-    private void pushMessageToUser(Long userId, Long chatId, Long messageId, Long sequence, Long rev, Long senderId,
-                                   AppImMessageSendReqVO sendReqVO, Long effectiveGroupId) {
-        try {
-            Long tenantId = TenantContextHolder.getTenantId();
+    private static class PreparedPushPayload {
+        private final MessageType messageType;
+        private final MessageLite messageBody;
+        private final String extraWithRev;
+        private final String senderNickname;
+        private final String senderAvatar;
+        private final Long receiverId;
+        private final Long groupId;
+        private final Long tenantId;
 
-            // 根据消息类型构建不同的消息体
-            MessageType messageType;
-            MessageLite messageBody;
-            String headerExtra = sendReqVO.getExtra();
+        public PreparedPushPayload(MessageType messageType, MessageLite messageBody, String extraWithRev,
+                                  String senderNickname, String senderAvatar, Long receiverId, Long groupId, Long tenantId) {
+            this.messageType = messageType;
+            this.messageBody = messageBody;
+            this.extraWithRev = extraWithRev;
+            this.senderNickname = senderNickname;
+            this.senderAvatar = senderAvatar;
+            this.receiverId = receiverId;
+            this.groupId = groupId;
+            this.tenantId = tenantId;
+        }
 
-            Integer dbMessageType = normalizeDbMessageType(sendReqVO.getMessageType());
-            switch (dbMessageType) {
-                case 1: // 文本消息
-                    messageType = MessageType.TEXT;
-					List<Long> atUserIds = buildAtUserIdsFromMentions(sendReqVO.getMentions());
-					List<MentionUser> mentionUsers = parseMentionUsers(sendReqVO.getMentions());
-					TextMessage.Builder textBuilder = TextMessage.newBuilder().setContent(sendReqVO.getContent());
-					if (atUserIds != null && !atUserIds.isEmpty()) {
-						textBuilder.addAllAtUserIds(atUserIds);
-					}
-					if (mentionUsers != null && !mentionUsers.isEmpty()) {
-						textBuilder.addAllMentions(mentionUsers);
-					}
-					messageBody = textBuilder.build();
-                    break;
-                case 2: // 图片消息
-                    messageType = MessageType.IMAGE;
-                    String imageUrl = sendReqVO.getContent();
-                    String imageThumbnailUrl = "";
-                    String imageFileName = "";
-                    int imageWidth = 0;
-                    int imageHeight = 0;
-                    long imageSize = 0L;
-                    if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
-                        try {
-                            JSONObject obj = JSONUtil.parseObj(sendReqVO.getExtra());
-                            if (StrUtil.isBlank(imageUrl)) {
-                                imageUrl = obj.getStr("url", "");
-                            }
-                            imageThumbnailUrl = obj.getStr("thumbnailUrl", "");
-                            imageFileName = obj.getStr("fileName", "");
-                            imageWidth = obj.getInt("width", 0);
-                            imageHeight = obj.getInt("height", 0);
-                            imageSize = obj.getLong("size", 0L);
-                        } catch (Exception ignore) {
-                            // ignore
+        public MessageType getMessageType() { return messageType; }
+        public MessageLite getMessageBody() { return messageBody; }
+        public String getExtraWithRev() { return extraWithRev; }
+        public String getSenderNickname() { return senderNickname; }
+        public String getSenderAvatar() { return senderAvatar; }
+        public Long getReceiverId() { return receiverId; }
+        public Long getGroupId() { return groupId; }
+        public Long getTenantId() { return tenantId; }
+    }
+
+    private PreparedPushPayload preparePushPayload(ImChatDO chat, Long rev, Long senderId,
+                                                   AppImMessageSendReqVO sendReqVO, Long effectiveGroupId) {
+        Long tenantId = TenantContextHolder.getTenantId();
+
+        // 根据消息类型构建不同的消息体
+        MessageType messageType;
+        MessageLite messageBody;
+        String headerExtra = sendReqVO.getExtra();
+
+        Integer dbMessageType = normalizeDbMessageType(sendReqVO.getMessageType());
+        switch (dbMessageType) {
+            case 1: // 文本消息
+                messageType = MessageType.TEXT;
+                List<Long> atUserIds = buildAtUserIdsFromMentions(sendReqVO.getMentions());
+                List<MentionUser> mentionUsers = parseMentionUsers(sendReqVO.getMentions());
+                TextMessage.Builder textBuilder = TextMessage.newBuilder().setContent(sendReqVO.getContent());
+                if (atUserIds != null && !atUserIds.isEmpty()) {
+                    textBuilder.addAllAtUserIds(atUserIds);
+                }
+                if (mentionUsers != null && !mentionUsers.isEmpty()) {
+                    textBuilder.addAllMentions(mentionUsers);
+                }
+                messageBody = textBuilder.build();
+                break;
+            case 2: // 图片消息
+                messageType = MessageType.IMAGE;
+                String imageUrl = sendReqVO.getContent();
+                String imageThumbnailUrl = "";
+                String imageFileName = "";
+                int imageWidth = 0;
+                int imageHeight = 0;
+                long imageSize = 0L;
+                if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
+                    try {
+                        JSONObject obj = JSONUtil.parseObj(sendReqVO.getExtra());
+                        if (StrUtil.isBlank(imageUrl)) {
+                            imageUrl = obj.getStr("url", "");
                         }
+                        imageThumbnailUrl = obj.getStr("thumbnailUrl", "");
+                        imageFileName = obj.getStr("fileName", "");
+                        imageWidth = obj.getInt("width", 0);
+                        imageHeight = obj.getInt("height", 0);
+                        imageSize = obj.getLong("size", 0L);
+                    } catch (Exception ignore) {
+                        // ignore
                     }
-                    if (StrUtil.isBlank(imageFileName) && StrUtil.isNotBlank(imageUrl)) {
-                        int idx = imageUrl.lastIndexOf('/');
-                        imageFileName = idx >= 0 ? imageUrl.substring(idx + 1) : imageUrl;
-                    }
-                    ImageMessage.Builder imageBuilder = ImageMessage.newBuilder()
-                            .setUrl(imageUrl == null ? "" : imageUrl)
-                            .setThumbnailUrl(imageThumbnailUrl == null ? "" : imageThumbnailUrl)
-                            .setFileName(imageFileName == null ? "" : imageFileName)
-                            .setWidth(imageWidth)
-                            .setHeight(imageHeight)
-                            .setSize(imageSize);
-                    messageBody = imageBuilder.build();
-                    if (StrUtil.isBlank(headerExtra)) {
-                        JSONObject obj = JSONUtil.createObj();
-                        obj.set("url", imageUrl);
-                        obj.set("thumbnailUrl", imageThumbnailUrl);
-                        obj.set("fileName", imageFileName);
-                        obj.set("width", imageWidth);
-                        obj.set("height", imageHeight);
-                        obj.set("size", imageSize);
+                }
+                if (StrUtil.isBlank(imageFileName) && StrUtil.isNotBlank(imageUrl)) {
+                    int idx = imageUrl.lastIndexOf('/');
+                    imageFileName = idx >= 0 ? imageUrl.substring(idx + 1) : imageUrl;
+                }
+                ImageMessage.Builder imageBuilder = ImageMessage.newBuilder()
+                        .setUrl(imageUrl == null ? "" : imageUrl)
+                        .setThumbnailUrl(imageThumbnailUrl == null ? "" : imageThumbnailUrl)
+                        .setFileName(imageFileName == null ? "" : imageFileName)
+                        .setWidth(imageWidth)
+                        .setHeight(imageHeight)
+                        .setSize(imageSize);
+                messageBody = imageBuilder.build();
+                if (StrUtil.isBlank(headerExtra)) {
+                    JSONObject obj = JSONUtil.createObj();
+                    obj.set("url", imageUrl);
+                    obj.set("thumbnailUrl", imageThumbnailUrl);
+                    obj.set("fileName", imageFileName);
+                    obj.set("width", imageWidth);
+                    obj.set("height", imageHeight);
+                    obj.set("size", imageSize);
+                    headerExtra = obj.toString();
+                }
+                break;
+            case 3: // 语音消息
+                messageType = MessageType.VOICE;
+                String voiceUrl = sendReqVO.getContent();
+                int voiceDuration = 0;
+                long voiceSize = 0L;
+                if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
+                    try {
+                        JSONObject obj = validateVoiceExtra(sendReqVO.getExtra(), senderId, chat != null ? chat.getId() : null, effectiveGroupId);
                         headerExtra = obj.toString();
-                    }
-                    break;
-                case 3: // 语音消息
-                    messageType = MessageType.VOICE;
-                    String voiceUrl = sendReqVO.getContent();
-                    int voiceDuration = 0;
-                    long voiceSize = 0L;
-                    if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
-                        try {
-                            JSONObject obj = validateVoiceExtra(sendReqVO.getExtra(), senderId, chatId, effectiveGroupId);
-                            headerExtra = obj.toString();
-                            if (StrUtil.isBlank(voiceUrl)) {
-                                Long fileId = obj.getLong("fileId", null);
-                                if (fileId != null && fileId > 0) {
-                                    FileDTO fileDTO = fileApi.getFile(fileId);
-                                    if (fileDTO != null && StrUtil.isNotBlank(fileDTO.getUrl())) {
-                                        voiceUrl = fileDTO.getUrl();
-                                    }
+                        if (StrUtil.isBlank(voiceUrl)) {
+                            Long fileId = obj.getLong("fileId", null);
+                            if (fileId != null && fileId > 0) {
+                                FileDTO fileDTO = fileApi.getFile(fileId);
+                                if (fileDTO != null && StrUtil.isNotBlank(fileDTO.getUrl())) {
+                                    voiceUrl = fileDTO.getUrl();
                                 }
                             }
-                            voiceDuration = obj.getInt("duration", 0);
-                            voiceSize = obj.getLong("size", 0L);
-                        } catch (Exception ignore) {
-                            // ignore
                         }
+                        voiceDuration = obj.getInt("duration", 0);
+                        voiceSize = obj.getLong("size", 0L);
+                    } catch (Exception ignore) {
+                        // ignore
                     }
-                    messageBody = VoiceMessage.newBuilder()
-                            .setUrl(voiceUrl == null ? "" : voiceUrl)
-                            .setDuration(voiceDuration)
-                            .setSize(voiceSize)
-                            .build();
-                    break;
-                case 4: // 视频消息
-                    messageType = MessageType.VIDEO;
-                    messageBody = VideoMessage.newBuilder()
-                            .setUrl(sendReqVO.getContent())
-                            .build();
-                    break;
-                case 5: // 文件消息
-                    messageType = MessageType.FILE;
-                    // 优先从 extra JSON 中取元数据（fileName/size/fileType/url），确保端侧展示一致
-                    String url = sendReqVO.getContent();
-                    String fileName = "";
-                    long size = 0L;
-                    String fileType = "";
-                    if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
-                        try {
-                            JSONObject obj = JSONUtil.parseObj(sendReqVO.getExtra());
-                            if (StrUtil.isBlank(url)) {
-                                url = obj.getStr("url", "");
-                            }
-                            fileName = obj.getStr("fileName", obj.getStr("name", ""));
-                            size = obj.getLong("size", 0L);
-                            fileType = obj.getStr("fileType", obj.getStr("mimeType", ""));
-                        } catch (Exception ignore) {
-                            // ignore
+                }
+                messageBody = VoiceMessage.newBuilder()
+                        .setUrl(voiceUrl == null ? "" : voiceUrl)
+                        .setDuration(voiceDuration)
+                        .setSize(voiceSize)
+                        .build();
+                break;
+            case 4: // 视频消息
+                messageType = MessageType.VIDEO;
+                messageBody = VideoMessage.newBuilder()
+                        .setUrl(sendReqVO.getContent())
+                        .build();
+                break;
+            case 5: // 文件消息
+                messageType = MessageType.FILE;
+                String url = sendReqVO.getContent();
+                String fileName = "";
+                long size = 0L;
+                String fileType = "";
+                if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
+                    try {
+                        JSONObject obj = JSONUtil.parseObj(sendReqVO.getExtra());
+                        if (StrUtil.isBlank(url)) {
+                            url = obj.getStr("url", "");
                         }
+                        fileName = obj.getStr("fileName", obj.getStr("name", ""));
+                        size = obj.getLong("size", 0L);
+                        fileType = obj.getStr("fileType", obj.getStr("mimeType", ""));
+                    } catch (Exception ignore) {
+                        // ignore
                     }
-                    if (StrUtil.isBlank(fileName) && StrUtil.isNotBlank(url)) {
-                        int idx = url.lastIndexOf('/');
-                        fileName = idx >= 0 ? url.substring(idx + 1) : url;
-                    }
-                    FileMessage.Builder fileBuilder = FileMessage.newBuilder()
-                            .setUrl(url == null ? "" : url)
-                            .setFileName(fileName == null ? "" : fileName)
-                            .setSize(size)
-                            .setFileType(fileType == null ? "" : fileType);
-                    messageBody = fileBuilder.build();
-                    // 同步补齐 header.extra，便于存储侧直接落库
-                    if (StrUtil.isBlank(headerExtra)) {
-                        JSONObject obj = JSONUtil.createObj();
-                        obj.set("url", url);
-                        obj.set("fileName", fileName);
-                        obj.set("size", size);
-                        obj.set("fileType", fileType);
-                        headerExtra = obj.toString();
-                    }
-                    break;
-                case 6: // 位置消息
-                    messageType = MessageType.LOCATION;
-                    JSONObject locationObj = buildAndValidateLocationPayload(sendReqVO);
-                    messageBody = LocationMessage.newBuilder()
-                            .setLatitude(locationObj.getDouble("latitude", 0D))
-                            .setLongitude(locationObj.getDouble("longitude", 0D))
-                            .setAddress(locationObj.getStr("address", ""))
-                            .build();
-                    headerExtra = locationObj.toString();
-                    break;
-                case 7: // 表情包消息
-                    messageType = MessageType.EMOJI;
-                    messageBody = TextMessage.newBuilder()
-                            .setContent(sendReqVO.getContent())
-                            .build();
-                    break;
-                case 8: // 自定义贴纸消息
-                    messageType = MessageType.STICKER;
-                    JSONObject stickerPayload = StrUtil.isNotBlank(sendReqVO.getExtra()) ? JSONUtil.parseObj(sendReqVO.getExtra()) : JSONUtil.createObj();
-                    stickerPayload.set("type", "STICKER");
-                    if (StrUtil.isBlank(stickerPayload.getStr("url", ""))) {
-                        stickerPayload.set("url", StrUtil.nullToEmpty(sendReqVO.getContent()));
-                    }
-                    messageBody = TextMessage.newBuilder()
-                            .setContent(stickerPayload.toString())
-                            .build();
-                    headerExtra = stickerPayload.toString();
-                    break;
-                case 9: // 自定义消息
-                    messageType = MessageType.CUSTOM;
-                    JSONObject customPayload = validateAndNormalizeCustomPayload(sendReqVO);
-                    messageBody = TextMessage.newBuilder()
-                            .setContent(customPayload.toString())
-                            .build();
-                    headerExtra = customPayload.toString();
-                    break;
-                default:
-                    // 默认使用系统通知类型
-                    messageType = MessageType.SYSTEM_NOTIFY;
-                    messageBody = TextMessage.newBuilder()
-                            .setContent(sendReqVO.getContent())
-                            .build();
-                    break;
+                }
+                if (StrUtil.isBlank(fileName) && StrUtil.isNotBlank(url)) {
+                    int idx = url.lastIndexOf('/');
+                    fileName = idx >= 0 ? url.substring(idx + 1) : url;
+                }
+                FileMessage.Builder fileBuilder = FileMessage.newBuilder()
+                        .setUrl(url == null ? "" : url)
+                        .setFileName(fileName == null ? "" : fileName)
+                        .setSize(size)
+                        .setFileType(fileType == null ? "" : fileType);
+                messageBody = fileBuilder.build();
+                if (StrUtil.isBlank(headerExtra)) {
+                    JSONObject obj = JSONUtil.createObj();
+                    obj.set("url", url);
+                    obj.set("fileName", fileName);
+                    obj.set("size", size);
+                    obj.set("fileType", fileType);
+                    headerExtra = obj.toString();
+                }
+                break;
+            case 6: // 位置消息
+                messageType = MessageType.LOCATION;
+                JSONObject locationObj = buildAndValidateLocationPayload(sendReqVO);
+                messageBody = LocationMessage.newBuilder()
+                        .setLatitude(locationObj.getDouble("latitude", 0D))
+                        .setLongitude(locationObj.getDouble("longitude", 0D))
+                        .setAddress(locationObj.getStr("address", ""))
+                        .build();
+                headerExtra = locationObj.toString();
+                break;
+            case 7: // 表情包消息
+                messageType = MessageType.EMOJI;
+                messageBody = TextMessage.newBuilder()
+                        .setContent(sendReqVO.getContent())
+                        .build();
+                break;
+            case 8: // 自定义贴纸消息
+                messageType = MessageType.STICKER;
+                JSONObject stickerPayload = StrUtil.isNotBlank(sendReqVO.getExtra()) ? JSONUtil.parseObj(sendReqVO.getExtra()) : JSONUtil.createObj();
+                stickerPayload.set("type", "STICKER");
+                if (StrUtil.isBlank(stickerPayload.getStr("url", ""))) {
+                    stickerPayload.set("url", StrUtil.nullToEmpty(sendReqVO.getContent()));
+                }
+                messageBody = TextMessage.newBuilder()
+                        .setContent(stickerPayload.toString())
+                        .build();
+                headerExtra = stickerPayload.toString();
+                break;
+            case 9: // 自定义消息
+                messageType = MessageType.CUSTOM;
+                JSONObject customPayload = validateAndNormalizeCustomPayload(sendReqVO);
+                messageBody = TextMessage.newBuilder()
+                        .setContent(customPayload.toString())
+                        .build();
+                headerExtra = customPayload.toString();
+                break;
+            default:
+                messageType = MessageType.SYSTEM_NOTIFY;
+                messageBody = TextMessage.newBuilder()
+                        .setContent(sendReqVO.getContent())
+                        .build();
+                break;
+        }
+
+        Long receiverId = sendReqVO.getReceiverId();
+        Long groupId = effectiveGroupId != null && effectiveGroupId > 0L ? effectiveGroupId : null;
+
+        String extraWithRev = null;
+        Long finalRev = rev != null && rev > 0 ? rev : 1L;
+        try {
+            JSONObject obj = StrUtil.isNotBlank(headerExtra) ? JSONUtil.parseObj(headerExtra) : JSONUtil.createObj();
+            obj.set("rev", finalRev);
+            if (StrUtil.isNotBlank(sendReqVO.getClientMessageId())) {
+                obj.set("clientMessageId", sendReqVO.getClientMessageId());
             }
-
-            Long receiverId = sendReqVO.getReceiverId();
-            Long groupId = effectiveGroupId != null && effectiveGroupId > 0L ? effectiveGroupId : null;
-
-            // enterprise: include rev for final-state merge; merge with existing header.extra (e.g. file metadata)
-            String extraWithRev = null;
-            Long finalRev = rev != null && rev > 0 ? rev : 1L;
+            extraWithRev = obj.toString();
+        } catch (Exception e) {
             try {
-                JSONObject obj = StrUtil.isNotBlank(headerExtra) ? JSONUtil.parseObj(headerExtra) : JSONUtil.createObj();
+                JSONObject obj = JSONUtil.createObj();
                 obj.set("rev", finalRev);
                 if (StrUtil.isNotBlank(sendReqVO.getClientMessageId())) {
                     obj.set("clientMessageId", sendReqVO.getClientMessageId());
                 }
                 extraWithRev = obj.toString();
-            } catch (Exception e) {
-                try {
-                    JSONObject obj = JSONUtil.createObj();
-                    obj.set("rev", finalRev);
-                    if (StrUtil.isNotBlank(sendReqVO.getClientMessageId())) {
-                        obj.set("clientMessageId", sendReqVO.getClientMessageId());
-                    }
-                    extraWithRev = obj.toString();
-                } catch (Exception ignore) {
-                    extraWithRev = null;
-                }
+            } catch (Exception ignore) {
+                extraWithRev = null;
             }
+        }
 
-            // 群聊推送给成员时，前端会话路由依赖 groupId；单聊依赖 receiverId/senderId
-            // 获取发送者昵称和头像，确保 WebSocket 推送携带完整的发送者信息
-            String senderNickname = null;
-            String senderAvatar = null;
+        String senderNickname = null;
+        String senderAvatar = null;
+        try {
+            String groupNickname = resolveGroupMemberNickname(chat, senderId, null);
+            if (StrUtil.isNotBlank(groupNickname)) {
+                senderNickname = groupNickname;
+            } else {
+                AdminUserDO sender = userMapper.selectById(senderId);
+                if (sender != null) {
+                    senderNickname = sender.getNickname();
+                    senderAvatar = sender.getAvatar();
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[ImMessageService] 获取发送者信息失败, senderId: {}", senderId, e);
+        }
+
+        return new PreparedPushPayload(messageType, messageBody, extraWithRev, senderNickname, senderAvatar, receiverId, groupId, tenantId);
+    }
+
+    private void dispatchBadgeUpdatesAfterCommit(Long tenantId, List<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        final List<Long> targets = new ArrayList<>(userIds);
+        final Long capturedTenantId = tenantId;
+        Runnable task = () -> CompletableFuture.runAsync(() -> {
             try {
-                ImChatDO chat = chatMapper.selectById(chatId);
-                String groupNickname = resolveGroupMemberNickname(chat, senderId, null);
-                if (StrUtil.isNotBlank(groupNickname)) {
-                    senderNickname = groupNickname;
-                } else {
-                    AdminUserDO sender = userMapper.selectById(senderId);
-                    if (sender != null) {
-                        senderNickname = sender.getNickname();
-                        senderAvatar = sender.getAvatar();
+                if (capturedTenantId != null) {
+                    TenantContextHolder.setTenantId(capturedTenantId);
+                }
+                for (Long userId : targets) {
+                    try {
+                        imBadgeService.pushBadgeUpdate(userId);
+                    } catch (Exception e) {
+                        log.warn("[ImMessageService] 异步推送群成员角标失败, userId: {}", userId, e);
                     }
                 }
-            } catch (Exception e) {
-                log.warn("[ImMessageService] 获取发送者信息失败, senderId: {}", senderId, e);
+            } finally {
+                TenantContextHolder.clear();
             }
-            
-            messageSender.sendToUserWithFullInfo(userId, messageType, messageBody,
-                    senderId, senderNickname, senderAvatar, receiverId, groupId, tenantId, messageId, sequence, chatId,
-                    null, null, extraWithRev);
+        });
+        if (TransactionSynchronizationManager.isSynchronizationActive()
+                && TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
+    private void pushMessageToUser(Long userId, Long chatId, Long messageId, Long sequence, Long senderId,
+                                   PreparedPushPayload payload) {
+        if (payload == null) {
+            return;
+        }
+        try {
+            messageSender.sendToUserWithFullInfo(userId, payload.getMessageType(), payload.getMessageBody(),
+                    senderId, payload.getSenderNickname(), payload.getSenderAvatar(), payload.getReceiverId(),
+                    payload.getGroupId(), payload.getTenantId(), messageId, sequence, chatId,
+                    null, null, payload.getExtraWithRev());
             log.debug("[ImMessageService] WebSocket 消息推送成功, userId: {}, messageId: {}", userId, messageId);
         } catch (Exception e) {
             log.error("[ImMessageService] WebSocket 消息推送失败, userId: {}, messageId: {}", userId, messageId, e);
         }
+    }
+
+    private void pushMessageToUser(Long userId, Long chatId, Long messageId, Long sequence, Long rev, Long senderId,
+                                   AppImMessageSendReqVO sendReqVO, Long effectiveGroupId) {
+        ImChatDO chat = chatMapper.selectById(chatId);
+        PreparedPushPayload payload = preparePushPayload(chat, rev, senderId, sendReqVO, effectiveGroupId);
+        pushMessageToUser(userId, chatId, messageId, sequence, senderId, payload);
     }
 
     /**
@@ -2025,34 +2123,39 @@ public class ImMessageServiceImpl implements ImMessageService {
             } else {
                 targets = mentionedUserIds;
             }
+            Set<Long> memberIdSet = (memberIds != null) ? new HashSet<>(memberIds) : Collections.emptySet();
+
+            JSONObject extraData = new JSONObject();
+            extraData.set("mentionType", "SINGLE");
+            extraData.set("forceNotify", true);
+            String mentionExtra = extraData.toString();
+            
+            TextMessage notifyBody = TextMessage.newBuilder()
+                    .setContent("[有人@我]")
+                    .build();
+
+            Long tenantId = TenantContextHolder.getTenantId();
+            Long groupId = (chat != null) ? chat.getGroupId() : null;
+            Long chatId = (chat != null) ? chat.getId() : null;
+
             for (Long mentionedUserId : targets) {
                 if (Objects.equals(mentionedUserId, senderId)) {
                     continue; // 不给自己推送
                 }
                 
                 // 检查是否是群成员
-                if (memberIds != null && !memberIds.contains(mentionedUserId)) {
+                if (!memberIdSet.contains(mentionedUserId)) {
                     log.warn("[ImMessageService] 被@用户不在群成员列表中, userId: {}, chatId: {}", 
-                            mentionedUserId, chat.getId());
+                            mentionedUserId, chatId);
                     continue;
                 }
                 
                 // 强提醒推送：即使群免打扰也推送
                 try {
-                    // 构建强提醒消息
-                    JSONObject extraData = new JSONObject();
-                    extraData.set("mentionType", "SINGLE");
-                    extraData.set("forceNotify", true);
-                    
-                    TextMessage notifyBody = TextMessage.newBuilder()
-                            .setContent("[有人@我]")
-                            .build();
-                    
-                    Long tenantId = TenantContextHolder.getTenantId();
                     messageSender.sendToUserWithExtra(mentionedUserId, MessageType.TEXT, notifyBody,
-                            senderId, null, chat.getGroupId(), tenantId != null ? tenantId : 0L,
-                            messageId, sequence, chat.getId(),
-                            null, null, extraData.toString());
+                            senderId, null, groupId, tenantId != null ? tenantId : 0L,
+                            messageId, sequence, chatId,
+                            null, null, mentionExtra);
                     
                     log.debug("[ImMessageService] @提及强提醒推送成功, mentionedUserId: {}, messageId: {}", 
                             mentionedUserId, messageId);
@@ -2297,9 +2400,33 @@ public class ImMessageServiceImpl implements ImMessageService {
             tenantId = 0L;
         }
 
+        // 批量校验源会话成员资格与 tombstone 删除状态，避免 50 条转发触发 100 次 N+1 查询
+        java.util.Set<Long> sourceChatIds = originalMessages.stream()
+                .filter(Objects::nonNull)
+                .map(ImChatMessageDO::getChatId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        java.util.Set<Long> accessibleChatIds = sourceChatIds.isEmpty()
+                ? Collections.emptySet()
+                : chatUserMapper.selectAccessibleChatIds(userId, sourceChatIds);
+        if (accessibleChatIds == null) {
+            accessibleChatIds = Collections.emptySet();
+        }
+        List<Long> loadedMessageIds = originalMessages.stream()
+                .filter(Objects::nonNull)
+                .map(ImChatMessageDO::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        java.util.Set<Long> deletedMessageIds = loadedMessageIds.isEmpty()
+                ? Collections.emptySet()
+                : chatMessageTombstoneMapper.selectDeletedMessageIdsByUserAndMessageIds(tenantId, userId, loadedMessageIds);
+        if (deletedMessageIds == null) {
+            deletedMessageIds = Collections.emptySet();
+        }
+
         // 过滤不可转发的消息：已撤回、已删除(tombstone)、不可见（非会话成员）
-        List<ImChatMessageDO> forwardableMessages = new java.util.ArrayList<>();
-        java.util.Map<Long, Integer> inputOrder = new java.util.HashMap<>();
+        List<ImChatMessageDO> forwardableMessages = new java.util.ArrayList<>(originalMessages.size());
+        java.util.Map<Long, Integer> inputOrder = new java.util.HashMap<>(messageIds.size());
         for (int i = 0; i < messageIds.size(); i++) {
             Long mid = messageIds.get(i);
             if (mid != null) {
@@ -2311,13 +2438,8 @@ public class ImMessageServiceImpl implements ImMessageService {
                 continue;
             }
             // 必须是自己可见的消息：只有会话成员才能转发（避免越权通过 messageId 读取他人会话消息）
-            try {
-                ImChatUserDO sourceChatUser = chatUserMapper.selectByUserIdAndChatId(userId, msg.getChatId());
-                if (sourceChatUser == null) {
-                    log.warn("[ImMessageService] 转发跳过不可见消息, userId: {}, messageId: {}, chatId: {}", userId, msg.getId(), msg.getChatId());
-                    continue;
-                }
-            } catch (Exception ignore) {
+            if (msg.getChatId() == null || !accessibleChatIds.contains(msg.getChatId())) {
+                log.warn("[ImMessageService] 转发跳过不可见消息, userId: {}, messageId: {}, chatId: {}", userId, msg.getId(), msg.getChatId());
                 continue;
             }
             // 已撤回消息不可转发
@@ -2326,8 +2448,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                 continue;
             }
             // tombstone过滤：对我删除的消息不可转发
-            boolean isDeleted = chatMessageTombstoneMapper.existsByUserIdAndMessageId(userId, msg.getId());
-            if (isDeleted) {
+            if (deletedMessageIds.contains(msg.getId())) {
                 log.warn("[ImMessageService] 转发跳过已删除消息, userId: {}, messageId: {}", userId, msg.getId());
                 continue;
             }

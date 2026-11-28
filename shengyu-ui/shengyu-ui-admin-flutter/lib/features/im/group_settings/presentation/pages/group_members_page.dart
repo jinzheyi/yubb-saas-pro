@@ -31,12 +31,15 @@ class GroupMembersPage extends ConsumerStatefulWidget {
 class _GroupMembersPageState extends ConsumerState<GroupMembersPage> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final ScrollController _listScrollController = ScrollController();
   final Map<String, GlobalKey> _sectionKeys = <String, GlobalKey>{};
+  final Map<String, int> _letterStartIndex = <String, int>{};
 
   @override
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _listScrollController.dispose();
     super.dispose();
   }
 
@@ -177,18 +180,25 @@ class _GroupMembersPageState extends ConsumerState<GroupMembersPage> {
                           onChanged: isReadOnly ? null : controller.updateKeyword,
                         ),
                       ),
-                      if (_searchController.text.trim().isNotEmpty)
-                        InkWell(
-                          onTap: () {
-                            _searchController.clear();
-                            controller.updateKeyword('');
-                          },
-                          child: Icon(
-                            Icons.close,
-                            size: 16,
-                            color: ThemeColors.searchIcon(context),
-                          ),
-                        ),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _searchController,
+                        builder: (context, value, _) {
+                          if (value.text.trim().isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return InkWell(
+                            onTap: () {
+                              _searchController.clear();
+                              controller.updateKeyword('');
+                            },
+                            child: Icon(
+                              Icons.close,
+                              size: 16,
+                              color: ThemeColors.searchIcon(context),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -265,74 +275,85 @@ class _GroupMembersPageState extends ConsumerState<GroupMembersPage> {
             ),
           );
         }
+        // 扁平化为单层 ListView.builder，避免单个字母分组内成员较多时一次性构建全部 Row 导致滚动掉帧
+        final flatEntries = <Object>[];
+        _letterStartIndex.clear();
+        for (final group in groupedMembers) {
+          _letterStartIndex[group.letter] = flatEntries.length;
+          flatEntries.add(group.letter);
+          for (var i = 0; i < group.members.length; i++) {
+            flatEntries.add((
+              member: group.members[i],
+              isLastInSection: i == group.members.length - 1,
+            ));
+          }
+        }
         return ListView.builder(
+          controller: _listScrollController,
           padding: const EdgeInsets.only(bottom: 24),
-          itemCount: groupedMembers.length,
+          itemCount: flatEntries.length,
           itemBuilder: (context, index) {
-            final group = groupedMembers[index];
-            return Column(
-              key: _sectionKeys[group.letter],
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Text(
-                    group.letter,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: ThemeColors.textSecondary(context),
-                      fontWeight: FontWeight.w600,
-                    ),
+            final entry = flatEntries[index];
+            if (entry is String) {
+              return Padding(
+                key: _sectionKeys[entry],
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Text(
+                  entry,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: ThemeColors.textSecondary(context),
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                Container(
+              );
+            }
+            final row = entry as ({GroupMemberPreviewItem member, bool isLastInSection});
+            final member = row.member;
+            return KeyedSubtree(
+              key: ValueKey<String>('gm:${member.id}'),
+              child: RepaintBoundary(
+                child: ColoredBox(
                   color: ThemeColors.surface(context),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (
-                        var memberIndex = 0;
-                        memberIndex < group.members.length;
-                        memberIndex++
-                      ) ...[
-                        _MemberTile(
-                          member: group.members[memberIndex],
-                          args: widget.args,
-                          selected: state.isSelected(
-                            group.members[memberIndex].id,
-                          ),
-                          currentUserId: state.currentUserId,
-                          currentUserRoleCode: state.currentUserRoleCode,
-                          isReadOnly: isReadOnly,
-                          onTap: () => _handleMemberTap(
-                            context,
-                            strings,
-                            state,
-                            controller,
-                            group.members[memberIndex],
-                            isReadOnly,
-                          ),
-                          onManageTap: (widget.args.isViewMode && !isReadOnly)
-                              ? () => _openManageSheet(
-                                  context,
-                                  strings,
-                                  controller,
-                                  state,
-                                  group.members[memberIndex],
-                                )
-                              : null,
+                      _MemberTile(
+                        member: member,
+                        args: widget.args,
+                        selected: state.isSelected(member.id),
+                        currentUserId: state.currentUserId,
+                        currentUserRoleCode: state.currentUserRoleCode,
+                        isReadOnly: isReadOnly,
+                        onTap: () => _handleMemberTap(
+                          context,
+                          strings,
+                          state,
+                          controller,
+                          member,
+                          isReadOnly,
                         ),
-                        if (memberIndex != group.members.length - 1)
-                          Divider(
-                            height: 1,
-                            indent: 66,
-                            endIndent: 16,
-                            color: ThemeColors.divider(context),
-                          ),
-                      ],
+                        onManageTap: (widget.args.isViewMode && !isReadOnly)
+                            ? () => _openManageSheet(
+                                context,
+                                strings,
+                                controller,
+                                state,
+                                member,
+                              )
+                            : null,
+                      ),
+                      if (!row.isLastInSection)
+                        Divider(
+                          height: 1,
+                          indent: 66,
+                          endIndent: 16,
+                          color: ThemeColors.divider(context),
+                        ),
                     ],
                   ),
                 ),
-              ],
+              ),
             );
           },
         );
@@ -636,15 +657,33 @@ class _GroupMembersPageState extends ConsumerState<GroupMembersPage> {
 
   void _scrollToLetter(String letter) {
     final context = _sectionKeys[letter]?.currentContext;
-    if (context == null) {
+    if (context != null) {
+      Scrollable.ensureVisible(
+        context,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        alignment: 0,
+      );
       return;
     }
-    Scrollable.ensureVisible(
-      context,
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOut,
-      alignment: 0,
-    );
+    final targetIndex = _letterStartIndex[letter];
+    if (targetIndex != null && _listScrollController.hasClients) {
+      final maxOffset = _listScrollController.position.maxScrollExtent;
+      final estimatedOffset = (targetIndex * 60.0).clamp(0.0, maxOffset);
+      _listScrollController.jumpTo(estimatedOffset);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final resolvedContext = _sectionKeys[letter]?.currentContext;
+        if (resolvedContext != null) {
+          Scrollable.ensureVisible(
+            resolvedContext,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            alignment: 0,
+          );
+        }
+      });
+    }
   }
 
   void _showSnackBar(BuildContext context, String message) {

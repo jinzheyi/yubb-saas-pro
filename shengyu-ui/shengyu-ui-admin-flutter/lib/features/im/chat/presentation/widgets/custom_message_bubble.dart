@@ -1,15 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shengyu_ui_admin_im/app/l10n/app_strings.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/message_status_footer.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
 
-class CustomMessageBubble extends ConsumerWidget {
+class CustomMessageBubble extends StatelessWidget {
   const CustomMessageBubble({
     super.key,
     required this.message,
@@ -32,8 +30,8 @@ class CustomMessageBubble extends ConsumerWidget {
   final String? outgoingFooterLabel;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final strings = ref.watch(appStringsProvider);
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     final model = _buildCardModel(strings);
 
     return Column(

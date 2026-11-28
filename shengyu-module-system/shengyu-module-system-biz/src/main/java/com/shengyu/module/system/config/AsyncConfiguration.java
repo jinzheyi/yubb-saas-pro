@@ -1,5 +1,6 @@
 package com.shengyu.module.system.config;
 
+import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -69,7 +70,31 @@ public class AsyncConfiguration {
         
         // 等待时间（秒）
         executor.setAwaitTerminationSeconds(60);
-        
+
+        // 透传多租户上下文到异步线程，并在任务结束后自动清理避免线程复用污染
+        executor.setTaskDecorator(runnable -> {
+            Long tenantId = TenantContextHolder.getTenantId();
+            boolean ignore = TenantContextHolder.isIgnore();
+            return () -> {
+                Long prevTenantId = TenantContextHolder.getTenantId();
+                boolean prevIgnore = TenantContextHolder.isIgnore();
+                try {
+                    if (tenantId != null) {
+                        TenantContextHolder.setTenantId(tenantId);
+                    }
+                    TenantContextHolder.setIgnore(ignore);
+                    runnable.run();
+                } finally {
+                    if (prevTenantId != null) {
+                        TenantContextHolder.setTenantId(prevTenantId);
+                    } else {
+                        TenantContextHolder.clear();
+                    }
+                    TenantContextHolder.setIgnore(prevIgnore);
+                }
+            };
+        });
+
         // 初始化
         executor.initialize();
         

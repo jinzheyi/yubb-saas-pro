@@ -195,11 +195,12 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
     final conversations = ref.watch(
       conversationListControllerProvider.select((state) => state.conversations),
     );
-    // 监听设备列表状态（用于显示设备管理入口）
-    final deviceState = ref.watch(deviceListProvider);
-    final otherDeviceCount = deviceState.devices
-        .where((d) => !d.isCurrentDevice)
-        .length;
+    // 精确订阅：仅监听其他在线设备数量，避免无关设备字段变化触发整页重建
+    final otherDeviceCount = ref.watch(
+      deviceListProvider.select(
+        (state) => state.devices.where((d) => !d.isCurrentDevice).length,
+      ),
+    );
 
     final filteredConversations = _applyFilter(conversations);
     final pinnedConversations = filteredConversations
@@ -534,18 +535,22 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
       );
     }
 
-    return ListView(
+    return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 16),
-      children: [
+      // ignore: deprecated_member_use
+      cacheExtent: 400.0,
+      slivers: [
         if (pinnedConversations.isNotEmpty) ...[
-          Container(
-            color: ThemeColors.surfaceDim(context),
-            child: Column(
-              children: [
-                for (var index = 0; index < pinnedConversations.length; index++)
-                  DecoratedBox(
+          SliverList.builder(
+            itemCount: pinnedConversations.length,
+            itemBuilder: (context, index) {
+              final conv = pinnedConversations[index];
+              return KeyedSubtree(
+                key: ValueKey<String>('pinned:${conv.chatId}'),
+                child: RepaintBoundary(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
+                      color: ThemeColors.surfaceDim(context),
                       border: Border(
                         bottom: BorderSide(
                           color:
@@ -557,113 +562,123 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
                       ),
                     ),
                     child: ConversationTile(
-                      conversation: pinnedConversations[index],
+                      conversation: conv,
                       highlightPinned: true,
-                      onTap: () =>
-                          _handleConversationTap(pinnedConversations[index]),
+                      onTap: () => _handleConversationTap(conv),
                       onLongPressStart: (details) =>
                           _openConversationContextMenu(
-                            pinnedConversations[index],
+                            conv,
                             details.globalPosition,
                           ),
                       onSecondaryTapDown: (details) =>
                           _openConversationContextMenu(
-                            pinnedConversations[index],
+                            conv,
                             details.globalPosition,
                           ),
                       onMouseLongPress: (position) =>
                           _openConversationContextMenu(
-                            pinnedConversations[index],
+                            conv,
                             position,
                             suppressNextTap: true,
                           ),
                     ),
                   ),
-                if (allPinnedCount > 5)
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        _isPinnedFolded = !_isPinnedFolded;
-                      });
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _isPinnedFolded ? '查看更多' : '收起',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: ThemeColors.categoryInactiveText(context),
-                            ),
+                ),
+              );
+            },
+          ),
+          if (allPinnedCount > 5)
+            SliverToBoxAdapter(
+              child: ColoredBox(
+                color: ThemeColors.surfaceDim(context),
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _isPinnedFolded = !_isPinnedFolded;
+                    });
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _isPinnedFolded ? '查看更多' : '收起',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: ThemeColors.categoryInactiveText(context),
                           ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            _isPinnedFolded
-                                ? ShengyuIconFont.zhankaishouqiZhankai
-                                : ShengyuIconFont.shouqi,
-                            size: 12,
-                            color: ThemeColors.searchIcon(context),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          _isPinnedFolded
+                              ? ShengyuIconFont.zhankaishouqiZhankai
+                              : ShengyuIconFont.shouqi,
+                          size: 12,
+                          color: ThemeColors.searchIcon(context),
+                        ),
+                      ],
                     ),
                   ),
-              ],
+                ),
+              ),
             ),
-          ),
         ],
-        Container(
-          color: ThemeColors.surface(context),
-          child: normalConversations.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: AppEmptyView(message: strings.emptyConversation),
-                )
-              : Column(
-                  children: [
-                    for (
-                      var index = 0;
-                      index < normalConversations.length;
-                      index++
-                    )
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(
-                              color: index == normalConversations.length - 1
-                                  ? Colors.transparent
-                                  : ThemeColors.divider(context),
-                            ),
-                          ),
-                        ),
-                        child: ConversationTile(
-                          conversation: normalConversations[index],
-                          onTap: () => _handleConversationTap(
-                            normalConversations[index],
-                          ),
-                          onLongPressStart: (details) =>
-                              _openConversationContextMenu(
-                                normalConversations[index],
-                                details.globalPosition,
-                              ),
-                          onSecondaryTapDown: (details) =>
-                              _openConversationContextMenu(
-                                normalConversations[index],
-                                details.globalPosition,
-                              ),
-                          onMouseLongPress: (position) =>
-                              _openConversationContextMenu(
-                                normalConversations[index],
-                                position,
-                                suppressNextTap: true,
-                              ),
+        if (normalConversations.isEmpty)
+          SliverToBoxAdapter(
+            child: ColoredBox(
+              color: ThemeColors.surface(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: AppEmptyView(message: strings.emptyConversation),
+              ),
+            ),
+          )
+        else
+          SliverList.builder(
+            itemCount: normalConversations.length,
+            itemBuilder: (context, index) {
+              final conv = normalConversations[index];
+              return KeyedSubtree(
+                key: ValueKey<String>('normal:${conv.chatId}'),
+                child: RepaintBoundary(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ThemeColors.surface(context),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: index == normalConversations.length - 1
+                              ? Colors.transparent
+                              : ThemeColors.divider(context),
                         ),
                       ),
-                  ],
+                    ),
+                    child: ConversationTile(
+                      conversation: conv,
+                      onTap: () => _handleConversationTap(conv),
+                      onLongPressStart: (details) =>
+                          _openConversationContextMenu(
+                            conv,
+                            details.globalPosition,
+                          ),
+                      onSecondaryTapDown: (details) =>
+                          _openConversationContextMenu(
+                            conv,
+                            details.globalPosition,
+                          ),
+                      onMouseLongPress: (position) =>
+                          _openConversationContextMenu(
+                            conv,
+                            position,
+                            suppressNextTap: true,
+                          ),
+                    ),
+                  ),
                 ),
-        ),
+              );
+            },
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
       ],
     );
   }

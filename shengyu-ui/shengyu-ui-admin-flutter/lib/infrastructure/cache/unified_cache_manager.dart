@@ -161,7 +161,7 @@ class UnifiedCacheManager {
     );
   }
 
-  /// 设置消息缓存
+  /// 设置消息缓存（全量窗口）
   Future<void> setMessages(
     String userId,
     String chatId,
@@ -176,6 +176,27 @@ class UnifiedCacheManager {
       chatId,
       messages,
       viewportState: viewportState,
+    );
+  }
+
+  /// 增量更新单条/少量消息缓存（避免每次状态变更重写 500 条 SQLite 记录）
+  Future<void> upsertIncrementalMessages(
+    String userId,
+    String chatId,
+    List<Message> fullRecentMessages,
+    List<Message> changedMessages,
+    ChatViewportState? viewportState,
+  ) async {
+    // 内存缓存更新完整窗口引用（O(1)）
+    _memoryCache.setMessages(userId, chatId, fullRecentMessages, viewportState);
+    if (changedMessages.isEmpty) {
+      return;
+    }
+    // 磁盘缓存仅增量写入变更的消息，不触发 viewportState 重复序列化
+    await _diskCache.setMessages(
+      userId,
+      chatId,
+      changedMessages,
     );
   }
 

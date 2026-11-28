@@ -48,7 +48,6 @@ class VoiceMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final durationMs = _resolveDurationMs();
     final durationLabel = _durationLabel(durationMs);
     final unread = message.isOutgoing

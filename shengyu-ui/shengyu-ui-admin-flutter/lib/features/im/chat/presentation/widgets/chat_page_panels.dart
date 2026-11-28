@@ -266,20 +266,34 @@ class ChatMorePanel extends StatelessWidget {
       ),
     ];
 
-    return Container(
-      width: double.infinity,
-      color: ThemeColors.surfaceDim(context),
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
-      child: Wrap(
-        spacing: 0,
-        runSpacing: 18,
-        children: [
-          for (final item in items)
-            _AttachmentActionButton(
-              action: item,
-              onTap: () => onExecuteAction(item.action),
-            ),
-        ],
+    return SafeArea(
+      top: false,
+      child: Container(
+        width: double.infinity,
+        color: ThemeColors.surfaceDim(context),
+        padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final itemWidth = (constraints.maxWidth - 24) / 4;
+            return SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: Wrap(
+                spacing: 0,
+                runSpacing: 18,
+                children: [
+                  for (final item in items)
+                    SizedBox(
+                      width: itemWidth,
+                      child: _AttachmentActionButton(
+                        action: item,
+                        onTap: () => onExecuteAction(item.action),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -807,7 +821,6 @@ class _ChatEmojiStickerPanelState extends State<ChatEmojiStickerPanel> {
     final strings = AppLocalizations.of(context);
     final allStickers = _buildStickerList();
     return Container(
-      height: 260,
       width: double.infinity,
       decoration: BoxDecoration(
         color: ThemeColors.surfaceDim(context),
@@ -944,27 +957,30 @@ class _ChatEmojiStickerPanelState extends State<ChatEmojiStickerPanel> {
                         },
                       ),
               ),
-              Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: ThemeColors.surface(context),
-                  border: Border(top: BorderSide(color: ThemeColors.divider(context))),
-                ),
-                child: Row(
-                  children: [
-                    _BottomTabIcon(
-                      icon: AppIconKind.smile,
-                      active: _tab == 'emoji',
-                      onTap: () => setState(() => _tab = 'emoji'),
-                    ),
-                    const SizedBox(width: 8),
-                    _BottomTabIcon(
-                      icon: AppIconKind.collections,
-                      active: _tab == 'sticker',
-                      onTap: () => setState(() => _tab = 'sticker'),
-                    ),
-                  ],
+              SafeArea(
+                top: false,
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: ThemeColors.surface(context),
+                    border: Border(top: BorderSide(color: ThemeColors.divider(context))),
+                  ),
+                  child: Row(
+                    children: [
+                      _BottomTabIcon(
+                        icon: AppIconKind.smile,
+                        active: _tab == 'emoji',
+                        onTap: () => setState(() => _tab = 'emoji'),
+                      ),
+                      const SizedBox(width: 8),
+                      _BottomTabIcon(
+                        icon: AppIconKind.collections,
+                        active: _tab == 'sticker',
+                        onTap: () => setState(() => _tab = 'sticker'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1325,32 +1341,30 @@ class _AttachmentActionButton extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 82,
-        child: Column(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: ThemeColors.surface(context),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              alignment: Alignment.center,
-              child: _chatPanelIconWidget(
-                action.icon,
-                color: action.iconColor,
-                size: 26,
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: ThemeColors.surface(context),
+              borderRadius: BorderRadius.circular(8),
             ),
-            const SizedBox(height: 8),
-            Text(
-              action.label,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: ThemeColors.textSecondary(context)),
+            alignment: Alignment.center,
+            child: _chatPanelIconWidget(
+              action.icon,
+              color: action.iconColor,
+              size: 26,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            action.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: ThemeColors.textSecondary(context)),
+          ),
+        ],
       ),
     );
   }

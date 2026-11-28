@@ -37,8 +37,9 @@ class SocketOutboundSender {
   }
 
   /// 通过 WebSocket 发送文本消息并等待服务端确认（ACK）。
-  /// 失败时抛出异常，调用方应捕获后降级为 HTTP 发送。
-  Future<String> sendTextMessage({
+  /// 返回发送确认结果（含服务端真实 messageId 与 sequence），失败时抛出异常供调用方降级为 HTTP。
+  Future<({String clientMessageId, String? messageId, String? sequence})>
+  sendTextMessage({
     required String chatId,
     required String content,
     required String clientMessageId,
@@ -47,41 +48,61 @@ class SocketOutboundSender {
     int? messageType,
     Map<String, dynamic>? extra,
   }) async {
+    // 服务端 JsonBusinessMessageHandler 要求 header.messageId 必须为正整数（Long），否则会直接关闭连接
+    final numericMessageId = DateTime.now().microsecondsSinceEpoch.toString();
     final envelope = <String, Object?>{
       'header': {
-        'messageId': _uuid.v4(),
-        'messageType': SocketMessageType.text,
+        'messageId': numericMessageId,
+        'messageType': messageType ?? SocketMessageType.text,
         'chatId': chatId,
         'clientMessageId': clientMessageId,
         'timestamp': DateTime.now().millisecondsSinceEpoch,
-        if (receiverId != null) 'receiverId': receiverId,
-        if (groupId != null) 'groupId': groupId,
-        if (messageType != null) 'messageType': messageType,
+        'receiverId': ?receiverId,
+        'groupId': ?groupId,
       },
       'body': {
         'chatId': chatId,
         'clientMessageId': clientMessageId,
         'content': content,
         'type': 'text',
-        if (extra != null) 'extra': extra,
+        'extra': ?extra,
       },
     };
 
     final ack = await _socketClient.sendEnvelopeWithAck(
       envelope,
       clientMessageId: clientMessageId,
+      messageId: numericMessageId,
       requireAuthenticated: true,
     );
 
-    // 检查 ACK 是否表示发送成功
+    // 检查 ACK 是否表示发送成功（兼容标准 ACK 及服务端 TextMessageProcessor 原样回推确认）
     final header = ack['header'] as Map<String, dynamic>?;
-    final success = header?['success'] == true || header?['code'] == 0;
+    final ackMsgType = header?['messageType'];
+    final isEchoAck =
+        ackMsgType == SocketMessageType.text ||
+        ackMsgType?.toString() == '${SocketMessageType.text}';
+    final success =
+        isEchoAck || header?['success'] == true || header?['code'] == 0;
     if (!success) {
       final errorMsg = header?['message']?.toString() ?? '发送失败';
       throw StateError('[WebSocket] send message ack error: $errorMsg');
     }
 
-    return clientMessageId;
+    final resolvedMessageId = header?['messageId']?.toString().trim();
+    final rawSeq = header?['sequence'];
+    final resolvedSequence =
+        rawSeq != null && rawSeq.toString().trim() != '0'
+        ? rawSeq.toString().trim()
+        : null;
+
+    return (
+      clientMessageId: clientMessageId,
+      messageId: (resolvedMessageId != null && resolvedMessageId.isNotEmpty)
+          ? resolvedMessageId
+          : numericMessageId,
+      sequence: resolvedSequence,
+    );
   }
 
   Future<bool> sendReadReceiptIfConnected({
@@ -128,7 +149,7 @@ class SocketOutboundSender {
     }
     return _socketClient.sendEnvelope({
       'header': {
-        'messageId': _uuid.v4(),
+        'messageId': DateTime.now().microsecondsSinceEpoch.toString(),
         'messageType': SocketMessageType.typing,
         'senderId': senderId,
         'receiverId': receiverId,
@@ -137,6 +158,9 @@ class SocketOutboundSender {
         'timestamp': DateTime.now().millisecondsSinceEpoch,
       },
       'body': {
+        'targetUserId': int.tryParse(receiverId.trim()) ?? 0,
+        'groupId': int.tryParse(groupId.trim()) ?? 0,
+        'isTyping': true,
         'senderName': senderName,
       },
     }, requireAuthenticated: true);

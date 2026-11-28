@@ -2,6 +2,7 @@ package com.shengyu.module.system.service.im;
 
 import cn.hutool.core.util.StrUtil;
 import com.shengyu.framework.common.pojo.PageResult;
+import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.module.system.controller.app.im.vo.contact.AppImContactRespVO;
 import com.shengyu.module.system.controller.app.im.vo.conversation.AppImConversationRespVO;
 import com.shengyu.module.system.controller.app.im.vo.conversation.AppImConversationSearchReqVO;
@@ -17,6 +18,8 @@ import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -57,11 +60,16 @@ public class ImGlobalSearchService {
         List<AppImGlobalSearchRespVO.Item> pageList;
         long total;
 
+        Long tenantId = TenantContextHolder.getTenantId();
         switch (tab) {
             case "contact":
                 int contactWindowSize = Math.min(Math.max(pageNo * pageSize * 2, pageSize), ALL_TAB_SOURCE_LIMIT);
-                WindowResult<AppImContactRespVO> contactsWindow = collectContactsWindow(userId, keyword, contactWindowSize);
-                WindowResult<AppImMessageRespVO> contactMessagesWindow = collectMessagesWindow(userId, keyword, reqVO.getChatId(), contactWindowSize, false);
+                CompletableFuture<WindowResult<AppImContactRespVO>> contactsFuture =
+                        supplySearchAsync(tenantId, () -> collectContactsWindow(userId, keyword, contactWindowSize));
+                CompletableFuture<WindowResult<AppImMessageRespVO>> contactMsgFuture =
+                        supplySearchAsync(tenantId, () -> collectMessagesWindow(userId, keyword, reqVO.getChatId(), contactWindowSize, false));
+                WindowResult<AppImContactRespVO> contactsWindow = contactsFuture.join();
+                WindowResult<AppImMessageRespVO> contactMessagesWindow = contactMsgFuture.join();
                 List<AppImGlobalSearchRespVO.Item> mergedContacts = new ArrayList<>();
                 safeList(contactsWindow.getList()).forEach(contact -> mergedContacts.add(buildContactItem(contact, keyword)));
                 safeList(contactMessagesWindow.getList()).forEach(message -> {
@@ -78,8 +86,12 @@ public class ImGlobalSearchService {
                 break;
             case "group":
                 int groupWindowSize = Math.min(Math.max(pageNo * pageSize * 2, pageSize), ALL_TAB_SOURCE_LIMIT);
-                WindowResult<AppImConversationRespVO> groupsWindow = collectGroupsWindow(userId, keyword, groupWindowSize);
-                WindowResult<AppImMessageRespVO> groupMessagesWindow = collectMessagesWindow(userId, keyword, reqVO.getChatId(), groupWindowSize, false);
+                CompletableFuture<WindowResult<AppImConversationRespVO>> groupsFuture =
+                        supplySearchAsync(tenantId, () -> collectGroupsWindow(userId, keyword, groupWindowSize));
+                CompletableFuture<WindowResult<AppImMessageRespVO>> groupMsgFuture =
+                        supplySearchAsync(tenantId, () -> collectMessagesWindow(userId, keyword, reqVO.getChatId(), groupWindowSize, false));
+                WindowResult<AppImConversationRespVO> groupsWindow = groupsFuture.join();
+                WindowResult<AppImMessageRespVO> groupMessagesWindow = groupMsgFuture.join();
                 List<AppImGlobalSearchRespVO.Item> mergedGroups = new ArrayList<>();
                 safeList(groupsWindow.getList()).forEach(group -> mergedGroups.add(buildGroupItem(group, keyword)));
                 safeList(groupMessagesWindow.getList()).forEach(message -> {
@@ -118,12 +130,21 @@ public class ImGlobalSearchService {
                 break;
             case "all":
             default:
-                // 综合：按目标页动态扩大分源拉取窗口，降低深翻页丢失风险
+                // 综合：并行拉取联系人/群聊/消息/媒体4路数据源，将串行耗时降为最慢单路耗时
                 int requiredWindow = Math.min(Math.max(pageNo * pageSize * 2, pageSize), ALL_TAB_SOURCE_LIMIT);
-                WindowResult<AppImContactRespVO> allContactsWindow = collectContactsWindow(userId, keyword, requiredWindow);
-                WindowResult<AppImConversationRespVO> allGroupsWindow = collectGroupsWindow(userId, keyword, requiredWindow);
-                WindowResult<AppImMessageRespVO> allMessagesWindow = collectMessagesWindow(userId, keyword, reqVO.getChatId(), requiredWindow, false);
-                PageResult<AppImMessageRespVO> mediaTotalPage = searchMessages(userId, keyword, reqVO.getChatId(), 1, 1, true);
+                CompletableFuture<WindowResult<AppImContactRespVO>> allContactsFuture =
+                        supplySearchAsync(tenantId, () -> collectContactsWindow(userId, keyword, requiredWindow));
+                CompletableFuture<WindowResult<AppImConversationRespVO>> allGroupsFuture =
+                        supplySearchAsync(tenantId, () -> collectGroupsWindow(userId, keyword, requiredWindow));
+                CompletableFuture<WindowResult<AppImMessageRespVO>> allMessagesFuture =
+                        supplySearchAsync(tenantId, () -> collectMessagesWindow(userId, keyword, reqVO.getChatId(), requiredWindow, false));
+                CompletableFuture<PageResult<AppImMessageRespVO>> mediaTotalFuture =
+                        supplySearchAsync(tenantId, () -> searchMessages(userId, keyword, reqVO.getChatId(), 1, 1, true));
+
+                WindowResult<AppImContactRespVO> allContactsWindow = allContactsFuture.join();
+                WindowResult<AppImConversationRespVO> allGroupsWindow = allGroupsFuture.join();
+                WindowResult<AppImMessageRespVO> allMessagesWindow = allMessagesFuture.join();
+                PageResult<AppImMessageRespVO> mediaTotalPage = mediaTotalFuture.join();
 
                 long allContactCount = allContactsWindow.getTotal();
                 long allGroupCount = allGroupsWindow.getTotal();
@@ -159,6 +180,19 @@ public class ImGlobalSearchService {
         respVO.setNextCursor("");
         respVO.setCostMs(System.currentTimeMillis() - start);
         return respVO;
+    }
+
+    private <T> CompletableFuture<T> supplySearchAsync(Long tenantId, Supplier<T> supplier) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (tenantId != null) {
+                    TenantContextHolder.setTenantId(tenantId);
+                }
+                return supplier.get();
+            } finally {
+                TenantContextHolder.clear();
+            }
+        });
     }
 
     private PageResult<AppImContactRespVO> safeSearchContactsPage(Long userId, String keyword, int pageNo, int pageSize) {

@@ -215,19 +215,48 @@ class _FallbackDetail extends StatelessWidget {
   }
 }
 
-class _RemoteTextPreview extends StatelessWidget {
+class _RemoteTextPreview extends StatefulWidget {
   const _RemoteTextPreview({required this.url, required this.selectable});
 
   final String url;
   final bool selectable;
 
   @override
+  State<_RemoteTextPreview> createState() => _RemoteTextPreviewState();
+}
+
+class _RemoteTextPreviewState extends State<_RemoteTextPreview> {
+  Future<String>? _loadFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _initFuture();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RemoteTextPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _initFuture();
+    }
+  }
+
+  void _initFuture() {
+    final trimmed = widget.url.trim();
+    _loadFuture = trimmed.isEmpty
+        ? null
+        : NetworkAssetBundle(Uri.parse(trimmed)).loadString(trimmed);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (url.trim().isEmpty) {
+    final loadFuture = _loadFuture;
+    if (loadFuture == null) {
       return const Center(child: SelectableText(''));
     }
     return FutureBuilder<String>(
-      future: NetworkAssetBundle(Uri.parse(url)).loadString(url),
+      future: loadFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
@@ -235,13 +264,13 @@ class _RemoteTextPreview extends StatelessWidget {
         if (snapshot.hasError) {
           return Padding(
             padding: const EdgeInsets.all(16),
-            child: SelectableText(url),
+            child: SelectableText(widget.url),
           );
         }
         final text = snapshot.data ?? '';
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: selectable ? SelectableText(text) : Text(text),
+          child: widget.selectable ? SelectableText(text) : Text(text),
         );
       },
     );

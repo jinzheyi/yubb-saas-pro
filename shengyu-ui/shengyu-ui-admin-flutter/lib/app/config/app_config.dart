@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shengyu_ui_admin_im/core/platform/video_compression_config.dart';
 
 /// Flutter IM 统一配置文件
@@ -7,6 +8,11 @@ import 'package:shengyu_ui_admin_im/core/platform/video_compression_config.dart'
 /// 2. 网络地址、WebSocket 地址、请求头键名、租户白名单，不允许散落硬编码。
 /// 3. 修改配置时先改本文件，再改依赖代码。
 /// 4. 本文件注释使用中文，降低后续维护成本。
+///
+/// 环境自适应规则：
+/// - 可通过 `--dart-define=IM_ENV=local` 或 `IM_ENV=prod`（别名 `dev`）显式指定环境；
+/// - 未显式指定时：Debug / Profile 构建自动使用 `local`（连接本机 mDNS 域名），
+///   Release 构建自动使用 `prod`（连接生产环境）。
 ///
 /// 参考来源：
 /// - `shengyu-ui/shengyu-ui-admin-uniappx/config/app.config.uts`
@@ -19,39 +25,116 @@ abstract final class AppConfig {
   /// 应用展示名称。
   static const String appName = '钰信';
 
+  /// 显式指定的环境（`local` / `prod` / `dev`）；留空则按构建模式自适应。
+  static const String _configuredEnv = String.fromEnvironment(
+    'IM_ENV',
+    defaultValue: '',
+  );
+
+  /// 本地开发机 mDNS 主机名（同 Wi-Fi 下手机可直接解析，无需固定 IP 或 localhost）。
+  static const String localHost = String.fromEnvironment(
+    'LOCAL_HOST',
+    defaultValue: 'MacBook-Pro-3.local',
+  );
+
+  /// 本地 HTTP 服务端口（对应 `application-local.yaml` 中 `server.port`）。
+  static const int localHttpPort = 48080;
+
+  /// 本地 WebSocket 服务端口（对应 `application-local.yaml` 中 `shengyu.netty.port`）。
+  static const int localWsPort = 9000;
+
+  /// 生产环境域名（对应后端 `dev` 生产配置）。
+  static const String prodHost = 'apisaas.shengyukj.top';
+
+  static const String _overrideApiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: '',
+  );
+  static const String _overrideSocketUrl = String.fromEnvironment(
+    'SOCKET_URL',
+    defaultValue: '',
+  );
+  static const String _overrideNetworkProbeUrl = String.fromEnvironment(
+    'NETWORK_PROBE_URL',
+    defaultValue: '',
+  );
+  static const String _overrideNetworkProbeHost = String.fromEnvironment(
+    'NETWORK_PROBE_HOST',
+    defaultValue: '',
+  );
+  static const int _overrideNetworkProbePort = int.fromEnvironment(
+    'NETWORK_PROBE_PORT',
+    defaultValue: 0,
+  );
+
+  /// 当前是否处于本地联调环境。
+  static bool get isLocalEnv {
+    final env = _configuredEnv.trim().toLowerCase();
+    if (env == 'local') {
+      return true;
+    }
+    if (env == 'prod' || env == 'dev' || env == 'production') {
+      return false;
+    }
+    return !kReleaseMode;
+  }
+
+  /// 当前生效的环境名称（`local` 或 `prod`）。
+  static String get currentEnvName => isLocalEnv ? 'local' : 'prod';
+
   /// App 端 HTTP 地址。
   ///
-  /// 生产环境复用后端 API 域名；真机本地调试可通过 dart-define 覆盖为开发机 IP。
-  static const String apiBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'https://apisaas.shengyukj.top/app-api',
-  );
+  /// - `local` 环境：`http://MacBook-Pro-3.local:48080/app-api`
+  /// - `prod` 环境：`https://apisaas.shengyukj.top/app-api`
+  /// - 支持通过 `--dart-define=API_BASE_URL=...` 强制覆盖。
+  static String get apiBaseUrl {
+    if (_overrideApiBaseUrl.isNotEmpty) {
+      return _overrideApiBaseUrl;
+    }
+    return isLocalEnv
+        ? 'http://$localHost:$localHttpPort/app-api'
+        : 'https://$prodHost/app-api';
+  }
 
   /// IM WebSocket 地址。
   ///
-  static const String socketUrl = String.fromEnvironment(
-    'SOCKET_URL',
-    defaultValue: 'wss://apisaas.shengyukj.top/ws',
-  );
+  /// - `local` 环境：`ws://MacBook-Pro-3.local:9000/ws`
+  /// - `prod` 环境：`wss://apisaas.shengyukj.top/ws`
+  /// - 支持通过 `--dart-define=SOCKET_URL=...` 强制覆盖。
+  static String get socketUrl {
+    if (_overrideSocketUrl.isNotEmpty) {
+      return _overrideSocketUrl;
+    }
+    return isLocalEnv
+        ? 'ws://$localHost:$localWsPort/ws'
+        : 'wss://$prodHost/ws';
+  }
 
   /// 网络延迟探测目标地址（Web 平台使用 HTTP 请求）。
   ///
-  /// 开发环境默认使用 API 服务器地址（HTTP 方式探测，避免 DNS 解析失败），
-  /// 生产环境可替换为 CDN 节点、健康检查端点或外部探测服务。
-  /// 如果不需要网络探测，可设置为空字符串，此时探测直接返回 9999ms。
-  static const String networkProbeUrl = String.fromEnvironment(
-    'NETWORK_PROBE_URL',
-    defaultValue: 'https://apisaas.shengyukj.top/app-api',
-  );
+  /// 如果不需要网络探测，可通过 `--dart-define=NETWORK_PROBE_URL=` 置空。
+  static String get networkProbeUrl {
+    if (_overrideNetworkProbeUrl.isNotEmpty) {
+      return _overrideNetworkProbeUrl;
+    }
+    return apiBaseUrl;
+  }
 
   /// 网络延迟探测目标主机（非 Web 平台使用 Socket 连接）。
-  static const String networkProbeHost = String.fromEnvironment(
-    'NETWORK_PROBE_HOST',
-    defaultValue: 'apisaas.shengyukj.top',
-  );
+  static String get networkProbeHost {
+    if (_overrideNetworkProbeHost.isNotEmpty) {
+      return _overrideNetworkProbeHost;
+    }
+    return isLocalEnv ? localHost : prodHost;
+  }
 
   /// 网络延迟探测目标端口（非 Web 平台使用 Socket 连接）。
-  static const int networkProbePort = 443;
+  static int get networkProbePort {
+    if (_overrideNetworkProbePort > 0) {
+      return _overrideNetworkProbePort;
+    }
+    return isLocalEnv ? localHttpPort : 443;
+  }
 
   /// 文件上传与预览相关接口路径。
   ///
@@ -210,11 +293,10 @@ abstract final class AppConfig {
   /// WebSocket 心跳与连接治理配置。
   ///
   /// 说明：
-  /// 1. 心跳对标企业微信/飞书 30s 间隔，避免移动端无效耗电。
-  /// 2. 超时时间调整为 90s，兼容弱网抖动场景。
-  /// 3. 重连采用指数退避，避免服务端故障时形成雪崩重试。
-  static const Duration socketHeartbeatInterval = Duration(seconds: 30);
-  static const Duration socketHeartbeatTimeout = Duration(seconds: 90);
+  /// 1. 15s 心跳 + 35s 超时（2 个心跳周期 + 5s 容忍），大幅缩短弱网/TCP 假死断线感知时间。
+  /// 2. 重连采用指数退避，避免服务端故障时形成雪崩重试。
+  static const Duration socketHeartbeatInterval = Duration(seconds: 15);
+  static const Duration socketHeartbeatTimeout = Duration(seconds: 35);
   static const Duration socketAuthTimeout = Duration(seconds: 8);
   static const Duration socketReconnectBaseDelay = Duration(seconds: 2);
   static const Duration socketReconnectMaxDelay = Duration(seconds: 30);

@@ -86,15 +86,23 @@ class _FilePreviewPageState extends ConsumerState<FilePreviewPage> {
           },
         ),
         FilePreviewStatus.downloadOnly ||
-        FilePreviewStatus.rendering => _FileDetailBody(
-          state: state,
-          previewVisible: _previewVisible,
-          onPreview: pending || !_canPreview(state)
-              ? null
-              : () => _previewFile(context, state),
-          onDownload: pending || !_canDownload(state)
-              ? null
-              : () => _downloadFile(context),
+        FilePreviewStatus.rendering => Column(
+          children: [
+            if (state.pendingAction == FilePreviewAction.downloading)
+              LinearProgressIndicator(value: state.downloadProgress),
+            Expanded(
+              child: _FileDetailBody(
+                state: state,
+                previewVisible: _previewVisible,
+                onPreview: pending || !_canPreview(state)
+                    ? null
+                    : () => _previewFile(context, state),
+                onDownload: pending || !_canDownload(state)
+                    ? null
+                    : () => _downloadFile(context),
+              ),
+            ),
+          ],
         ),
       },
     );

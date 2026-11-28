@@ -135,6 +135,10 @@ public class ImReadReceiptServiceImpl implements ImReadReceiptService {
         }
 
         List<AppImReadReceiptSummaryRespVO> result = new ArrayList<>(normalizedIds.size());
+        // 缓存同群的成员校验与群人数统计，避免 50 条同群消息重复执行 100 次冗余 SQL
+        Map<Long, Boolean> memberCheckCache = new HashMap<>();
+        Map<Long, Long> groupMemberCountCache = new HashMap<>();
+
         for (ImChatMessageDO message : messages) {
             if (message == null || message.getId() == null) {
                 continue;
@@ -144,26 +148,36 @@ public class ImReadReceiptServiceImpl implements ImReadReceiptService {
                 if (chat == null) {
                     continue;
                 }
-                if (!ImConversationTypeEnum.isGroup(chat.getChatType())) {
+                if (!ImConversationTypeEnum.isGroup(chat.getChatType()) || chat.getGroupId() == null) {
                     continue;
                 }
 
-                ImGroupUserDO groupUser = groupUserMapper.selectByGroupIdAndUserId(chat.getGroupId(), userId);
-                if (groupUser == null) {
+                Long groupId = chat.getGroupId();
+                Boolean isMember = memberCheckCache.get(groupId);
+                if (isMember == null) {
+                    ImGroupUserDO groupUser = groupUserMapper.selectByGroupIdAndUserId(groupId, userId);
+                    isMember = (groupUser != null);
+                    memberCheckCache.put(groupId, isMember);
+                }
+                if (!isMember) {
                     continue;
                 }
 
                 Long excludeUserId = message.getSenderId();
-                Long total = groupUserMapper.selectCountByGroupId(chat.getGroupId());
+                Long total = groupMemberCountCache.get(groupId);
                 if (total == null) {
-                    total = 0L;
+                    total = groupUserMapper.selectCountByGroupId(groupId);
+                    if (total == null) {
+                        total = 0L;
+                    }
+                    groupMemberCountCache.put(groupId, total);
                 }
                 if (excludeUserId != null && excludeUserId > 0 && total > 0) {
                     total = Math.max(total - 1, 0L);
                 }
 
                 Long seq = message.getSequence() != null ? message.getSequence() : 0L;
-                Long read = readReceiptMapper.countReadMembers(tenantId, chat.getGroupId(), chat.getId(), excludeUserId, seq);
+                Long read = readReceiptMapper.countReadMembers(tenantId, groupId, chat.getId(), excludeUserId, seq);
                 if (read == null) {
                     read = 0L;
                 }

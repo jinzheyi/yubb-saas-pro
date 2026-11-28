@@ -27,6 +27,15 @@ public interface ImCallRecordMapper extends BaseMapperX<ImCallRecordDO> {
         return selectOne(ImCallRecordDO::getCallId, callId);
     }
 
+    default boolean existsBusyCallByCallIds(java.util.Collection<String> callIds, String... states) {
+        if (callIds == null || callIds.isEmpty() || states == null || states.length == 0) {
+            return false;
+        }
+        return selectCount(new LambdaQueryWrapper<ImCallRecordDO>()
+                .in(ImCallRecordDO::getCallId, callIds)
+                .in(ImCallRecordDO::getState, java.util.Arrays.asList(states))) > 0;
+    }
+
     default ImCallRecordDO selectByLivekitRoom(String roomName) {
         return selectOne(ImCallRecordDO::getLivekitRoom, roomName);
     }

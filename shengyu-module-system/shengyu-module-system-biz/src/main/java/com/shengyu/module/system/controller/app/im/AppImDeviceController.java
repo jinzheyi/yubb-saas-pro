@@ -109,16 +109,18 @@ public class AppImDeviceController {
             return CommonResult.error(BAD_REQUEST.getCode(), "最多查询 100 个用户");
         }
 
-        List<UserOnlineStatusRespVO> result = new ArrayList<>();
+        List<UserOnlineStatusRespVO> result = new ArrayList<>(userIds.size());
         for (Long userId : userIds) {
-            boolean online = sessionManager.isUserOnline(userId);
-            List<Integer> deviceTypes = online
-                    ? sessionManager.getSessionsByUserId(userId).stream()
-                    .map(NettySession::getDeviceType)
-                    .filter(Objects::nonNull)
-                    .distinct()
-                    .collect(Collectors.toList())
-                    : Collections.emptyList();
+            List<NettySession> sessions = sessionManager.getSessionsByUserId(userId);
+            List<Integer> deviceTypes = (sessions == null || sessions.isEmpty())
+                    ? Collections.emptyList()
+                    : sessions.stream()
+                            .filter(NettySession::isActive)
+                            .map(NettySession::getDeviceType)
+                            .filter(Objects::nonNull)
+                            .distinct()
+                            .collect(Collectors.toList());
+            boolean online = !deviceTypes.isEmpty();
 
             result.add(new UserOnlineStatusRespVO()
                     .setUserId(userId)

@@ -103,6 +103,7 @@ class LiveKitCallController extends ChangeNotifier {
   CallLaunchFailure? _launchFailure;
   bool _shouldClose = false;
   int _elapsedSeconds = 0;
+  final ValueNotifier<int> elapsedSecondsNotifier = ValueNotifier<int>(0);
   int _lastEventVersion = 0;
   Timer? _ringTimeout;
   Timer? _durationTimer;
@@ -718,11 +719,17 @@ class LiveKitCallController extends ChangeNotifier {
     _durationTimer?.cancel();
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (hasRemoteParticipant) {
+        final wasAnswered = _answered;
+        final wasConnected = _serverPhase == _ServerCallPhase.connected;
         _answered = true;
         _serverPhase = _ServerCallPhase.connected;
         _ringTimeout?.cancel();
         _elapsedSeconds++;
-        notifyListeners();
+        elapsedSecondsNotifier.value = _elapsedSeconds;
+        // 仅在首次接通态变化时通知整页刷新，每秒计时仅局部刷新时长显示
+        if (!wasAnswered || !wasConnected) {
+          notifyListeners();
+        }
       }
     });
   }
@@ -730,6 +737,7 @@ class LiveKitCallController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    elapsedSecondsNotifier.dispose();
     unawaited(disposeCall());
     super.dispose();
   }

@@ -10,11 +10,15 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * IM 群成员 Mapper
@@ -133,6 +137,20 @@ public interface ImGroupUserMapper extends BaseMapperX<ImGroupUserDO> {
         return selectOne(new LambdaQueryWrapperX<ImGroupUserDO>()
                 .eq(ImGroupUserDO::getGroupId, groupId)
                 .eq(ImGroupUserDO::getUserId, userId));
+    }
+
+    default Set<Long> selectUserIdsByGroupIdAndUserIds(Long groupId, Collection<Long> userIds) {
+        if (groupId == null || userIds == null || userIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        return selectList(new LambdaQueryWrapperX<ImGroupUserDO>()
+                .select(ImGroupUserDO::getUserId)
+                .eq(ImGroupUserDO::getGroupId, groupId)
+                .in(ImGroupUserDO::getUserId, userIds))
+                .stream()
+                .map(ImGroupUserDO::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 
     /**

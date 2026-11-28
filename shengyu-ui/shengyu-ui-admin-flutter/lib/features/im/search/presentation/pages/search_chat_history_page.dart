@@ -110,19 +110,25 @@ class _SearchChatHistoryPageState extends ConsumerState<SearchChatHistoryPage> {
                               ),
                               contentPadding: EdgeInsets.zero,
                             ),
-                            onChanged: (_) => setState(() {}),
                             onSubmitted: (_) => _search(reset: true),
                           ),
                         ),
-                        if (_searchController.text.trim().isNotEmpty)
-                          InkWell(
-                            onTap: () => _search(reset: true),
-                            child: const Icon(
-                              ShengyuIconFont.fasong,
-                              size: 16,
-                              color: Color(0xFF98A1B2),
-                            ),
-                          ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _searchController,
+                          builder: (context, value, _) {
+                            if (value.text.trim().isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return InkWell(
+                              onTap: () => _search(reset: true),
+                              child: const Icon(
+                                ShengyuIconFont.fasong,
+                                size: 16,
+                                color: Color(0xFF98A1B2),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -175,7 +181,8 @@ class _SearchChatHistoryPageState extends ConsumerState<SearchChatHistoryPage> {
                         }
                         final item = _items[index];
                         final displayTitle = _displayTitle(item);
-                        return Material(
+                        return RepaintBoundary(
+                          child: Material(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(14),
                           child: InkWell(
@@ -252,6 +259,7 @@ class _SearchChatHistoryPageState extends ConsumerState<SearchChatHistoryPage> {
                                 ],
                               ),
                             ),
+                          ),
                           ),
                         );
                       },

@@ -65,7 +65,7 @@ public class ImBadgeServiceImpl implements ImBadgeService {
 
     @Override
     public void pushBadgeUpdate(Long userId) {
-        log.info("[ImBadgeService] 推送角标更新, userId: {}", userId);
+        log.debug("[ImBadgeService] 推送角标更新, userId: {}", userId);
 
         try {
             // 1. 获取最新的角标数据
@@ -74,7 +74,7 @@ public class ImBadgeServiceImpl implements ImBadgeService {
             // 2. 推送到用户的所有在线设备
             messageSender.sendToUser(userId, MessageType.BADGE_UPDATE, badgeUpdate);
 
-            log.info("[ImBadgeService] 角标更新推送成功, userId: {}, totalUnread: {}", 
+            log.debug("[ImBadgeService] 角标更新推送成功, userId: {}, totalUnread: {}",
                     userId, badgeUpdate.getUnreadCount());
         } catch (Exception e) {
             log.error("[ImBadgeService] 推送角标更新失败, userId: {}", userId, e);

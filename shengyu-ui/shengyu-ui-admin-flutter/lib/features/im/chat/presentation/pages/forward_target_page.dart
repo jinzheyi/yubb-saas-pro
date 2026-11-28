@@ -280,13 +280,13 @@ class _ForwardTargetPageState extends ConsumerState<ForwardTargetPage> {
   }
 
   List<Conversation> _filteredConversations(List<Conversation> items) {
-    final keyword = _keyword.trim();
+    final keyword = _keyword.trim().toLowerCase();
     if (keyword.isEmpty) {
       return items;
     }
     return items
         .where((item) {
-          final title = _displayConversationTitle(item);
+          final title = _displayConversationTitle(item).toLowerCase();
           return title.contains(keyword);
         })
         .toList(growable: false);

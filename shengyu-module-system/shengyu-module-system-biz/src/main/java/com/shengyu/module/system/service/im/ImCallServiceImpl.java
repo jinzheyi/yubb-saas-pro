@@ -509,13 +509,15 @@ public class ImCallServiceImpl implements ImCallService {
         // A pending group invite is already an occupied ringing slot. Checking
         // only status=1 allowed the same user to receive several concurrent
         // group/direct calls and made client recovery choose an arbitrary one.
-        return callParticipantMapper.selectRecoverableByUserId(userId).stream()
+        List<String> recoverableCallIds = callParticipantMapper.selectRecoverableByUserId(userId).stream()
                 .map(ImCallParticipantDO::getCallId)
-                .map(callRecordMapper::selectByCallId)
                 .filter(Objects::nonNull)
-                .anyMatch(call -> ImCallStateEnum.RINGING.getState().equals(call.getState())
-                        || ImCallStateEnum.CONNECTING.getState().equals(call.getState())
-                        || ImCallStateEnum.CONNECTED.getState().equals(call.getState()));
+                .distinct()
+                .collect(java.util.stream.Collectors.toList());
+        return callRecordMapper.existsBusyCallByCallIds(recoverableCallIds,
+                ImCallStateEnum.RINGING.getState(),
+                ImCallStateEnum.CONNECTING.getState(),
+                ImCallStateEnum.CONNECTED.getState());
     }
 
     private void expirePendingCalls(Long userId) {

@@ -5,6 +5,7 @@ import com.shengyu.module.system.service.im.ImGroupService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -29,12 +30,15 @@ public class ImNotificationEventPublisher {
                 tenantId, senderId, groupId, receiverId, chatId, messageId, sentAt));
     }
 
+    @Async("imTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void dispatchAfterCommit(ImMessagePushEvent event) {
         List<Long> recipients = event.getGroupId() != null && event.getGroupId() > 0
                 ? imGroupService.getGroupMemberIds(event.getGroupId())
-                : Collections.singletonList(event.getReceiverId());
-        if (recipients == null) return;
+                : (event.getReceiverId() != null
+                        ? Collections.singletonList(event.getReceiverId())
+                        : Collections.emptyList());
+        if (recipients == null || recipients.isEmpty()) return;
         for (Long userId : recipients) {
             if (userId == null || userId.equals(event.getSenderId())) continue;
             // P0 deliberately pushes only when the user has no authenticated

@@ -708,15 +708,21 @@ void _enqueueMessageForBatch(
   raw['_currentUserId'] = currentUserId;
   buffer.add(raw);
 
-  // 如果已有定时器，等待触发（节流）
+  // 如果已有定时器，等待触发（节流批处理）
   if (_messageBatchTimers[chatId] != null) {
     return;
   }
 
-  // 启动 50ms 批量窗口
+  // 首条到达时 0ms 立即直通渲染，同时开启 50ms 冷却窗口以合并紧随其后的连续消息
+  _flushMessageBatch(ref, chatId);
   _messageBatchTimers[chatId] = Timer(
     const Duration(milliseconds: 50),
-    () => _flushMessageBatch(ref, chatId),
+    () {
+      _messageBatchTimers.remove(chatId);
+      if ((_messageBatchBuffers[chatId]?.isNotEmpty ?? false)) {
+        _flushMessageBatch(ref, chatId);
+      }
+    },
   );
 }
 

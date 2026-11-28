@@ -152,7 +152,8 @@ public class ImConversationServiceImpl implements ImConversationService {
         return toConversationRespVOList(userId, chatUsers);
     }
 
-    private void fillConversationPresence(AppImConversationRespVO respVO) {
+    private void fillConversationPresence(AppImConversationRespVO respVO,
+                                          Map<Long, ImPresenceSnapshot> preloadedPresenceMap) {
         if (respVO == null || !ImConversationTypeEnum.isSingle(respVO.getConversationType())) {
             return;
         }
@@ -162,6 +163,17 @@ public class ImConversationServiceImpl implements ImConversationService {
             respVO.setOnlineDeviceTypes(Collections.emptyList());
             respVO.setLastActiveTime(null);
             return;
+        }
+
+        if (preloadedPresenceMap != null && preloadedPresenceMap.containsKey(targetUserId)) {
+            ImPresenceSnapshot snapshot = preloadedPresenceMap.get(targetUserId);
+            if (snapshot != null) {
+                respVO.setOnline(Boolean.TRUE.equals(snapshot.getOnline()));
+                respVO.setOnlineDeviceTypes(snapshot.getOnlineDeviceTypes() != null
+                        ? snapshot.getOnlineDeviceTypes() : Collections.emptyList());
+                respVO.setLastActiveTime(snapshot.getLastActiveTime());
+                return;
+            }
         }
 
         if (imPresenceService != null) {
@@ -275,7 +287,9 @@ public class ImConversationServiceImpl implements ImConversationService {
                 }
 
                 // 批量获取群成员信息（一次性查询所有群的成员，替代 N+1 循环查询）
-                Map<Long, List<ImGroupUserDO>> syncBatchGroupMembersMap = groupUserMapper.selectBatchGroupMembersWithLimit(new ArrayList<>(groupIds), 4);
+                Map<Long, List<ImGroupUserDO>> syncBatchGroupMembersMap = groupIds.isEmpty()
+                        ? Collections.emptyMap()
+                        : groupUserMapper.selectBatchGroupMembersWithLimit(new ArrayList<>(groupIds), 4);
 
                 // 批量查询所有群成员的用户信息
                 Set<Long> syncAllMemberUserIds = syncBatchGroupMembersMap.values().stream()
@@ -934,7 +948,9 @@ public class ImConversationServiceImpl implements ImConversationService {
         }
 
         // 批量获取群成员信息（一次性查询所有群的成员，替代 N+1 循环查询）
-        Map<Long, List<ImGroupUserDO>> batchGroupMembersMap = groupUserMapper.selectBatchGroupMembersWithLimit(new ArrayList<>(groupIds), 4);
+        Map<Long, List<ImGroupUserDO>> batchGroupMembersMap = groupIds.isEmpty()
+                ? Collections.emptyMap()
+                : groupUserMapper.selectBatchGroupMembersWithLimit(new ArrayList<>(groupIds), 4);
 
         // 批量查询所有群成员的用户信息
         Set<Long> allMemberUserIds = batchGroupMembersMap.values().stream()
@@ -977,8 +993,12 @@ public class ImConversationServiceImpl implements ImConversationService {
         }
 
         Map<Long, AdminUserDO> userMap = new HashMap<>();
+        Map<Long, ImPresenceSnapshot> presenceMap = Collections.emptyMap();
         if (!otherUserIds.isEmpty()) {
             userMap.putAll(imCacheService.batchGetUserCache(new ArrayList<>(otherUserIds)));
+            if (imPresenceService != null) {
+                presenceMap = imPresenceService.batchGetUserPresence(otherUserIds);
+            }
         }
 
         Map<Long, ImChatMessageDO> lastMessageMap = new HashMap<>();
@@ -1097,7 +1117,7 @@ public class ImConversationServiceImpl implements ImConversationService {
                 cleanupInvalidConversationState(tenantId, userId, respVO.getChatId(), "list");
                 continue;
             }
-            fillConversationPresence(respVO);
+            fillConversationPresence(respVO, presenceMap);
             list.add(respVO);
         }
         return list;

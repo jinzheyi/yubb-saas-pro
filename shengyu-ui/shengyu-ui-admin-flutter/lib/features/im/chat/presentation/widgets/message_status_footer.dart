@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
@@ -6,9 +8,11 @@ import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
 
 /// 消息状态页脚组件（发送中/已发送/已读/失败等）
 ///
-/// 用于所有消息气泡组件的底部状态显示，
-/// 统一处理发送状态和重试逻辑，避免代码重复。
-class MessageStatusFooter extends StatelessWidget {
+/// 对标微信发送体验：
+/// - 在消息发送的前 1000ms 内，若未传自定义进度标签（如上传进度），
+///   隐藏“发送中”转圈圈与文本，实现无感秒发体验；
+/// - 若超过 1000ms 仍处于 sending 状态（弱网/大文件/服务端慢），平滑显现转圈圈提示。
+class MessageStatusFooter extends StatefulWidget {
   const MessageStatusFooter({
     super.key,
     required this.message,
@@ -27,23 +31,93 @@ class MessageStatusFooter extends StatelessWidget {
   final String? outgoingFooterLabel;
 
   @override
+  State<MessageStatusFooter> createState() => _MessageStatusFooterState();
+}
+
+class _MessageStatusFooterState extends State<MessageStatusFooter> {
+  static const Duration _sendingIndicatorDelay = Duration(milliseconds: 1000);
+  Timer? _delayTimer;
+  bool _showSendingIndicator = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSendingTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant MessageStatusFooter oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message.status != widget.message.status ||
+        oldWidget.message.clientMessageId != widget.message.clientMessageId ||
+        oldWidget.message.messageId != widget.message.messageId ||
+        oldWidget.outgoingFooterLabel != widget.outgoingFooterLabel) {
+      _syncSendingTimer();
+    }
+  }
+
+  void _syncSendingTimer() {
+    _delayTimer?.cancel();
+    _delayTimer = null;
+
+    if (widget.message.status != MessageStatus.sending ||
+        widget.outgoingFooterLabel != null) {
+      _showSendingIndicator = widget.message.status == MessageStatus.sending;
+      return;
+    }
+
+    final elapsed = DateTime.now().difference(widget.message.sentAt);
+    if (elapsed >= _sendingIndicatorDelay) {
+      _showSendingIndicator = true;
+      return;
+    }
+
+    _showSendingIndicator = false;
+    final remaining = _sendingIndicatorDelay - elapsed;
+    _delayTimer = Timer(remaining, () {
+      if (!mounted) return;
+      if (widget.message.status == MessageStatus.sending) {
+        setState(() {
+          _showSendingIndicator = true;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (!showOutgoingStatusFooter || !message.isOutgoing) {
+    if (!widget.showOutgoingStatusFooter || !widget.message.isOutgoing) {
+      return const SizedBox.shrink();
+    }
+
+    // 在延迟窗口内且无自定义进度标签时，先隐藏发送中状态，避免秒发时闪烁转圈
+    final isSilentSendingWindow =
+        widget.message.status == MessageStatus.sending &&
+        !_showSendingIndicator &&
+        widget.outgoingFooterLabel == null;
+
+    if (isSilentSendingWindow) {
       return const SizedBox.shrink();
     }
 
     return Column(
       children: [
         _OutgoingStatusRow(
-          message: message,
-          onRetryMessage: onRetryMessage,
+          message: widget.message,
+          onRetryMessage: widget.onRetryMessage,
         ),
         const SizedBox(height: 4),
         _StatusLabel(
-          message: message,
-          onOpenReadReceipt: onOpenReadReceipt,
-          enableReadReceiptEntry: enableReadReceiptEntry,
-          outgoingFooterLabel: outgoingFooterLabel,
+          message: widget.message,
+          onOpenReadReceipt: widget.onOpenReadReceipt,
+          enableReadReceiptEntry: widget.enableReadReceiptEntry,
+          outgoingFooterLabel: widget.outgoingFooterLabel,
         ),
       ],
     );

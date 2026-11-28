@@ -61,11 +61,13 @@ class ConversationTile extends ConsumerWidget {
             conversation.isGroupLeft ||
             conversation.isGroupDisbanded);
 
-    // 从 BadgeState 读取角标（单一数据源），fallback 到 conversation.unreadCount
-    final badgeState = ref.watch(badgeServiceProvider);
-    final unreadCount =
-        badgeState.conversationBadges[conversation.chatId] ??
-        conversation.unreadCount;
+    // 精确订阅当前会话角标（单一数据源），避免其他会话未读数变化触发全列表重建
+    final badgeUnread = ref.watch(
+      badgeServiceProvider.select(
+        (state) => state.conversationBadges[conversation.chatId],
+      ),
+    );
+    final unreadCount = badgeUnread ?? conversation.unreadCount;
 
     return Material(
       color: highlightPinned

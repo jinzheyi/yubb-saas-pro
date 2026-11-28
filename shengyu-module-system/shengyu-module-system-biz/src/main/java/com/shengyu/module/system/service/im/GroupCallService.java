@@ -84,14 +84,19 @@ public class GroupCallService {
         if (uniqueInvitees.isEmpty() || uniqueInvitees.size() + 1 > MAX_PARTICIPANTS) {
             throw new IllegalArgumentException("群组通话参与人数必须在 2-" + MAX_PARTICIPANTS + " 人之间");
         }
-        if (groupUserMapper.selectByGroupIdAndUserId(groupId, callerId) == null) {
+        // 批量校验发起人与所有受邀成员的群成员资格（1 次 SQL 替代 N 次循环查询）
+        List<Long> allCheckUserIds = new ArrayList<>(uniqueInvitees.size() + 1);
+        allCheckUserIds.add(callerId);
+        allCheckUserIds.addAll(uniqueInvitees);
+        Set<Long> validMemberIds = groupUserMapper.selectUserIdsByGroupIdAndUserIds(groupId, allCheckUserIds);
+        if (!validMemberIds.contains(callerId)) {
             throw new IllegalStateException("发起人不是群成员");
         }
         if (callService.isUserBusy(callerId)) {
             throw exception(IM_CALL_USER_BUSY);
         }
         for (Long inviteeId : uniqueInvitees) {
-            if (groupUserMapper.selectByGroupIdAndUserId(groupId, inviteeId) == null) {
+            if (!validMemberIds.contains(inviteeId)) {
                 throw new IllegalArgumentException("被邀请用户不是群成员: " + inviteeId);
             }
             if (callService.isUserBusy(inviteeId)) {

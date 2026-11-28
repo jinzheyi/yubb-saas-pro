@@ -1,25 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/error/app_error.dart';
 import 'package:shengyu_ui_admin_im/core/network/api_exception.dart';
 import 'package:shengyu_ui_admin_im/core/platform/local_file_size_loader.dart';
 import 'package:shengyu_ui_admin_im/core/platform/local_uri_bytes_loader.dart';
-import 'package:shengyu_ui_admin_im/core/platform/media_picker_service.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_payload.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_outbound_sender.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_state.dart';
-import 'package:shengyu_ui_admin_im/core/storage/storage_key_registry.dart';
 import 'package:shengyu_ui_admin_im/app/l10n/app_strings.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/call_launch_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/group_call_member_select_args.dart';
@@ -43,13 +41,11 @@ import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/location_sh
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/mention_segment.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_info.dart';
-import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/read_receipt_detail_item.dart';
-import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/read_receipt_summary.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_item.dart';
-import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_payload.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/upload_purpose.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/upload_scope.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/controllers/chat_composer_controller.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/presentation/controllers/chat_voice_playback_coordinator.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/models/chat_message_action.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/models/chat_more_panel_action.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
@@ -70,9 +66,6 @@ import 'package:shengyu_ui_admin_im/features/im/conversation/domain/entities/con
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/active_conversation_service.dart';
-import 'package:shengyu_ui_admin_im/features/im/chat/domain/repositories/message_repository.dart';
-import 'package:shengyu_ui_admin_im/features/im/chat/domain/repositories/file_repository.dart';
-import 'package:shengyu_ui_admin_im/features/im/chat/domain/repositories/sticker_repository.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/domain/entities/group_member.dart';
@@ -81,16 +74,14 @@ import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_status.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_type.dart';
-import 'package:shengyu_ui_admin_im/shared/emoji/chat_emoji_catalog.dart';
-import 'package:shengyu_ui_admin_im/shared/emoji/chat_emoji_text.dart';
 import 'package:shengyu_ui_admin_im/app/l10n/app_locale_controller.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
-import 'package:shengyu_ui_admin_im/infrastructure/cache/im_cache_manager.dart';
 import 'package:shengyu_ui_admin_im/shared/services/message_preview_formatter.dart';
-import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_error_view.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/message_skeleton.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/chat_recording_overlay.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/read_receipt_bottom_sheet.dart';
 
 class ChatPage extends ConsumerStatefulWidget {
   const ChatPage({super.key, required this.args});
@@ -110,16 +101,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
   static const int _maxVoiceSize = 10 * 1024 * 1024;
   static const int _voiceDurationOverflowToleranceMs = 1500;
   static const double _voiceCancelThreshold = 60;
-  static const Duration _voicePlayedSyncDebounce = Duration(milliseconds: 300);
   static final _directUrlPattern = RegExp(
     r'^https?:\/\/\S+$',
     caseSensitive: false,
   );
   static final _wwwUrlPattern = RegExp(r'^www\.\S+$', caseSensitive: false);
-  static const Duration _voicePlayedCompensateInterval = Duration(seconds: 12);
-  static const int _voicePlayedSyncBatchSize = 30;
-  static const int _voicePlayedCompensateMaxIds = 80;
-  static const int _voicePlayedCompensateBatchSize = 40;
   static const Duration _typingTimeout = Duration(seconds: 3);
   static const Duration _typingDebounce = Duration(milliseconds: 500);
   bool _isMorePanelVisible = false;
@@ -143,32 +129,26 @@ class _ChatPageState extends ConsumerState<ChatPage>
   List<StickerItem> _cachedFavoriteStickers = const <StickerItem>[];
   int _composerLineCount = 1;
   int _voicePressSession = 0;
-  int _voicePlaybackSession = 0;
-  int _recordingElapsedMs = 0;
   int _reeditNowTs = DateTime.now().millisecondsSinceEpoch;
-  double _recordingAmplitude = -160;
   double _recordStartY = 0;
   DateTime? _recordStartAt;
   StreamSubscription<Amplitude>? _recordAmplitudeSubscription;
-  StreamSubscription<Duration>? _voicePositionSubscription;
-  StreamSubscription<Duration?>? _voiceDurationSubscription;
-  StreamSubscription<PlayerState>? _voicePlayerStateSubscription;
+  final ValueNotifier<ChatRecordingHudState> _recordingHudNotifier =
+      ValueNotifier<ChatRecordingHudState>(const ChatRecordingHudState());
+
+  /// 统一的语音播放协调器
+  late final ChatVoicePlaybackCoordinator _voiceCoordinator;
 
   /// 统一 Timer 管理器（替代分散的 Timer? 字段）
   late final ChatPageTimerManager _timerManager;
   late final TextEditingController _mentionSearchController;
   late final FocusNode _composerFocusNode;
-  final Map<String, bool> _voicePlayedPendingSync = <String, bool>{};
-  String? _activePlayingVoiceMessageId;
-  String? _activePausedVoiceMessageId;
-  int _activeVoicePlaybackProgressMs = 0;
-  int _activeVoicePlaybackDurationMs = 0;
   ProviderSubscription<ChatTimelineState>? _timelineSubscription;
-  bool _voicePlayedSyncInFlight = false;
-  bool _voicePlayedCompensateInFlight = false;
   bool _isTimelineAtBottom = true;
   bool _keepBottomOnNextLayout = false;
   double _lastViewInsetsBottom = 0;
+  static const double _minBottomPanelHeight = 280.0;
+  double _cachedKeyboardHeight = _minBottomPanelHeight;
   late final ScrollController _timelineScrollController;
   late final MessageKeyCache _messageItemKeys;
   int _lastSyncedMessageCount = 0;
@@ -195,7 +175,16 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _timelineScrollController = ScrollController()
       ..addListener(_handleTimelineScroll);
     _mentionSearchController = TextEditingController();
-    _composerFocusNode = FocusNode();
+    _composerFocusNode = FocusNode()..addListener(_onComposerFocusChanged);
+    _voiceCoordinator = ChatVoicePlaybackCoordinator(
+      ref: ref,
+      chatId: widget.args.chatId,
+      onError: (msg) {
+        if (mounted) {
+          _showAttachmentError(context, msg);
+        }
+      },
+    );
     _activeHighlightedMessageId =
         widget.args.highlightedMessageId ?? widget.args.anchorMessageId;
     _timelineSubscription = ref.listenManual<ChatTimelineState>(
@@ -207,7 +196,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
     // ===== 关键路径：首帧前初始化 =====
     // 1. 立即启动非阻塞型 Timer（打字清理、语音补偿等）
-    _startVoicePlayedCompensation();
+    _voiceCoordinator.startVoicePlayedCompensation();
     _startTypingCleanupTimer();
 
     // 2. 延迟到首帧渲染完成后执行。Riverpod 不允许在 widget tree
@@ -231,12 +220,22 @@ class _ChatPageState extends ConsumerState<ChatPage>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         unawaited(_warmupStickerCatalog());
-        unawaited(_restoreVoicePlayedCompensationOnce());
         unawaited(_loadRecallConfig());
         // ReeditTicker 依赖消息列表，延迟启动
         _startReeditTicker();
       });
     });
+  }
+
+  void _onComposerFocusChanged() {
+    if (_composerFocusNode.hasFocus) {
+      if (_isEmojiPanelVisible || _isMorePanelVisible) {
+        setState(() {
+          _isEmojiPanelVisible = false;
+          _isMorePanelVisible = false;
+        });
+      }
+    }
   }
 
   /// 激活当前会话（用于角标智能处理）
@@ -267,11 +266,19 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // 在每次使用 ref 之前都检查 mounted，避免 widget disposed 后访问 ref
     if (!mounted || !_isInWidgetTree) return;
 
-    // 1. 如果 WebSocket 未连接，触发重连（authSucceeded 事件会自动处理 pullMessagesAfterReconnect）
+    // 1. 如果 WebSocket 未连接：
+    // 若正在连接或认证中（例如 AppLifecycleManager 已触发重连），直接等待 authSucceeded 回调拉取离线消息，避免竞态重复重连
     final socketClient = ref.read(imSocketClientProvider);
+    if (socketClient.state == ImSocketConnectionState.connecting ||
+        socketClient.state == ImSocketConnectionState.probing ||
+        socketClient.state == ImSocketConnectionState.authenticating ||
+        socketClient.state == ImSocketConnectionState.reauthenticating ||
+        socketClient.state == ImSocketConnectionState.reconnectWaiting) {
+      return;
+    }
     if (socketClient.state != ImSocketConnectionState.connected) {
       debugPrint(
-        '[ChatPage] WebSocket not connected on resume, triggering reconnect',
+        '[ChatPage] WebSocket disconnected on resume, triggering reconnect',
       );
       unawaited(socketClient.reconnect());
       // 重连成功后，authSucceeded 事件会自动触发 pullMessagesAfterReconnect
@@ -319,13 +326,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // 统一取消所有 Timer（通过 TimerManager 管理）
     _timerManager.cancelAll();
     _recordAmplitudeSubscription?.cancel();
-    _voicePositionSubscription?.cancel();
-    _voiceDurationSubscription?.cancel();
-    _voicePlayerStateSubscription?.cancel();
     _timelineSubscription?.close();
-    unawaited(_flushVoicePlayedSyncQueue(force: true));
+    _voiceCoordinator.dispose();
+    _recordingHudNotifier.dispose();
     _timelineScrollController.dispose();
     _mentionSearchController.dispose();
+    _composerFocusNode.removeListener(_onComposerFocusChanged);
     _composerFocusNode.dispose();
     super.dispose();
   }
@@ -419,6 +425,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   Widget build(BuildContext context) {
     final viewInsetsBottom = MediaQuery.of(context).viewInsets.bottom;
+    // 仅在输入框聚焦且软键盘高度达到合理阈值时记录键盘高度
+    // 严禁在失焦或收起动画过程中（viewInsetsBottom 递减）覆盖已缓存的高度
+    if (_composerFocusNode.hasFocus && viewInsetsBottom >= 200.0) {
+      if (viewInsetsBottom > _cachedKeyboardHeight ||
+          (viewInsetsBottom >= _minBottomPanelHeight &&
+              viewInsetsBottom == _lastViewInsetsBottom)) {
+        _cachedKeyboardHeight = viewInsetsBottom;
+      }
+    }
     if (viewInsetsBottom != _lastViewInsetsBottom) {
       final shouldKeepBottom = _isTimelineAtBottom || _keepBottomOnNextLayout;
       _lastViewInsetsBottom = viewInsetsBottom;
@@ -598,6 +613,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
     );
     final shouldShowEditableComposer =
         !_isSelectionMode && !isReadOnly && groupRestrictionHint == null;
+    final isBottomPanelActive =
+        !_isVoiceMode && (_isMorePanelVisible || _isEmojiPanelVisible);
     final fullExpandedComposerOnly =
         shouldShowEditableComposer && _isFullExpanded;
     final composerWidget = ChatComposer(
@@ -607,10 +624,13 @@ class _ChatPageState extends ConsumerState<ChatPage>
       hintText: strings.inputMessage,
       quoteInfo: _quoteInfo,
       onClearQuote: _clearQuoteReply,
+      onContentInserted: _handleImeContentInserted,
+      includeBottomSafeArea: !isBottomPanelActive,
       onTapInput: () {
-        if (_isMorePanelVisible) {
+        if (_isMorePanelVisible || _isEmojiPanelVisible) {
           setState(() {
             _isMorePanelVisible = false;
+            _isEmojiPanelVisible = false;
           });
         }
       },
@@ -653,8 +673,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
       onVoicePressCancel: _cancelVoiceRecording,
       onTapEmoji: () {
         final shouldKeepBottom = _isTimelineAtBottom;
+        final willShowEmoji = !_isEmojiPanelVisible;
+        if (willShowEmoji) {
+          _composerFocusNode.unfocus();
+        }
         setState(() {
-          _isEmojiPanelVisible = !_isEmojiPanelVisible;
+          _isEmojiPanelVisible = willShowEmoji;
           _isVoiceMode = false;
           _keepBottomOnNextLayout = shouldKeepBottom;
           if (_isEmojiPanelVisible) {
@@ -663,9 +687,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
         });
         if (_isEmojiPanelVisible && _isMentionPanelVisible) {
           _closeMentionPanel();
-        }
-        if (_isEmojiPanelVisible) {
-          _composerFocusNode.unfocus();
         }
         if (shouldKeepBottom) {
           _scheduleBottomStick();
@@ -725,8 +746,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
       },
       onOpenAttachmentMenu: () {
         final shouldKeepBottom = _isTimelineAtBottom;
+        final willShowMore = !_isMorePanelVisible;
+        if (willShowMore) {
+          _composerFocusNode.unfocus();
+        }
         setState(() {
-          _isMorePanelVisible = !_isMorePanelVisible;
+          _isMorePanelVisible = willShowMore;
           _keepBottomOnNextLayout = shouldKeepBottom;
           if (_isMorePanelVisible) {
             _isEmojiPanelVisible = false;
@@ -741,6 +766,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
         }
       },
     );
+    final effectivePanelHeight =
+        math.max(_minBottomPanelHeight, _cachedKeyboardHeight);
+    final panelDisplayHeight =
+        math.max(0.0, effectivePanelHeight - viewInsetsBottom);
     final composerPanel = !_isVoiceMode && _isMentionPanelVisible
         ? ChatMentionPanel(
             searchController: _mentionSearchController,
@@ -760,72 +789,72 @@ class _ChatPageState extends ConsumerState<ChatPage>
             onSelectItem: _applyMentionMemberSelection,
           )
         : !_isVoiceMode && _isEmojiPanelVisible
-        ? ChatEmojiStickerPanel(
-            stickerRepository: ref.read(stickerRepositoryProvider),
-            fileRepository: ref.read(fileRepositoryProvider),
-            mediaPickerService: ref.read(mediaPickerServiceProvider),
-            currentUserId: ref.read(authSessionProvider).userId,
-            maxStickerCount: _maxStickerCount,
-            onManage: () => context.pushNamed(RouteNames.chatStickerManage),
-            onInsertEmoji: (emojiCode) {
-              _insertEmojiIntoComposer(composer, emojiCode);
-            },
-            onDeleteEmoji: () {
-              _deleteEmojiFromComposer(composer);
-            },
-            onSendSticker: (payload) async {
-              if (!_ensureConversationWritable(context)) {
-                return false;
-              }
-              final sent = await ref
-                  .read(chatControllerProvider(widget.args.chatId).notifier)
-                  .sendSticker(payload);
-              if (!sent && context.mounted) {
-                final error = ref
-                    .read(chatControllerProvider(widget.args.chatId))
-                    .error;
-                if (_handleGroupLifecycleRequestError(
-                  context,
-                  error,
-                  fallbackNotice: strings.chatGroupRemovedCannotSend,
-                )) {
-                  return false;
-                }
-                final errorMessage = error?.message.trim() ?? '';
-                _showAttachmentError(
-                  context,
-                  errorMessage.isNotEmpty
-                      ? errorMessage
-                      : strings.messageFailed,
-                );
-              }
-              return sent;
-            },
-            onShowNotice: (text) => _showAttachmentError(context, text),
-            onShowSuccessNotice: (text) =>
-                _showAttachmentSuccess(context, text),
+        ? SizedBox(
+            height: panelDisplayHeight,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: effectivePanelHeight,
+                maxHeight: effectivePanelHeight,
+                child: SizedBox(
+                  height: effectivePanelHeight,
+                  child: ChatEmojiStickerPanel(
+                    stickerRepository: ref.read(stickerRepositoryProvider),
+                    fileRepository: ref.read(fileRepositoryProvider),
+                    mediaPickerService: ref.read(mediaPickerServiceProvider),
+                    currentUserId: ref.read(authSessionProvider).userId,
+                    maxStickerCount: _maxStickerCount,
+                    onManage: () =>
+                        context.pushNamed(RouteNames.chatStickerManage),
+                    onInsertEmoji: (emojiCode) {
+                      _insertEmojiIntoComposer(composer, emojiCode);
+                    },
+                    onDeleteEmoji: () {
+                      _deleteEmojiFromComposer(composer);
+                    },
+                    onSendSticker: _sendStickerPayload,
+                    onShowNotice: (text) => _showAttachmentError(context, text),
+                    onShowSuccessNotice: (text) =>
+                        _showAttachmentSuccess(context, text),
+                  ),
+                ),
+              ),
+            ),
           )
         : _isMorePanelVisible
-        ? ChatMorePanel(
-            strings: strings,
-            onExecuteAction: (action) async {
-              setState(() {
-                _isMorePanelVisible = false;
-              });
-              await _handleMorePanelAction(
-                ref: ref,
-                action: action,
-                pageState: ChatPageState(
-                  entryArgs: entryArgs,
-                  pageStatus: pageStatus,
-                  pendingAction: pendingAction,
-                  isReadOnly: isReadOnly,
-                  error: pageError,
-                  chatTitle: chatTitleFromState,
+        ? SizedBox(
+            height: panelDisplayHeight,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: effectivePanelHeight,
+                maxHeight: effectivePanelHeight,
+                child: SizedBox(
+                  height: effectivePanelHeight,
+                  child: ChatMorePanel(
+                    strings: strings,
+                    onExecuteAction: (action) async {
+                      setState(() {
+                        _isMorePanelVisible = false;
+                      });
+                      await _handleMorePanelAction(
+                        ref: ref,
+                        action: action,
+                        pageState: ChatPageState(
+                          entryArgs: entryArgs,
+                          pageStatus: pageStatus,
+                          pendingAction: pendingAction,
+                          isReadOnly: isReadOnly,
+                          error: pageError,
+                          chatTitle: chatTitleFromState,
+                        ),
+                        chatTitle: chatTitle,
+                      );
+                    },
+                  ),
                 ),
-                chatTitle: chatTitle,
-              );
-            },
+              ),
+            ),
           )
         : null;
     final composerPanels = composerPanel == null
@@ -987,13 +1016,23 @@ class _ChatPageState extends ConsumerState<ChatPage>
                             _openMessagePreview(context, message);
                           },
                           onPauseVoiceMessage: (message) {
-                            unawaited(_pauseVoicePlayback(message));
+                            unawaited(_voiceCoordinator.pause(message));
                           },
                           onResumeVoiceMessage: (message) {
-                            unawaited(_resumeVoicePlayback(message));
+                            unawaited(_voiceCoordinator.resume(
+                              message,
+                              fileUnavailableMsg:
+                                  strings.chatVoiceFileUnavailable,
+                              playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
+                            ));
                           },
                           onReplayVoiceMessage: (message) {
-                            unawaited(_replayVoicePlayback(message));
+                            unawaited(_voiceCoordinator.replay(
+                              message,
+                              fileUnavailableMsg:
+                                  strings.chatVoiceFileUnavailable,
+                              playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
+                            ));
                           },
                           onLongPressMessage: (message, globalPosition) {
                             if (_isSelectionMode) {
@@ -1009,14 +1048,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                               globalPosition: globalPosition,
                             );
                           },
-                          activePlayingVoiceMessageId:
-                              _activePlayingVoiceMessageId,
-                          activePausedVoiceMessageId:
-                              _activePausedVoiceMessageId,
-                          activeVoicePlaybackProgressMs:
-                              _activeVoicePlaybackProgressMs,
-                          activeVoicePlaybackDurationMs:
-                              _activeVoicePlaybackDurationMs,
+                          voicePlaybackCoordinator: _voiceCoordinator,
                           onOpenReadReceipt: isGroupChat
                               ? (message) => _showReadReceiptSheet(
                                   context,
@@ -1120,7 +1152,20 @@ class _ChatPageState extends ConsumerState<ChatPage>
                 ),
         ),
         body: Stack(
-          children: [body, if (_isRecording) _buildRecordingOverlay()],
+          children: [
+            body,
+            if (_isRecording)
+              ValueListenableBuilder<ChatRecordingHudState>(
+                valueListenable: _recordingHudNotifier,
+                builder: (context, hud, _) {
+                  return ChatRecordingOverlay(
+                    recordingElapsedMs: hud.elapsedMs,
+                    recordingAmplitude: hud.amplitude,
+                    isCancelReady: hud.isCancelReady,
+                  );
+                },
+              ),
+          ],
         ),
       ),
     );
@@ -1158,11 +1203,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         incomingChatId != widget.args.chatId.trim()) {
       return;
     }
-    _voicePlayedPendingSync.remove(messageId);
-    ref
-        .read(chatTimelineControllerProvider(widget.args.chatId).notifier)
-        .markVoicePlayed(messageId: messageId);
-    unawaited(_persistVoicePlayed(messageId));
+    _voiceCoordinator.handleRemoteVoicePlayed(messageId);
   }
 
   void _handleTypingSignal(Map<String, Object?> payload) {
@@ -1495,86 +1536,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
       default:
         return '';
     }
-  }
-
-  Widget _buildRecordingOverlay() {
-    final strings = AppLocalizations.of(context);
-    final elapsed = Duration(milliseconds: _recordingElapsedMs);
-    final minutes = elapsed.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final seconds = elapsed.inSeconds.remainder(60).toString().padLeft(2, '0');
-    final bars = List<int>.generate(5, (index) => index);
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: ColoredBox(
-          color: Colors.transparent,
-          child: Center(
-            child: Container(
-              width: 164,
-              height: 172,
-              decoration: BoxDecoration(
-                color: _isCancelReady
-                    ? const Color(0xCCF54A45)
-                    : const Color(0xB3000000),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppIcon(
-                    _isCancelReady ? AppIconKind.delete : AppIconKind.mic,
-                    color: Colors.white,
-                    size: 60,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '$minutes:$seconds / 01:00',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: _isCancelReady
-                          ? const Color(0xFFFFE58F)
-                          : Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (!_isCancelReady)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (final bar in bars)
-                          Container(
-                            width: 4,
-                            height: _barHeight(bar),
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3F6FA),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                      ],
-                    ),
-                  if (!_isCancelReady) const SizedBox(height: 10),
-                  Text(
-                    _isCancelReady
-                        ? strings.chatRecordingReleaseToCancelShort
-                        : strings.chatRecordingSlideToCancel,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  double _barHeight(int index) {
-    final base = ((_recordingAmplitude + 160) / 160).clamp(0.0, 1.0);
-    final value = 6 + ((index + 1) * 3) + base * 12;
-    return value < 6 ? 6 : value;
   }
 
   Conversation? _resolveConversation(List<Conversation> conversations) {
@@ -2332,6 +2293,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   }
 
   void _openMessagePreview(BuildContext context, Message message) {
+    final strings = AppLocalizations.of(context);
     final suppressedId = _suppressNextOpenMessageId;
     if (suppressedId != null &&
         suppressedId.isNotEmpty &&
@@ -2354,13 +2316,21 @@ class _ChatPageState extends ConsumerState<ChatPage>
     }
     if (message.type == MessageType.voice) {
       final messageKey = message.clientMessageId ?? message.messageId;
-      if (messageKey.isNotEmpty && _activePlayingVoiceMessageId == messageKey) {
-        unawaited(_pauseVoicePlayback(message));
+      if (messageKey.isNotEmpty && _voiceCoordinator.isPlaying(messageKey)) {
+        unawaited(_voiceCoordinator.pause(message));
       } else if (messageKey.isNotEmpty &&
-          _activePausedVoiceMessageId == messageKey) {
-        unawaited(_resumeVoicePlayback(message));
+          _voiceCoordinator.isPaused(messageKey)) {
+        unawaited(_voiceCoordinator.resume(
+          message,
+          fileUnavailableMsg: strings.chatVoiceFileUnavailable,
+          playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
+        ));
       } else {
-        unawaited(_playVoicePlayback(message));
+        unawaited(_voiceCoordinator.play(
+          message,
+          fileUnavailableMsg: strings.chatVoiceFileUnavailable,
+          playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
+        ));
       }
       return;
     }
@@ -2535,399 +2505,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     );
   }
 
-  Future<void> _playVoicePlayback(Message message) async {
-    final strings = ref.read(appStringsProvider);
-    final messageKey = message.clientMessageId ?? message.messageId;
-    if (messageKey.isEmpty) {
-      return;
-    }
-    if (_activePlayingVoiceMessageId == messageKey) {
-      return;
-    }
-    final localPath = await _resolveVoicePlaybackUrl(message);
-    if (localPath == null) {
-      if (mounted) {
-        _showAttachmentError(context, strings.chatVoiceFileUnavailable);
-      }
-      return;
-    }
-    final playback = ref.read(audioPlaybackServiceProvider);
-    final session = ++_voicePlaybackSession;
-    try {
-      await playback.stop();
-      await _bindVoicePlayback(messageKey, session);
-      // 本地缓存文件使用 setFilePath，否则使用 setUrl
-      if (localPath.startsWith('/') || localPath.startsWith('file://')) {
-        await playback.setFilePath(localPath);
-      } else {
-        await playback.setUrl(localPath);
-      }
-      await playback.seek(Duration.zero);
-      if (!mounted || session != _voicePlaybackSession) {
-        return;
-      }
-      setState(() {
-        _activePlayingVoiceMessageId = messageKey;
-        _activePausedVoiceMessageId = null;
-        _activeVoicePlaybackProgressMs = 0;
-        _activeVoicePlaybackDurationMs =
-            message.extra.durationMs ??
-            ((message.extra.duration ?? 1).clamp(1, 60) * 1000);
-      });
-      await playback.play();
-      _markVoicePlayedOnOpen(message);
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      _showAttachmentError(context, strings.chatVoicePlayUrlFailed);
-    }
-  }
-
-  Future<void> _pauseVoicePlayback(Message message) async {
-    final messageKey = message.clientMessageId ?? message.messageId;
-    if (messageKey.isEmpty || _activePlayingVoiceMessageId != messageKey) {
-      return;
-    }
-    final playback = ref.read(audioPlaybackServiceProvider);
-    await playback.pause();
-  }
-
-  Future<void> _resumeVoicePlayback(Message message) async {
-    final messageKey = message.clientMessageId ?? message.messageId;
-    if (messageKey.isEmpty) {
-      return;
-    }
-    if (_activePausedVoiceMessageId != messageKey) {
-      await _playVoicePlayback(message);
-      return;
-    }
-    final playback = ref.read(audioPlaybackServiceProvider);
-    await playback.play();
-  }
-
-  Future<void> _replayVoicePlayback(Message message) async {
-    final messageKey = message.clientMessageId ?? message.messageId;
-    if (messageKey.isNotEmpty &&
-        (_activePlayingVoiceMessageId == messageKey ||
-            _activePausedVoiceMessageId == messageKey)) {
-      final playback = ref.read(audioPlaybackServiceProvider);
-      try {
-        await playback.seek(Duration.zero);
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _activePlayingVoiceMessageId = messageKey;
-          _activePausedVoiceMessageId = null;
-          _activeVoicePlaybackProgressMs = 0;
-          _activeVoicePlaybackDurationMs =
-              message.extra.durationMs ??
-              ((message.extra.duration ?? 1).clamp(1, 60) * 1000);
-        });
-        await playback.play();
-        _markVoicePlayedOnOpen(message);
-        return;
-      } catch (_) {
-        // fallback to full reload path
-      }
-    }
-    await _playVoicePlayback(message);
-  }
-
-  Future<String?> _resolveVoicePlaybackUrl(Message message) async {
-    final fileId = message.extra.fileId?.trim() ?? '';
-    String url;
-    if (fileId.isNotEmpty && fileId != '0') {
-      url =
-          (await ref
-                  .read(fileRepositoryProvider)
-                  .getPresignedGetUrl(fileId: fileId))
-              .toString();
-    } else {
-      final directUrl = message.extra.fileUrl?.trim() ?? '';
-      if (directUrl.isEmpty) {
-        return null;
-      }
-      url = directUrl;
-    }
-
-    // 浏览器禁止播放器访问 file:// 缓存路径，Web 必须直接播放受控的 HTTPS 地址。
-    if (kIsWeb) {
-      return url;
-    }
-
-    // 原生端优先使用本地缓存，缓存未命中时下载后返回本地路径。
-    final localPath = await AudioCacheManager.getAudioFile(url);
-    return localPath;
-  }
-
-  Future<void> _bindVoicePlayback(String messageKey, int session) async {
-    final playback = ref.read(audioPlaybackServiceProvider);
-    await _voicePositionSubscription?.cancel();
-    await _voiceDurationSubscription?.cancel();
-    await _voicePlayerStateSubscription?.cancel();
-    _voicePositionSubscription = playback.positionStream.listen((position) {
-      if (!mounted || session != _voicePlaybackSession) {
-        return;
-      }
-      setState(() {
-        if (_activePlayingVoiceMessageId == messageKey ||
-            _activePausedVoiceMessageId == messageKey) {
-          _activeVoicePlaybackProgressMs = position.inMilliseconds;
-        }
-      });
-    });
-    _voiceDurationSubscription = playback.durationStream.listen((duration) {
-      if (!mounted || duration == null || session != _voicePlaybackSession) {
-        return;
-      }
-      setState(() {
-        if (_activePlayingVoiceMessageId == messageKey ||
-            _activePausedVoiceMessageId == messageKey) {
-          _activeVoicePlaybackDurationMs = duration.inMilliseconds;
-        }
-      });
-    });
-    _voicePlayerStateSubscription = playback.playerStateStream.listen((state) {
-      if (!mounted || session != _voicePlaybackSession) {
-        return;
-      }
-      if (state.processingState == ProcessingState.completed) {
-        setState(() {
-          if (_activePlayingVoiceMessageId == messageKey ||
-              _activePausedVoiceMessageId == messageKey) {
-            _activePlayingVoiceMessageId = null;
-            _activePausedVoiceMessageId = null;
-            _activeVoicePlaybackProgressMs = 0;
-            _activeVoicePlaybackDurationMs = 0;
-          }
-        });
-        return;
-      }
-      if (state.playing) {
-        setState(() {
-          _activePlayingVoiceMessageId = messageKey;
-          _activePausedVoiceMessageId = null;
-        });
-        return;
-      }
-      if (state.processingState == ProcessingState.ready &&
-          _activePlayingVoiceMessageId == messageKey) {
-        setState(() {
-          _activePausedVoiceMessageId = messageKey;
-          _activePlayingVoiceMessageId = null;
-        });
-      }
-    });
-  }
-
-  void _markVoicePlayedOnOpen(Message message) {
-    final messageId = message.messageId.trim();
-    if (message.isOutgoing ||
-        messageId.isEmpty ||
-        messageId == '0' ||
-        (message.extra.voicePlayed ?? false)) {
-      return;
-    }
-    ref
-        .read(chatTimelineControllerProvider(widget.args.chatId).notifier)
-        .markVoicePlayed(messageId: messageId);
-    unawaited(_persistVoicePlayed(messageId));
-    _scheduleVoicePlayedSync(messageId);
-  }
-
-  Future<void> _persistVoicePlayed(String messageId) async {
-    if (messageId.isEmpty || messageId == '0') {
-      return;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_voicePlayedStorageKey(messageId), '1');
-  }
-
-  Future<bool> _hasVoiceBeenPlayed(String messageId) async {
-    if (messageId.isEmpty || messageId == '0') {
-      return false;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_voicePlayedStorageKey(messageId)) == '1';
-  }
-
-  String _voicePlayedStorageKey(String messageId) =>
-      '${StorageKeyRegistry.voicePlayedPrefix}.$messageId';
-
-  void _scheduleVoicePlayedSync(String messageId) {
-    if (messageId.isEmpty || messageId == '0') {
-      return;
-    }
-    _voicePlayedPendingSync.putIfAbsent(messageId, () => true);
-    if (!_timerManager.isActive('voicePlayedSync')) {
-      _timerManager.setOnce(
-        'voicePlayedSync',
-        Timer(_voicePlayedSyncDebounce, () {
-          unawaited(_flushVoicePlayedSyncQueue());
-        }),
-      );
-    }
-  }
-
-  Future<void> _flushVoicePlayedSyncQueue({bool force = false}) async {
-    if (force) {
-      _timerManager.cancel('voicePlayedSync');
-    }
-    if (_voicePlayedSyncInFlight) {
-      if (!force && _voicePlayedPendingSync.isNotEmpty) {
-        _scheduleNextVoicePlayedSync();
-      }
-      return;
-    }
-    if (_voicePlayedPendingSync.isEmpty) {
-      return;
-    }
-    _voicePlayedSyncInFlight = true;
-    final repository = ref.read(messageRepositoryProvider);
-    try {
-      while (_voicePlayedPendingSync.isNotEmpty) {
-        final batchIds = _takeVoicePlayedSyncBatch(_voicePlayedSyncBatchSize);
-        if (batchIds.isEmpty) {
-          break;
-        }
-        try {
-          if (batchIds.length == 1) {
-            await repository.markVoicePlayed(messageId: batchIds.first);
-          } else {
-            await repository.markVoicePlayedBatch(messageIds: batchIds);
-          }
-        } catch (_) {
-          for (final id in batchIds) {
-            _voicePlayedPendingSync.putIfAbsent(id, () => true);
-          }
-          break;
-        }
-      }
-    } finally {
-      _voicePlayedSyncInFlight = false;
-    }
-    if (!force && _voicePlayedPendingSync.isNotEmpty) {
-      _scheduleNextVoicePlayedSync();
-    }
-  }
-
-  void _scheduleNextVoicePlayedSync() {
-    if (!_timerManager.isActive('voicePlayedSync')) {
-      _timerManager.setOnce(
-        'voicePlayedSync',
-        Timer(_voicePlayedSyncDebounce, () {
-          unawaited(_flushVoicePlayedSyncQueue());
-        }),
-      );
-    }
-  }
-
-  List<String> _takeVoicePlayedSyncBatch(int maxSize) {
-    final keys = _voicePlayedPendingSync.keys
-        .take(maxSize)
-        .toList(growable: false);
-    for (final key in keys) {
-      _voicePlayedPendingSync.remove(key);
-    }
-    return keys;
-  }
-
-  void _startVoicePlayedCompensation() {
-    _timerManager.cancel('voicePlayedCompensate');
-    _timerManager.setPeriodic(
-      'voicePlayedCompensate',
-      Timer.periodic(
-        _voicePlayedCompensateInterval,
-        (_) => unawaited(_restoreVoicePlayedCompensationOnce()),
-      ),
-    );
-  }
-
-  Future<void> _restoreVoicePlayedCompensationOnce() async {
-    final chatId = widget.args.chatId.trim();
-    if (chatId.isEmpty || chatId == '0' || _voicePlayedCompensateInFlight) {
-      return;
-    }
-    final pendingVoiceIds = await _collectUnplayedVoiceMessageIds(
-      _voicePlayedCompensateMaxIds,
-    );
-    if (!mounted || pendingVoiceIds.isEmpty) {
-      return;
-    }
-    _voicePlayedCompensateInFlight = true;
-    try {
-      final repository = ref.read(messageRepositoryProvider);
-      var offset = 0;
-      while (offset < pendingVoiceIds.length) {
-        if (!mounted) break;
-        final batch = pendingVoiceIds
-            .skip(offset)
-            .take(_voicePlayedCompensateBatchSize)
-            .toList(growable: false);
-        offset += _voicePlayedCompensateBatchSize;
-        if (batch.isEmpty) {
-          continue;
-        }
-        final playedIds = await repository.getVoicePlayedStatus(
-          chatId: chatId,
-          messageIds: batch,
-        );
-        if (playedIds.isEmpty) {
-          continue;
-        }
-        for (final playedId in playedIds) {
-          if (!mounted) break;
-          _voicePlayedPendingSync.remove(playedId);
-          await _persistVoicePlayed(playedId);
-          ref
-              .read(chatTimelineControllerProvider(widget.args.chatId).notifier)
-              .markVoicePlayed(messageId: playedId);
-        }
-      }
-    } catch (_) {
-      // Ignore compensation failure and retry on next interval.
-    } finally {
-      _voicePlayedCompensateInFlight = false;
-    }
-  }
-
-  Future<List<String>> _collectUnplayedVoiceMessageIds(int limit) async {
-    if (!mounted) return <String>[];
-    final result = <String>[];
-    final seen = <String>{};
-    final List<Message> messages;
-    try {
-      messages = ref
-          .read(chatTimelineControllerProvider(widget.args.chatId))
-          .messages;
-    } catch (_) {
-      return <String>[];
-    }
-    for (final item in messages.reversed) {
-      if (item.isOutgoing || item.type != MessageType.voice) {
-        continue;
-      }
-      final messageId = item.messageId.trim();
-      if (messageId.isEmpty ||
-          messageId == '0' ||
-          item.extra.voicePlayed == true ||
-          seen.contains(messageId)) {
-        continue;
-      }
-      if (await _hasVoiceBeenPlayed(messageId)) {
-        continue;
-      }
-      seen.add(messageId);
-      result.add(messageId);
-      if (result.length >= limit) {
-        break;
-      }
-    }
-    return result;
-  }
-
   Future<void> _loadRecallConfig() async {
     try {
       final seconds = await ref
@@ -2958,7 +2535,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return _ReadReceiptBottomSheet(
+        return ReadReceiptBottomSheet(
           messageId: messageId,
           chatTitle: chatTitle,
           messagePreview: _buildQuotePreview(message),
@@ -4202,25 +3779,36 @@ class _ChatPageState extends ConsumerState<ChatPage>
   }
 
   bool _canAddMessageToSticker(Message message) {
-    if (message.type == MessageType.emoji ||
-        message.type == MessageType.sticker) {
-      return true;
+    if (message.type == MessageType.sticker) {
+      return _hasValidServerMessageId(message) ||
+          (message.extra.fileId?.trim().isNotEmpty ?? false) ||
+          _extractCandidateStickerUrl(message).isNotEmpty;
+    }
+    if (message.type == MessageType.emoji) {
+      final hasFileId = message.extra.fileId?.trim().isNotEmpty ?? false;
+      final mediaUrl = _extractCandidateStickerUrl(message);
+      return hasFileId || mediaUrl.isNotEmpty;
     }
     if (message.type != MessageType.image) {
       return false;
     }
-    final url = extractMediaUrlFromRawContent(message.content);
-    if (url.isEmpty || !_hasValidServerMessageId(message)) {
+    if (!_hasValidServerMessageId(message)) {
       return false;
     }
-    final lowerUrl = url.toLowerCase();
-    final mimeType = message.extra.mimeType?.trim().toLowerCase() ?? '';
-    final isAnimatedImage =
-        mimeType.contains('gif') ||
-        mimeType.contains('webp') ||
-        lowerUrl.endsWith('.gif') ||
-        lowerUrl.endsWith('.webp');
-    return isAnimatedImage;
+    return (message.extra.fileId?.trim().isNotEmpty ?? false) ||
+        _extractCandidateStickerUrl(message).isNotEmpty;
+  }
+
+  String _extractCandidateStickerUrl(Message message) {
+    final fileUrl = message.extra.fileUrl?.trim() ?? '';
+    if (fileUrl.isNotEmpty) {
+      return fileUrl;
+    }
+    final thumbUrl = message.extra.thumbnailUrl?.trim() ?? '';
+    if (thumbUrl.isNotEmpty) {
+      return thumbUrl;
+    }
+    return extractMediaUrlFromRawContent(message.content);
   }
 
   bool _isMessageAlreadyCollectedToSticker(Message message) {
@@ -4306,12 +3894,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
         return;
       }
       final StickerItem sticker;
-      if (message.type == MessageType.emoji) {
+      if (_hasValidServerMessageId(message)) {
+        // 服务端已落库的消息（包含 sticker / image / emoji 图片表情）统一走 collectSticker，避免对远程 URL 误调本地文件上传
+        sticker = await repository.collectSticker(messageId: message.messageId);
+      } else if (message.type == MessageType.emoji) {
         var fileId = message.extra.fileId?.trim() ?? '';
-        var url = message.extra.fileUrl?.trim().isNotEmpty == true
-            ? message.extra.fileUrl!.trim()
-            : message.content.trim();
-        if (fileId.isEmpty && url.isNotEmpty) {
+        var url = _extractCandidateStickerUrl(message);
+        final isRemoteHttp =
+            url.startsWith('http://') || url.startsWith('https://');
+        if (fileId.isEmpty && url.isNotEmpty && !isRemoteHttp) {
           final session = ref.read(authSessionProvider);
           final uploadBytes =
               (kIsWeb && (url.startsWith('blob:') || url.startsWith('data:')))
@@ -4336,7 +3927,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
           fileId = upload.file.fileId;
           url = upload.file.url;
         }
-        if (fileId.isEmpty || url.isEmpty) {
+        if (url.isEmpty || (fileId.isEmpty && !isRemoteHttp)) {
           if (!mounted) {
             return;
           }
@@ -4344,7 +3935,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
           return;
         }
         sticker = await repository.uploadSticker(
-          fileId: fileId,
+          fileId: fileId.isEmpty ? '0' : fileId,
           url: url,
           name: message.extra.fileName?.trim().isNotEmpty == true
               ? message.extra.fileName!.trim()
@@ -4370,6 +3961,96 @@ class _ChatPageState extends ConsumerState<ChatPage>
         return;
       }
       _showAttachmentError(this.context, error.toString());
+    }
+  }
+
+  Future<bool> _sendStickerPayload(StickerPayload payload) async {
+    if (!_ensureConversationWritable(context)) {
+      return false;
+    }
+    final sent = await ref
+        .read(chatControllerProvider(widget.args.chatId).notifier)
+        .sendSticker(payload);
+    if (!sent && mounted) {
+      final strings = AppLocalizations.of(context);
+      final error = ref.read(chatControllerProvider(widget.args.chatId)).error;
+      if (_handleGroupLifecycleRequestError(
+        context,
+        error,
+        fallbackNotice: strings.chatGroupRemovedCannotSend,
+      )) {
+        return false;
+      }
+      final errorMessage = error?.message.trim() ?? '';
+      _showAttachmentError(
+        context,
+        errorMessage.isNotEmpty ? errorMessage : strings.messageFailed,
+      );
+    }
+    return sent;
+  }
+
+  Future<void> _handleImeContentInserted(
+    KeyboardInsertedContent content,
+  ) async {
+    if (!_ensureConversationWritable(context)) {
+      return;
+    }
+    try {
+      final rawUri = content.uri.trim();
+      var bytes = content.hasData &&
+              content.data != null &&
+              content.data!.isNotEmpty
+          ? content.data
+          : null;
+      if (bytes == null && rawUri.isNotEmpty) {
+        try {
+          bytes = await loadLocalUriBytes(rawUri);
+        } catch (_) {
+          // 某些平台 content:// URI 无法直接按本地路径读取时交由 FileRepository 处理
+        }
+      }
+      if (bytes == null && rawUri.isEmpty) {
+        return;
+      }
+      final mimeType = _guessStickerMimeType(
+        rawPath: rawUri,
+        fallback: content.mimeType,
+      );
+      final ext = switch (mimeType.toLowerCase()) {
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+        'image/jpeg' || 'image/jpg' => 'jpg',
+        _ => 'png',
+      };
+      final upload = await ref
+          .read(fileRepositoryProvider)
+          .uploadAndCreateFile(
+            taskId: DateTime.now().microsecondsSinceEpoch.toString(),
+            purpose: UploadPurpose.stickerOriginal,
+            scope: _resolveUploadScope(),
+            localUri: rawUri,
+            displayName:
+                'ime_sticker_${DateTime.now().millisecondsSinceEpoch}.$ext',
+            mimeType: mimeType,
+            bytes: bytes,
+          );
+      if (!mounted) {
+        return;
+      }
+      await _sendStickerPayload(
+        StickerPayload(
+          stickerId: 'ime_${upload.file.fileId}',
+          fileId: upload.file.fileId,
+          url: upload.file.url,
+          mimeType: mimeType,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      _showAttachmentError(context, error.toString());
     }
   }
 
@@ -5289,15 +4970,28 @@ class _ChatPageState extends ConsumerState<ChatPage>
           _timerManager.cancel('reedit');
           return;
         }
-        // 双重检查：确保在 setState 时仍然有效
         try {
+          final nowTs = DateTime.now().millisecondsSinceEpoch;
+          final messages = ref
+              .read(chatTimelineControllerProvider(widget.args.chatId))
+              .messages;
+          final hasActiveReedit = messages.any(
+            (m) =>
+                m.isOutgoing &&
+                m.type == MessageType.system &&
+                (m.extra.reeditDeadlineTs ?? 0) > nowTs &&
+                (m.extra.reeditContent?.trim().isNotEmpty ?? false),
+          );
+          if (!hasActiveReedit) {
+            return;
+          }
           if (mounted) {
             setState(() {
-              _reeditNowTs = DateTime.now().millisecondsSinceEpoch;
+              _reeditNowTs = nowTs;
             });
           }
         } catch (_) {
-          // 忽略 widget 已被销毁时的 setState 异常
+          // 忽略 widget 已被销毁时的异常
           _timerManager.cancel('reedit');
         }
       }),
@@ -5603,65 +5297,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     );
   }
 
-  // ignore: unused_element
-  Future<void> _showEmojiPicker(
-    BuildContext context,
-    ChatComposerController composer,
-  ) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return _EmojiStickerPickerSheet(
-          chatId: widget.args.chatId,
-          conversationType: widget.args.conversationType,
-          targetId: widget.args.targetId,
-          stickerRepository: ref.read(stickerRepositoryProvider),
-          fileRepository: ref.read(fileRepositoryProvider),
-          mediaPickerService: ref.read(mediaPickerServiceProvider),
-          currentUserId: ref.read(authSessionProvider).userId,
-          onManage: () => context.pushNamed(RouteNames.chatStickerManage),
-          onInsertEmoji: (emojiCode) {
-            _insertEmojiIntoComposer(composer, emojiCode);
-          },
-          onDeleteEmoji: () {
-            _deleteEmojiFromComposer(composer);
-          },
-          onSendSticker: (payload) async {
-            if (!_ensureConversationWritable(context)) {
-              return false;
-            }
-            final sent = await ref
-                .read(chatControllerProvider(widget.args.chatId).notifier)
-                .sendSticker(payload);
-            if (!sent && context.mounted) {
-              final strings = ref.read(appStringsProvider);
-              final error = ref
-                  .read(chatControllerProvider(widget.args.chatId))
-                  .error;
-              if (_handleGroupLifecycleRequestError(
-                context,
-                error,
-                fallbackNotice: strings.chatGroupRemovedCannotSend,
-              )) {
-                return false;
-              }
-              final errorMessage = error?.message.trim() ?? '';
-              _showAttachmentError(
-                context,
-                errorMessage.isNotEmpty ? errorMessage : strings.messageFailed,
-              );
-            }
-            return sent;
-          },
-          onShowNotice: (text) => _showAttachmentError(context, text),
-          onShowSuccessNotice: (text) => _showAttachmentSuccess(context, text),
-        );
-      },
-    );
-  }
-
   Future<void> _startVoiceRecording(Offset globalPosition) async {
     if (_isRecording) {
       return;
@@ -5701,9 +5336,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
             if (!mounted) {
               return;
             }
-            setState(() {
-              _recordingAmplitude = amplitude.current;
-            });
+            _recordingHudNotifier.value = _recordingHudNotifier.value.copyWith(
+              amplitude: amplitude.current,
+            );
           });
       _timerManager.cancel('recording');
       _timerManager.setPeriodic(
@@ -5718,16 +5353,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
             _finishVoiceRecording();
             return;
           }
-          setState(() {
-            _recordingElapsedMs = elapsed;
-          });
+          _recordingHudNotifier.value = _recordingHudNotifier.value.copyWith(
+            elapsedMs: elapsed,
+          );
         }),
       );
+      _recordingHudNotifier.value = const ChatRecordingHudState();
       setState(() {
         _recordStartY = globalPosition.dy;
         _recordStartAt = DateTime.now();
-        _recordingElapsedMs = 0;
-        _recordingAmplitude = -160;
         _isCancelReady = false;
         _isRecording = true;
       });
@@ -5747,6 +5381,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
     if (nextCancelReady == _isCancelReady || !mounted) {
       return;
     }
+    _recordingHudNotifier.value = _recordingHudNotifier.value.copyWith(
+      isCancelReady: nextCancelReady,
+    );
     setState(() {
       _isCancelReady = nextCancelReady;
     });
@@ -5762,7 +5399,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _timerManager.cancel('recording');
     _recordAmplitudeSubscription?.cancel();
     _recordAmplitudeSubscription = null;
-    final durationMs = _recordingElapsedMs;
+    final durationMs = _recordingHudNotifier.value.elapsedMs;
     _resetVoiceRecordingUi();
     if (shouldCancel) {
       return;
@@ -5850,11 +5487,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
     if (!mounted) {
       return;
     }
+    _recordingHudNotifier.value = const ChatRecordingHudState();
     setState(() {
       _isRecording = false;
       _isCancelReady = false;
-      _recordingElapsedMs = 0;
-      _recordingAmplitude = -160;
       _recordStartY = 0;
       _recordStartAt = null;
     });
@@ -6419,1094 +6055,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     final controller = composer.textController;
     controller.deletePreviousUnit();
     _updateComposerLineCount(controller.text);
-  }
-}
-
-class _ReadReceiptBottomSheet extends StatefulWidget {
-  const _ReadReceiptBottomSheet({
-    required this.messageId,
-    required this.chatTitle,
-    required this.messagePreview,
-    required this.isVoiceMessage,
-    this.initialSummary,
-    required this.repository,
-    required this.onSummaryLoaded,
-    required this.onShowNotice,
-  });
-
-  final String messageId;
-  final String chatTitle;
-  final String messagePreview;
-  final bool isVoiceMessage;
-  final ReadReceiptSummary? initialSummary;
-  final MessageRepository repository;
-  final ValueChanged<ReadReceiptSummary?> onSummaryLoaded;
-  final ValueChanged<String> onShowNotice;
-
-  @override
-  State<_ReadReceiptBottomSheet> createState() =>
-      _ReadReceiptBottomSheetState();
-}
-
-class _ReadReceiptBottomSheetState extends State<_ReadReceiptBottomSheet> {
-  static const int _pageSize = 20;
-
-  ReadReceiptSummary? _summary;
-  List<ReadReceiptDetailItem> _items = const <ReadReceiptDetailItem>[];
-  String _selectedTab = 'read';
-  bool _loading = true;
-  bool _loadingMore = false;
-  bool _hasMore = true;
-  int _pageNo = 1;
-  String? _error;
-  late final ScrollController _scrollController;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController()..addListener(_handleScroll);
-    _load();
-  }
-
-  @override
-  void dispose() {
-    _scrollController
-      ..removeListener(_handleScroll)
-      ..dispose();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _loadingMore = false;
-      _hasMore = true;
-      _pageNo = 1;
-      _selectedTab = 'read';
-      _error = null;
-      _summary = widget.initialSummary;
-    });
-    try {
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      final summary =
-          widget.initialSummary ??
-          await widget.repository.getReadReceiptSummary(
-            messageId: widget.messageId,
-          );
-      if (summary == null) {
-        if (!mounted) {
-          return;
-        }
-        widget.onSummaryLoaded(null);
-        widget.onShowNotice(
-          AppLocalizations.of(context).chatReadReceiptDataLoading,
-        );
-        Navigator.of(context).pop();
-        return;
-      }
-      widget.onSummaryLoaded(summary);
-      final items = await widget.repository.getReadReceiptDetail(
-        messageId: widget.messageId,
-        status: 'read',
-        pageNo: 1,
-        pageSize: _pageSize,
-      );
-      if (!mounted) {
-        return;
-      }
-      final total = summary.readCount;
-      setState(() {
-        _summary = summary;
-        _selectedTab = 'read';
-        _items = items;
-        _hasMore = items.length < total;
-        _pageNo = items.isNotEmpty ? 2 : 1;
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _error = error.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _switchTab(String value) async {
-    if (_selectedTab == value) {
-      return;
-    }
-    setState(() {
-      _selectedTab = value;
-      _loading = true;
-      _loadingMore = false;
-      _hasMore = true;
-      _pageNo = 1;
-      _error = null;
-    });
-    try {
-      final items = await widget.repository.getReadReceiptDetail(
-        messageId: widget.messageId,
-        status: value,
-        pageNo: 1,
-        pageSize: _pageSize,
-      );
-      if (!mounted) {
-        return;
-      }
-      final total = value == 'read'
-          ? (_summary?.readCount ?? 0)
-          : (_summary?.unreadCount ?? 0);
-      setState(() {
-        _items = items;
-        _hasMore = items.length < total;
-        _pageNo = items.isNotEmpty ? 2 : 1;
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _error = error.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  void _handleScroll() {
-    if (!_scrollController.hasClients ||
-        _loading ||
-        _loadingMore ||
-        !_hasMore ||
-        _error != null) {
-      return;
-    }
-    final position = _scrollController.position;
-    if (position.pixels < position.maxScrollExtent - 48) {
-      return;
-    }
-    _loadMore();
-  }
-
-  Future<void> _loadMore() async {
-    setState(() {
-      _loadingMore = true;
-    });
-    try {
-      final items = await widget.repository.getReadReceiptDetail(
-        messageId: widget.messageId,
-        status: _selectedTab,
-        pageNo: _pageNo,
-        pageSize: _pageSize,
-      );
-      if (!mounted) {
-        return;
-      }
-      final total = _selectedTab == 'read'
-          ? (_summary?.readCount ?? 0)
-          : (_summary?.unreadCount ?? 0);
-      final merged = <ReadReceiptDetailItem>[..._items, ...items];
-      setState(() {
-        _items = merged;
-        _pageNo = items.isNotEmpty ? _pageNo + 1 : _pageNo;
-        _hasMore = merged.length < total && items.isNotEmpty;
-        _loadingMore = false;
-      });
-    } catch (_) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _loadingMore = false;
-        _hasMore = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final viewInsets = MediaQuery.of(context).viewInsets;
-    final readCount = _summary?.readCount ?? 0;
-    final unreadCount = _summary?.unreadCount ?? 0;
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: viewInsets.bottom),
-        child: Container(
-          height: 428,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-          ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        strings.chatReadReceiptTitle,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: ThemeColors.textPrimary(context),
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      behavior: HitTestBehavior.opaque,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          strings.chatReadReceiptClose,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: ThemeColors.textSecondary(context),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(height: 0.5, color: ThemeColors.divider(context)),
-              if (widget.isVoiceMessage)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      strings.chatReadReceiptVoiceHint,
-                      style: TextStyle(
-                        fontSize: 11,
-                        height: 16 / 11,
-                        color: ThemeColors.textSecondary(context),
-                      ),
-                    ),
-                  ),
-                ),
-              Container(
-                margin: EdgeInsets.fromLTRB(
-                  16,
-                  widget.isVoiceMessage ? 6 : 10,
-                  16,
-                  0,
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 120,
-                      child: _ReadReceiptTabSummary(
-                        label: strings.chatReadReceiptReadLabel,
-                        count: readCount,
-                        active: _selectedTab == 'read',
-                        onTap: () => _switchTab('read'),
-                      ),
-                    ),
-                    Container(
-                      width: 1,
-                      height: 28,
-                      color: ThemeColors.divider(context),
-                    ),
-                    SizedBox(
-                      width: 120,
-                      child: _ReadReceiptTabSummary(
-                        label: strings.chatReadReceiptUnreadTab,
-                        count: unreadCount,
-                        active: _selectedTab == 'unread',
-                        onTap: () => _switchTab('unread'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-              Expanded(
-                child: Builder(
-                  builder: (context) {
-                    if (_loading) {
-                      return Center(
-                        child: Text(
-                          strings.chatReadReceiptLoading,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: ThemeColors.textSecondary(context),
-                          ),
-                        ),
-                      );
-                    }
-                    if (_error != null) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Text(
-                            _error!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: ThemeColors.textSecondary(context),
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                    if (_items.isEmpty) {
-                      return Center(
-                        child: Text(
-                          _selectedTab == 'read'
-                              ? strings.chatReadReceiptEmptyRead
-                              : strings.chatReadReceiptEmptyUnread,
-                          style: TextStyle(
-                            color: ThemeColors.textSecondary(context),
-                          ),
-                        ),
-                      );
-                    }
-                    return ListView.separated(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
-                      itemBuilder: (context, index) {
-                        if (index == _items.length) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Center(
-                              child: Text(
-                                _loadingMore
-                                    ? strings.chatReadReceiptLoading
-                                    : strings.chatReadReceiptNoMore,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: ThemeColors.textSecondary(context),
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        final item = _items[index];
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: SizedBox(
-                                  width: 34,
-                                  height: 34,
-                                  child: item.avatar.trim().isEmpty
-                                      ? DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            color: getUserAvatarColor(
-                                              item.userId,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                          child: Center(
-                                            child: Text(
-                                              getAvatarText(item.userName),
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                      : Image.network(
-                                          item.avatar,
-                                          fit: BoxFit.cover,
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item.userName.trim().isEmpty
-                                          ? item.userId
-                                          : item.userName,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: ThemeColors.textPrimary(context),
-                                      ),
-                                    ),
-                                    if (_selectedTab == 'read' &&
-                                        _buildReadTime(item).isNotEmpty) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        _buildReadTime(item),
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: ThemeColors.textSecondary(
-                                            context,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 0),
-                      itemCount:
-                          _items.length +
-                          ((_loadingMore || !_hasMore) && _items.isNotEmpty
-                              ? 1
-                              : 0),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _buildReadTime(ReadReceiptDetailItem item) {
-    if (_selectedTab != 'read') {
-      return '';
-    }
-    final time = item.readTime;
-    if (time == null) {
-      return '';
-    }
-    final strings = AppLocalizations.of(context);
-    final now = DateTime.now();
-    final diff = now.difference(time);
-    if (!diff.isNegative && diff < const Duration(minutes: 1)) {
-      return strings.chatReadReceiptJustNow;
-    }
-    final hh = time.hour.toString().padLeft(2, '0');
-    final mm = time.minute.toString().padLeft(2, '0');
-    final today = DateTime(now.year, now.month, now.day);
-    final messageDay = DateTime(time.year, time.month, time.day);
-    final days = today.difference(messageDay).inDays;
-    if (days == 0) {
-      return strings.chatReadReceiptTodayAt('$hh:$mm');
-    }
-    if (days == 1) {
-      return strings.chatReadReceiptYesterdayAt('$hh:$mm');
-    }
-    final yyyy = time.year.toString().padLeft(4, '0');
-    final month = time.month.toString().padLeft(2, '0');
-    final day = time.day.toString().padLeft(2, '0');
-    return '$yyyy-$month-$day $hh:$mm';
-  }
-}
-
-class _ReadReceiptTabSummary extends StatelessWidget {
-  const _ReadReceiptTabSummary({
-    required this.label,
-    required this.count,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final int count;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '$count',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: ThemeColors.textPrimary(context),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active
-                  ? const Color(0xFF246BFD)
-                  : ThemeColors.textSecondary(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmojiStickerPickerSheet extends StatefulWidget {
-  const _EmojiStickerPickerSheet({
-    required this.chatId,
-    required this.conversationType,
-    required this.targetId,
-    required this.stickerRepository,
-    required this.fileRepository,
-    required this.mediaPickerService,
-    required this.currentUserId,
-    required this.onManage,
-    required this.onInsertEmoji,
-    required this.onDeleteEmoji,
-    required this.onSendSticker,
-    required this.onShowNotice,
-    required this.onShowSuccessNotice,
-  });
-
-  final String chatId;
-  final ConversationType conversationType;
-  final String? targetId;
-  final StickerRepository stickerRepository;
-  final FileRepository fileRepository;
-  final MediaPickerService mediaPickerService;
-  final String currentUserId;
-  final VoidCallback onManage;
-  final ValueChanged<String> onInsertEmoji;
-  final VoidCallback onDeleteEmoji;
-  final Future<bool> Function(StickerPayload payload) onSendSticker;
-  final ValueChanged<String> onShowNotice;
-  final ValueChanged<String> onShowSuccessNotice;
-
-  @override
-  State<_EmojiStickerPickerSheet> createState() =>
-      _EmojiStickerPickerSheetState();
-}
-
-class _EmojiStickerPickerSheetState extends State<_EmojiStickerPickerSheet> {
-  static const _recentEmojiStorageKey = 'im_chat_recent_emoji_v1';
-  static final List<String> _emojiItems = ChatEmojiCatalog.codes;
-
-  String _tab = 'emoji';
-  bool _loading = true;
-  bool _uploadingSticker = false;
-  String? _error;
-  List<String> _recentEmojis = const <String>[];
-  List<StickerItem> _recent = const <StickerItem>[];
-  List<StickerItem> _favorites = const <StickerItem>[];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadRecentEmojis();
-    _loadStickers();
-  }
-
-  Future<void> _loadRecentEmojis() async {
-    final prefs = await SharedPreferences.getInstance();
-    final stored =
-        prefs.getStringList(_recentEmojiStorageKey) ?? const <String>[];
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _recentEmojis = stored
-          .where((item) => _emojiItems.contains(item))
-          .toList(growable: false);
-    });
-  }
-
-  Future<void> _touchRecentEmoji(String emojiCode) async {
-    final next = <String>[
-      emojiCode,
-      ..._recentEmojis.where((item) => item != emojiCode),
-    ];
-    if (next.length > 24) {
-      next.removeRange(24, next.length);
-    }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_recentEmojiStorageKey, next);
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _recentEmojis = next;
-    });
-  }
-
-  Future<void> _loadStickers() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final catalog = await widget.stickerRepository.getStickerCatalog();
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _recent = catalog.recent;
-        _favorites = catalog.favorites;
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _error = error.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _sendSticker(StickerItem item) async {
-    try {
-      try {
-        await widget.stickerRepository.recordRecentUse(
-          stickerId: item.stickerId,
-        );
-      } catch (_) {
-        // 老项目这里是附加链路，失败不阻断发送。
-      }
-      final sent = await widget.onSendSticker(
-        StickerPayload(
-          stickerId: item.stickerId,
-          fileId: item.fileId ?? '',
-          url: item.url,
-          thumbFileId: item.thumbFileId,
-          thumbUrl: item.thumbUrl,
-          md5: item.md5,
-          width: item.width ?? 0,
-          height: item.height ?? 0,
-          mimeType: item.mimeType,
-        ),
-      );
-      if (!mounted || !sent) {
-        return;
-      }
-      Navigator.of(context).pop();
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      widget.onShowNotice(error.toString());
-    }
-  }
-
-  Future<void> _uploadSticker() async {
-    if (_uploadingSticker || widget.currentUserId.trim().isEmpty) {
-      return;
-    }
-    final strings = AppLocalizations.of(context);
-    final currentCount = _buildStickerList().length;
-    if (currentCount >= _ChatPageState._maxStickerCount) {
-      widget.onShowNotice(
-        strings.chatMaxStickerReached(_ChatPageState._maxStickerCount),
-      );
-      return;
-    }
-    setState(() {
-      _uploadingSticker = true;
-    });
-    try {
-      final picked = await widget.mediaPickerService.pickImage();
-      if (picked == null) {
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _uploadingSticker = false;
-        });
-        return;
-      }
-      final upload = await widget.fileRepository.uploadAndCreateFile(
-        taskId: DateTime.now().microsecondsSinceEpoch.toString(),
-        purpose: UploadPurpose.stickerOriginal,
-        scope: UploadScope.sticker(userId: widget.currentUserId),
-        localUri: picked.path,
-        displayName: picked.name.trim().isEmpty ? 'sticker' : picked.name,
-        mimeType: picked.mimeType,
-        bytes: picked.bytes,
-      );
-      final uploaded = await widget.stickerRepository.uploadSticker(
-        fileId: upload.file.fileId,
-        url: upload.file.url,
-        name: upload.file.name,
-        md5: upload.file.md5 ?? '',
-        mimeType: upload.file.mimeType,
-      );
-      await _loadStickers();
-      if (!mounted) {
-        return;
-      }
-      widget.onShowSuccessNotice(strings.chatStickerAdded);
-      await _sendSticker(uploaded);
-    } catch (error) {
-      if (mounted) {
-        widget.onShowNotice(error.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _uploadingSticker = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final allStickers = _buildStickerList();
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 252,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border(
-            top: BorderSide(color: ThemeColors.divider(context), width: 1),
-          ),
-        ),
-        child: Column(
-          children: [
-            Expanded(
-              child: _tab == 'emoji'
-                  ? ListView(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                      children: [
-                        if (_recentEmojis.isNotEmpty) ...[
-                          Text(
-                            strings.chatEmojiRecent,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: ThemeColors.textSecondary(context),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          _EmojiGrid(
-                            items: _recentEmojis,
-                            onTap: (emojiCode) async {
-                              await _touchRecentEmoji(emojiCode);
-                              widget.onInsertEmoji(emojiCode);
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        Text(
-                          strings.chatEmojiAll,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: ThemeColors.textSecondary(context),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _EmojiGrid(
-                          items: _emojiItems,
-                          onTap: (emojiCode) async {
-                            await _touchRecentEmoji(emojiCode);
-                            widget.onInsertEmoji(emojiCode);
-                          },
-                        ),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                          child: Row(
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _uploadingSticker
-                                    ? null
-                                    : _uploadSticker,
-                                icon: AppIcon(
-                                  AppIconKind.add,
-                                  size: 18,
-                                  color: ThemeColors.textPrimary(context),
-                                ),
-                                label: Text(
-                                  _uploadingSticker
-                                      ? strings.chatUploading
-                                      : strings.chatStickerAdd,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              OutlinedButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                  widget.onManage();
-                                },
-                                child: Text(strings.chatEmojiManage),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: Builder(
-                            builder: (context) {
-                              if (_loading) {
-                                return const Center(
-                                  child: CircularProgressIndicator(),
-                                );
-                              }
-                              if (_error != null) {
-                                return Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 24,
-                                    ),
-                                    child: Text(
-                                      _error!,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: ThemeColors.textSecondary(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                              if (allStickers.isEmpty) {
-                                return Center(
-                                  child: Text(
-                                    strings.chatMediaEmpty,
-                                    style: TextStyle(
-                                      color: ThemeColors.textSecondary(context),
-                                    ),
-                                  ),
-                                );
-                              }
-                              return GridView.builder(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  2,
-                                  12,
-                                  10,
-                                ),
-                                gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 4,
-                                      mainAxisSpacing: 12,
-                                      crossAxisSpacing: 12,
-                                      childAspectRatio: 1,
-                                    ),
-                                itemCount: allStickers.length,
-                                itemBuilder: (context, index) {
-                                  final item = allStickers[index];
-                                  return InkWell(
-                                    borderRadius: BorderRadius.circular(12),
-                                    onTap: () => _sendSticker(item),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: DecoratedBox(
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFFF6F8FC),
-                                        ),
-                                        child: Image.network(
-                                          item.url,
-                                          fit: BoxFit.contain,
-                                          errorBuilder:
-                                              (context, error, stackTrace) {
-                                                return Center(
-                                                  child: Icon(
-                                                    Icons
-                                                        .emoji_emotions_outlined,
-                                                    color:
-                                                        ThemeColors.textSecondary(
-                                                          context,
-                                                        ),
-                                                  ),
-                                                );
-                                              },
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-            Container(
-              height: 44,
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: ThemeColors.divider(context)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _PickerIconTab(
-                      icon: AppIconKind.smile,
-                      active: _tab == 'emoji',
-                      onTap: () => setState(() => _tab = 'emoji'),
-                    ),
-                  ),
-                  Expanded(
-                    child: _PickerIconTab(
-                      icon: AppIconKind.starOutline,
-                      active: _tab == 'sticker',
-                      onTap: () => setState(() => _tab = 'sticker'),
-                    ),
-                  ),
-                  if (_tab == 'emoji')
-                    Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: InkWell(
-                        onTap: widget.onDeleteEmoji,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          width: 28,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF5F5F5),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: const Color(0xFFE1E6EF),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: const Center(
-                            child: AppIcon(
-                              AppIconKind.backspace,
-                              size: 15,
-                              color: Color(0xFF6B7380),
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 40),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<StickerItem> _buildStickerList() {
-    final seen = <String>{};
-    final merged = <StickerItem>[];
-    for (final item in [..._recent, ..._favorites]) {
-      if (item.stickerId.isEmpty || seen.contains(item.stickerId)) {
-        continue;
-      }
-      seen.add(item.stickerId);
-      merged.add(item);
-    }
-    return merged;
-  }
-}
-
-class _EmojiGrid extends StatelessWidget {
-  const _EmojiGrid({required this.items, required this.onTap});
-
-  final List<String> items;
-  final ValueChanged<String> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 5,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 1.42,
-      ),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        final assets = ChatEmojiCatalog.candidateAssetsFor(item);
-        return InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => onTap(item),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Center(
-              child: assets.isEmpty
-                  ? Text(
-                      item,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: ThemeColors.textPrimary(context),
-                      ),
-                    )
-                  : ChatEmojiAssetImage(
-                      assets: assets,
-                      size: 28,
-                      empty: const SizedBox(width: 28, height: 28),
-                    ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PickerIconTab extends StatelessWidget {
-  const _PickerIconTab({
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
-
-  final AppIconKind icon;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          border: active
-              ? const Border(
-                  top: BorderSide(color: Color(0xFF2F6BFF), width: 2),
-                )
-              : null,
-        ),
-        child: Center(
-          child: AppIcon(
-            icon,
-            size: 22,
-            color: active
-                ? const Color(0xFF2F6BFF)
-                : ThemeColors.textSecondary(context),
-          ),
-        ),
-      ),
-    );
   }
 }
 

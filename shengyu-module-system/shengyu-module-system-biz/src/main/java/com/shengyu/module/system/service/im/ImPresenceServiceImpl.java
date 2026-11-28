@@ -9,14 +9,18 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -46,57 +50,94 @@ public class ImPresenceServiceImpl implements ImPresenceService {
     @Override
     public ImPresenceSnapshot getUserPresence(Long userId) {
         if (userId == null || userId <= 0L) {
-            return ImPresenceSnapshot.builder()
-                    .online(false)
-                    .onlineDeviceTypes(Collections.emptyList())
-                    .lastActiveTime(null)
-                    .build();
+            return emptySnapshot();
         }
         try {
             Map<Object, Object> entries = stringRedisTemplate.opsForHash().entries(buildPresenceKey(userId));
-            if (entries == null || entries.isEmpty()) {
-                return ImPresenceSnapshot.builder()
-                        .online(false)
-                        .onlineDeviceTypes(Collections.emptyList())
-                        .lastActiveTime(null)
-                        .build();
-            }
-
-            long now = System.currentTimeMillis();
-            List<Integer> onlineDeviceTypes = new ArrayList<>();
-            long lastActiveTime = 0L;
-            for (Map.Entry<Object, Object> entry : entries.entrySet()) {
-                DevicePresenceState state = parseState(entry.getValue());
-                if (state == null) {
-                    continue;
-                }
-                long latest = maxPositive(state.getLastBizActiveTime(), state.getLastActiveTime(), state.getUpdatedAt());
-                if (latest > lastActiveTime) {
-                    lastActiveTime = latest;
-                }
-                if (Boolean.TRUE.equals(state.getOnline())
-                        && state.getDeviceType() != null
-                        && state.getUpdatedAt() != null
-                        && now - state.getUpdatedAt() <= ONLINE_STALE_MS
-                        && !onlineDeviceTypes.contains(state.getDeviceType())) {
-                    onlineDeviceTypes.add(state.getDeviceType());
-                }
-            }
-
-            onlineDeviceTypes.sort(Comparator.naturalOrder());
-            return ImPresenceSnapshot.builder()
-                    .online(!onlineDeviceTypes.isEmpty())
-                    .onlineDeviceTypes(onlineDeviceTypes)
-                    .lastActiveTime(lastActiveTime > 0 ? lastActiveTime : null)
-                    .build();
+            return buildSnapshotFromEntries(entries, System.currentTimeMillis());
         } catch (Exception e) {
             log.warn("[ImPresence] getUserPresence failed, userId: {}, error: {}", userId, e.getMessage());
-            return ImPresenceSnapshot.builder()
-                    .online(false)
-                    .onlineDeviceTypes(Collections.emptyList())
-                    .lastActiveTime(null)
-                    .build();
+            return emptySnapshot();
         }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Map<Long, ImPresenceSnapshot> batchGetUserPresence(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> validIds = new ArrayList<>(userIds.size());
+        for (Long id : userIds) {
+            if (id != null && id > 0L) {
+                validIds.add(id);
+            }
+        }
+        if (validIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        try {
+            List<Object> rawResults = stringRedisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+                for (Long uid : validIds) {
+                    connection.hashCommands().hGetAll(buildPresenceKey(uid).getBytes(StandardCharsets.UTF_8));
+                }
+                return null;
+            });
+            long now = System.currentTimeMillis();
+            Map<Long, ImPresenceSnapshot> result = new HashMap<>(validIds.size());
+            for (int i = 0; i < validIds.size(); i++) {
+                Long uid = validIds.get(i);
+                Object raw = (rawResults != null && i < rawResults.size()) ? rawResults.get(i) : null;
+                if (raw instanceof Map) {
+                    result.put(uid, buildSnapshotFromEntries((Map<Object, Object>) raw, now));
+                } else {
+                    result.put(uid, emptySnapshot());
+                }
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("[ImPresence] batchGetUserPresence failed, count: {}, error: {}", validIds.size(), e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    private ImPresenceSnapshot emptySnapshot() {
+        return ImPresenceSnapshot.builder()
+                .online(false)
+                .onlineDeviceTypes(Collections.emptyList())
+                .lastActiveTime(null)
+                .build();
+    }
+
+    private ImPresenceSnapshot buildSnapshotFromEntries(Map<Object, Object> entries, long now) {
+        if (entries == null || entries.isEmpty()) {
+            return emptySnapshot();
+        }
+        List<Integer> onlineDeviceTypes = new ArrayList<>();
+        long lastActiveTime = 0L;
+        for (Map.Entry<Object, Object> entry : entries.entrySet()) {
+            DevicePresenceState state = parseState(entry.getValue());
+            if (state == null) {
+                continue;
+            }
+            long latest = maxPositive(state.getLastBizActiveTime(), state.getLastActiveTime(), state.getUpdatedAt());
+            if (latest > lastActiveTime) {
+                lastActiveTime = latest;
+            }
+            if (Boolean.TRUE.equals(state.getOnline())
+                    && state.getDeviceType() != null
+                    && state.getUpdatedAt() != null
+                    && now - state.getUpdatedAt() <= ONLINE_STALE_MS
+                    && !onlineDeviceTypes.contains(state.getDeviceType())) {
+                onlineDeviceTypes.add(state.getDeviceType());
+            }
+        }
+        onlineDeviceTypes.sort(Comparator.naturalOrder());
+        return ImPresenceSnapshot.builder()
+                .online(!onlineDeviceTypes.isEmpty())
+                .onlineDeviceTypes(onlineDeviceTypes)
+                .lastActiveTime(lastActiveTime > 0 ? lastActiveTime : null)
+                .build();
     }
 
     @Override

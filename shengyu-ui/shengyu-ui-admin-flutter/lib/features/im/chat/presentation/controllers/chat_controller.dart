@@ -511,18 +511,19 @@ class ChatController extends StateNotifier<ChatPageState> {
     }
 
     try {
-      await _socketOutboundSender.sendTextMessage(
+      final ackResult = await _socketOutboundSender.sendTextMessage(
         chatId: localMessage.chatId,
         content: localMessage.content,
         clientMessageId: clientMessageId,
         receiverId: target.receiverId,
         groupId: target.groupId,
-        messageType: 1, // TEXT
         extra: _buildWebSocketExtra(localMessage),
       );
-      // 发送成功：更新消息状态为 sent
+      // 发送成功：更新消息状态为 sent，并同步回填服务端真实 messageId 与 sequence，避免缓存与拉取合并重复
       _timelineController.markSentByClientMessageId(
         clientMessageId: clientMessageId,
+        messageId: ackResult.messageId,
+        sequence: ackResult.sequence,
       );
       _conversationListController.patchLastMessageStatus(
         chatId: localMessage.chatId,
