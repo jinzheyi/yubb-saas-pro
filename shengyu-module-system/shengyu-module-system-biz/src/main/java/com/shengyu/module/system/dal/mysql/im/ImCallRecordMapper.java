@@ -31,9 +31,11 @@ public interface ImCallRecordMapper extends BaseMapperX<ImCallRecordDO> {
         if (callIds == null || callIds.isEmpty() || states == null || states.length == 0) {
             return false;
         }
-        return selectCount(new LambdaQueryWrapper<ImCallRecordDO>()
+        return selectOne(new LambdaQueryWrapper<ImCallRecordDO>()
+                .select(ImCallRecordDO::getId)
                 .in(ImCallRecordDO::getCallId, callIds)
-                .in(ImCallRecordDO::getState, java.util.Arrays.asList(states))) > 0;
+                .in(ImCallRecordDO::getState, java.util.Arrays.asList(states))
+                .last("LIMIT 1")) != null;
     }
 
     default ImCallRecordDO selectByLivekitRoom(String roomName) {
@@ -110,12 +112,22 @@ public interface ImCallRecordMapper extends BaseMapperX<ImCallRecordDO> {
      * @return 是否存在
      */
     default boolean existsBusyCall(Long userId, String... states) {
-        LambdaQueryWrapper<ImCallRecordDO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.and(w -> w.eq(ImCallRecordDO::getCallerId, userId)
-                .or()
-                .eq(ImCallRecordDO::getCalleeId, userId));
-        wrapper.in(ImCallRecordDO::getState, (Object[]) states);
-        return selectCount(wrapper) > 0;
+        if (userId == null || states == null || states.length == 0) {
+            return false;
+        }
+        List<String> stateList = java.util.Arrays.asList(states);
+        if (selectOne(new LambdaQueryWrapper<ImCallRecordDO>()
+                .select(ImCallRecordDO::getId)
+                .eq(ImCallRecordDO::getCallerId, userId)
+                .in(ImCallRecordDO::getState, stateList)
+                .last("LIMIT 1")) != null) {
+            return true;
+        }
+        return selectOne(new LambdaQueryWrapper<ImCallRecordDO>()
+                .select(ImCallRecordDO::getId)
+                .eq(ImCallRecordDO::getCalleeId, userId)
+                .in(ImCallRecordDO::getState, stateList)
+                .last("LIMIT 1")) != null;
     }
 
     /** 查询用户作为单聊双方或群通话发起人时的唯一活跃通话。 */

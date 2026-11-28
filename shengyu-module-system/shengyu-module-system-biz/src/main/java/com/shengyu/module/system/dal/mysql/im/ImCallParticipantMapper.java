@@ -136,4 +136,27 @@ public interface ImCallParticipantMapper extends BaseMapperX<ImCallParticipantDO
         wrapper.ne(ImCallParticipantDO::getJoinState, "LEFT");
         return selectList(wrapper);
     }
+
+    /**
+     * 仅投影最近可恢复通话的 callId，避免 isUserBusy 拉取全量历史参与者记录。
+     */
+    default List<String> selectRecoverableCallIdsByUserId(Long userId, int limit) {
+        if (userId == null) {
+            return java.util.Collections.emptyList();
+        }
+        LambdaQueryWrapper<ImCallParticipantDO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.select(ImCallParticipantDO::getCallId);
+        wrapper.eq(ImCallParticipantDO::getUserId, userId);
+        wrapper.in(ImCallParticipantDO::getInviteState, "PENDING", "ACCEPTED");
+        wrapper.ne(ImCallParticipantDO::getJoinState, "LEFT");
+        wrapper.orderByDesc(ImCallParticipantDO::getId);
+        if (limit > 0) {
+            wrapper.last("LIMIT " + limit);
+        }
+        return selectObjs(wrapper).stream()
+                .filter(java.util.Objects::nonNull)
+                .map(Object::toString)
+                .distinct()
+                .collect(java.util.stream.Collectors.toList());
+    }
 }

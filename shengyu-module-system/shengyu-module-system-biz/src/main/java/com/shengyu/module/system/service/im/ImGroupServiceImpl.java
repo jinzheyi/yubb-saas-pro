@@ -39,6 +39,7 @@ import com.shengyu.module.system.service.im.support.ImSystemMessageI18nSupport;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -148,6 +149,36 @@ public class ImGroupServiceImpl implements ImGroupService {
 
     @Resource
     private ImCacheService imCacheService;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    private static final String GROUP_MEMBER_IDS_CACHE_PREFIX = "im:group:member_ids:";
+    private static final java.time.Duration GROUP_MEMBER_IDS_CACHE_TTL = java.time.Duration.ofMinutes(5);
+
+    private void evictGroupMemberIdsCache(Long groupId) {
+        if (groupId == null) {
+            return;
+        }
+        String key = GROUP_MEMBER_IDS_CACHE_PREFIX + groupId;
+        try {
+            stringRedisTemplate.delete(key);
+        } catch (Exception ignore) {
+            // ignore
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        stringRedisTemplate.delete(key);
+                    } catch (Exception ignore) {
+                        // ignore
+                    }
+                }
+            });
+        }
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -366,6 +397,7 @@ public class ImGroupServiceImpl implements ImGroupService {
 
         // 批量删除所有群成员关系
         groupUserMapper.deleteByGroupId(groupId);
+        evictGroupMemberIdsCache(groupId);
 
         // 批量更新所有群成员的群成员状态为3（群已解散）
         if (chatId != null) {
@@ -1274,10 +1306,41 @@ public class ImGroupServiceImpl implements ImGroupService {
 
     @Override
     public List<Long> getGroupMemberIds(Long groupId) {
+        if (groupId == null) {
+            return Collections.emptyList();
+        }
+        String cacheKey = GROUP_MEMBER_IDS_CACHE_PREFIX + groupId;
+        try {
+            String cached = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (cn.hutool.core.util.StrUtil.isNotBlank(cached)) {
+                List<Long> parsed = new ArrayList<>();
+                for (String token : cached.split(",")) {
+                    if (cn.hutool.core.util.StrUtil.isNotBlank(token)) {
+                        parsed.add(Long.parseLong(token.trim()));
+                    }
+                }
+                return parsed;
+            }
+        } catch (Exception ignore) {
+            // Redis 降级直查 DB
+        }
+
         List<ImGroupUserDO> members = groupUserMapper.selectListByGroupId(groupId);
-        return members.stream()
+        List<Long> memberIds = members.stream()
                 .map(ImGroupUserDO::getUserId)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toList());
+        try {
+            if (!memberIds.isEmpty()) {
+                String joined = memberIds.stream()
+                        .map(String::valueOf)
+                        .collect(Collectors.joining(","));
+                stringRedisTemplate.opsForValue().set(cacheKey, joined, GROUP_MEMBER_IDS_CACHE_TTL);
+            }
+        } catch (Exception ignore) {
+            // ignore
+        }
+        return memberIds;
     }
 
     @Override
@@ -2550,6 +2613,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         ImGroupUserDO deletedMember = groupUserMapper.selectDeletedByGroupIdAndUserId(groupId, memberUserId);
         if (deletedMember != null) {
             groupUserMapper.reviveSoftDeleted(deletedMember.getId(), role, deletedMember.getNickname(), LocalDateTime.now(), null);
+            evictGroupMemberIdsCache(groupId);
             
             // 恢复群成员状态为0（正常）并清除离群时间
             ImChatDO chat = chatMapper.selectGroupChat(groupId, 2);
@@ -2569,11 +2633,13 @@ public class ImGroupServiceImpl implements ImGroupService {
         groupUser.setRole(role);
         groupUser.setJoinTime(LocalDateTime.now());
         groupUserMapper.insert(groupUser);
+        evictGroupMemberIdsCache(groupId);
     }
 
     private void deleteGroupMemberRelation(Long groupId, Long memberUserId, Long relationId) {
         groupUserMapper.hardDeleteSoftDeletedByGroupIdAndUserId(groupId, memberUserId);
         groupUserMapper.deleteById(relationId);
+        evictGroupMemberIdsCache(groupId);
     }
 
     private void addApprovedMemberToGroup(ImGroupDO group, Long memberUserId, Long operatorUserId) {

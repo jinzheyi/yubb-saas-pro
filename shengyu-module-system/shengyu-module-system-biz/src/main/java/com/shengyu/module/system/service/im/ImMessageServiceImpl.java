@@ -29,10 +29,11 @@ import com.shengyu.module.system.enums.im.ImGroupMemberRoleEnum;
 import com.shengyu.module.system.enums.im.ImMessageForwardTypeEnum;
 import com.shengyu.module.system.enums.im.ImMessageStatusEnum;
 import com.shengyu.module.system.enums.im.ImMessageTypeEnum;
+import com.shengyu.module.system.service.im.support.ImMessageValidationSupport;
 import com.shengyu.module.system.service.im.support.ImSystemMessageI18nSupport;
-import com.shengyu.module.system.service.im.support.VoiceFileOwnershipValidator;
 import com.shengyu.module.system.service.im.push.ImNotificationEventPublisher;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +44,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -57,8 +58,6 @@ import static com.shengyu.module.system.enums.ErrorCodeConstants.*;
 @Service
 @Slf4j
 public class ImMessageServiceImpl implements ImMessageService {
-    private static final long MAX_VOICE_SIZE_BYTES = 10L * 1024 * 1024;
-    private static final long MAX_VOICE_DURATION_MS = 60000L;
     private static final int MAX_FORWARD_COMBINE_DEPTH = 20;
     private static final int WINDOW_LATEST_LIMIT_DEFAULT = 30;
     private static final int WINDOW_LATEST_LIMIT_MAX = 50;
@@ -68,136 +67,6 @@ public class ImMessageServiceImpl implements ImMessageService {
     private static final int WINDOW_AFTER_LIMIT_MAX = 20;
     private static final int HISTORY_LIMIT_DEFAULT = 30;
     private static final int HISTORY_LIMIT_MAX = 50;
-    private static final int LOCATION_MAP_DEFAULT_ZOOM = 16;
-    private static final String LOCATION_MAP_DEFAULT_SIZE = "640*320";
-    private static final String LOCATION_MAP_DEFAULT_SCALE = "2";
-    private static final String LOCATION_MAP_DEFAULT_MARKER_COLOR = "0x2F88FF";
-    private static final String LOCATION_MAP_DEFAULT_MARKER_SIZE = "large";
-
-    private static class MentionParseResult {
-        private final boolean atAll;
-        private final Set<Long> userIds;
-
-        private MentionParseResult(boolean atAll, Set<Long> userIds) {
-            this.atAll = atAll;
-            this.userIds = userIds;
-        }
-    }
-
-	private List<MentionUser> parseMentionUsers(String mentionsJson) {
-		if (StrUtil.isBlank(mentionsJson)) {
-			return Collections.emptyList();
-		}
-		try {
-			List<JSONObject> mentions = JSONUtil.parseArray(mentionsJson).toList(JSONObject.class);
-			if (mentions == null || mentions.isEmpty()) {
-				return Collections.emptyList();
-			}
-			List<MentionUser> result = new ArrayList<>();
-			for (JSONObject m : mentions) {
-				if (m == null) {
-					continue;
-				}
-				Long userId = m.getLong("userId");
-				if (userId == null) {
-					continue;
-				}
-				String nickname = m.getStr("nickname", "");
-				Integer startIndex = m.getInt("startIndex", 0);
-				Integer endIndex = m.getInt("endIndex", 0);
-				MentionUser mu = MentionUser.newBuilder()
-						.setUserId(userId)
-						.setNickname(nickname != null ? nickname : "")
-						.setStartIndex(startIndex != null ? startIndex : 0)
-						.setEndIndex(endIndex != null ? endIndex : 0)
-						.build();
-				result.add(mu);
-			}
-			return result;
-		} catch (Exception ignore) {
-			return Collections.emptyList();
-		}
-	}
-
-	private List<Long> buildAtUserIdsFromMentions(String mentionsJson) {
-		if (StrUtil.isBlank(mentionsJson)) {
-			return Collections.emptyList();
-		}
-		try {
-			List<JSONObject> mentions = JSONUtil.parseArray(mentionsJson).toList(JSONObject.class);
-			if (mentions == null || mentions.isEmpty()) {
-				return Collections.emptyList();
-			}
-			List<Long> ids = new ArrayList<>();
-			for (JSONObject m : mentions) {
-				if (m == null) {
-					continue;
-				}
-				Long id = m.getLong("userId");
-				if (id == null) {
-					continue;
-				}
-				ids.add(id);
-			}
-			return ids;
-		} catch (Exception ignore) {
-			return Collections.emptyList();
-		}
-	}
-
-    private MentionParseResult parseMentions(String mentionsJson) {
-        if (StrUtil.isBlank(mentionsJson)) {
-            return new MentionParseResult(false, Collections.emptySet());
-        }
-        try {
-            List<JSONObject> mentions = JSONUtil.parseArray(mentionsJson).toList(JSONObject.class);
-            if (mentions == null || mentions.isEmpty()) {
-                return new MentionParseResult(false, Collections.emptySet());
-            }
-            boolean atAll = false;
-            Set<Long> ids = new HashSet<>();
-            for (JSONObject m : mentions) {
-                if (m == null) {
-                    continue;
-                }
-                Long id = m.getLong("userId");
-                if (id == null) {
-                    continue;
-                }
-                if (id == -1L) {
-                    atAll = true;
-                    continue;
-                }
-                ids.add(id);
-            }
-            return new MentionParseResult(atAll, ids);
-        } catch (Exception e) {
-            return new MentionParseResult(false, Collections.emptySet());
-        }
-    }
-
-    private void validateMentionRange(String content, String nickname, Integer startIndex, Integer endIndex) {
-        if (content == null) {
-            return;
-        }
-        if (startIndex == null && endIndex == null) {
-            return;
-        }
-        if (startIndex == null || endIndex == null) {
-            throw ServiceExceptionUtil.invalidParamException("mentions 索引不完整");
-        }
-        if (startIndex < 0 || endIndex <= startIndex || endIndex > content.length()) {
-            throw ServiceExceptionUtil.invalidParamException("mentions 索引越界");
-        }
-        String expected = "@" + StrUtil.nullToEmpty(nickname);
-        if (StrUtil.isBlank(expected.trim())) {
-            throw ServiceExceptionUtil.invalidParamException("mentions.nickname 不能为空");
-        }
-        String actual = content.substring(startIndex, endIndex);
-        if (!StrUtil.equals(actual, expected)) {
-            throw ServiceExceptionUtil.invalidParamException("mentions 与消息内容不匹配");
-        }
-    }
 
     private void validateGroupMentions(Long senderId, ImChatDO chat, String content, String mentionsJson) {
         if (chat == null || !ImConversationTypeEnum.isGroup(chat.getChatType()) || StrUtil.isBlank(mentionsJson)) {
@@ -227,7 +96,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                 throw ServiceExceptionUtil.invalidParamException("mentions.userId 不能为空");
             }
             String nickname = mention.getStr("nickname", "");
-            validateMentionRange(content, nickname, mention.getInt("startIndex", null), mention.getInt("endIndex", null));
+            validationSupport.validateMentionRange(content, nickname, mention.getInt("startIndex", null), mention.getInt("endIndex", null));
             if (mentionedUserId == -1L) {
                 atAll = true;
                 continue;
@@ -281,12 +150,6 @@ public class ImMessageServiceImpl implements ImMessageService {
 
     @Value("${im.recall.admin-window-seconds:86400}")
     private long recallAdminWindowSeconds;
-
-    @Value("${im.location.tencent-lbs-key:}")
-    private String tencentLbsKey;
-
-    @Value("${im.location.static-map-url:https://apis.map.qq.com/ws/staticmap/v2/}")
-    private String locationStaticMapUrl;
 
     @Resource
     private ImChatMessageMapper chatMessageMapper;
@@ -342,6 +205,31 @@ public class ImMessageServiceImpl implements ImMessageService {
     @Resource
     private ImNotificationEventPublisher imNotificationEventPublisher;
 
+    @Resource
+    private ImMessageValidationSupport validationSupport;
+
+    @Resource
+    @Qualifier("imTaskExecutor")
+    private Executor imTaskExecutor;
+
+    private void runAfterCommitAsync(Runnable task) {
+        if (task == null) {
+            return;
+        }
+        Runnable asyncTask = () -> imTaskExecutor.execute(task);
+        if (TransactionSynchronizationManager.isSynchronizationActive()
+                && TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    asyncTask.run();
+                }
+            });
+        } else {
+            asyncTask.run();
+        }
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long sendMessage(Long userId, AppImMessageSendReqVO sendReqVO) {
@@ -382,7 +270,7 @@ public class ImMessageServiceImpl implements ImMessageService {
         message.setMessageType(dbMessageType);
 
         if (dbMessageType == 3) {
-            validatedVoiceExtra = validateVoiceExtra(sendReqVO.getExtra(), userId, chatId, resolveVoiceGroupId(chat));
+            validatedVoiceExtra = validationSupport.validateVoiceExtra(sendReqVO.getExtra(), userId, chatId, resolveVoiceGroupId(chat));
         } else if (dbMessageType == 5) {
             if (StrUtil.isBlank(sendReqVO.getExtra())) {
                 throw ServiceExceptionUtil.invalidParamException("FILE 消息缺少 extra：必须包含 url/fileName/size/fileType(mimeType)");
@@ -419,7 +307,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                 throw ServiceExceptionUtil.invalidParamException("STICKER 消息 extra 不是合法 JSON：{}", ex.getMessage());
             }
         } else if (dbMessageType == 9) {
-            validatedCustomPayload = validateAndNormalizeCustomPayload(sendReqVO);
+            validatedCustomPayload = validationSupport.validateAndNormalizeCustomPayload(sendReqVO);
         }
         if (dbMessageType == 3) {
             message.setContent("[语音]");
@@ -429,11 +317,11 @@ public class ImMessageServiceImpl implements ImMessageService {
             message.setContent(normalized);
             message.setExtra(normalized);
         } else if (dbMessageType == 2) {
-            String extraJson = buildImageExtra(sendReqVO);
+            String extraJson = validationSupport.buildImageExtra(sendReqVO);
             message.setContent(sendReqVO.getContent());
             message.setExtra(extraJson);
         } else if (dbMessageType == 4) {
-            String extraJson = buildVideoExtra(sendReqVO);
+            String extraJson = validationSupport.buildVideoExtra(sendReqVO);
             message.setContent(sendReqVO.getContent());
             message.setExtra(extraJson);
         } else {
@@ -1312,7 +1200,7 @@ public class ImMessageServiceImpl implements ImMessageService {
         } catch (Exception ignore) {
             // ignore
         }
-        MentionParseResult mentionParsed = parseMentions(sendReqVO != null ? sendReqVO.getMentions() : null);
+        ImMessageValidationSupport.MentionParseResult mentionParsed = validationSupport.parseMentions(sendReqVO != null ? sendReqVO.getMentions() : null);
         if (ImConversationTypeEnum.isGroup(chat.getChatType())) {
             List<Long> memberIds = imGroupService.getGroupMemberIds(chat.getGroupId());
             String senderDisplayName = resolveConversationPreviewSenderName(senderId);
@@ -1380,9 +1268,9 @@ public class ImMessageServiceImpl implements ImMessageService {
                         Long lastReadSeq = null;
                         LocalDateTime lastReadTime = null;
                         Boolean lastMessageHasAtMe = Boolean.FALSE;
-                        if (mentionParsed.atAll) {
+                        if (mentionParsed.isAtAll()) {
                             lastMessageHasAtMe = Boolean.TRUE;
-                        } else if (mentionParsed.userIds != null && mentionParsed.userIds.contains(memberId)) {
+                        } else if (mentionParsed.getUserIds() != null && mentionParsed.getUserIds().contains(memberId)) {
                             lastMessageHasAtMe = Boolean.TRUE;
                         }
                         conversationUserStateMapper.upsertAfterMessage(
@@ -1398,14 +1286,22 @@ public class ImMessageServiceImpl implements ImMessageService {
                 if (!isSender) {
                     badgeTargetUserIds.add(memberId);
                 }
-                pushMessageToUser(memberId, chat.getId(), lastMessageId, lastMessageSequence, senderId, pushPayload);
             }
 
-            // 将大群角标推送移至事务提交后异步执行，避免阻塞发送主事务并释放数据库连接
+            // 将大群角标推送与 WebSocket 实时推送移至事务提交后异步执行，避免阻塞发送主事务并释放数据库连接
             dispatchBadgeUpdatesAfterCommit(tenantId, badgeTargetUserIds);
-            
-            // 处理@提及强提醒：被@用户即使群免打扰也收到推送
-            handleMentionNotifications(chat, lastMessageId, lastMessageSequence, finalRev, senderId, sendReqVO, memberIds);
+            final List<Long> pushMemberIds = memberIds != null ? new ArrayList<>(memberIds) : Collections.emptyList();
+            final Long chatIdForPush = chat.getId();
+            runAfterCommitAsync(() -> {
+                for (Long memberId : pushMemberIds) {
+                    if (memberId == null || memberId <= 0) {
+                        continue;
+                    }
+                    pushMessageToUser(memberId, chatIdForPush, lastMessageId, lastMessageSequence, senderId, pushPayload);
+                }
+                // 处理@提及强提醒：被@用户即使群免打扰也收到推送
+                handleMentionNotifications(chat, lastMessageId, lastMessageSequence, finalRev, senderId, sendReqVO, pushMemberIds);
+            });
         } else {
             // 单聊：发送者侧添加"我:"前缀，接收者侧保持原样
             String senderPreview = buildSingleChatPreview(lastMessageContent, true, null);
@@ -1473,11 +1369,19 @@ public class ImMessageServiceImpl implements ImMessageService {
                         chat.getId(), receiverId, e);
             }
 
-            imBadgeService.pushBadgeUpdate(receiverId);
             Long effectiveGroupId = resolveVoiceGroupId(chat);
             PreparedPushPayload pushPayload = preparePushPayload(chat, finalRev, senderId, sendReqVO, effectiveGroupId);
-            pushMessageToUser(senderId, chat.getId(), lastMessageId, lastMessageSequence, senderId, pushPayload);
-            pushMessageToUser(receiverId, chat.getId(), lastMessageId, lastMessageSequence, senderId, pushPayload);
+            final Long chatIdForPush = chat.getId();
+            final Long singleReceiverId = receiverId;
+            runAfterCommitAsync(() -> {
+                try {
+                    imBadgeService.pushBadgeUpdate(singleReceiverId);
+                } catch (Exception e) {
+                    log.warn("[ImMessageService] 异步推送单聊角标失败, receiverId: {}", singleReceiverId, e);
+                }
+                pushMessageToUser(senderId, chatIdForPush, lastMessageId, lastMessageSequence, senderId, pushPayload);
+                pushMessageToUser(singleReceiverId, chatIdForPush, lastMessageId, lastMessageSequence, senderId, pushPayload);
+            });
         }
 
         // REST sends and forwarded messages do not pass through the WebSocket
@@ -1544,191 +1448,7 @@ public class ImMessageServiceImpl implements ImMessageService {
      * 统一 REST/DB 的 messageType（1-10）与 Protobuf/WebSocket 的 MessageType（100+）
      */
     private Integer normalizeDbMessageType(Integer messageType) {
-        if (messageType == null) {
-            return null;
-        }
-        // Protobuf/WebSocket 业务消息（100+）映射到 REST/DB（1-10）
-        switch (messageType) {
-            case 100:
-                return 1;
-            case 101:
-                return 2;
-            case 102:
-                return 3;
-            case 103:
-                return 4;
-            case 104:
-                return 5;
-            case 105:
-                return 6;
-            case 106:
-                return ImMessageTypeEnum.CUSTOM.getType();
-            case 107:
-                return ImMessageTypeEnum.EMOJI.getType();
-            case 108:
-                return ImMessageTypeEnum.STICKER.getType();
-            case 205:
-                // 引用回复本质上仍然是文本（前端用 quote 渲染），DB 侧按文本存储
-                return 1;
-            default:
-                return messageType;
-        }
-    }
-
-    private String buildImageExtra(AppImMessageSendReqVO sendReqVO) {
-        String extra = sendReqVO.getExtra();
-        if (StrUtil.isBlank(extra)) {
-            JSONObject obj = JSONUtil.createObj();
-            obj.set("url", sendReqVO.getContent() != null ? sendReqVO.getContent() : "");
-            obj.set("thumbnailUrl", sendReqVO.getContent() != null ? sendReqVO.getContent() : "");
-            obj.set("width", 0);
-            obj.set("height", 0);
-            obj.set("size", 0);
-            return obj.toString();
-        }
-        try {
-            JSONObject obj = JSONUtil.parseObj(extra);
-            String url = obj.getStr("url", sendReqVO.getContent());
-            String thumbnailUrl = obj.getStr("thumbnailUrl", url);
-            String fileName = obj.getStr("fileName", "");
-            int width = obj.getInt("width", 0);
-            int height = obj.getInt("height", 0);
-            long size = obj.getLong("size", 0L);
-            if (StrUtil.isBlank(fileName) && StrUtil.isNotBlank(url)) {
-                int idx = url.lastIndexOf('/');
-                fileName = idx >= 0 ? url.substring(idx + 1) : url;
-            }
-            JSONObject result = JSONUtil.createObj();
-            result.set("fileId", obj.get("fileId"));
-            result.set("url", url);
-            result.set("thumbnailUrl", thumbnailUrl);
-            result.set("fileName", fileName);
-            result.set("width", width);
-            result.set("height", height);
-            result.set("size", size);
-            return result.toString();
-        } catch (Exception e) {
-            return extra;
-        }
-    }
-
-    private String buildVideoExtra(AppImMessageSendReqVO sendReqVO) {
-        String extra = sendReqVO.getExtra();
-        if (StrUtil.isBlank(extra)) {
-            JSONObject obj = JSONUtil.createObj();
-            obj.set("url", sendReqVO.getContent() != null ? sendReqVO.getContent() : "");
-            obj.set("thumbnailUrl", "");
-            obj.set("fileName", "");
-            obj.set("width", 0);
-            obj.set("height", 0);
-            obj.set("size", 0);
-            obj.set("duration", 0);
-            return obj.toString();
-        }
-        try {
-            JSONObject obj = JSONUtil.parseObj(extra);
-            String url = obj.getStr("url", sendReqVO.getContent());
-            String thumbnailUrl = obj.getStr("thumbnailUrl", "");
-            String fileName = obj.getStr("fileName", "");
-            int width = obj.getInt("width", 0);
-            int height = obj.getInt("height", 0);
-            long size = obj.getLong("size", 0L);
-            int duration = obj.getInt("duration", 0);
-            if (StrUtil.isBlank(fileName) && StrUtil.isNotBlank(url)) {
-                int idx = url.lastIndexOf('/');
-                fileName = idx >= 0 ? url.substring(idx + 1) : url;
-            }
-            JSONObject result = JSONUtil.createObj();
-            result.set("fileId", obj.get("fileId"));
-            result.set("url", url);
-            result.set("thumbnailUrl", thumbnailUrl);
-            result.set("fileName", fileName);
-            result.set("width", width);
-            result.set("height", height);
-            result.set("size", size);
-            result.set("duration", duration);
-            return result.toString();
-        } catch (Exception e) {
-            return extra;
-        }
-    }
-
-    private JSONObject validateVoiceExtra(String extra, Long userId, Long chatId, Long groupId) {
-        if (StrUtil.isBlank(extra)) {
-            throw ServiceExceptionUtil.invalidParamException("VOICE message extra is required: fileId/duration/durationMs/size/format");
-        }
-        try {
-            JSONObject obj = JSONUtil.parseObj(extra);
-            Long fileId = obj.getLong("fileId", null);
-            Long size = obj.getLong("size", null);
-            Integer duration = obj.getInt("duration", null);
-            Long durationMs = obj.getLong("durationMs", null);
-            String format = obj.getStr("format", "");
-            if (fileId == null || fileId <= 0 || size == null || size <= 0
-                    || duration == null || duration <= 0 || durationMs == null || durationMs <= 0
-                    || StrUtil.isBlank(format)) {
-                throw ServiceExceptionUtil.invalidParamException("VOICE message extra must contain fileId/duration/durationMs/size/format");
-            }
-            if (durationMs < 1000L || durationMs > MAX_VOICE_DURATION_MS) {
-                throw ServiceExceptionUtil.invalidParamException("VOICE duration must be between 1000ms and 60000ms");
-            }
-            int normalizedDuration = (int) Math.max(1L, Math.round(durationMs / 1000.0d));
-            if (duration.intValue() != normalizedDuration) {
-                throw ServiceExceptionUtil.invalidParamException("VOICE duration does not match durationMs");
-            }
-            if (size > MAX_VOICE_SIZE_BYTES) {
-                throw ServiceExceptionUtil.invalidParamException("VOICE size cannot exceed 10MB");
-            }
-            if (!isAllowedVoiceFormat(format)) {
-                throw ServiceExceptionUtil.invalidParamException("VOICE format only supports mp3/aac/m4a/amr/wav");
-            }
-
-            FileDTO fileDTO = fileApi.getFile(fileId);
-            if (fileDTO == null) {
-                throw ServiceExceptionUtil.invalidParamException("VOICE fileId does not exist: {}", fileId);
-            }
-            VoiceFileOwnershipValidator.validate(fileDTO, userId, chatId, groupId);
-            if (fileDTO.getSize() != null && fileDTO.getSize() > 0 && size.longValue() != fileDTO.getSize().longValue()) {
-                throw ServiceExceptionUtil.invalidParamException("VOICE size does not match uploaded file record");
-            }
-            if (StrUtil.isNotBlank(fileDTO.getType()) && !isAllowedVoiceFormat(fileDTO.getType())) {
-                throw ServiceExceptionUtil.invalidParamException("VOICE file type is invalid: {}", fileDTO.getType());
-            }
-
-            obj.set("duration", normalizedDuration);
-            obj.set("durationMs", durationMs);
-            obj.set("size", size);
-            obj.set("format", format.trim());
-            return obj;
-        } catch (ServiceException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw ServiceExceptionUtil.invalidParamException("VOICE extra must be valid JSON: {}", ex.getMessage());
-        }
-    }
-
-
-    private boolean isAllowedVoiceFormat(String format) {
-        if (StrUtil.isBlank(format)) {
-            return false;
-        }
-        String normalized = format.trim().toLowerCase(Locale.ROOT);
-        return "mp3".equals(normalized)
-                || "aac".equals(normalized)
-                || "m4a".equals(normalized)
-                || "amr".equals(normalized)
-                || "wav".equals(normalized)
-                || "audio/mpeg".equals(normalized)
-                || "audio/mp3".equals(normalized)
-                || "audio/aac".equals(normalized)
-                || "audio/x-aac".equals(normalized)
-                || "audio/mp4".equals(normalized)
-                || "audio/m4a".equals(normalized)
-                || "audio/x-m4a".equals(normalized)
-                || "audio/amr".equals(normalized)
-                || "audio/wav".equals(normalized)
-                || "audio/x-wav".equals(normalized)
-                || "audio/wave".equals(normalized);
+        return validationSupport.normalizeDbMessageType(messageType);
     }
 
     private Long resolveVoiceGroupId(ImChatDO chat) {
@@ -1787,8 +1507,8 @@ public class ImMessageServiceImpl implements ImMessageService {
         switch (dbMessageType) {
             case 1: // 文本消息
                 messageType = MessageType.TEXT;
-                List<Long> atUserIds = buildAtUserIdsFromMentions(sendReqVO.getMentions());
-                List<MentionUser> mentionUsers = parseMentionUsers(sendReqVO.getMentions());
+                List<Long> atUserIds = validationSupport.buildAtUserIdsFromMentions(sendReqVO.getMentions());
+                List<MentionUser> mentionUsers = validationSupport.parseMentionUsers(sendReqVO.getMentions());
                 TextMessage.Builder textBuilder = TextMessage.newBuilder().setContent(sendReqVO.getContent());
                 if (atUserIds != null && !atUserIds.isEmpty()) {
                     textBuilder.addAllAtUserIds(atUserIds);
@@ -1851,7 +1571,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                 long voiceSize = 0L;
                 if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
                     try {
-                        JSONObject obj = validateVoiceExtra(sendReqVO.getExtra(), senderId, chat != null ? chat.getId() : null, effectiveGroupId);
+                        JSONObject obj = validationSupport.validateVoiceExtra(sendReqVO.getExtra(), senderId, chat != null ? chat.getId() : null, effectiveGroupId);
                         headerExtra = obj.toString();
                         if (StrUtil.isBlank(voiceUrl)) {
                             Long fileId = obj.getLong("fileId", null);
@@ -1920,7 +1640,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                 break;
             case 6: // 位置消息
                 messageType = MessageType.LOCATION;
-                JSONObject locationObj = buildAndValidateLocationPayload(sendReqVO);
+                JSONObject locationObj = validationSupport.buildAndValidateLocationPayload(sendReqVO);
                 messageBody = LocationMessage.newBuilder()
                         .setLatitude(locationObj.getDouble("latitude", 0D))
                         .setLongitude(locationObj.getDouble("longitude", 0D))
@@ -1948,7 +1668,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                 break;
             case 9: // 自定义消息
                 messageType = MessageType.CUSTOM;
-                JSONObject customPayload = validateAndNormalizeCustomPayload(sendReqVO);
+                JSONObject customPayload = validationSupport.validateAndNormalizeCustomPayload(sendReqVO);
                 messageBody = TextMessage.newBuilder()
                         .setContent(customPayload.toString())
                         .build();
@@ -2013,7 +1733,7 @@ public class ImMessageServiceImpl implements ImMessageService {
         }
         final List<Long> targets = new ArrayList<>(userIds);
         final Long capturedTenantId = tenantId;
-        Runnable task = () -> CompletableFuture.runAsync(() -> {
+        runAfterCommitAsync(() -> {
             try {
                 if (capturedTenantId != null) {
                     TenantContextHolder.setTenantId(capturedTenantId);
@@ -2029,17 +1749,6 @@ public class ImMessageServiceImpl implements ImMessageService {
                 TenantContextHolder.clear();
             }
         });
-        if (TransactionSynchronizationManager.isSynchronizationActive()
-                && TransactionSynchronizationManager.isActualTransactionActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    task.run();
-                }
-            });
-        } else {
-            task.run();
-        }
     }
 
     private void pushMessageToUser(Long userId, Long chatId, Long messageId, Long sequence, Long senderId,
@@ -2247,9 +1956,10 @@ public class ImMessageServiceImpl implements ImMessageService {
         }
         return groupUserMapper.selectListByGroupIdAndUserIds(chat.getGroupId(), userIds).stream()
                 .filter(Objects::nonNull)
-                .filter(item -> item.getUserId() != null && StrUtil.isNotBlank(item.getNickname()))
+                .filter(item -> item.getUserId() != null)
                 .collect(Collectors.toMap(ImGroupUserDO::getUserId,
-                        item -> StrUtil.trim(item.getNickname()),
+                        // 无群昵称时用空字符串占位，防止后续 resolveGroupMemberNickname 穿透触发 N+1 单条查库
+                        item -> StrUtil.isNotBlank(item.getNickname()) ? StrUtil.trim(item.getNickname()) : "",
                         (left, right) -> left));
     }
 
@@ -2257,11 +1967,8 @@ public class ImMessageServiceImpl implements ImMessageService {
         if (chat == null || senderId == null || chat.getGroupId() == null || !ImConversationTypeEnum.isGroup(chat.getChatType())) {
             return null;
         }
-        if (groupNicknameMap != null) {
-            String nickname = groupNicknameMap.get(senderId);
-            if (StrUtil.isNotBlank(nickname)) {
-                return nickname;
-            }
+        if (groupNicknameMap != null && groupNicknameMap.containsKey(senderId)) {
+            return StrUtil.trimToNull(groupNicknameMap.get(senderId));
         }
         ImGroupUserDO groupUser = groupUserMapper.selectByGroupIdAndUserId(chat.getGroupId(), senderId);
         if (groupUser == null || StrUtil.isBlank(groupUser.getNickname())) {
@@ -2857,6 +2564,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                         .eq(ImChatUserDO::getDeletedByUser, false)
                         .eq(ImChatUserDO::getDeleted, false));
                 if (chatUsers != null) {
+                    List<long[]> previewNotifyTargets = new ArrayList<>();
                     for (ImChatUserDO cu : chatUsers) {
                         if (cu == null) {
                             continue;
@@ -2891,17 +2599,24 @@ public class ImMessageServiceImpl implements ImMessageService {
                                 false,
                                 message.getSendTime() != null ? message.getSendTime() : recallTime
                         );
-
-                        // 主动推送“会话快照变更提示”，促使端侧增量 sync(cursor) 及时拉取预览变更（对标企微/钉钉多端一致）
-                        try {
+                        previewNotifyTargets.add(new long[]{targetUserId, cursorVersion});
+                    }
+                    if (!previewNotifyTargets.isEmpty()) {
+                        final Long notifyChatId = message.getChatId();
+                        final Long notifyTenantId = tenantId;
+                        runAfterCommitAsync(() -> {
                             TextMessage notifyBody = TextMessage.newBuilder().setContent("").build();
-                            messageSender.sendToUser(targetUserId, MessageType.SYSTEM_NOTIFY, notifyBody,
-                                    0L, targetUserId, 0L, tenantId,
-                                    null, null, message.getChatId(),
-                                    cursorVersion, null);
-                        } catch (Exception ignore) {
-                            // ignore
-                        }
+                            for (long[] pair : previewNotifyTargets) {
+                                try {
+                                    messageSender.sendToUser(pair[0], MessageType.SYSTEM_NOTIFY, notifyBody,
+                                            0L, pair[0], 0L, notifyTenantId,
+                                            null, null, notifyChatId,
+                                            pair[1], null);
+                                } catch (Exception ignore) {
+                                    // ignore
+                                }
+                            }
+                        });
                     }
                 }
             }
@@ -2916,8 +2631,8 @@ public class ImMessageServiceImpl implements ImMessageService {
             if (wsChat == null) {
                 return;
             }
-            Long tenantId = TenantContextHolder.getTenantId();
-            RecallMessage body = RecallMessage.newBuilder().setMessageId(messageId).build();
+            final Long tenantId = TenantContextHolder.getTenantId();
+            final RecallMessage body = RecallMessage.newBuilder().setMessageId(messageId).build();
 
             // WS 元数据：rev/recallTime/recallBy，端侧用 rev 做最终态合并（对标企微/钉钉乱序与补偿）
             String extra = null;
@@ -2931,81 +2646,87 @@ public class ImMessageServiceImpl implements ImMessageService {
             } catch (Exception ignore) {
                 extra = null;
             }
-
-            if (ImConversationTypeEnum.isGroup(wsChat.getChatType())) {
-                Long groupId = wsChat.getGroupId();
-                List<Long> memberIds = imGroupService.getGroupMemberIds(groupId);
-                if (memberIds != null) {
-                    for (Long memberId : memberIds) {
-                        if (memberId == null || memberId <= 0) {
-                            continue;
-                        }
-                        messageSender.sendToUserWithExtra(memberId, MessageType.RECALL, body,
-                                userId, 0L, groupId, tenantId,
-                                messageId, message.getSequence(), message.getChatId(),
-                                null, null, extra);
-                    }
-                }
-                // 确保操作者本人多端可见（即便不在 memberIds 里）；避免 memberIds 已包含操作者时重复发送
-                boolean operatorInMembers = false;
-                try {
-                    operatorInMembers = memberIds != null && memberIds.contains(userId);
-                } catch (Exception ignore) {
-                    operatorInMembers = false;
-                }
-                if (!operatorInMembers) {
-                    messageSender.sendToUserWithExtra(userId, MessageType.RECALL, body,
-                            userId, 0L, groupId, tenantId,
-                            messageId, message.getSequence(), message.getChatId(),
-                            null, null, extra);
-                }
-            } else {
-                Long otherUserId = Objects.equals(wsChat.getSingleUser1(), userId) ? wsChat.getSingleUser2() : wsChat.getSingleUser1();
-                // 对端
-                messageSender.sendToUserWithExtra(otherUserId, MessageType.RECALL, body,
-                        userId, otherUserId, 0L, tenantId,
-                        messageId, message.getSequence(), message.getChatId(),
-                        null, null, extra);
-                // 自己多端
-                messageSender.sendToUserWithExtra(userId, MessageType.RECALL, body,
-                        userId, otherUserId, 0L, tenantId,
-                        messageId, message.getSequence(), message.getChatId(),
-                        null, null, extra);
-            }
+            final String wsRecallExtra = extra;
+            final boolean wsIsGroupChat = ImConversationTypeEnum.isGroup(wsChat.getChatType());
+            final Long wsGroupId = wsIsGroupChat ? wsChat.getGroupId() : 0L;
+            final List<Long> wsGroupMemberIds = wsIsGroupChat ? imGroupService.getGroupMemberIds(wsGroupId) : Collections.emptyList();
+            final Long wsOtherUserId = wsIsGroupChat ? null
+                    : (Objects.equals(wsChat.getSingleUser1(), userId) ? wsChat.getSingleUser2() : wsChat.getSingleUser1());
 
             // enterprise: re-edit-after-recall hint
             // 仅“自撤回 + 文本消息”向发送者本人多端下发 originalContent，绝不广播给会话其它成员
-            try {
-                if (isReeditEligibleTextMessage(message, userId)
-                        && isSelfMessage) {
-                    long reeditWindowSec = 300L;
-                    long deadlineTs = recallTime != null ? recallTime.plusSeconds(reeditWindowSec).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() : 0L;
-                    String hintExtra = null;
-                    try {
-                        JSONObject obj = JSONUtil.createObj();
-                        obj.set("action", "reedit_after_recall");
-                        obj.set("chatId", message.getChatId());
-                        obj.set("messageId", messageId);
-                        obj.set("senderId", userId);
-                        obj.set("rev", newRev);
-                        obj.set("recallBy", userId);
-                        obj.set("isSelfRecall", true);
-                        obj.set("recallTime", recallTime != null ? recallTime.toString() : "");
-                        obj.set("deadlineTs", deadlineTs);
-                        obj.set("originalContent", StrUtil.nullToEmpty(message.getContent()));
-                        hintExtra = obj.toString();
-                    } catch (Exception ignore) {
-                        hintExtra = null;
-                    }
-                    TextMessage notifyBody = TextMessage.newBuilder().setContent("").build();
-                    messageSender.sendToUserWithExtra(userId, MessageType.SYSTEM_NOTIFY, notifyBody,
-                            0L, userId, 0L, tenantId,
-                            null, null, message.getChatId(),
-                            null, null, hintExtra);
+            String hintExtraTmp = null;
+            if (isReeditEligibleTextMessage(message, userId) && isSelfMessage) {
+                long reeditWindowSec = 300L;
+                long deadlineTs = recallTime != null ? recallTime.plusSeconds(reeditWindowSec).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() : 0L;
+                try {
+                    JSONObject obj = JSONUtil.createObj();
+                    obj.set("action", "reedit_after_recall");
+                    obj.set("chatId", message.getChatId());
+                    obj.set("messageId", messageId);
+                    obj.set("senderId", userId);
+                    obj.set("rev", newRev);
+                    obj.set("recallBy", userId);
+                    obj.set("isSelfRecall", true);
+                    obj.set("recallTime", recallTime != null ? recallTime.toString() : "");
+                    obj.set("deadlineTs", deadlineTs);
+                    obj.set("originalContent", StrUtil.nullToEmpty(message.getContent()));
+                    hintExtraTmp = obj.toString();
+                } catch (Exception ignore) {
+                    hintExtraTmp = null;
                 }
-            } catch (Exception ignore) {
-                // ignore
             }
+            final String hintExtra = hintExtraTmp;
+            final Long msgChatId = message.getChatId();
+            final Long msgSeq = message.getSequence();
+
+            runAfterCommitAsync(() -> {
+                try {
+                    if (wsIsGroupChat) {
+                        if (wsGroupMemberIds != null) {
+                            for (Long memberId : wsGroupMemberIds) {
+                                if (memberId == null || memberId <= 0) {
+                                    continue;
+                                }
+                                messageSender.sendToUserWithExtra(memberId, MessageType.RECALL, body,
+                                        userId, 0L, wsGroupId, tenantId,
+                                        messageId, msgSeq, msgChatId,
+                                        null, null, wsRecallExtra);
+                            }
+                        }
+                        // 确保操作者本人多端可见（即便不在 memberIds 里）；避免 memberIds 已包含操作者时重复发送
+                        boolean operatorInMembers = wsGroupMemberIds != null && wsGroupMemberIds.contains(userId);
+                        if (!operatorInMembers) {
+                            messageSender.sendToUserWithExtra(userId, MessageType.RECALL, body,
+                                    userId, 0L, wsGroupId, tenantId,
+                                    messageId, msgSeq, msgChatId,
+                                    null, null, wsRecallExtra);
+                        }
+                    } else {
+                        // 对端
+                        messageSender.sendToUserWithExtra(wsOtherUserId, MessageType.RECALL, body,
+                                userId, wsOtherUserId, 0L, tenantId,
+                                messageId, msgSeq, msgChatId,
+                                null, null, wsRecallExtra);
+                        // 自己多端
+                        messageSender.sendToUserWithExtra(userId, MessageType.RECALL, body,
+                                userId, wsOtherUserId, 0L, tenantId,
+                                messageId, msgSeq, msgChatId,
+                                null, null, wsRecallExtra);
+                    }
+
+                    if (hintExtra != null) {
+                        TextMessage notifyBody = TextMessage.newBuilder().setContent("").build();
+                        messageSender.sendToUserWithExtra(userId, MessageType.SYSTEM_NOTIFY, notifyBody,
+                                0L, userId, 0L, tenantId,
+                                null, null, msgChatId,
+                                null, null, hintExtra);
+                    }
+                } catch (Exception e) {
+                    log.warn("[ImMessageService] 异步推送撤回事件失败, userId: {}, messageId: {}, error: {}",
+                            userId, messageId, e);
+                }
+            });
         } catch (Exception e) {
             log.warn("[ImMessageService] 推送撤回事件失败, userId: {}, messageId: {}, error: {}",
                     userId, messageId, e);
@@ -3045,23 +2766,29 @@ public class ImMessageServiceImpl implements ImMessageService {
                     chatUser.getDraft()
             );
 
-            try {
-                TextMessage body = TextMessage.newBuilder().setContent("").build();
-                messageSender.sendToUserWithExtra(userId, MessageType.SYSTEM_NOTIFY, body,
-                    0L, userId, 0L, tenantId,
-                    null, null, message.getChatId(),
-                    cursorVersion, null, null);
-            } catch (Exception e) {
-                log.warn("[IM][send] push failed userId={}, chatId={}, messageId={}, seq={}, rev={}, senderId={}, err={}",
-                    userId, message.getChatId(), messageId, message.getSequence(), message.getRev(), userId, e);
-            }
+            final Long notifyTenantId = tenantId;
+            final Long notifyChatId = message.getChatId();
+            final Long notifySeq = message.getSequence();
+            final Long notifyRev = message.getRev();
+            runAfterCommitAsync(() -> {
+                try {
+                    TextMessage body = TextMessage.newBuilder().setContent("").build();
+                    messageSender.sendToUserWithExtra(userId, MessageType.SYSTEM_NOTIFY, body,
+                        0L, userId, 0L, notifyTenantId,
+                        null, null, notifyChatId,
+                        cursorVersion, null, null);
+                } catch (Exception e) {
+                    log.warn("[IM][send] push failed userId={}, chatId={}, messageId={}, seq={}, rev={}, senderId={}, err={}",
+                        userId, notifyChatId, messageId, notifySeq, notifyRev, userId, e);
+                }
 
-            try {
-                imBadgeService.pushBadgeUpdate(userId);
-            } catch (Exception e) {
-                log.warn("[ImMessageService] 推送删除消息角标更新失败, userId: {}, messageId: {}, error: {}",
-                        userId, messageId, e);
-            }
+                try {
+                    imBadgeService.pushBadgeUpdate(userId);
+                } catch (Exception e) {
+                    log.warn("[ImMessageService] 推送删除消息角标更新失败, userId: {}, messageId: {}, error: {}",
+                            userId, messageId, e);
+                }
+            });
         } catch (Exception e) {
             log.warn("[ImMessageService] 删除消息写入会话用户态失败, userId: {}, messageId: {}, error: {}",
                     userId, messageId, e);
@@ -3110,23 +2837,26 @@ public class ImMessageServiceImpl implements ImMessageService {
                     chatUser.getDraft()
             );
 
-            try {
-                TextMessage body = TextMessage.newBuilder().setContent("").build();
-                messageSender.sendToUser(userId, MessageType.SYSTEM_NOTIFY, body,
-                        0L, userId, 0L, tenantId,
-                        null, null, chatId,
-                        cursorVersion, null);
-            } catch (Exception e) {
-                log.warn("[ImMessageService] 推送清空聊天记录增量同步通知失败, userId: {}, chatId: {}, error: {}",
-                        userId, chatId, e);
-            }
+            final Long notifyTenantId = tenantId;
+            runAfterCommitAsync(() -> {
+                try {
+                    TextMessage body = TextMessage.newBuilder().setContent("").build();
+                    messageSender.sendToUser(userId, MessageType.SYSTEM_NOTIFY, body,
+                            0L, userId, 0L, notifyTenantId,
+                            null, null, chatId,
+                            cursorVersion, null);
+                } catch (Exception e) {
+                    log.warn("[ImMessageService] 推送清空聊天记录增量同步通知失败, userId: {}, chatId: {}, error: {}",
+                            userId, chatId, e);
+                }
 
-            try {
-                imBadgeService.pushBadgeUpdate(userId);
-            } catch (Exception e) {
-                log.warn("[ImMessageService] 推送清空聊天记录角标更新失败, userId: {}, chatId: {}, error: {}",
-                        userId, chatId, e);
-            }
+                try {
+                    imBadgeService.pushBadgeUpdate(userId);
+                } catch (Exception e) {
+                    log.warn("[ImMessageService] 推送清空聊天记录角标更新失败, userId: {}, chatId: {}, error: {}",
+                            userId, chatId, e);
+                }
+            });
         } catch (Exception e) {
             log.warn("[ImMessageService] 清空聊天记录写入会话用户态失败, userId: {}, chatId: {}, error: {}",
                     userId, chatId, e.getMessage(), e);
@@ -3189,22 +2919,7 @@ public class ImMessageServiceImpl implements ImMessageService {
             }
         }
 
-        List<AppImMessageRespVO> respVOList = messages.stream()
-                .filter(Objects::nonNull)
-                .map(message -> {
-                    AppImMessageRespVO respVO = BeanUtils.toBean(message, AppImMessageRespVO.class);
-                    respVO.setChatId(message.getChatId());
-                    respVO.setSequence(message.getSequence());
-                    respVO.setMessageType(normalizeDbMessageType(respVO.getMessageType()));
-                    fillSenderInfo(respVO, message.getSenderId(), message.getChatId());
-                    respVO.setIsSelf(Objects.equals(message.getSenderId(), userId));
-                    fillChatTargetFields(respVO, userId);
-                    fillConversationInfo(respVO, userId);
-                    applyLocalizedSystemMessageContent(respVO, message);
-                    applyReeditFieldsForCurrentUser(respVO, message, userId);
-                    sanitizeRecalledMessage(respVO, message, userId);
-                    return respVO;
-                }).collect(Collectors.toList());
+        List<AppImMessageRespVO> respVOList = assembleSearchRespList(messages, userId);
         fillVoicePlayedFlags(userId, respVOList, chatId);
         return new PageResult<>(respVOList, total);
     }
@@ -3234,24 +2949,123 @@ public class ImMessageServiceImpl implements ImMessageService {
         }
         List<ImChatMessageDO> messages = chatMessageMapper.selectSearchPageByUser(tenantId, userId, searchReqVO.getChatId(), keyword,
                 searchReqVO.getMessageType(), messageTypeList, searchReqVO.getStartTime(), searchReqVO.getEndTime(), offset, (long) pageSize, onlyLink);
-        List<AppImMessageRespVO> respVOList = messages.stream()
-                .filter(Objects::nonNull)
-                .map(message -> {
-                    AppImMessageRespVO respVO = BeanUtils.toBean(message, AppImMessageRespVO.class);
-                    respVO.setChatId(message.getChatId());
-                    respVO.setSequence(message.getSequence());
-                    respVO.setMessageType(normalizeDbMessageType(respVO.getMessageType()));
-                    fillSenderInfo(respVO, message.getSenderId(), message.getChatId());
-                    respVO.setIsSelf(Objects.equals(message.getSenderId(), userId));
-                    fillChatTargetFields(respVO, userId);
-                    fillConversationInfo(respVO, userId);
-                    applyLocalizedSystemMessageContent(respVO, message);
-                    applyReeditFieldsForCurrentUser(respVO, message, userId);
-                    sanitizeRecalledMessage(respVO, message, userId);
-                    return respVO;
-                }).collect(Collectors.toList());
+        List<AppImMessageRespVO> respVOList = assembleSearchRespList(messages, userId);
         fillVoicePlayedFlags(userId, respVOList, searchReqVO.getChatId());
         return new PageResult<>(respVOList, total);
+    }
+
+    /**
+     * 批量预加载会话、群组、用户及群昵称信息组装搜索结果，将原本 4N~6N 次查询压缩为常量次批量查询
+     */
+    private List<AppImMessageRespVO> assembleSearchRespList(List<ImChatMessageDO> messages, Long currentUserId) {
+        if (messages == null || messages.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<Long> chatIds = new HashSet<>();
+        Set<Long> userIds = new HashSet<>();
+        for (ImChatMessageDO msg : messages) {
+            if (msg == null) {
+                continue;
+            }
+            if (msg.getChatId() != null) {
+                chatIds.add(msg.getChatId());
+            }
+            if (msg.getSenderId() != null) {
+                userIds.add(msg.getSenderId());
+            }
+        }
+
+        Map<Long, ImChatDO> chatMap = chatIds.isEmpty() ? Collections.emptyMap()
+                : chatMapper.selectBatchIds(chatIds).stream()
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toMap(ImChatDO::getId, c -> c, (a, b) -> a));
+
+        Set<Long> groupIds = new HashSet<>();
+        for (ImChatDO chat : chatMap.values()) {
+            if (ImConversationTypeEnum.isGroup(chat.getChatType())) {
+                if (chat.getGroupId() != null) {
+                    groupIds.add(chat.getGroupId());
+                }
+            } else {
+                Long otherUserId = Objects.equals(chat.getSingleUser1(), currentUserId)
+                        ? chat.getSingleUser2() : chat.getSingleUser1();
+                if (otherUserId != null) {
+                    userIds.add(otherUserId);
+                }
+            }
+        }
+
+        Map<Long, ImGroupDO> groupMap = groupIds.isEmpty() ? Collections.emptyMap()
+                : groupMapper.selectBatchIds(groupIds).stream()
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toMap(ImGroupDO::getId, g -> g, (a, b) -> a));
+
+        Map<Long, AdminUserDO> userMap = userIds.isEmpty() ? Collections.emptyMap()
+                : userMapper.selectBatchIds(userIds).stream()
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toMap(AdminUserDO::getId, u -> u, (a, b) -> a));
+
+        Map<Long, Map<Long, String>> groupNicknameMaps = new HashMap<>();
+        for (ImChatDO chat : chatMap.values()) {
+            if (ImConversationTypeEnum.isGroup(chat.getChatType()) && chat.getGroupId() != null
+                    && !groupNicknameMaps.containsKey(chat.getGroupId())) {
+                Set<Long> sendersInChat = messages.stream()
+                        .filter(m -> m != null && Objects.equals(m.getChatId(), chat.getId()) && m.getSenderId() != null)
+                        .map(ImChatMessageDO::getSenderId)
+                        .collect(Collectors.toSet());
+                groupNicknameMaps.put(chat.getGroupId(), buildGroupNicknameMap(chat, sendersInChat));
+            }
+        }
+
+        List<AppImMessageRespVO> respVOList = new ArrayList<>(messages.size());
+        for (ImChatMessageDO message : messages) {
+            if (message == null) {
+                continue;
+            }
+            AppImMessageRespVO respVO = BeanUtils.toBean(message, AppImMessageRespVO.class);
+            respVO.setChatId(message.getChatId());
+            respVO.setSequence(message.getSequence());
+            respVO.setMessageType(normalizeDbMessageType(respVO.getMessageType()));
+            respVO.setIsSelf(Objects.equals(message.getSenderId(), currentUserId));
+
+            ImChatDO chat = message.getChatId() != null ? chatMap.get(message.getChatId()) : null;
+            AdminUserDO sender = message.getSenderId() != null ? userMap.get(message.getSenderId()) : null;
+            String nickname = sender != null ? sender.getNickname() : null;
+            if (chat != null && ImConversationTypeEnum.isGroup(chat.getChatType())) {
+                respVO.setGroupId(chat.getGroupId());
+                Map<Long, String> nickMap = chat.getGroupId() != null ? groupNicknameMaps.get(chat.getGroupId()) : null;
+                String groupNick = nickMap != null ? StrUtil.trimToNull(nickMap.get(message.getSenderId())) : null;
+                if (StrUtil.isNotBlank(groupNick)) {
+                    nickname = groupNick;
+                }
+                ImGroupDO group = chat.getGroupId() != null ? groupMap.get(chat.getGroupId()) : null;
+                if (group != null) {
+                    respVO.setConversationName(group.getName());
+                    respVO.setConversationAvatar(group.getAvatar());
+                }
+            } else if (chat != null) {
+                Long otherUserId = Objects.equals(chat.getSingleUser1(), currentUserId)
+                        ? chat.getSingleUser2() : chat.getSingleUser1();
+                respVO.setReceiverId(otherUserId);
+                AdminUserDO otherUser = otherUserId != null ? userMap.get(otherUserId) : null;
+                if (otherUser != null) {
+                    respVO.setConversationName(otherUser.getNickname());
+                    respVO.setConversationAvatar(otherUser.getAvatar());
+                }
+            }
+            if (StrUtil.isNotBlank(nickname)) {
+                respVO.setSenderNickname(nickname);
+            }
+            if (sender != null) {
+                respVO.setSenderAvatar(sender.getAvatar());
+            }
+
+            applyLocalizedSystemMessageContent(respVO, message);
+            applyReeditFieldsForCurrentUser(respVO, message, currentUserId);
+            sanitizeRecalledMessage(respVO, message, currentUserId);
+            respVOList.add(respVO);
+        }
+        return respVOList;
     }
 
     @Override
@@ -3554,141 +3368,6 @@ public class ImMessageServiceImpl implements ImMessageService {
         } catch (Exception ignore) {
         }
         return "[自定义消息]";
-    }
-
-    private JSONObject validateAndNormalizeCustomPayload(AppImMessageSendReqVO sendReqVO) {
-        JSONObject merged = JSONUtil.createObj();
-        if (StrUtil.isNotBlank(sendReqVO.getContent())) {
-            try {
-                Object contentObj = JSONUtil.parse(sendReqVO.getContent());
-                if (contentObj instanceof JSONObject) {
-                    merged.putAll((JSONObject) contentObj);
-                }
-            } catch (Exception ignore) {
-                // ignore non-json content
-            }
-        }
-        if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
-            try {
-                Object extraObj = JSONUtil.parse(sendReqVO.getExtra());
-                if (extraObj instanceof JSONObject) {
-                    merged.putAll((JSONObject) extraObj);
-                }
-            } catch (Exception ex) {
-                throw ServiceExceptionUtil.invalidParamException("CUSTOM extra 不是合法 JSON");
-            }
-        }
-        String customType = merged.getStr("type", "");
-        if (StrUtil.isBlank(customType)) {
-            throw ServiceExceptionUtil.invalidParamException("CUSTOM 消息缺少 type");
-        }
-        if ("CONTACT_CARD".equals(customType)) {
-            String userId = merged.getStr("userId", "");
-            String displayName = merged.getStr("displayName", merged.getStr("name", ""));
-            if (StrUtil.isBlank(userId) || StrUtil.isBlank(displayName)) {
-                throw ServiceExceptionUtil.invalidParamException("CONTACT_CARD 缺少 userId/displayName");
-            }
-            JSONObject normalized = JSONUtil.createObj();
-            normalized.set("type", "CONTACT_CARD");
-            normalized.set("userId", userId);
-            normalized.set("displayName", displayName);
-            String deptName = merged.getStr("deptName", "");
-            if (StrUtil.isNotBlank(deptName)) {
-                normalized.set("deptName", deptName);
-            }
-            String postName = merged.getStr("postName", "");
-            if (StrUtil.isNotBlank(postName)) {
-                normalized.set("postName", postName);
-            }
-            String avatar = merged.getStr("avatar", "");
-            if (StrUtil.isNotBlank(avatar)) {
-                normalized.set("avatar", avatar);
-            }
-            return normalized;
-        }
-        return merged;
-    }
-
-    private JSONObject buildAndValidateLocationPayload(AppImMessageSendReqVO sendReqVO) {
-        JSONObject merged = JSONUtil.createObj();
-        Object rawContent = null;
-        if (StrUtil.isNotBlank(sendReqVO.getContent())) {
-            try {
-                rawContent = JSONUtil.parse(sendReqVO.getContent());
-            } catch (Exception ignore) {
-                rawContent = sendReqVO.getContent();
-            }
-        }
-        if (rawContent instanceof JSONObject) {
-            merged.putAll((JSONObject) rawContent);
-        }
-        if (StrUtil.isNotBlank(sendReqVO.getExtra())) {
-            try {
-                Object extraObj = JSONUtil.parse(sendReqVO.getExtra());
-                if (extraObj instanceof JSONObject) {
-                    merged.putAll((JSONObject) extraObj);
-                }
-            } catch (Exception e) {
-                throw ServiceExceptionUtil.invalidParamException("LOCATION extra 不是合法 JSON");
-            }
-        }
-
-        Double latitude = merged.getDouble("latitude");
-        Double longitude = merged.getDouble("longitude");
-        if (latitude == null || longitude == null) {
-            throw ServiceExceptionUtil.invalidParamException("LOCATION 缺少经纬度");
-        }
-        if (latitude < -90D || latitude > 90D) {
-            throw ServiceExceptionUtil.invalidParamException("LOCATION latitude 超出范围");
-        }
-        if (longitude < -180D || longitude > 180D) {
-            throw ServiceExceptionUtil.invalidParamException("LOCATION longitude 超出范围");
-        }
-
-        String address = merged.getStr("address", "");
-        String name = merged.getStr("name", merged.getStr("locationName", ""));
-        if (StrUtil.isBlank(address) && StrUtil.isBlank(name)) {
-            throw ServiceExceptionUtil.invalidParamException("LOCATION address/name 至少一个非空");
-        }
-
-        JSONObject normalized = JSONUtil.createObj();
-        normalized.set("latitude", latitude);
-        normalized.set("longitude", longitude);
-        normalized.set("address", StrUtil.nullToDefault(address, ""));
-        if (StrUtil.isNotBlank(name)) {
-            normalized.set("name", name);
-        }
-        String provider = merged.getStr("provider", "");
-        if (StrUtil.isNotBlank(provider)) {
-            normalized.set("provider", provider);
-        }
-        String mapUrl = merged.getStr("mapUrl", "");
-        if (StrUtil.isBlank(mapUrl)) {
-            mapUrl = buildTencentStaticMapUrl(latitude, longitude);
-        }
-        if (StrUtil.isNotBlank(mapUrl)) {
-            normalized.set("mapUrl", mapUrl);
-        }
-        return normalized;
-    }
-
-    private String buildTencentStaticMapUrl(Double latitude, Double longitude) {
-        if (latitude == null || longitude == null || StrUtil.isBlank(tencentLbsKey)) {
-            return "";
-        }
-        String marker = "size:" + LOCATION_MAP_DEFAULT_MARKER_SIZE
-                + "|color:" + LOCATION_MAP_DEFAULT_MARKER_COLOR
-                + "|" + latitude + "," + longitude;
-        return UriComponentsBuilder.fromHttpUrl(locationStaticMapUrl)
-                .queryParam("center", latitude + "," + longitude)
-                .queryParam("zoom", LOCATION_MAP_DEFAULT_ZOOM)
-                .queryParam("size", LOCATION_MAP_DEFAULT_SIZE)
-                .queryParam("scale", LOCATION_MAP_DEFAULT_SCALE)
-                .queryParam("markers", marker)
-                .queryParam("key", tencentLbsKey)
-                .build()
-                .encode()
-                .toUriString();
     }
 
 }

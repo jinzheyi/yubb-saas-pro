@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/call_launch_args.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/domain/entities/call_record_message.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/models/call_record_display_text.dart';
@@ -9,6 +10,7 @@ import 'package:shengyu_ui_admin_im/core/i18n/system_message_renderer.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_preview_entry.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/controllers/chat_voice_playback_coordinator.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/read_receipt_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/utils/message_key_cache.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/chat_avatar.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/message_bubble_factory.dart';
@@ -31,7 +33,7 @@ class ChatTimeline extends StatelessWidget {
     this.onOpenQuotedMessage,
     this.onOpenLink,
     this.onReeditRecalledMessage,
-    required this.reeditNowTs,
+    this.reeditNowTs = 0,
     this.onOpenReadReceipt,
     this.highlightedMessageId,
     this.selectionMode = false,
@@ -201,6 +203,11 @@ class ChatTimeline extends StatelessWidget {
     );
   }
 
+  static final Map<String, DateFormat> _weekdayFormatCache =
+      <String, DateFormat>{};
+  static final Map<String, DateFormat> _monthDayFormatCache =
+      <String, DateFormat>{};
+
   String _formatTime(BuildContext context, DateTime value) {
     final strings = AppLocalizations.of(context);
     final locale = strings.localeName;
@@ -217,9 +224,17 @@ class ChatTimeline extends StatelessWidget {
       return strings.chatTimeYesterday('$hour:$minute');
     }
     if (difference > 1 && difference < 7) {
-      return DateFormat('E HH:mm', locale).format(value);
+      final formatter = _weekdayFormatCache.putIfAbsent(
+        locale,
+        () => DateFormat('E HH:mm', locale),
+      );
+      return formatter.format(value);
     }
-    return DateFormat.Md(locale).add_Hm().format(value);
+    final formatter = _monthDayFormatCache.putIfAbsent(
+      locale,
+      () => DateFormat.Md(locale).add_Hm(),
+    );
+    return formatter.format(value);
   }
 }
 
@@ -561,6 +576,44 @@ class _ChatMessageBubble extends StatelessWidget {
                     );
                   },
                 )
+              : (message.isOutgoing && outgoingFooterLabelBuilder != null)
+              ? Consumer(
+                  builder: (context, ref, _) {
+                    final targetId = message.messageId.trim().isNotEmpty
+                        ? message.messageId.trim()
+                        : (message.clientMessageId?.trim() ?? '');
+                    if (targetId.isNotEmpty) {
+                      // 局部精确订阅单条消息的已读摘要变化，避免触发整个聊天页全量 rebuild
+                      ref.watch(
+                        readReceiptSummaryStoreProvider.select(
+                          (s) => s.entries[targetId]?.summary,
+                        ),
+                      );
+                    }
+                    return MessageBubbleFactory.build(
+                      message,
+                      strings: strings,
+                      onRetryMessage: onRetryMessage,
+                      onOpenMessage: onOpenMessage,
+                      onPauseMessage: onPauseVoiceMessage,
+                      onResumeMessage: onResumeVoiceMessage,
+                      onReplayMessage: onReplayVoiceMessage,
+                      onOpenMentionUser: onOpenMentionUser,
+                      onOpenQuotedMessage: onOpenQuotedMessage,
+                      onOpenLink: onOpenLink,
+                      quotePreviewChain: quotePreviewChain,
+                      voiceIsPlaying: voiceState.isPlaying,
+                      voiceIsPaused: voiceState.isPaused,
+                      voicePlaybackProgressMs: voiceState.progressMs,
+                      voicePlaybackDurationMs: voiceState.durationMs,
+                      onLongPressMessage: onLongPressMessage,
+                      onOpenReadReceipt: onOpenReadReceipt,
+                      enableReadReceiptEntry: message.isOutgoing,
+                      showOutgoingStatusFooter: message.isOutgoing,
+                      outgoingFooterLabel: outgoingFooterLabelBuilder!(message),
+                    );
+                  },
+                )
               : MessageBubbleFactory.build(
                   message,
                   strings: strings,
@@ -581,9 +634,7 @@ class _ChatMessageBubble extends StatelessWidget {
                   onOpenReadReceipt: onOpenReadReceipt,
                   enableReadReceiptEntry: message.isOutgoing,
                   showOutgoingStatusFooter: message.isOutgoing,
-                  outgoingFooterLabel: message.isOutgoing
-                      ? outgoingFooterLabelBuilder?.call(message)
-                      : null,
+                  outgoingFooterLabel: null,
                 ),
         ),
       ),
@@ -831,7 +882,7 @@ String _messageRenderKey(Message message, int index) {
   return 'idx:$index@${message.sentAt.microsecondsSinceEpoch}';
 }
 
-class _SystemMessage extends StatelessWidget {
+class _SystemMessage extends StatefulWidget {
   const _SystemMessage({
     required this.message,
     required this.reeditNowTs,
@@ -843,8 +894,55 @@ class _SystemMessage extends StatelessWidget {
   final ValueChanged<Message>? onReedit;
 
   @override
+  State<_SystemMessage> createState() => _SystemMessageState();
+}
+
+class _SystemMessageState extends State<_SystemMessage> {
+  Timer? _expireTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleExpireTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SystemMessage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message.messageId != widget.message.messageId ||
+        oldWidget.message.extra.reeditDeadlineTs !=
+            widget.message.extra.reeditDeadlineTs) {
+      _scheduleExpireTimer();
+    }
+  }
+
+  void _scheduleExpireTimer() {
+    _expireTimer?.cancel();
+    _expireTimer = null;
+    final deadlineTs = widget.message.extra.reeditDeadlineTs ?? 0;
+    if (deadlineTs <= 0 || !widget.message.isOutgoing) {
+      return;
+    }
+    final remainingMs = deadlineTs - DateTime.now().millisecondsSinceEpoch;
+    if (remainingMs <= 0) {
+      return;
+    }
+    _expireTimer = Timer(Duration(milliseconds: remainingMs + 50), () {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _expireTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final canReedit = _canReeditMessage(message);
+    final canReedit = _canReeditMessage(widget.message);
     final strings = AppLocalizations.of(context);
     return Center(
       child: Padding(
@@ -864,7 +962,7 @@ class _SystemMessage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  _resolveSystemMessageText(message, context),
+                  _resolveSystemMessageText(widget.message, context),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12,
@@ -878,7 +976,7 @@ class _SystemMessage extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(left: 8),
                 child: GestureDetector(
-                  onTap: () => onReedit?.call(message),
+                  onTap: () => widget.onReedit?.call(widget.message),
                   child: Text(
                     strings.chatReeditAction,
                     style: const TextStyle(
@@ -912,7 +1010,7 @@ class _SystemMessage extends StatelessWidget {
     if (message.extra.customType?.toUpperCase() == 'FORWARD_COMBINE') {
       return false;
     }
-    return reeditNowTs <= reeditDeadlineTs;
+    return DateTime.now().millisecondsSinceEpoch <= reeditDeadlineTs;
   }
 }
 
@@ -1020,8 +1118,8 @@ class _ChatWatermarkLayer extends StatelessWidget {
     if (text.trim().isEmpty) {
       return const SizedBox.shrink();
     }
-    return Opacity(
-      opacity: 0.03,
+    // 使用透明文本色直接绘制，避免 Opacity widget 触发 GPU 离屏 saveLayer 开销
+    return RepaintBoundary(
       child: Transform.rotate(
         angle: -25 * 3.1415926 / 180,
         child: Padding(
@@ -1054,9 +1152,9 @@ class _ChatWatermarkLayer extends StatelessWidget {
         padding: const EdgeInsets.all(40),
         child: Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: Colors.black,
+            color: Colors.black.withValues(alpha: 0.03),
             fontWeight: FontWeight.w700,
           ),
         ),

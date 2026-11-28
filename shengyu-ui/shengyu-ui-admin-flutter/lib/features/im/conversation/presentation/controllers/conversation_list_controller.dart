@@ -46,6 +46,38 @@ class ConversationListController extends StateNotifier<ConversationListState> {
   final GroupSettingsRepository _groupSettingsRepository;
   final String _currentUserId;
   Future<AppError?>? _syncInFlight;
+  Timer? _persistDebounceTimer;
+
+  /// 防抖合并落盘会话列表，避免高频收发或同步时重复全量序列化与磁盘 I/O
+  void _schedulePersistCache() {
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = Timer(const Duration(milliseconds: 500), () {
+      _persistDebounceTimer = null;
+      unawaited(
+        _unifiedCacheManager.setConversationList(
+          _currentUserId,
+          state.conversations,
+          state.cursorVersion,
+        ),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_persistDebounceTimer?.isActive ?? false) {
+      _persistDebounceTimer?.cancel();
+      _persistDebounceTimer = null;
+      unawaited(
+        _unifiedCacheManager.setConversationList(
+          _currentUserId,
+          state.conversations,
+          state.cursorVersion,
+        ),
+      );
+    }
+    super.dispose();
+  }
 
   /// 同步恢复进程内缓存，供页面在首帧前调用。
   ///
@@ -599,13 +631,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
     }
 
     // ========== 【新增】缓存写穿 ==========
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
     // ========== 【新增结束】 ==========
   }
 
@@ -714,13 +740,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
     );
 
     // ========== 【新增】缓存写穿 ==========
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
     // ========== 【新增结束】 ==========
   }
 
@@ -751,13 +771,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: items,
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   void markConversationRead(String chatId) {
@@ -776,13 +790,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: items,
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   Future<void> markConversationReadRemotely(String chatId) async {
@@ -817,13 +825,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: items,
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   /// 激活对话（进入对话页时调用）
@@ -862,13 +864,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: items,
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   Future<void> deleteConversation(String chatId) async {
@@ -880,13 +876,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: items,
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   void clearConversationPreview({required String chatId, DateTime? updatedAt}) {
@@ -906,13 +896,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: _sortConversations(items),
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   void patchConversationSettings({
@@ -934,13 +918,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: _sortConversations(items),
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   void patchConversationTitle({
@@ -971,13 +949,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: _sortConversations(items),
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   /// 更新会话目标头像（用于对方头像变更时同步到会话列表）
@@ -1012,13 +984,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: _sortConversations(items),
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   void applyBadgeSnapshot(Map<String, int> conversationBadges) {
@@ -1060,13 +1026,7 @@ class ConversationListController extends StateNotifier<ConversationListState> {
       conversations: items,
     );
     // 【缓存写穿】
-    unawaited(
-      _unifiedCacheManager.setConversationList(
-        _currentUserId,
-        state.conversations,
-        state.cursorVersion,
-      ),
-    );
+    _schedulePersistCache();
   }
 
   List<Conversation> _sortConversations(List<Conversation> items) {

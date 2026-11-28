@@ -51,6 +51,20 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
   DateTime? _endTime;
   _FavoriteFilter _filter = _FavoriteFilter.all;
   String _currentKeyword = '';
+  int _requestSeq = 0;
+  final Map<String, ({ChatHistoryItem historyItem, Message message})>
+  _parsedCache = <String, ({ChatHistoryItem historyItem, Message message})>{};
+
+  ({ ChatHistoryItem historyItem, Message message }) _getOrParseEntry(
+    FavoriteItem item,
+  ) {
+    final key = '${item.favoriteId}_${item.messageId}';
+    return _parsedCache.putIfAbsent(key, () {
+      final historyItem = _toHistoryItem(item);
+      final message = _toMessage(item, historyItem);
+      return (historyItem: historyItem, message: message);
+    });
+  }
 
   @override
   void initState() {
@@ -261,11 +275,14 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
           );
         }
         final item = _records[index];
-        final historyItem = _toHistoryItem(item);
-        final message = _toMessage(item, historyItem);
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(16),
+        final parsed = _getOrParseEntry(item);
+        final historyItem = parsed.historyItem;
+        final message = parsed.message;
+        return RepaintBoundary(
+          key: ValueKey('fav_${item.favoriteId}_${item.messageId}'),
+          child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: ThemeColors.surface(context),
             borderRadius: BorderRadius.circular(12),
@@ -317,6 +334,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                 child: _buildMessageBubble(message, historyItem, item),
               ),
             ],
+          ),
           ),
         );
       },
@@ -706,6 +724,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     if (_loading) {
       return;
     }
+    final seq = _requestSeq;
     setState(() {
       _loading = true;
     });
@@ -720,8 +739,11 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
         pageSize: _pageSize,
       );
       
-      if (!mounted) {
+      if (!mounted || seq != _requestSeq) {
         return;
+      }
+      for (final item in page.items) {
+        _getOrParseEntry(item);
       }
       setState(() {
         _records = <FavoriteItem>[..._records, ...page.items];
@@ -730,7 +752,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) {
+      if (!mounted || seq != _requestSeq) {
         return;
       }
       setState(() {
@@ -743,11 +765,14 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     if (_filter == filter) {
       return;
     }
+    _requestSeq++;
+    _parsedCache.clear();
     setState(() {
       _filter = filter;
       _records = const [];
       _pageNo = 1;
       _hasMore = true;
+      _loading = false;
     });
     final keyword = _searchController.text.trim();
     if (keyword.isNotEmpty) {
@@ -763,25 +788,30 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     final shouldSearch = keyword.isNotEmpty || hasActiveFilter;
     if (!shouldSearch) {
       if (reset) {
+        _requestSeq++;
+        _parsedCache.clear();
         setState(() {
           _records = const [];
           _searched = false;
           _currentKeyword = '';
           _pageNo = 1;
           _hasMore = true;
+          _loading = false;
         });
         await _loadInitialData();
       }
       return;
     }
-    if (_loading) {
+    if (!reset && _loading) {
       return;
     }
+    final seq = reset ? ++_requestSeq : _requestSeq;
     final nextPage = reset ? 1 : _pageNo + 1;
     final strings = AppLocalizations.of(context);
     setState(() {
       _loading = true;
       if (reset) {
+        _parsedCache.clear();
         _searched = true;
         _currentKeyword = keyword;
       }
@@ -794,8 +824,11 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
         pageNo: nextPage,
         pageSize: _pageSize,
       );
-      if (!mounted) {
+      if (!mounted || seq != _requestSeq) {
         return;
+      }
+      for (final item in page.items) {
+        _getOrParseEntry(item);
       }
       setState(() {
         _records = reset ? page.items : <FavoriteItem>[..._records, ...page.items];
@@ -804,7 +837,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || seq != _requestSeq) {
         return;
       }
       setState(() {
@@ -887,6 +920,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     if (_loading) {
       return;
     }
+    final seq = ++_requestSeq;
     setState(() {
       _loading = true;
       _pageNo = 1;
@@ -934,8 +968,12 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
         }).toList();
       }
       
-      if (!mounted) {
+      if (!mounted || seq != _requestSeq) {
         return;
+      }
+      _parsedCache.clear();
+      for (final item in items) {
+        _getOrParseEntry(item);
       }
       setState(() {
         _records = items;
@@ -945,7 +983,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
         _searched = false;
       });
     } catch (_) {
-      if (!mounted) {
+      if (!mounted || seq != _requestSeq) {
         return;
       }
       setState(() {

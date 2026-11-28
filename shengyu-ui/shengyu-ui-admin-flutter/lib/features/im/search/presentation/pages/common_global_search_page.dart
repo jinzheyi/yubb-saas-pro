@@ -239,83 +239,18 @@ class _CommonGlobalSearchPageState
                     Expanded(
                       child: NotificationListener<ScrollNotification>(
                         onNotification: (notification) {
-                          if (notification.metrics.pixels >=
-                              notification.metrics.maxScrollExtent - 48) {
+                          if ((notification is ScrollUpdateNotification ||
+                                  notification is ScrollEndNotification) &&
+                              _hasMore &&
+                              !_loading &&
+                              !_loadingMore &&
+                              notification.metrics.pixels >=
+                                  notification.metrics.maxScrollExtent - 48) {
                             _loadMore();
                           }
                           return false;
                         },
-                        child: ListView(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          children: [
-                            if (_resultList.isNotEmpty)
-                              ..._resultList.map(
-                                (item) => _SearchResultTile(
-                                  item: item,
-                                  keyword: _normalizedKeyword(),
-                                  onTap: () => _handleResultClick(item),
-                                  onAvatarError: () => _handleAvatarError(item),
-                                ),
-                              ),
-                            if (_loading && _resultList.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 40),
-                                child: Center(
-                                  child: Text(
-                                    strings.searchingAction,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Color(0xFF98A1B2),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (!_loading && _resultList.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 64,
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    strings.noResultsFound(_normalizedKeyword()),
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      color: Color(0xFF697386),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (_loadingMore && _resultList.isNotEmpty)
-                              Padding(
-                                padding: EdgeInsets.symmetric(vertical: 16),
-                                child: Center(
-                                  child: Text(
-                                    strings.loadMoreAction,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF98A1B2),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (!_loading &&
-                                !_loadingMore &&
-                                !_hasMore &&
-                                _resultList.isNotEmpty)
-                              Padding(
-                                padding: EdgeInsets.symmetric(vertical: 16),
-                                child: Center(
-                                  child: Text(
-                                    strings.noMoreData,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF98A1B2),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                        child: _buildResultListView(strings),
                       ),
                     ),
                   ],
@@ -328,6 +263,73 @@ class _CommonGlobalSearchPageState
   }
 
   String _normalizedKeyword() => _searchController.text.trim();
+
+  Widget _buildResultListView(AppLocalizations strings) {
+    if (_loading && _resultList.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Text(
+                strings.searchingAction,
+                style: const TextStyle(fontSize: 14, color: Color(0xFF98A1B2)),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    if (!_loading && _resultList.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 64),
+            child: Center(
+              child: Text(
+                strings.noResultsFound(_normalizedKeyword()),
+                style: const TextStyle(fontSize: 14, color: Color(0xFF697386)),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final showFooter =
+        (_loadingMore && _resultList.isNotEmpty) ||
+        (!_loading && !_loadingMore && !_hasMore && _resultList.isNotEmpty);
+    final itemCount = _resultList.length + (showFooter ? 1 : 0);
+
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: itemCount,
+      itemBuilder: (context, index) {
+        if (index >= _resultList.length) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: Text(
+                _loadingMore ? strings.loadMoreAction : strings.noMoreData,
+                style: const TextStyle(fontSize: 13, color: Color(0xFF98A1B2)),
+              ),
+            ),
+          );
+        }
+        final item = _resultList[index];
+        return RepaintBoundary(
+          child: _SearchResultTile(
+            item: item,
+            keyword: _normalizedKeyword(),
+            onTap: () => _handleResultClick(item),
+            onAvatarError: () => _handleAvatarError(item),
+          ),
+        );
+      },
+    );
+  }
 
   Future<void> _loadHistoryFromStorage() async {
     final prefs = await SharedPreferences.getInstance();
