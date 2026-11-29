@@ -17,6 +17,8 @@ import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/message_cache_queue_binding.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/read_receipt_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
+import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
+import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_status.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_type.dart';
@@ -96,6 +98,7 @@ void _handleChatSocketEvent(Ref ref, String chatId, ImSocketEvent event) {
             ? 'sent'
             : rawStatus;
       }
+      _enrichIncomingSenderInfo(ref, chatId, raw, isSelf, senderId);
 
       // 使用批量节流机制：将消息加入缓冲队列
       _enqueueMessageForBatch(
@@ -848,4 +851,77 @@ void _scheduleDirectPresenceRefresh(
     _singleChatPresenceRefreshTimers.remove(chatId);
     // 仅清理定时器，不再触发 sync
   });
+}
+
+void _enrichIncomingSenderInfo(
+  Ref ref,
+  String chatId,
+  Map<String, dynamic> raw,
+  bool isSelf,
+  String senderId,
+) {
+  final hasName =
+      (raw['senderName']?.toString().trim().isNotEmpty ?? false) ||
+      (raw['senderNickname']?.toString().trim().isNotEmpty ?? false);
+  final hasAvatar = raw['senderAvatar']?.toString().trim().isNotEmpty ?? false;
+  if (hasName && hasAvatar) {
+    return;
+  }
+
+  if (isSelf) {
+    final profile = ref.read(currentUserProfileProvider).valueOrNull;
+    if (profile != null) {
+      if (!hasName && profile.nickname.trim().isNotEmpty) {
+        raw['senderName'] = profile.nickname.trim();
+        raw['senderNickname'] = profile.nickname.trim();
+      }
+      if (!hasAvatar && profile.avatarUrl.trim().isNotEmpty) {
+        raw['senderAvatar'] = profile.avatarUrl.trim();
+      }
+    }
+    return;
+  }
+
+  final entryArgs = ref.read(chatControllerProvider(chatId)).entryArgs;
+  if (entryArgs.conversationType == ConversationType.direct) {
+    final conversations =
+        ref.read(conversationListControllerProvider).conversations;
+    for (final conv in conversations) {
+      if (conv.chatId == chatId ||
+          (senderId.isNotEmpty && conv.targetId == senderId)) {
+        if (!hasName && conv.title.trim().isNotEmpty) {
+          raw['senderName'] = conv.title.trim();
+          raw['senderNickname'] = conv.title.trim();
+        }
+        if (!hasAvatar && (conv.targetAvatar?.trim().isNotEmpty ?? false)) {
+          raw['senderAvatar'] = conv.targetAvatar!.trim();
+        }
+        return;
+      }
+    }
+    if (!hasName && (entryArgs.title?.trim().isNotEmpty ?? false)) {
+      raw['senderName'] = entryArgs.title!.trim();
+      raw['senderNickname'] = entryArgs.title!.trim();
+    }
+    return;
+  }
+
+  final groupId = entryArgs.targetId?.trim() ?? '';
+  if (groupId.isNotEmpty) {
+    final members = ref.read(groupMembersFutureProvider(groupId)).valueOrNull;
+    if (members != null) {
+      for (final member in members) {
+        if (member.userId == senderId) {
+          if (!hasName && member.nickname.trim().isNotEmpty) {
+            raw['senderName'] = member.nickname.trim();
+            raw['senderNickname'] = member.nickname.trim();
+          }
+          if (!hasAvatar && (member.avatarUrl?.trim().isNotEmpty ?? false)) {
+            raw['senderAvatar'] = member.avatarUrl!.trim();
+          }
+          return;
+        }
+      }
+    }
+  }
 }

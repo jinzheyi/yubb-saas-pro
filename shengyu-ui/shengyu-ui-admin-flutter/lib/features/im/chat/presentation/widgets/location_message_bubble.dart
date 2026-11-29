@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/map_thumbnail.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/message_status_footer.dart';
@@ -90,7 +91,9 @@ class LocationMessageBubble extends StatelessWidget {
             onTap: () => onOpenMessage(message),
             borderRadius: BorderRadius.circular(10),
             child: Container(
-              constraints: const BoxConstraints(maxWidth: 220),
+              constraints: BoxConstraints(
+                maxWidth: context.isWideLayout ? 300 : 220,
+              ),
               padding: EdgeInsets.zero,
               decoration: BoxDecoration(
                 color: message.isOutgoing

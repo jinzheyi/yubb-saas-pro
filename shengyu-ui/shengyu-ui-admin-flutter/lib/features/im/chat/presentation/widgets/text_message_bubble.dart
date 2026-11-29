@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_info.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_preview_entry.dart';
@@ -66,7 +67,15 @@ class TextMessageBubble extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              constraints: const BoxConstraints(maxWidth: 276),
+              constraints: BoxConstraints(
+                maxWidth: context.chatBubbleMaxWidth(
+                  context.isExpanded
+                      ? context.viewportWidth -
+                          AppBreakpoints.sideRailWidth -
+                          AppBreakpoints.masterListWidthExpanded
+                      : context.viewportWidth,
+                ),
+              ),
               decoration: BoxDecoration(
                 color: bubbleColor,
                 border: message.isOutgoing
@@ -386,7 +395,9 @@ class _QuotePreviewCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 236),
+        constraints: BoxConstraints(
+          maxWidth: context.isWideLayout ? 440 : 236,
+        ),
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
         decoration: BoxDecoration(
           color: isOutgoing

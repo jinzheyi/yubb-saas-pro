@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/message_status_footer.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
@@ -48,7 +49,9 @@ class CustomMessageBubble extends StatelessWidget {
             onTap: () => onOpenMessage(message),
             borderRadius: BorderRadius.circular(10),
             child: Container(
-              constraints: const BoxConstraints(maxWidth: 280),
+              constraints: BoxConstraints(
+                maxWidth: context.isWideLayout ? 360 : 280,
+              ),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: message.isOutgoing

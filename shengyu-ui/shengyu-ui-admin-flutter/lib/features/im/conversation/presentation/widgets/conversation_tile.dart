@@ -31,6 +31,7 @@ class ConversationTile extends ConsumerWidget {
     this.onSecondaryTapDown,
     this.onMouseLongPress,
     this.highlightPinned = false,
+    this.selected = false,
   });
 
   final Conversation conversation;
@@ -40,6 +41,7 @@ class ConversationTile extends ConsumerWidget {
   final GestureTapDownCallback? onSecondaryTapDown;
   final ValueChanged<Offset>? onMouseLongPress;
   final bool highlightPinned;
+  final bool selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,9 +72,11 @@ class ConversationTile extends ConsumerWidget {
     final unreadCount = badgeUnread ?? conversation.unreadCount;
 
     return Material(
-      color: highlightPinned
-          ? ThemeColors.tilePinnedBg(context)
-          : ThemeColors.tileBg(context),
+      color: selected
+          ? ThemeColors.activeBg(context)
+          : highlightPinned
+              ? ThemeColors.tilePinnedBg(context)
+              : ThemeColors.tileBg(context),
       child: _MouseLongPressHandler(
         onLongPress: onMouseLongPress,
         child: GestureDetector(

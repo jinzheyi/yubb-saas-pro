@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
@@ -31,7 +32,9 @@ class TenantSwitchPage extends ConsumerStatefulWidget {
         return Align(
           alignment: Alignment.centerLeft,
           child: SizedBox(
-            width: MediaQuery.sizeOf(context).width * 0.85,
+            width: context.isWideLayout
+                ? 360
+                : MediaQuery.sizeOf(context).width * 0.85,
             child: const TenantSwitchPage(),
           ),
         );

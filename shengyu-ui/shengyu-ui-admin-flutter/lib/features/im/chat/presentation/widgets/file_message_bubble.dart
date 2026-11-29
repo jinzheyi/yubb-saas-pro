@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/upload_progress_tracker.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/utils/message_media_content_resolver.dart';
@@ -69,7 +70,10 @@ class FileMessageBubble extends ConsumerWidget {
             onTap: () => onOpenMessage(message),
             borderRadius: BorderRadius.circular(10),
             child: Container(
-              constraints: const BoxConstraints(minWidth: 180, maxWidth: 260),
+              constraints: BoxConstraints(
+                minWidth: 180,
+                maxWidth: context.isWideLayout ? 340 : 260,
+              ),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: bubbleColor,

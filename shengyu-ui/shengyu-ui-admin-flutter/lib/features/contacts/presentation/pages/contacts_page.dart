@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/workspace_selection_provider.dart';
+import 'package:shengyu_ui_admin_im/features/contacts/presentation/pages/contact_profile_page.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/states/contacts_page_state.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/contacts_section_widgets.dart';
@@ -56,12 +59,14 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
 
     final sections = _buildSections(state);
     _syncKeyword(state.keyword);
+    final isExpanded = context.isExpanded;
+    final activeContact = isExpanded
+        ? ref.watch(activeContactSelectionProvider)
+        : null;
 
-    return Scaffold(
-      backgroundColor: ThemeColors.scaffoldBg(context),
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
+    final masterContactsPane = SafeArea(
+      bottom: false,
+      child: Stack(
           children: [
             Column(
               children: [
@@ -170,16 +175,30 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
                                 GlobalKey.new,
                               ),
                               section: section,
-                              onOpenContact: (contact) => context.pushNamed(
-                                RouteNames.contactsProfile,
-                                pathParameters: <String, String>{
-                                  'userId': contact.userId,
-                                },
-                                extra: <String, String>{
-                                  'name': contact.name,
-                                  'departmentName': contact.departmentName,
-                                },
-                              ),
+                              onOpenContact: (contact) {
+                                if (context.isExpanded) {
+                                  ref
+                                      .read(
+                                        activeContactSelectionProvider.notifier,
+                                      )
+                                      .state = ActiveContactSelection(
+                                    userId: contact.userId,
+                                    name: contact.name,
+                                    departmentName: contact.departmentName,
+                                  );
+                                  return;
+                                }
+                                context.pushNamed(
+                                  RouteNames.contactsProfile,
+                                  pathParameters: <String, String>{
+                                    'userId': contact.userId,
+                                  },
+                                  extra: <String, String>{
+                                    'name': contact.name,
+                                    'departmentName': contact.departmentName,
+                                  },
+                                );
+                              },
                             ),
                           if (sections.isEmpty)
                             Padding(
@@ -217,7 +236,58 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
               ),
           ],
         ),
-      ),
+      );
+
+    return Scaffold(
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      body: isExpanded
+          ? Row(
+              children: [
+                SizedBox(
+                  width: AppBreakpoints.masterListWidthExpanded,
+                  child: masterContactsPane,
+                ),
+                VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: ThemeColors.divider(context),
+                ),
+                Expanded(
+                  child: activeContact != null
+                      ? ContactProfilePage(
+                          key: ValueKey<String>(
+                            'embedded_contact_${activeContact.userId}',
+                          ),
+                          userId: activeContact.userId,
+                          name: activeContact.name,
+                          departmentName: activeContact.departmentName,
+                          embedded: true,
+                        )
+                      : Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.person_search_outlined,
+                                size: 52,
+                                color: ThemeColors.emptyText(context)
+                                    .withValues(alpha: 0.45),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                '从左侧选择联系人查看详情',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: ThemeColors.emptyText(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                ),
+              ],
+            )
+          : masterContactsPane,
     );
   }
 

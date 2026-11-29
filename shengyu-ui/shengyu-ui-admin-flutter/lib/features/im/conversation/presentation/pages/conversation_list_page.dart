@@ -13,10 +13,13 @@ import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/error/app_error.dart';
 import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/workspace_selection_provider.dart';
 import 'package:shengyu_ui_admin_im/core/storage/storage_key_registry.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_state.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/presentation/pages/chat_page.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/domain/entities/conversation.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_realtime_binding.dart';
@@ -213,13 +216,12 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
         ? pinnedConversations.take(5).toList()
         : pinnedConversations;
 
-    return Scaffold(
-      backgroundColor: ThemeColors.scaffoldBg(context),
-      body: Stack(
-        children: [
-          SafeArea(
-            bottom: false,
-            child: Column(
+    final isExpanded = context.isExpanded;
+    final activeChat = isExpanded ? ref.watch(activeChatEntryProvider) : null;
+
+    final masterContent = SafeArea(
+      bottom: false,
+      child: Column(
               children: [
                 // 租户切换栏（飞书风格）
                 _buildTenantSwitcher(context, ref),
@@ -387,7 +389,42 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
                 ),
               ],
             ),
-          ),
+          );
+
+    return Scaffold(
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      body: Stack(
+        children: [
+          if (isExpanded)
+            Row(
+              children: [
+                SizedBox(
+                  width: AppBreakpoints.masterListWidthExpanded,
+                  child: masterContent,
+                ),
+                VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: ThemeColors.divider(context),
+                ),
+                Expanded(
+                  child: activeChat != null
+                      ? ChatPage(
+                          key: ValueKey<String>(
+                            'embedded_chat_${activeChat.chatId}',
+                          ),
+                          args: activeChat,
+                          embedded: true,
+                        )
+                      : _DesktopEmptyDetailPane(
+                          title: strings.conversationTitle,
+                          subtitle: '从左侧选择一个会话开始聊天',
+                        ),
+                ),
+              ],
+            )
+          else
+            masterContent,
           if (_showContextMenu) ...[
             Positioned.fill(
               child: GestureDetector(
@@ -564,6 +601,9 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
                     child: ConversationTile(
                       conversation: conv,
                       highlightPinned: true,
+                      selected: context.isExpanded &&
+                          ref.watch(activeChatEntryProvider)?.chatId ==
+                              conv.chatId,
                       onTap: () => _handleConversationTap(conv),
                       onLongPressStart: (details) =>
                           _openConversationContextMenu(
@@ -655,6 +695,9 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
                     ),
                     child: ConversationTile(
                       conversation: conv,
+                      selected: context.isExpanded &&
+                          ref.watch(activeChatEntryProvider)?.chatId ==
+                              conv.chatId,
                       onTap: () => _handleConversationTap(conv),
                       onLongPressStart: (details) =>
                           _openConversationContextMenu(
@@ -843,14 +886,19 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
     if (!mounted) {
       return;
     }
+    final chatArgs = ChatEntryArgs.latest(
+      chatId: conversation.chatId,
+      conversationType: conversation.conversationType,
+      targetId: conversation.targetId,
+      title: conversation.title,
+    );
+    if (context.isExpanded) {
+      ref.read(activeChatEntryProvider.notifier).state = chatArgs;
+      return;
+    }
     context.pushNamed(
       RouteNames.chat,
-      extra: ChatEntryArgs.latest(
-        chatId: conversation.chatId,
-        conversationType: conversation.conversationType,
-        targetId: conversation.targetId,
-        title: conversation.title,
-      ),
+      extra: chatArgs,
     );
   }
 
@@ -1344,6 +1392,61 @@ class _DeviceManagementBanner extends StatelessWidget {
               Icons.chevron_right,
               size: 18,
               color: ThemeColors.textSecondary(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopEmptyDetailPane extends StatelessWidget {
+  const _DesktopEmptyDetailPane({
+    required this.title,
+    required this.subtitle,
+  });
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ColoredBox(
+      color: ThemeColors.scaffoldBg(context),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(
+                Icons.chat_bubble_outline_rounded,
+                size: 34,
+                color: theme.colorScheme.primary.withValues(alpha: 0.6),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: ThemeColors.textPrimary(context),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 13,
+                color: ThemeColors.emptyText(context),
+              ),
             ),
           ],
         ),

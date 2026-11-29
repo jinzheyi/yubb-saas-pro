@@ -1,5 +1,7 @@
 import 'package:extended_text_field/extended_text_field.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_info.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/controllers/chat_composer_controller.dart';
@@ -330,7 +332,37 @@ class ChatComposer extends StatelessWidget {
                           )
                         : SizedBox(
                             height: composerHeight,
-                            child: ExtendedTextField(
+                            child: Focus(
+                              onKeyEvent: (_, event) {
+                                final isDesktopOrWeb = kIsWeb ||
+                                    defaultTargetPlatform ==
+                                        TargetPlatform.windows ||
+                                    defaultTargetPlatform ==
+                                        TargetPlatform.macOS ||
+                                    defaultTargetPlatform ==
+                                        TargetPlatform.linux;
+                                if (!isDesktopOrWeb ||
+                                    event is! KeyDownEvent) {
+                                  return KeyEventResult.ignored;
+                                }
+                                final key = event.logicalKey;
+                                if (key != LogicalKeyboardKey.enter &&
+                                    key != LogicalKeyboardKey.numpadEnter) {
+                                  return KeyEventResult.ignored;
+                                }
+                                final hw = HardwareKeyboard.instance;
+                                if (hw.isShiftPressed ||
+                                    hw.isControlPressed ||
+                                    hw.isAltPressed ||
+                                    hw.isMetaPressed) {
+                                  return KeyEventResult.ignored;
+                                }
+                                if (!isSending) {
+                                  onSend(controller.text);
+                                }
+                                return KeyEventResult.handled;
+                              },
+                              child: ExtendedTextField(
                               controller: controller,
                               focusNode: focusNode,
                               specialTextSpanBuilder: _composerEmojiBuilder,
@@ -360,6 +392,7 @@ class ChatComposer extends StatelessWidget {
                               inputFormatters: composer.inputFormatters,
                               onChanged: onChanged,
                               onSubmitted: isSending ? null : onSend,
+                            ),
                             ),
                           ),
                   ),

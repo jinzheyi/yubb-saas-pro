@@ -1,17 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_message_type.dart';
-import 'package:uuid/uuid.dart';
 
 final socketOutboundSenderProvider = Provider<SocketOutboundSender>((ref) {
-  return SocketOutboundSender(ref.read(imSocketClientProvider), const Uuid());
+  return SocketOutboundSender(ref.read(imSocketClientProvider));
 });
 
 class SocketOutboundSender {
-  SocketOutboundSender(this._socketClient, this._uuid);
+  SocketOutboundSender(this._socketClient);
 
   final ImSocketClient _socketClient;
-  final Uuid _uuid;
 
   bool get canSendBusinessMessage => _socketClient.canSendBusinessMessage;
 
@@ -22,7 +20,7 @@ class SocketOutboundSender {
   }) {
     return _socketClient.sendEnvelope({
       'header': {
-        'messageId': _uuid.v4(),
+        'messageId': DateTime.now().microsecondsSinceEpoch.toString(),
         'messageType': SocketMessageType.text,
         'chatId': chatId,
         'timestamp': DateTime.now().millisecondsSinceEpoch,
@@ -123,7 +121,7 @@ class SocketOutboundSender {
     }
     return _socketClient.sendEnvelope({
       'header': {
-        'messageId': _uuid.v4(),
+        'messageId': DateTime.now().microsecondsSinceEpoch.toString(),
         'messageType': SocketMessageType.readReceipt,
         'senderId': senderId,
         'receiverId': receiverId,

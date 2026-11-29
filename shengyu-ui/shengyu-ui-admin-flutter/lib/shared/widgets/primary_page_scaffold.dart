@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shengyu_ui_admin_im/app/theme/app_design_tokens.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
 
 class PrimaryPageScaffold extends StatelessWidget {
@@ -21,39 +23,54 @@ class PrimaryPageScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ColoredBox(
-      color: theme.scaffoldBackgroundColor,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: ThemeColors.textPrimary(context),
-                    ),
+    final isWide = context.isWideLayout;
+    final maxWidth = context.isExpanded
+        ? AppBreakpoints.contentMaxWidthWide
+        : AppBreakpoints.contentMaxWidthMedium;
+
+    final innerContent = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: ThemeColors.textPrimary(context),
                   ),
                 ),
-                ...actions,
-              ],
-            ),
+              ),
+              ...actions,
+            ],
           ),
-          if (searchBar != null) ...[
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: searchBar!,
-            ),
-          ],
-          SizedBox(height: headerBottomSpacing),
-          Expanded(child: body),
+        ),
+        if (searchBar != null) ...[
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: searchBar!,
+          ),
         ],
-      ),
+        SizedBox(height: headerBottomSpacing),
+        Expanded(child: body),
+      ],
+    );
+
+    return ColoredBox(
+      color: theme.scaffoldBackgroundColor,
+      child: isWide
+          ? Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: innerContent,
+              ),
+            )
+          : innerContent,
     );
   }
 }
@@ -155,16 +172,14 @@ class PrimarySectionCard extends StatelessWidget {
       margin: margin,
       decoration: BoxDecoration(
         color: ThemeColors.surface(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: ThemeColors.divider(context).withValues(alpha: 0.7),
+          width: 0.8,
+        ),
         boxShadow: theme.brightness == Brightness.dark
             ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x0A162033),
-                  blurRadius: 18,
-                  offset: Offset(0, 8),
-                ),
-              ],
+            : AppShadows.cardLight,
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -560,21 +575,31 @@ class PrimaryIconGridSection extends StatelessWidget {
         children: [
           PrimarySectionHeader(title: title, trailing: trailing),
           const SizedBox(height: 14),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: items.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 8,
-              childAspectRatio: 0.82,
-            ),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return _PrimaryIconGridTile(
-                item: item,
-                onTap: onTapItem == null ? null : () => onTapItem!(item),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = context.responsiveGridColumns(
+                constraints.maxWidth,
+                compact: 4,
+                medium: 6,
+                expanded: 8,
+              );
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: items.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.82,
+                ),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return _PrimaryIconGridTile(
+                    item: item,
+                    onTap: onTapItem == null ? null : () => onTapItem!(item),
+                  );
+                },
               );
             },
           ),

@@ -13,6 +13,9 @@ import 'package:shengyu_ui_admin_im/core/error/app_error.dart';
 import 'package:shengyu_ui_admin_im/core/network/api_exception.dart';
 import 'package:shengyu_ui_admin_im/core/platform/local_file_size_loader.dart';
 import 'package:shengyu_ui_admin_im/core/platform/local_uri_bytes_loader.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
+import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/pages/chat_settings_page.dart';
+import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/pages/group_settings_page.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_payload.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_outbound_sender.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
@@ -90,9 +93,14 @@ part 'chat_page_scroll_ext.dart';
 part 'chat_page_mention_ext.dart';
 
 class ChatPage extends ConsumerStatefulWidget {
-  const ChatPage({super.key, required this.args});
+  const ChatPage({
+    super.key,
+    required this.args,
+    this.embedded = false,
+  });
 
   final ChatEntryArgs args;
+  final bool embedded;
 
   @override
   ConsumerState<ChatPage> createState() => _ChatPageState();
@@ -119,6 +127,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   bool _isCancelReady = false;
   bool _isVoicePressActive = false;
   bool _isLaunchingCall = false;
+  bool _showEmbeddedSettingsDrawer = false;
   final Set<String> _selectedMessageIds = <String>{};
   final Map<String, String> _mentionNameToUserId = <String, String>{};
   QuoteInfo? _quoteInfo;
@@ -1106,7 +1115,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF2F5FA),
+        backgroundColor: ThemeColors.scaffoldBg(context),
         appBar: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: _isSelectionMode
@@ -1119,6 +1128,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                           context,
                           conversation: conversation,
                         ),
+                  showBack: !widget.embedded,
                   onBack: () => _handleBackToConversations(context),
                   onInitiateGroup: () {
                     context.pushNamed(
@@ -1127,6 +1137,13 @@ class _ChatPageState extends ConsumerState<ChatPage>
                     );
                   },
                   onOpenSettings: () {
+                    if (widget.embedded) {
+                      setState(() {
+                        _showEmbeddedSettingsDrawer =
+                            !_showEmbeddedSettingsDrawer;
+                      });
+                      return;
+                    }
                     if (isGroupChat) {
                       context.pushNamed(
                         RouteNames.groupSettings,
@@ -1167,6 +1184,57 @@ class _ChatPageState extends ConsumerState<ChatPage>
                   );
                 },
               ),
+            if (widget.embedded && _showEmbeddedSettingsDrawer) ...[
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () =>
+                      setState(() => _showEmbeddedSettingsDrawer = false),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.16),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                right: 0,
+                bottom: 0,
+                width: AppBreakpoints.chatDrawerWidth,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: ThemeColors.surface(context),
+                    border: Border(
+                      left: BorderSide(color: ThemeColors.divider(context)),
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x1F000000),
+                        blurRadius: 20,
+                        offset: Offset(-4, 0),
+                      ),
+                    ],
+                  ),
+                  child: isGroupChat
+                      ? GroupSettingsPage(
+                          args: GroupContextArgs(
+                            groupId: widget.args.targetId ?? widget.args.chatId,
+                            groupName: chatTitle,
+                          ),
+                        )
+                      : (widget.args.targetId != null &&
+                              widget.args.targetId!.isNotEmpty)
+                          ? ChatSettingsPage(
+                              args: ChatEntryArgs.latest(
+                                chatId: widget.args.chatId,
+                                conversationType: widget.args.conversationType,
+                                targetId: widget.args.targetId,
+                                title: chatTitle,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                ),
+              ),
+            ],
           ],
         ),
       ),

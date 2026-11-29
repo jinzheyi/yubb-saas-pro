@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/message_status_footer.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
@@ -66,7 +67,10 @@ class ContactCardMessageBubble extends StatelessWidget {
             onTap: () => onOpenMessage(message),
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              constraints: const BoxConstraints(maxWidth: 260, minWidth: 200),
+              constraints: BoxConstraints(
+                maxWidth: context.isWideLayout ? 300 : 260,
+                minWidth: 200,
+              ),
               decoration: BoxDecoration(
                 color: cardBgColor,
                 border: isOutgoing

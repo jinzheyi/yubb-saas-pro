@@ -7,6 +7,8 @@ import 'package:shengyu_ui_admin_im/app/router/route_args/forward_target_route_a
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/workspace_selection_provider.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/domain/entities/contact_profile.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/contact_card_share_payload.dart';
@@ -23,11 +25,13 @@ class ContactProfilePage extends ConsumerStatefulWidget {
     required this.userId,
     required this.name,
     required this.departmentName,
+    this.embedded = false,
   });
 
   final String userId;
   final String name;
   final String departmentName;
+  final bool embedded;
 
   @override
   ConsumerState<ContactProfilePage> createState() => _ContactProfilePageState();
@@ -59,15 +63,18 @@ class _ContactProfilePageState extends ConsumerState<ContactProfilePage> {
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
       appBar: AppBar(
-        leading: IconButton(
-          icon: AppIcon(
-            AppIconKind.chevronLeft,
-            size: 20,
-            color: ThemeColors.headerIcon(context),
-          ),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        centerTitle: true,
+        automaticallyImplyLeading: !widget.embedded,
+        leading: widget.embedded
+            ? null
+            : IconButton(
+                icon: AppIcon(
+                  AppIconKind.chevronLeft,
+                  size: 20,
+                  color: ThemeColors.headerIcon(context),
+                ),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+        centerTitle: !widget.embedded,
         title: Text(
           displayName,
           style: TextStyle(
@@ -309,16 +316,22 @@ class _ContactProfilePageState extends ConsumerState<ContactProfilePage> {
       if (!mounted) {
         return;
       }
+      final chatArgs = ChatEntryArgs.latest(
+        chatId: conversation.chatId,
+        conversationType: ConversationType.direct,
+        targetId: conversation.targetId,
+        title: conversation.title.trim().isEmpty
+            ? displayName
+            : conversation.title.trim(),
+      );
+      if (context.isExpanded) {
+        ref.read(activeChatEntryProvider.notifier).state = chatArgs;
+        context.goNamed(RouteNames.conversations);
+        return;
+      }
       context.pushNamed(
         RouteNames.chat,
-        extra: ChatEntryArgs.latest(
-          chatId: conversation.chatId,
-          conversationType: ConversationType.direct,
-          targetId: conversation.targetId,
-          title: conversation.title.trim().isEmpty
-              ? displayName
-              : conversation.title.trim(),
-        ),
+        extra: chatArgs,
       );
     } catch (error) {
       if (!mounted) {

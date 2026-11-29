@@ -844,12 +844,8 @@ String _senderDisplayName(Message message) {
     return senderName;
   }
   final senderId = message.senderId.trim();
-  if (senderId.isNotEmpty) {
+  if (senderId.isNotEmpty && !RegExp(r'^\d+$').hasMatch(senderId)) {
     return senderId;
-  }
-  final chatId = message.chatId.trim();
-  if (chatId.isNotEmpty) {
-    return chatId;
   }
   return '?';
 }

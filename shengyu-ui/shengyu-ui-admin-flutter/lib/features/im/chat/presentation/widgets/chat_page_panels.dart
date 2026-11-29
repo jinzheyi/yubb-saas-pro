@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/core/platform/media_picker_service.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_payload.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/upload_purpose.dart';
@@ -25,6 +26,7 @@ class ChatPageHeader extends StatelessWidget {
     required this.onInitiateGroup,
     this.onOpenSettings,
     required this.onBack,
+    this.showBack = true,
   });
 
   final String title;
@@ -32,6 +34,7 @@ class ChatPageHeader extends StatelessWidget {
   final VoidCallback onInitiateGroup;
   final VoidCallback? onOpenSettings;
   final VoidCallback onBack;
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -44,25 +47,28 @@ class ChatPageHeader extends StatelessWidget {
       shape: Border(
         bottom: BorderSide(color: ThemeColors.divider(context), width: 0.5),
       ),
-      leadingWidth: 74,
-      leading: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onBack,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcon(
-                AppIconKind.chevronLeft,
-                size: 18,
-                color: ThemeColors.headerIcon(context),
-              ),
-              const SizedBox(width: 2),
-              Text(
-                AppLocalizations.of(context).backAction,
-                style: TextStyle(
-                  fontSize: 16,
+      automaticallyImplyLeading: false,
+      leadingWidth: showBack ? 74 : 0,
+      centerTitle: showBack,
+      leading: showBack
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onBack,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIcon(
+                      AppIconKind.chevronLeft,
+                      size: 18,
+                      color: ThemeColors.headerIcon(context),
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      AppLocalizations.of(context).backAction,
+                      style: TextStyle(
+                        fontSize: 16,
                   fontWeight: FontWeight.w400,
                   color: ThemeColors.headerIcon(context),
                 ),
@@ -70,11 +76,13 @@ class ChatPageHeader extends StatelessWidget {
             ],
           ),
         ),
-      ),
-      titleSpacing: 0,
+      )
+          : null,
+      titleSpacing: showBack ? 0 : 16,
       title: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment:
+            showBack ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
           Text(
             title,
@@ -97,7 +105,6 @@ class ChatPageHeader extends StatelessWidget {
           ],
         ],
       ),
-      centerTitle: true,
       actions: [
         IconButton(
           visualDensity: VisualDensity.compact,
@@ -274,7 +281,13 @@ class ChatMorePanel extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final itemWidth = (constraints.maxWidth - 24) / 4;
+            final columns = context.responsiveGridColumns(
+              constraints.maxWidth,
+              compact: 4,
+              medium: 6,
+              expanded: 8,
+            );
+            final itemWidth = (constraints.maxWidth - 24) / columns;
             return SingleChildScrollView(
               physics: const ClampingScrollPhysics(),
               child: Wrap(
@@ -896,16 +909,24 @@ class _ChatEmojiStickerPanelState extends State<ChatEmojiStickerPanel> {
                               ),
                             );
                           }
-                          return GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 4,
+                          return LayoutBuilder(
+                            builder: (context, constraints) {
+                              final columns = context.responsiveGridColumns(
+                                constraints.maxWidth,
+                                compact: 4,
+                                medium: 6,
+                                expanded: 8,
+                              );
+                              return GridView.builder(
+                                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: columns,
                                   mainAxisSpacing: 12,
                                   crossAxisSpacing: 12,
                                   childAspectRatio: 0.85,
                                 ),
-                            itemCount: allStickers.length + 2,
+                                itemCount: allStickers.length + 2,
                             itemBuilder: (context, index) {
                               if (index == 0) {
                                 return _StickerActionTile(
@@ -952,6 +973,8 @@ class _ChatEmojiStickerPanelState extends State<ChatEmojiStickerPanel> {
                                   ),
                                 ),
                               );
+                            },
+                          );
                             },
                           );
                         },
@@ -1133,16 +1156,24 @@ class _EmojiGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 7,
-        mainAxisSpacing: 0,
-        crossAxisSpacing: 0,
-        mainAxisExtent: 48,
-      ),
-      itemCount: items.length,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = context.responsiveGridColumns(
+          constraints.maxWidth,
+          compact: 7,
+          medium: 10,
+          expanded: 12,
+        );
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisSpacing: 0,
+            crossAxisSpacing: 0,
+            mainAxisExtent: 48,
+          ),
+          itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
         final asset = ChatEmojiCatalog.assetFor(item);
@@ -1166,6 +1197,8 @@ class _EmojiGrid extends StatelessWidget {
             ),
           ),
         );
+      },
+    );
       },
     );
   }
