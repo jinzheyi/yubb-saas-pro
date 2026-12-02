@@ -1,3 +1,4 @@
+import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/meme_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_catalog.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_item.dart';
 
@@ -21,4 +22,10 @@ abstract class StickerRepository {
   });
 
   Future<void> recordRecentUse({required String stickerId});
+
+  Future<List<MemeItem>> searchMemes({
+    String? keyword,
+    int pageNo = 1,
+    int pageSize = 30,
+  });
 }

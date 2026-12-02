@@ -798,10 +798,12 @@ class MessageDto {
       case 'emoji':
       case 'EMOJI':
       case '7':
+      case '107':
         return MessageType.emoji;
       case 'sticker':
       case 'STICKER':
       case '8':
+      case '108':
         return MessageType.sticker;
       case 'custom':
       case 'CUSTOM':

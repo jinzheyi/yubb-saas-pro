@@ -14,6 +14,8 @@ abstract final class SocketMessageType {
   static const file = 104;
   static const location = 105;
   static const custom = 106;
+  static const emoji = 107;
+  static const sticker = 108;
 
   static const systemNotify = 200;
   static const readReceipt = 201;

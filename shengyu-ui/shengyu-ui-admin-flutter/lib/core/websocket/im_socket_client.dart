@@ -27,6 +27,7 @@ final imSocketClientProvider = Provider<ImSocketClient>((ref) {
   final client = ImSocketClient(
     dispatcher: ref.read(socketMessageDispatcherProvider),
     socketUrl: AppConfig.socketUrl,
+    socketUrlResolver: () => AppConfig.socketUrl,
     authPayloadBuilder: SocketAuthPayloadBuilder(),
   );
   ref.onDispose(client.dispose);
@@ -58,16 +59,19 @@ class ImSocketClient {
   ImSocketClient({
     required SocketMessageDispatcher dispatcher,
     required String socketUrl,
+    String Function()? socketUrlResolver,
     required SocketAuthPayloadBuilder authPayloadBuilder,
     SocketChannelFactory? channelFactory,
   }) : _dispatcher = dispatcher,
        _socketUrl = socketUrl,
+       _socketUrlResolver = socketUrlResolver,
        _authPayloadBuilder = authPayloadBuilder,
        _inboundMapper = const SocketInboundMapper(),
        _channelFactory = channelFactory ?? WebSocketChannel.connect;
 
   final SocketMessageDispatcher _dispatcher;
   final String _socketUrl;
+  final String Function()? _socketUrlResolver;
   final SocketAuthPayloadBuilder _authPayloadBuilder;
   final SocketInboundMapper _inboundMapper;
   final SocketChannelFactory _channelFactory;
@@ -126,14 +130,18 @@ class ImSocketClient {
     _manualDisconnect = false;
     _allowReconnect = true;
     await _closeChannel();
+    if (AppConfig.isLocalEnv) {
+      await AppConfig.refreshLocalHost();
+    }
+    final resolvedSocketUrl = _socketUrlResolver?.call() ?? _socketUrl;
     _setState(ImSocketConnectionState.connecting);
     _dispatcher.dispatch(
       ImSocketEvent(
         type: SocketEventTypes.connectRequested,
-        payload: {'socketUrl': _socketUrl},
+        payload: {'socketUrl': resolvedSocketUrl},
       ),
     );
-    final channel = _channelFactory(Uri.parse(_socketUrl));
+    final channel = _channelFactory(Uri.parse(resolvedSocketUrl));
     _channel = channel;
 
     // ===== 企业级：等待 WebSocket ready，避免在连接未建立时发送消息 =====

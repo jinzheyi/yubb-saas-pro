@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/core/platform/media_picker_service.dart';
 import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/meme_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_payload.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/upload_purpose.dart';
@@ -318,70 +321,107 @@ class ChatMessageActionSheet extends StatelessWidget {
     required this.actions,
     required this.onSelectAction,
     this.compact = false,
+    this.darkPopover = false,
+    this.crossAxisCount,
   });
 
   final List<({ChatMessageAction action, Object icon, String label})> actions;
   final Future<void> Function(ChatMessageAction action) onSelectAction;
   final bool compact;
+  final bool darkPopover;
+  final int? crossAxisCount;
+
+  static const double compactItemWidth = 58.0;
+  static const double compactItemHeight = 54.0;
+  static const double compactHorizontalPadding = 8.0;
+  static const double compactVerticalPadding = 6.0;
 
   @override
   Widget build(BuildContext context) {
     if (actions.isEmpty) {
-      return const SafeArea(child: SizedBox.shrink());
+      return compact
+          ? const SizedBox.shrink()
+          : const SafeArea(child: SizedBox.shrink());
     }
 
-    const itemWidth = 70.0;
-    const itemHeight = 70.0;
+    final itemWidth = compact ? compactItemWidth : 70.0;
+    final itemHeight = compact ? compactItemHeight : 70.0;
+    final iconSize = compact ? 20.0 : 22.0;
+    final labelGap = compact ? 4.0 : 6.0;
+    final labelSize = compact ? 11.5 : 12.0;
+    final normalColor = darkPopover
+        ? const Color(0xFFF5F5F7)
+        : ThemeColors.textPrimary(context);
+    final deleteColor = darkPopover
+        ? const Color(0xFFFF6B6B)
+        : ThemeColors.errorText(context);
+    final feedbackColor = darkPopover
+        ? Colors.white.withValues(alpha: 0.12)
+        : ThemeColors.textPrimary(context).withValues(alpha: 0.06);
 
-    return SafeArea(
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: ThemeColors.dialogBg(context),
-          borderRadius: compact
-              ? BorderRadius.zero
-              : const BorderRadius.vertical(top: Radius.circular(12)),
-        ),
-        padding: compact
-            ? EdgeInsets.zero
-            : const EdgeInsets.fromLTRB(12, 14, 12, 18),
-        child: Wrap(
-          spacing: 0,
-          runSpacing: 0,
-          children: [
-            for (var index = 0; index < actions.length; index++)
-              SizedBox(
-                width: itemWidth,
-                height: itemHeight,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(),
-                  child: InkWell(
-                    onTap: () => onSelectAction(actions[index].action),
-                    hoverColor: ThemeColors.textPrimary(context).withValues(alpha: 0.06),
-                    splashColor: ThemeColors.textPrimary(context).withValues(alpha: 0.06),
-                    highlightColor: ThemeColors.textPrimary(context).withValues(alpha: 0.06),
+    final effectiveColumns = crossAxisCount;
+    final content = Container(
+      width: effectiveColumns != null
+          ? effectiveColumns * itemWidth +
+              (compact ? compactHorizontalPadding * 2 : 24.0)
+          : (compact ? null : double.infinity),
+      decoration: darkPopover
+          ? null
+          : BoxDecoration(
+              color: ThemeColors.dialogBg(context),
+              borderRadius: compact
+                  ? BorderRadius.zero
+                  : const BorderRadius.vertical(top: Radius.circular(12)),
+            ),
+      padding: compact
+          ? const EdgeInsets.symmetric(
+              horizontal: compactHorizontalPadding,
+              vertical: compactVerticalPadding,
+            )
+          : const EdgeInsets.fromLTRB(12, 14, 12, 18),
+      child: Wrap(
+        spacing: 0,
+        runSpacing: compact ? 2 : 0,
+        children: [
+          for (var index = 0; index < actions.length; index++)
+            SizedBox(
+              width: itemWidth,
+              height: itemHeight,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => onSelectAction(actions[index].action),
+                  hoverColor: feedbackColor,
+                  splashColor: feedbackColor,
+                  highlightColor: feedbackColor,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         _chatPanelIconWidget(
                           actions[index].icon,
-                          size: 22,
-                          color:
-                              actions[index].action == ChatMessageAction.delete
-                              ? ThemeColors.errorText(context)
-                              : ThemeColors.textPrimary(context),
+                          size: iconSize,
+                          color: actions[index].action == ChatMessageAction.delete
+                              ? deleteColor
+                              : normalColor,
                         ),
-                        const SizedBox(height: 6),
+                        SizedBox(height: labelGap),
                         Text(
                           actions[index].label,
                           textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: labelSize,
+                            height: 1.15,
+                            fontWeight: FontWeight.w400,
                             color:
                                 actions[index].action ==
                                     ChatMessageAction.delete
-                                ? ThemeColors.errorText(context)
-                                : ThemeColors.textPrimary(context),
+                                ? deleteColor
+                                : normalColor,
                           ),
                         ),
                       ],
@@ -389,10 +429,138 @@ class ChatMessageActionSheet extends StatelessWidget {
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
+
+    return compact ? content : SafeArea(child: content);
+  }
+}
+
+enum ChatPopoverArrowDirection { up, down, none }
+
+/// 对标微信长按消息气泡定位浮层容器（圆角矩形 + 动态指向小三角箭头）。
+class ChatPopoverMenuFrame extends StatelessWidget {
+  const ChatPopoverMenuFrame({
+    super.key,
+    required this.child,
+    required this.arrowDirection,
+    required this.arrowCenterX,
+    this.backgroundColor,
+    this.borderRadius = 10.0,
+    this.arrowWidth = 14.0,
+    this.arrowHeight = 7.0,
+  });
+
+  final Widget child;
+  final ChatPopoverArrowDirection arrowDirection;
+  final double arrowCenterX;
+  final Color? backgroundColor;
+  final double borderRadius;
+  final double arrowWidth;
+  final double arrowHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final resolvedBg =
+        backgroundColor ??
+        (isDark ? const Color(0xFF3A3A3C) : const Color(0xFF2C2C2E));
+
+    return CustomPaint(
+      painter: _ChatPopoverBubblePainter(
+        backgroundColor: resolvedBg,
+        arrowDirection: arrowDirection,
+        arrowCenterX: arrowCenterX,
+        borderRadius: borderRadius,
+        arrowWidth: arrowWidth,
+        arrowHeight: arrowHeight,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: arrowDirection == ChatPopoverArrowDirection.up ? arrowHeight : 0,
+          bottom: arrowDirection == ChatPopoverArrowDirection.down
+              ? arrowHeight
+              : 0,
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _ChatPopoverBubblePainter extends CustomPainter {
+  const _ChatPopoverBubblePainter({
+    required this.backgroundColor,
+    required this.arrowDirection,
+    required this.arrowCenterX,
+    required this.borderRadius,
+    required this.arrowWidth,
+    required this.arrowHeight,
+  });
+
+  final Color backgroundColor;
+  final ChatPopoverArrowDirection arrowDirection;
+  final double arrowCenterX;
+  final double borderRadius;
+  final double arrowWidth;
+  final double arrowHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final topInset = arrowDirection == ChatPopoverArrowDirection.up
+        ? arrowHeight
+        : 0.0;
+    final bottomInset = arrowDirection == ChatPopoverArrowDirection.down
+        ? arrowHeight
+        : 0.0;
+    final bodyRect = Rect.fromLTWH(
+      0,
+      topInset,
+      size.width,
+      (size.height - topInset - bottomInset).clamp(0.0, size.height),
+    );
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(bodyRect, Radius.circular(borderRadius)),
+      );
+
+    final minArrowCenter = borderRadius + arrowWidth / 2 + 2;
+    final maxArrowCenter = size.width - borderRadius - arrowWidth / 2 - 2;
+    final safeCenterX = maxArrowCenter > minArrowCenter
+        ? arrowCenterX.clamp(minArrowCenter, maxArrowCenter)
+        : size.width / 2;
+
+    if (arrowDirection == ChatPopoverArrowDirection.down) {
+      final arrowPath = Path()
+        ..moveTo(safeCenterX - arrowWidth / 2, bodyRect.bottom - 0.5)
+        ..lineTo(safeCenterX, size.height)
+        ..lineTo(safeCenterX + arrowWidth / 2, bodyRect.bottom - 0.5)
+        ..close();
+      path.addPath(arrowPath, Offset.zero);
+    } else if (arrowDirection == ChatPopoverArrowDirection.up) {
+      final arrowPath = Path()
+        ..moveTo(safeCenterX - arrowWidth / 2, bodyRect.top + 0.5)
+        ..lineTo(safeCenterX, 0)
+        ..lineTo(safeCenterX + arrowWidth / 2, bodyRect.top + 0.5)
+        ..close();
+      path.addPath(arrowPath, Offset.zero);
+    }
+
+    canvas.drawShadow(path, const Color(0x55000000), 10, true);
+    final paint = Paint()
+      ..color = backgroundColor
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChatPopoverBubblePainter oldDelegate) {
+    return oldDelegate.backgroundColor != backgroundColor ||
+        oldDelegate.arrowDirection != arrowDirection ||
+        oldDelegate.arrowCenterX != arrowCenterX ||
+        oldDelegate.borderRadius != borderRadius;
   }
 }
 
@@ -671,11 +839,229 @@ class _ChatEmojiStickerPanelState extends State<ChatEmojiStickerPanel> {
   List<StickerItem> _recent = const <StickerItem>[];
   List<StickerItem> _favorites = const <StickerItem>[];
 
+  // 斗图相关状态
+  static const int _memePageSize = 30;
+  final TextEditingController _memeSearchController = TextEditingController();
+  final ScrollController _memeScrollController = ScrollController();
+  String _memeSearchQuery = '';
+  List<MemeItem> _memeItems = const [];
+  bool _loadingMemes = false;
+  bool _loadingMoreMemes = false;
+  bool _hasMoreMemes = true;
+  int _memePageNo = 1;
+  String? _memeError;
+  Timer? _memeDebounceTimer;
+
   @override
   void initState() {
     super.initState();
     _loadRecentEmojis();
     _loadStickers();
+    _searchMemes();
+  }
+
+  @override
+  void dispose() {
+    _memeSearchController.dispose();
+    _memeScrollController.dispose();
+    _memeDebounceTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _searchMemes({String? keyword}) async {
+    final effectiveKeyword = keyword ?? _memeSearchQuery;
+    setState(() {
+      _loadingMemes = true;
+      _loadingMoreMemes = false;
+      _hasMoreMemes = true;
+      _memePageNo = 1;
+      _memeError = null;
+    });
+    try {
+      final results = await widget.stickerRepository.searchMemes(
+        keyword: effectiveKeyword,
+        pageNo: 1,
+        pageSize: _memePageSize,
+      );
+      if (!mounted) return;
+      setState(() {
+        _memeItems = results;
+        _hasMoreMemes = results.length >= _memePageSize;
+        _loadingMemes = false;
+      });
+      _scheduleFillViewportIfNeeded();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _memeError = e.toString();
+        _loadingMemes = false;
+      });
+    }
+  }
+
+  Future<void> _loadMoreMemes() async {
+    if (_loadingMemes || _loadingMoreMemes || !_hasMoreMemes) {
+      return;
+    }
+    setState(() {
+      _loadingMoreMemes = true;
+    });
+    final nextPage = _memePageNo + 1;
+    try {
+      final results = await widget.stickerRepository.searchMemes(
+        keyword: _memeSearchQuery,
+        pageNo: nextPage,
+        pageSize: _memePageSize,
+      );
+      if (!mounted) return;
+      final existingIds = _memeItems.map((e) => e.id).toSet();
+      final appended = results.where((e) => !existingIds.contains(e.id)).toList();
+      setState(() {
+        _memeItems = [..._memeItems, ...appended];
+        _memePageNo = nextPage;
+        _hasMoreMemes = results.length >= _memePageSize;
+        _loadingMoreMemes = false;
+      });
+      _scheduleFillViewportIfNeeded();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingMoreMemes = false;
+      });
+    }
+  }
+
+  void _scheduleFillViewportIfNeeded() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_hasMoreMemes || _loadingMoreMemes || _loadingMemes) {
+        return;
+      }
+      if (_memeScrollController.hasClients &&
+          _memeScrollController.position.maxScrollExtent <= 20) {
+        _loadMoreMemes();
+      }
+    });
+  }
+
+  void _onMemeSearchChanged(String value) {
+    _memeSearchQuery = value;
+    _memeDebounceTimer?.cancel();
+    _memeDebounceTimer = Timer(const Duration(milliseconds: 300), () {
+      _searchMemes(keyword: _memeSearchQuery);
+    });
+  }
+
+  Future<void> _sendMeme(MemeItem item) async {
+    try {
+      final sent = await widget.onSendSticker(
+        StickerPayload(
+          stickerId: item.id.hashCode.abs().toString(),
+          fileId: '',
+          url: item.url,
+          thumbUrl: item.thumbUrl,
+          md5: '',
+          width: item.width,
+          height: item.height,
+          mimeType: item.url.toLowerCase().endsWith('.gif')
+              ? 'image/gif'
+              : 'image/jpeg',
+        ),
+      );
+      if (!sent && mounted) {
+        widget.onShowNotice('发送表情包失败');
+      }
+    } catch (error) {
+      if (mounted) {
+        widget.onShowNotice(error.toString());
+      }
+    }
+  }
+
+  Future<void> _collectMeme(MemeItem item) async {
+    final strings = AppLocalizations.of(context);
+    try {
+      await widget.stickerRepository.uploadSticker(
+        fileId: '',
+        url: item.url,
+        name: item.title.isNotEmpty ? item.title : '表情',
+        mimeType: item.url.toLowerCase().endsWith('.gif')
+            ? 'image/gif'
+            : 'image/jpeg',
+      );
+      await _loadStickers();
+      if (mounted) {
+        widget.onShowSuccessNotice(strings.chatStickerAdded);
+      }
+    } catch (e) {
+      if (mounted) {
+        widget.onShowNotice('收藏失败: $e');
+      }
+    }
+  }
+
+  void _showMemeOptions(MemeItem item) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: ThemeColors.surface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 10),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: ThemeColors.divider(context),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              ListTile(
+                leading: AppIcon(
+                  AppIconKind.redo,
+                  size: 20,
+                  color: ThemeColors.textPrimary(context),
+                ),
+                title: Text(
+                  '发送此表情',
+                  style: TextStyle(
+                    color: ThemeColors.textPrimary(context),
+                    fontSize: 16,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _sendMeme(item);
+                },
+              ),
+              ListTile(
+                leading: AppIcon(
+                  AppIconKind.starOutline,
+                  size: 20,
+                  color: ThemeColors.textPrimary(context),
+                ),
+                title: Text(
+                  '添加到我的表情',
+                  style: TextStyle(
+                    color: ThemeColors.textPrimary(context),
+                    fontSize: 16,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _collectMeme(item);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _loadRecentEmojis() async {
@@ -886,6 +1272,8 @@ class _ChatEmojiStickerPanelState extends State<ChatEmojiStickerPanel> {
                           ],
                         ),
                       )
+                    : _tab == 'meme'
+                    ? _buildMemeTab()
                     : Builder(
                         builder: (context) {
                           if (_loading) {
@@ -1002,6 +1390,17 @@ class _ChatEmojiStickerPanelState extends State<ChatEmojiStickerPanel> {
                         active: _tab == 'sticker',
                         onTap: () => setState(() => _tab = 'sticker'),
                       ),
+                      const SizedBox(width: 8),
+                      _BottomTabIcon(
+                        icon: AppIconKind.search,
+                        active: _tab == 'meme',
+                        onTap: () {
+                          setState(() => _tab = 'meme');
+                          if (_memeItems.isEmpty) {
+                            _searchMemes();
+                          }
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -1040,6 +1439,246 @@ class _ChatEmojiStickerPanelState extends State<ChatEmojiStickerPanel> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMemeTab() {
+    return Column(
+      children: [
+        // 搜索框
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          child: Container(
+            height: 36,
+            decoration: BoxDecoration(
+              color: ThemeColors.surface(context),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: ThemeColors.divider(context)),
+            ),
+            child: TextField(
+              controller: _memeSearchController,
+              textInputAction: TextInputAction.search,
+              onChanged: _onMemeSearchChanged,
+              onSubmitted: (val) => _searchMemes(keyword: val),
+              style: TextStyle(
+                fontSize: 14,
+                color: ThemeColors.textPrimary(context),
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                hintText: '搜索表情包 / 斗图 (如: 摸鱼, 收到, 哈哈)',
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: ThemeColors.textSecondary(context),
+                ),
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 6),
+                  child: AppIcon(
+                    AppIconKind.search,
+                    size: 16,
+                    color: ThemeColors.textSecondary(context),
+                  ),
+                ),
+                prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                suffixIcon: _memeSearchQuery.isNotEmpty
+                    ? GestureDetector(
+                        onTap: () {
+                          _memeSearchController.clear();
+                          _onMemeSearchChanged('');
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Icons.cancel,
+                            size: 16,
+                            color: ThemeColors.textSecondary(context),
+                          ),
+                        ),
+                      )
+                    : null,
+                suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                border: InputBorder.none,
+              ),
+            ),
+          ),
+        ),
+        // 表情网格
+        Expanded(
+          child: _loadingMemes
+              ? const Center(child: CircularProgressIndicator())
+              : _memeError != null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '加载表情包失败',
+                            style: TextStyle(
+                              color: ThemeColors.textSecondary(context),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: () => _searchMemes(),
+                            child: const Text('重试'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _memeItems.isEmpty
+                      ? Center(
+                          child: Text(
+                            '未搜索到相关表情，换个词试试~',
+                            style: TextStyle(
+                              color: ThemeColors.textSecondary(context),
+                            ),
+                          ),
+                        )
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            final columns = context.responsiveGridColumns(
+                              constraints.maxWidth,
+                              compact: 4,
+                              medium: 6,
+                              expanded: 8,
+                            );
+                            return NotificationListener<ScrollNotification>(
+                              onNotification: (notification) {
+                                if (notification.metrics.pixels >=
+                                    notification.metrics.maxScrollExtent - 120) {
+                                  _loadMoreMemes();
+                                }
+                                return false;
+                              },
+                              child: GridView.builder(
+                                controller: _memeScrollController,
+                                padding:
+                                    const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: columns,
+                                  mainAxisSpacing: 8,
+                                  crossAxisSpacing: 8,
+                                  childAspectRatio: 1.0,
+                                ),
+                                itemCount: _memeItems.length +
+                                    (_loadingMoreMemes ? 1 : 0),
+                                itemBuilder: (context, index) {
+                                  if (index >= _memeItems.length) {
+                                    return const Center(
+                                      child: SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  final item = _memeItems[index];
+                                return Tooltip(
+                                  message: '点击发送，长按添加表情',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () => _sendMeme(item),
+                                    onLongPress: () => _showMemeOptions(item),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius:
+                                            BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: ThemeColors.divider(context)
+                                              .withValues(alpha: 0.15),
+                                        ),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Color(0x0A000000),
+                                            blurRadius: 4,
+                                            offset: Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Image.network(
+                                            item.thumbUrl.isNotEmpty
+                                                ? item.thumbUrl
+                                                : item.url,
+                                            fit: BoxFit.contain,
+                                            loadingBuilder: (context, child,
+                                                progress) {
+                                              if (progress == null) {
+                                                return child;
+                                              }
+                                              return const Center(
+                                                child: SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                            errorBuilder: (context, error,
+                                                stackTrace) {
+                                              return Center(
+                                                child: AppIcon(
+                                                  AppIconKind.smile,
+                                                  size: 24,
+                                                  color:
+                                                      ThemeColors.textSecondary(
+                                                    context,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                          if (item.url
+                                              .toLowerCase()
+                                              .endsWith('.gif'))
+                                            Positioned(
+                                              right: 4,
+                                              bottom: 4,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 4,
+                                                  vertical: 1,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.55),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
+                                                ),
+                                                child: const Text(
+                                                  'GIF',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            );
+                          },
+                        ),
+        ),
+      ],
     );
   }
 

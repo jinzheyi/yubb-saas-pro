@@ -343,6 +343,12 @@ class SocketInboundMapper {
         return 'file';
       case SocketMessageType.location:
         return 'location';
+      case SocketMessageType.custom:
+        return 'custom';
+      case SocketMessageType.emoji:
+        return 'emoji';
+      case SocketMessageType.sticker:
+        return 'sticker';
       case SocketMessageType.quoteReply:
         return 'quoteReply';
       default:

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:shengyu_ui_admin_im/app/config/local_host_resolver.dart';
 import 'package:shengyu_ui_admin_im/core/platform/video_compression_config.dart';
 
 /// Flutter IM 统一配置文件
@@ -31,11 +34,87 @@ abstract final class AppConfig {
     defaultValue: '',
   );
 
-  /// 本地开发机 mDNS 主机名（同 Wi-Fi 下手机可直接解析，无需固定 IP 或 localhost）。
+  /// 本地开发机主机名（默认 mDNS `.local` 域名，运行时自动解析为当前局域网 IP，不依赖固定 IP）。
   static const String localHost = String.fromEnvironment(
     'LOCAL_HOST',
     defaultValue: 'MacBook-Pro-3.local',
   );
+
+  static String? _resolvedLocalHost;
+  static Future<String>? _resolvingFuture;
+
+  /// 当前实际生效的本地开发机主机（优先返回已解析的局域网 IP，未解析前返回 `localHost`）。
+  static String get effectiveLocalHost =>
+      (_resolvedLocalHost != null && _resolvedLocalHost!.isNotEmpty)
+          ? _resolvedLocalHost!
+          : localHost;
+
+  /// 将本地联调环境返回 URL 中的 `.local` / `localhost` / `127.0.0.1` 替换为真实局域网 IP，
+  /// 确保移动端图片/文件/媒体加载不依赖系统 mDNS 解析；生产环境原样返回。
+  static String normalizeLocalUrl(String url) {
+    final trimmed = url.trim();
+    if (!isLocalEnv || trimmed.isEmpty) {
+      return trimmed;
+    }
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasScheme) {
+      return trimmed;
+    }
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') {
+      return trimmed;
+    }
+    final host = uri.host.toLowerCase();
+    final targetHost = effectiveLocalHost;
+    if (host.isEmpty || host == targetHost.toLowerCase()) {
+      return trimmed;
+    }
+    if (host == localHost.toLowerCase() ||
+        host == 'localhost' ||
+        host == '127.0.0.1') {
+      return uri.replace(host: targetHost).toString();
+    }
+    return trimmed;
+  }
+
+  /// 确保本地开发机 `.local` 域名在启动阶段完成解析。
+  static Future<String> ensureLocalHostResolved() {
+    if (!isLocalEnv || !localHost.toLowerCase().endsWith('.local')) {
+      return Future<String>.value(localHost);
+    }
+    final cached = _resolvedLocalHost;
+    if (cached != null && cached.isNotEmpty) {
+      return Future<String>.value(cached);
+    }
+    return refreshLocalHost();
+  }
+
+  /// 重新解析本地开发机 `.local` 域名（用于 Wi-Fi 切换或连接失败自动恢复）。
+  static Future<String> refreshLocalHost() {
+    if (!isLocalEnv || !localHost.toLowerCase().endsWith('.local')) {
+      return Future<String>.value(localHost);
+    }
+    final inFlight = _resolvingFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _doRefreshLocalHost();
+    _resolvingFuture = future;
+    return future;
+  }
+
+  static Future<String> _doRefreshLocalHost() async {
+    try {
+      final resolved = await resolveLocalHost(localHost);
+      if (resolved != null && resolved.isNotEmpty) {
+        _resolvedLocalHost = resolved;
+        debugPrint('[AppConfig] resolved $localHost -> $resolved');
+      }
+    } finally {
+      _resolvingFuture = null;
+    }
+    return effectiveLocalHost;
+  }
 
   /// 本地 HTTP 服务端口（对应 `application-local.yaml` 中 `server.port`）。
   static const int localHttpPort = 48080;
@@ -92,7 +171,7 @@ abstract final class AppConfig {
       return _overrideApiBaseUrl;
     }
     return isLocalEnv
-        ? 'http://$localHost:$localHttpPort/app-api'
+        ? 'http://$effectiveLocalHost:$localHttpPort/app-api'
         : 'https://$prodHost/app-api';
   }
 
@@ -106,7 +185,7 @@ abstract final class AppConfig {
       return _overrideSocketUrl;
     }
     return isLocalEnv
-        ? 'ws://$localHost:$localWsPort/ws'
+        ? 'ws://$effectiveLocalHost:$localWsPort/ws'
         : 'wss://$prodHost/ws';
   }
 
@@ -125,7 +204,7 @@ abstract final class AppConfig {
     if (_overrideNetworkProbeHost.isNotEmpty) {
       return _overrideNetworkProbeHost;
     }
-    return isLocalEnv ? localHost : prodHost;
+    return isLocalEnv ? effectiveLocalHost : prodHost;
   }
 
   /// 网络延迟探测目标端口（非 Web 平台使用 Socket 连接）。

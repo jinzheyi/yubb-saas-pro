@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/app_toast.dart';
 
 /// 聊天页轻提示浮层（Toast）
 void showChatToast(
@@ -8,63 +9,11 @@ void showChatToast(
   required String message,
   bool success = false,
 }) {
-  final overlay = Overlay.maybeOf(context, rootOverlay: true);
-  if (overlay == null || message.trim().isEmpty) {
-    return;
-  }
-  late final OverlayEntry entry;
-  entry = OverlayEntry(
-    builder: (overlayContext) {
-      final mediaQuery = MediaQuery.of(overlayContext);
-      return Positioned.fill(
-        child: IgnorePointer(
-          child: Center(
-            child: Container(
-              constraints: BoxConstraints(
-                maxWidth: mediaQuery.size.width - 72,
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 10,
-              ),
-              decoration: BoxDecoration(
-                color: const Color(0xCC1F2329),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (success) ...[
-                    const AppIcon(
-                      AppIconKind.checkCircle,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  Flexible(
-                    child: Text(
-                      message,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.white,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
+  AppToast.show(
+    context,
+    message: message,
+    type: success ? AppToastType.success : AppToastType.info,
   );
-  overlay.insert(entry);
-  Future<void>.delayed(const Duration(milliseconds: 2200), () {
-    entry.remove();
-  });
 }
 
 /// 聊天页通用确认弹窗

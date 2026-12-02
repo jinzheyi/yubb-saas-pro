@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -56,12 +57,16 @@ public class ImCacheService {
         if (userIds == null || userIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        return userIds.stream()
-                .collect(Collectors.toMap(
-                        userId -> userId,
-                        this::getUserCache,
-                        (v1, v2) -> v1
-                ));
+        Map<Long, AdminUserDO> map = new HashMap<>(userIds.size());
+        for (Long userId : userIds) {
+            if (userId != null) {
+                AdminUserDO user = getUserCache(userId);
+                if (user != null) {
+                    map.put(userId, user);
+                }
+            }
+        }
+        return map;
     }
 
     /**

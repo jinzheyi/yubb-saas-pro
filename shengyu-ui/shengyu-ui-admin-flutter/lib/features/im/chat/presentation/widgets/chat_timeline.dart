@@ -36,10 +36,12 @@ class ChatTimeline extends StatelessWidget {
     this.reeditNowTs = 0,
     this.onOpenReadReceipt,
     this.highlightedMessageId,
+    this.contextMenuMessageId,
     this.selectionMode = false,
     this.selectedMessageIds = const <String>{},
     this.onToggleSelection,
     this.onLongPressMessage,
+    this.onLongPressMessageWithRect,
     this.onLoadOlder,
     this.isLoadingOlder = false,
     this.activePlayingVoiceMessageId,
@@ -68,10 +70,13 @@ class ChatTimeline extends StatelessWidget {
   final int reeditNowTs;
   final ValueChanged<Message>? onOpenReadReceipt;
   final String? highlightedMessageId;
+  final String? contextMenuMessageId;
   final bool selectionMode;
   final Set<String> selectedMessageIds;
   final ValueChanged<Message>? onToggleSelection;
   final void Function(Message, Offset globalPosition)? onLongPressMessage;
+  final void Function(Message, Offset globalPosition, Rect? anchorRect)?
+  onLongPressMessageWithRect;
   final Future<void> Function()? onLoadOlder;
   final bool isLoadingOlder;
   final String? activePlayingVoiceMessageId;
@@ -134,6 +139,10 @@ class ChatTimeline extends StatelessWidget {
                       highlightedMessageId != null &&
                       highlightedMessageId!.isNotEmpty &&
                       highlightedMessageId == message.messageId;
+                  final isContextMenuFocused =
+                      contextMenuMessageId != null &&
+                      contextMenuMessageId!.isNotEmpty &&
+                      contextMenuMessageId == _messageSelectionKey(message);
                   // 消息间隔 ≥ 5 分钟时显示时间戳
                   final shouldShowTime =
                       messageIndex2 == messages.length - 1 ||
@@ -160,6 +169,7 @@ class ChatTimeline extends StatelessWidget {
                         strings: strings,
                         isSelected: isSelected,
                         isHighlighted: isHighlighted,
+                        isContextMenuFocused: isContextMenuFocused,
                         shouldShowTime: shouldShowTime,
                         formatTime: (t) => _formatTime(context, t),
                         selectionMode: selectionMode,
@@ -175,6 +185,7 @@ class ChatTimeline extends StatelessWidget {
                         reeditNowTs: reeditNowTs,
                         onOpenReadReceipt: onOpenReadReceipt,
                         onLongPressMessage: onLongPressMessage,
+                        onLongPressMessageWithRect: onLongPressMessageWithRect,
                         onToggleSelection: onToggleSelection,
                         activePlayingVoiceMessageId:
                             activePlayingVoiceMessageId,
@@ -269,6 +280,7 @@ class _ChatMessageItem extends StatelessWidget {
     required this.strings,
     required this.isSelected,
     required this.isHighlighted,
+    this.isContextMenuFocused = false,
     required this.shouldShowTime,
     required this.formatTime,
     required this.selectionMode,
@@ -284,6 +296,7 @@ class _ChatMessageItem extends StatelessWidget {
     required this.reeditNowTs,
     required this.onOpenReadReceipt,
     required this.onLongPressMessage,
+    this.onLongPressMessageWithRect,
     required this.onToggleSelection,
     required this.activePlayingVoiceMessageId,
     required this.activePausedVoiceMessageId,
@@ -301,6 +314,7 @@ class _ChatMessageItem extends StatelessWidget {
   final AppLocalizations strings;
   final bool isSelected;
   final bool isHighlighted;
+  final bool isContextMenuFocused;
   final bool shouldShowTime;
   final String Function(DateTime) formatTime;
   final bool selectionMode;
@@ -316,6 +330,8 @@ class _ChatMessageItem extends StatelessWidget {
   final int reeditNowTs;
   final ValueChanged<Message>? onOpenReadReceipt;
   final void Function(Message, Offset globalPosition)? onLongPressMessage;
+  final void Function(Message, Offset globalPosition, Rect? anchorRect)?
+  onLongPressMessageWithRect;
   final ValueChanged<Message>? onToggleSelection;
   final String? activePlayingVoiceMessageId;
   final String? activePausedVoiceMessageId;
@@ -379,6 +395,7 @@ class _ChatMessageItem extends StatelessWidget {
       strings: strings,
       isSelected: isSelected,
       isHighlighted: isHighlighted,
+      isContextMenuFocused: isContextMenuFocused,
       selectionMode: selectionMode,
       onRetryMessage: onRetryMessage,
       onOpenMessage: onOpenMessage,
@@ -394,6 +411,7 @@ class _ChatMessageItem extends StatelessWidget {
           ? voicePlaybackCoordinator
           : null,
       onLongPressMessage: onLongPressMessage,
+      onLongPressMessageWithRect: onLongPressMessageWithRect,
       onOpenReadReceipt: onOpenReadReceipt,
       onToggleSelection: onToggleSelection,
       outgoingFooterLabelBuilder: outgoingFooterLabelBuilder,
@@ -476,6 +494,7 @@ class _ChatMessageBubble extends StatelessWidget {
     required this.strings,
     required this.isSelected,
     required this.isHighlighted,
+    this.isContextMenuFocused = false,
     required this.selectionMode,
     required this.onRetryMessage,
     required this.onOpenMessage,
@@ -489,6 +508,7 @@ class _ChatMessageBubble extends StatelessWidget {
     required this.voiceState,
     this.voicePlaybackCoordinator,
     required this.onLongPressMessage,
+    this.onLongPressMessageWithRect,
     required this.onOpenReadReceipt,
     required this.onToggleSelection,
     required this.outgoingFooterLabelBuilder,
@@ -498,6 +518,7 @@ class _ChatMessageBubble extends StatelessWidget {
   final AppLocalizations strings;
   final bool isSelected;
   final bool isHighlighted;
+  final bool isContextMenuFocused;
   final bool selectionMode;
   final ValueChanged<Message> onRetryMessage;
   final ValueChanged<Message> onOpenMessage;
@@ -511,86 +532,147 @@ class _ChatMessageBubble extends StatelessWidget {
   final _VoicePlaybackState voiceState;
   final ChatVoicePlaybackCoordinator? voicePlaybackCoordinator;
   final void Function(Message, Offset globalPosition)? onLongPressMessage;
+  final void Function(Message, Offset globalPosition, Rect? anchorRect)?
+  onLongPressMessageWithRect;
   final ValueChanged<Message>? onOpenReadReceipt;
   final ValueChanged<Message>? onToggleSelection;
   final String Function(Message message)? outgoingFooterLabelBuilder;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     // 使用普通 Container 替代 AnimatedContainer，通过条件样式直接切换状态
     final bubbleContent = RepaintBoundary(
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: 4,
-          vertical: (isSelected || isHighlighted) ? 4 : 3,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0x0D07C160)
-              : (isHighlighted ? const Color(0x26FFC107) : Colors.transparent),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: IgnorePointer(
-          ignoring: selectionMode,
-          child: voicePlaybackCoordinator != null
-              ? ListenableBuilder(
-                  listenable: voicePlaybackCoordinator!,
-                  builder: (context, _) {
-                    final playingId = voicePlaybackCoordinator!.activePlayingId;
-                    final pausedId = voicePlaybackCoordinator!.activePausedId;
-                    final isPlaying =
-                        playingId != null &&
-                        (message.messageId == playingId ||
-                            message.clientMessageId == playingId);
-                    final isPaused =
-                        pausedId != null &&
-                        (message.messageId == pausedId ||
-                            message.clientMessageId == pausedId);
-                    return MessageBubbleFactory.build(
-                      message,
-                      strings: strings,
-                      onRetryMessage: onRetryMessage,
-                      onOpenMessage: onOpenMessage,
-                      onPauseMessage: onPauseVoiceMessage,
-                      onResumeMessage: onResumeVoiceMessage,
-                      onReplayMessage: onReplayVoiceMessage,
-                      onOpenMentionUser: onOpenMentionUser,
-                      onOpenQuotedMessage: onOpenQuotedMessage,
-                      onOpenLink: onOpenLink,
-                      quotePreviewChain: quotePreviewChain,
-                      voiceIsPlaying: isPlaying,
-                      voiceIsPaused: isPaused,
-                      voicePlaybackProgressMs: (isPlaying || isPaused)
-                          ? voicePlaybackCoordinator!.progressMs
-                          : 0,
-                      voicePlaybackDurationMs: (isPlaying || isPaused)
-                          ? voicePlaybackCoordinator!.durationMs
-                          : 0,
-                      onLongPressMessage: onLongPressMessage,
-                      onOpenReadReceipt: onOpenReadReceipt,
-                      enableReadReceiptEntry: message.isOutgoing,
-                      showOutgoingStatusFooter: message.isOutgoing,
-                      outgoingFooterLabel: message.isOutgoing
-                          ? outgoingFooterLabelBuilder?.call(message)
-                          : null,
-                    );
-                  },
-                )
-              : (message.isOutgoing && outgoingFooterLabelBuilder != null)
-              ? Consumer(
-                  builder: (context, ref, _) {
-                    final targetId = message.messageId.trim().isNotEmpty
-                        ? message.messageId.trim()
-                        : (message.clientMessageId?.trim() ?? '');
-                    if (targetId.isNotEmpty) {
-                      // 局部精确订阅单条消息的已读摘要变化，避免触发整个聊天页全量 rebuild
-                      ref.watch(
-                        readReceiptSummaryStoreProvider.select(
-                          (s) => s.entries[targetId]?.summary,
-                        ),
-                      );
-                    }
-                    return MessageBubbleFactory.build(
+      child: Builder(
+        builder: (bubbleContext) {
+          final void Function(Message, Offset)? resolvedLongPress =
+              (onLongPressMessageWithRect == null && onLongPressMessage == null)
+                  ? null
+                  : (msg, globalPosition) {
+                      Rect? anchorRect;
+                      final renderObject = bubbleContext.findRenderObject();
+                      if (renderObject is RenderBox && renderObject.hasSize) {
+                        final topLeft = renderObject.localToGlobal(Offset.zero);
+                        anchorRect = topLeft & renderObject.size;
+                      }
+                      if (onLongPressMessageWithRect != null) {
+                        onLongPressMessageWithRect!(
+                          msg,
+                          globalPosition,
+                          anchorRect,
+                        );
+                      } else {
+                        onLongPressMessage?.call(msg, globalPosition);
+                      }
+                    };
+          return Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: (isSelected || isHighlighted || isContextMenuFocused)
+                  ? 4
+                  : 3,
+            ),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? const Color(0x0D07C160)
+                  : (isContextMenuFocused
+                      ? (isDark
+                          ? const Color(0x26FFFFFF)
+                          : const Color(0x16000000))
+                      : (isHighlighted
+                          ? const Color(0x26FFC107)
+                          : Colors.transparent)),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: IgnorePointer(
+              ignoring: selectionMode,
+              child: voicePlaybackCoordinator != null
+                  ? ListenableBuilder(
+                      listenable: voicePlaybackCoordinator!,
+                      builder: (context, _) {
+                        final playingId =
+                            voicePlaybackCoordinator!.activePlayingId;
+                        final pausedId =
+                            voicePlaybackCoordinator!.activePausedId;
+                        final isPlaying =
+                            playingId != null &&
+                            (message.messageId == playingId ||
+                                message.clientMessageId == playingId);
+                        final isPaused =
+                            pausedId != null &&
+                            (message.messageId == pausedId ||
+                                message.clientMessageId == pausedId);
+                        return MessageBubbleFactory.build(
+                          message,
+                          strings: strings,
+                          onRetryMessage: onRetryMessage,
+                          onOpenMessage: onOpenMessage,
+                          onPauseMessage: onPauseVoiceMessage,
+                          onResumeMessage: onResumeVoiceMessage,
+                          onReplayMessage: onReplayVoiceMessage,
+                          onOpenMentionUser: onOpenMentionUser,
+                          onOpenQuotedMessage: onOpenQuotedMessage,
+                          onOpenLink: onOpenLink,
+                          quotePreviewChain: quotePreviewChain,
+                          voiceIsPlaying: isPlaying,
+                          voiceIsPaused: isPaused,
+                          voicePlaybackProgressMs: (isPlaying || isPaused)
+                              ? voicePlaybackCoordinator!.progressMs
+                              : 0,
+                          voicePlaybackDurationMs: (isPlaying || isPaused)
+                              ? voicePlaybackCoordinator!.durationMs
+                              : 0,
+                          onLongPressMessage: resolvedLongPress,
+                          onOpenReadReceipt: onOpenReadReceipt,
+                          enableReadReceiptEntry: message.isOutgoing,
+                          showOutgoingStatusFooter: message.isOutgoing,
+                          outgoingFooterLabel: message.isOutgoing
+                              ? outgoingFooterLabelBuilder?.call(message)
+                              : null,
+                        );
+                      },
+                    )
+                  : (message.isOutgoing && outgoingFooterLabelBuilder != null)
+                  ? Consumer(
+                      builder: (context, ref, _) {
+                        final targetId = message.messageId.trim().isNotEmpty
+                            ? message.messageId.trim()
+                            : (message.clientMessageId?.trim() ?? '');
+                        if (targetId.isNotEmpty) {
+                          // 局部精确订阅单条消息的已读摘要变化，避免触发整个聊天页全量 rebuild
+                          ref.watch(
+                            readReceiptSummaryStoreProvider.select(
+                              (s) => s.entries[targetId]?.summary,
+                            ),
+                          );
+                        }
+                        return MessageBubbleFactory.build(
+                          message,
+                          strings: strings,
+                          onRetryMessage: onRetryMessage,
+                          onOpenMessage: onOpenMessage,
+                          onPauseMessage: onPauseVoiceMessage,
+                          onResumeMessage: onResumeVoiceMessage,
+                          onReplayMessage: onReplayVoiceMessage,
+                          onOpenMentionUser: onOpenMentionUser,
+                          onOpenQuotedMessage: onOpenQuotedMessage,
+                          onOpenLink: onOpenLink,
+                          quotePreviewChain: quotePreviewChain,
+                          voiceIsPlaying: voiceState.isPlaying,
+                          voiceIsPaused: voiceState.isPaused,
+                          voicePlaybackProgressMs: voiceState.progressMs,
+                          voicePlaybackDurationMs: voiceState.durationMs,
+                          onLongPressMessage: resolvedLongPress,
+                          onOpenReadReceipt: onOpenReadReceipt,
+                          enableReadReceiptEntry: message.isOutgoing,
+                          showOutgoingStatusFooter: message.isOutgoing,
+                          outgoingFooterLabel: outgoingFooterLabelBuilder!(
+                            message,
+                          ),
+                        );
+                      },
+                    )
+                  : MessageBubbleFactory.build(
                       message,
                       strings: strings,
                       onRetryMessage: onRetryMessage,
@@ -606,37 +688,15 @@ class _ChatMessageBubble extends StatelessWidget {
                       voiceIsPaused: voiceState.isPaused,
                       voicePlaybackProgressMs: voiceState.progressMs,
                       voicePlaybackDurationMs: voiceState.durationMs,
-                      onLongPressMessage: onLongPressMessage,
+                      onLongPressMessage: resolvedLongPress,
                       onOpenReadReceipt: onOpenReadReceipt,
                       enableReadReceiptEntry: message.isOutgoing,
                       showOutgoingStatusFooter: message.isOutgoing,
-                      outgoingFooterLabel: outgoingFooterLabelBuilder!(message),
-                    );
-                  },
-                )
-              : MessageBubbleFactory.build(
-                  message,
-                  strings: strings,
-                  onRetryMessage: onRetryMessage,
-                  onOpenMessage: onOpenMessage,
-                  onPauseMessage: onPauseVoiceMessage,
-                  onResumeMessage: onResumeVoiceMessage,
-                  onReplayMessage: onReplayVoiceMessage,
-                  onOpenMentionUser: onOpenMentionUser,
-                  onOpenQuotedMessage: onOpenQuotedMessage,
-                  onOpenLink: onOpenLink,
-                  quotePreviewChain: quotePreviewChain,
-                  voiceIsPlaying: voiceState.isPlaying,
-                  voiceIsPaused: voiceState.isPaused,
-                  voicePlaybackProgressMs: voiceState.progressMs,
-                  voicePlaybackDurationMs: voiceState.durationMs,
-                  onLongPressMessage: onLongPressMessage,
-                  onOpenReadReceipt: onOpenReadReceipt,
-                  enableReadReceiptEntry: message.isOutgoing,
-                  showOutgoingStatusFooter: message.isOutgoing,
-                  outgoingFooterLabel: null,
-                ),
-        ),
+                      outgoingFooterLabel: null,
+                    ),
+            ),
+          );
+        },
       ),
     );
 

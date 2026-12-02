@@ -6,6 +6,7 @@ import 'package:shengyu_ui_admin_im/core/network/dio_adapter_config_stub.dart'
     if (dart.library.html) 'package:shengyu_ui_admin_im/core/network/dio_adapter_config_web.dart'
     if (dart.library.io) 'package:shengyu_ui_admin_im/core/network/dio_adapter_config_io.dart';
 import 'package:shengyu_ui_admin_im/core/network/interceptors/auth_interceptor.dart';
+import 'package:shengyu_ui_admin_im/core/network/interceptors/local_host_interceptor.dart';
 import 'package:shengyu_ui_admin_im/core/network/interceptors/locale_interceptor.dart';
 import 'package:shengyu_ui_admin_im/core/network/interceptors/request_id_interceptor.dart';
 import 'package:shengyu_ui_admin_im/core/network/interceptors/tenant_interceptor.dart';
@@ -39,6 +40,7 @@ abstract final class DioClientFactory {
     configureDioAdapter(dio);
 
     dio.interceptors.addAll([
+      if (AppConfig.isLocalEnv) LocalHostInterceptor(dio),
       AuthInterceptor(ref, ref.read(refreshTokenCoordinatorProvider)),
       TenantInterceptor(ref),
       LocaleInterceptor(ref),

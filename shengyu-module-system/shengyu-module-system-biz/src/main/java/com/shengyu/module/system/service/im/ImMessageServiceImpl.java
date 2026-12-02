@@ -295,10 +295,10 @@ public class ImMessageServiceImpl implements ImMessageService {
             }
             try {
                 JSONObject obj = JSONUtil.parseObj(sendReqVO.getExtra());
-                Long stickerId = obj.getLong("stickerId", null);
+                String stickerId = obj.getStr("stickerId", "");
                 Long fileId = obj.getLong("fileId", null);
                 String url = obj.getStr("url", "");
-                if (stickerId == null || (fileId == null && StrUtil.isBlank(url))) {
+                if (StrUtil.isBlank(stickerId) || (fileId == null && StrUtil.isBlank(url))) {
                     throw ServiceExceptionUtil.invalidParamException("STICKER 消息 extra 字段不完整：必须包含 stickerId 和 fileId/url");
                 }
             } catch (ServiceException ex) {

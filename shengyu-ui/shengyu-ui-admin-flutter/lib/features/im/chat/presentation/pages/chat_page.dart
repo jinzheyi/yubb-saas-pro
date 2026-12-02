@@ -43,6 +43,7 @@ import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/location_sh
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/mention_segment.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_info.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/meme_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/upload_purpose.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/upload_scope.dart';
@@ -133,10 +134,13 @@ class _ChatPageState extends ConsumerState<ChatPage>
   QuoteInfo? _quoteInfo;
   String? _activeHighlightedMessageId;
   String? _suppressNextOpenMessageId;
+  String? _contextMenuMessageId;
   String? _dismissedGroupNoticeSignature;
   String _mentionKeyword = '';
   Duration _recallWindow = const Duration(minutes: 2);
   List<StickerItem> _cachedFavoriteStickers = const <StickerItem>[];
+  List<MemeItem> _suggestedMemes = const <MemeItem>[];
+  Timer? _suggestedMemesTimer;
   int _composerLineCount = 1;
   int _voicePressSession = 0;
   double _recordStartY = 0;
@@ -344,6 +348,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _recordingHudNotifier.dispose();
     _timelineScrollController.dispose();
     _mentionSearchController.dispose();
+    _suggestedMemesTimer?.cancel();
     _composerFocusNode.removeListener(_onComposerFocusChanged);
     _composerFocusNode.dispose();
     super.dispose();
@@ -629,32 +634,39 @@ class _ChatPageState extends ConsumerState<ChatPage>
         !_isVoiceMode && (_isMorePanelVisible || _isEmojiPanelVisible);
     final fullExpandedComposerOnly =
         shouldShowEditableComposer && _isFullExpanded;
-    final composerWidget = ChatComposer(
-      composer: composer,
-      focusNode: _composerFocusNode,
-      isSending: isBusy,
-      hintText: strings.inputMessage,
-      quoteInfo: _quoteInfo,
-      onClearQuote: _clearQuoteReply,
-      onContentInserted: _handleImeContentInserted,
-      includeBottomSafeArea: !isBottomPanelActive,
-      onTapInput: () {
-        if (_isMorePanelVisible || _isEmojiPanelVisible) {
-          setState(() {
-            _isMorePanelVisible = false;
-            _isEmojiPanelVisible = false;
-          });
-        }
-      },
-      onChanged: (value) {
-        _updateComposerLineCount(value);
-        _handleComposerChanged(
-          value,
-          isGroupChat: isGroupChat,
-          groupId: groupId,
-          isReadOnly: isReadOnly,
-        );
-      },
+    final composerWidget = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_suggestedMemes.isNotEmpty && !_isVoiceMode && !_isSelectionMode)
+          _buildMemeSuggestionBar(composer),
+        ChatComposer(
+          composer: composer,
+          focusNode: _composerFocusNode,
+          isSending: isBusy,
+          hintText: strings.inputMessage,
+          quoteInfo: _quoteInfo,
+          onClearQuote: _clearQuoteReply,
+          onContentInserted: _handleImeContentInserted,
+          includeBottomSafeArea: !isBottomPanelActive,
+          onTapInput: () {
+            if (_isMorePanelVisible || _isEmojiPanelVisible) {
+              setState(() {
+                _isMorePanelVisible = false;
+                _isEmojiPanelVisible = false;
+              });
+            }
+          },
+          onChanged: (value) {
+            _updateComposerLineCount(value);
+            _checkMemeSuggestions(value);
+            _handleComposerChanged(
+              value,
+              isGroupChat: isGroupChat,
+              groupId: groupId,
+              isReadOnly: isReadOnly,
+            );
+          },
       onTapVoice: () {
         if (!_ensureConversationWritable(context)) {
           return;
@@ -713,6 +725,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
         final trimmedValue = value.trim();
         if (trimmedValue.isEmpty) {
           return;
+        }
+        if (_suggestedMemes.isNotEmpty) {
+          setState(() {
+            _suggestedMemes = const <MemeItem>[];
+          });
         }
         composer.clear();
         _updateComposerLineCount('');
@@ -777,7 +794,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
           _scheduleBottomStick();
         }
       },
-    );
+    ),
+  ],
+);
     final effectivePanelHeight =
         math.max(_minBottomPanelHeight, _cachedKeyboardHeight);
     final panelDisplayHeight =
@@ -924,6 +943,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                           controller: _timelineScrollController,
                           quotePreviewCache: timelineQuotePreviewCache,
                           highlightedMessageId: _activeHighlightedMessageId,
+                          contextMenuMessageId: _contextMenuMessageId,
                           selectionMode: _isSelectionMode,
                           selectedMessageIds: _selectedMessageIds,
                           isLoadingOlder:
@@ -1046,20 +1066,21 @@ class _ChatPageState extends ConsumerState<ChatPage>
                               playUrlFailedMsg: strings.chatVoicePlayUrlFailed,
                             ));
                           },
-                          onLongPressMessage: (message, globalPosition) {
-                            if (_isSelectionMode) {
-                              _toggleSelection(message);
-                              return;
-                            }
-                            _suppressNextOpenMessageId = _messageSelectionKey(
-                              message,
-                            );
-                            _showMessageActions(
-                              context,
-                              message,
-                              globalPosition: globalPosition,
-                            );
-                          },
+                          onLongPressMessageWithRect:
+                              (message, globalPosition, anchorRect) {
+                                if (_isSelectionMode) {
+                                  _toggleSelection(message);
+                                  return;
+                                }
+                                _suppressNextOpenMessageId =
+                                    _messageSelectionKey(message);
+                                _showMessageActions(
+                                  context,
+                                  message,
+                                  globalPosition: globalPosition,
+                                  anchorRect: anchorRect,
+                                );
+                              },
                           voicePlaybackCoordinator: _voiceCoordinator,
                           onOpenReadReceipt: isGroupChat
                               ? (message) => _showReadReceiptSheet(
@@ -2621,18 +2642,28 @@ class _ChatPageState extends ConsumerState<ChatPage>
     BuildContext context,
     Message message, {
     Offset? globalPosition,
-  }) {
+    Rect? anchorRect,
+  }) async {
     final actionController = ref.read(
       chatMessageActionControllerProvider(widget.args.chatId),
     );
     final strings = ref.read(appStringsProvider);
     if (message.type == MessageType.system) {
-      return Future.value();
+      return;
     }
     final availableActions = _resolveMessageActions(context, message);
     if (availableActions.isEmpty) {
-      return Future.value();
+      return;
     }
+
+    unawaited(HapticFeedback.mediumImpact());
+    final targetKey = _messageSelectionKey(message);
+    if (mounted) {
+      setState(() {
+        _contextMenuMessageId = targetKey;
+      });
+    }
+
     Future<void> actionHandler(
       BuildContext sheetContext,
       ChatMessageAction action,
@@ -2685,30 +2716,41 @@ class _ChatPageState extends ConsumerState<ChatPage>
       }
     }
 
-    if (globalPosition == null) {
-      return showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: Colors.transparent,
-        builder: (sheetContext) {
-          return SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ChatMessageActionSheet(
-                actions: availableActions,
-                onSelectAction: (action) => actionHandler(sheetContext, action),
+    try {
+      if (globalPosition == null && anchorRect == null) {
+        await showModalBottomSheet<void>(
+          context: context,
+          backgroundColor: Colors.transparent,
+          builder: (sheetContext) {
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ChatMessageActionSheet(
+                  actions: availableActions,
+                  onSelectAction: (action) =>
+                      actionHandler(sheetContext, action),
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        );
+        return;
+      }
+      await _showFloatingMessageActionMenu(
+        context,
+        actions: availableActions,
+        globalPosition: globalPosition ?? anchorRect!.center,
+        anchorRect: anchorRect,
+        onSelectAction: actionHandler,
       );
+    } finally {
+      if (mounted && _contextMenuMessageId == targetKey) {
+        setState(() {
+          _contextMenuMessageId = null;
+        });
+      }
     }
-    return _showFloatingMessageActionMenu(
-      context,
-      actions: availableActions,
-      globalPosition: globalPosition,
-      onSelectAction: actionHandler,
-    );
   }
 
   Future<void> _showFloatingMessageActionMenu(
@@ -2716,6 +2758,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
     required List<({ChatMessageAction action, Object icon, String label})>
     actions,
     required Offset globalPosition,
+    Rect? anchorRect,
     required Future<void> Function(
       BuildContext menuContext,
       ChatMessageAction action,
@@ -2723,57 +2766,102 @@ class _ChatPageState extends ConsumerState<ChatPage>
     onSelectAction,
   }) {
     final mediaQuery = MediaQuery.of(context);
-    const itemWidth = 70.0;
-    const itemHeight = 70.0;
-    const edgePadding = 10.0;
-    final maxMenuWidth = mediaQuery.size.width - edgePadding * 2;
-    final itemsPerRow = (maxMenuWidth / itemWidth).floor().clamp(
-      1,
-      actions.length,
+    final screenSize = mediaQuery.size;
+    const itemWidth = ChatMessageActionSheet.compactItemWidth;
+    const itemHeight = ChatMessageActionSheet.compactItemHeight;
+    const hPadding = ChatMessageActionSheet.compactHorizontalPadding;
+    const vPadding = ChatMessageActionSheet.compactVerticalPadding;
+    const arrowHeight = 7.0;
+    const anchorGap = 6.0;
+    const edgePadding = 12.0;
+
+    // 聊天区域左边界（在平板横屏/桌面三栏模式下避让左侧边栏与会话列表）
+    final paneLeft = context.isExpanded
+        ? (AppBreakpoints.sideRailWidth + AppBreakpoints.masterListWidthExpanded)
+            .clamp(0.0, screenSize.width * 0.6)
+        : 0.0;
+    final minLeft = paneLeft + edgePadding;
+    final maxAreaWidth = math.max(
+      itemWidth * 2 + hPadding * 2,
+      screenSize.width - minLeft - edgePadding,
     );
-    final actualItemsPerRow = actions.length < itemsPerRow
+
+    // 微信风格均衡网格列数：<=5单行、6个3x2、7~8个4x2、9+按5列
+    final maxAllowedColumns =
+        ((maxAreaWidth - hPadding * 2) / itemWidth).floor().clamp(1, 5);
+    final preferredColumns = actions.length <= 5
         ? actions.length
-        : itemsPerRow;
-    final menuWidth = actualItemsPerRow * itemWidth;
-    final rowCount = (actions.length / actualItemsPerRow).ceil();
-    final menuHeight = rowCount * itemHeight;
-    final headerTop = mediaQuery.padding.top + kToolbarHeight + 10;
-    const footerHeight = 120.0;
-    final minLeft = edgePadding;
-    final maxLeft = mediaQuery.size.width - menuWidth - edgePadding;
-    final minTop = headerTop;
-    final availableBottom =
-        mediaQuery.size.height - mediaQuery.padding.bottom - footerHeight - 10;
-    var left = globalPosition.dx - menuWidth / 2;
-    if (left < minLeft) {
-      left = minLeft;
-    } else if (left > maxLeft) {
-      left = maxLeft;
+        : (actions.length == 6 ? 3 : (actions.length <= 8 ? 4 : 5));
+    final columns = math.min(preferredColumns, maxAllowedColumns);
+    final rowCount = (actions.length / columns).ceil();
+    final runSpacing = rowCount > 1 ? 2.0 : 0.0;
+
+    final menuWidth = columns * itemWidth + hPadding * 2;
+    final bodyHeight =
+        rowCount * itemHeight + vPadding * 2 + (rowCount - 1) * runSpacing;
+    final totalHeightWithArrow = bodyHeight + arrowHeight;
+
+    final headerTop = mediaQuery.padding.top + kToolbarHeight + 8;
+    final footerBottom =
+        screenSize.height - mediaQuery.padding.bottom - 76.0;
+
+    // 锚点水平中心：优先用气泡自身中心（气泡极宽时向指尖靠拢，确保视觉对齐）
+    final targetRect =
+        anchorRect ?? Rect.fromCenter(center: globalPosition, width: 48, height: 36);
+    final anchorX = targetRect.width > menuWidth * 1.15
+        ? globalPosition.dx.clamp(targetRect.left + 20, targetRect.right - 20)
+        : targetRect.center.dx;
+
+    final maxLeft = math.max(minLeft, screenSize.width - menuWidth - edgePadding);
+    final left = (anchorX - menuWidth / 2).clamp(minLeft, maxLeft);
+    final arrowCenterX = anchorX - left;
+
+    // 垂直定位：优先弹出在气泡正上方，上方空间不足则翻转到正下方，超长消息才居中悬浮
+    late final ChatPopoverArrowDirection arrowDirection;
+    late final double top;
+    final spaceAbove = targetRect.top - headerTop;
+    final spaceBelow = footerBottom - targetRect.bottom;
+
+    if (spaceAbove >= totalHeightWithArrow + anchorGap) {
+      arrowDirection = ChatPopoverArrowDirection.down;
+      top = targetRect.top - totalHeightWithArrow - anchorGap;
+    } else if (spaceBelow >= totalHeightWithArrow + anchorGap) {
+      arrowDirection = ChatPopoverArrowDirection.up;
+      top = targetRect.bottom + anchorGap;
+    } else {
+      arrowDirection = ChatPopoverArrowDirection.none;
+      final centered = targetRect.center.dy - bodyHeight / 2;
+      final maxTop = math.max(headerTop, footerBottom - bodyHeight);
+      top = centered.clamp(headerTop, maxTop);
     }
-    var top = globalPosition.dy - menuHeight - 10;
-    if (top < minTop) {
-      top = globalPosition.dy + 10;
-      if (top + menuHeight > availableBottom) {
-        top = availableBottom - menuHeight;
-        if (top < minTop) {
-          top = globalPosition.dy - menuHeight / 2;
-          if (top < minTop) {
-            top = minTop;
-          }
-          if (top + menuHeight > availableBottom) {
-            top = availableBottom - menuHeight;
-          }
-        }
-      }
-    }
+
+    final normalizedAlignX = ((arrowCenterX / menuWidth) * 2 - 1).clamp(-0.9, 0.9);
+    final scaleAlignment = switch (arrowDirection) {
+      ChatPopoverArrowDirection.down => Alignment(normalizedAlignX, 1.0),
+      ChatPopoverArrowDirection.up => Alignment(normalizedAlignX, -1.0),
+      ChatPopoverArrowDirection.none => Alignment.center,
+    };
 
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'message-actions',
-      barrierColor: const Color(0x1A000000),
+      barrierColor: const Color(0x14000000),
+      transitionDuration: const Duration(milliseconds: 160),
       transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
-        return FadeTransition(opacity: animation, child: child);
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeIn,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.86, end: 1.0).animate(curved),
+            alignment: scaleAlignment,
+            child: child,
+          ),
+        );
       },
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
         return Material(
@@ -2782,6 +2870,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
             children: [
               Positioned.fill(
                 child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () => Navigator.of(dialogContext).pop(),
                   child: const SizedBox.expand(),
                 ),
@@ -2789,26 +2878,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
               Positioned(
                 left: left,
                 top: top,
-                child: Container(
-                  width: menuWidth,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: const Color(0xFFE5E6EB),
-                      width: 0.5,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x4D000000),
-                        blurRadius: 12,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
-                  ),
+                child: ChatPopoverMenuFrame(
+                  arrowDirection: arrowDirection,
+                  arrowCenterX: arrowCenterX,
+                  arrowHeight: arrowHeight,
                   child: ChatMessageActionSheet(
                     actions: actions,
                     compact: true,
+                    darkPopover: true,
+                    crossAxisCount: columns,
                     onSelectAction: (action) =>
                         onSelectAction(dialogContext, action),
                   ),
@@ -3668,6 +3746,147 @@ class _ChatPageState extends ConsumerState<ChatPage>
     setState(() {
       _quoteInfo = null;
     });
+  }
+
+  void _checkMemeSuggestions(String text) {
+    _suggestedMemesTimer?.cancel();
+    final query = text.trim();
+    // 微信同款智能联想：输入 1~8 个字（且不含换行），短文本进行表情推荐
+    if (query.isNotEmpty && query.length <= 8 && !query.contains('\n')) {
+      _suggestedMemesTimer = Timer(const Duration(milliseconds: 300), () async {
+        try {
+          final results = await ref
+              .read(stickerRepositoryProvider)
+              .searchMemes(keyword: query, pageSize: 6);
+          if (!mounted) return;
+          final currentText = ref
+              .read(chatComposerControllerProvider)
+              .textController
+              .text
+              .trim();
+          if (currentText == query) {
+            setState(() {
+              _suggestedMemes = results;
+            });
+          }
+        } catch (_) {}
+      });
+    } else {
+      if (_suggestedMemes.isNotEmpty) {
+        setState(() {
+          _suggestedMemes = const <MemeItem>[];
+        });
+      }
+    }
+  }
+
+  Widget _buildMemeSuggestionBar(ChatComposerController composer) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: ThemeColors.surface(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: ThemeColors.divider(context).withValues(alpha: 0.3),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18000000),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 52,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _suggestedMemes.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final meme = _suggestedMemes[index];
+                  return Tooltip(
+                    message: '点击发送',
+                    child: GestureDetector(
+                      onTap: () async {
+                        final memeToSend = meme;
+                        setState(() {
+                          _suggestedMemes = const <MemeItem>[];
+                        });
+                        composer.clear();
+                        _updateComposerLineCount('');
+                        await _sendStickerPayload(
+                          StickerPayload(
+                            stickerId: memeToSend.id.hashCode.abs().toString(),
+                            fileId: '',
+                            url: memeToSend.url,
+                            thumbUrl: memeToSend.thumbUrl,
+                            md5: '',
+                            width: memeToSend.width,
+                            height: memeToSend.height,
+                            mimeType:
+                                memeToSend.url.toLowerCase().endsWith('.gif')
+                                    ? 'image/gif'
+                                    : 'image/jpeg',
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: ThemeColors.divider(context)
+                                .withValues(alpha: 0.2),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.network(
+                          meme.thumbUrl.isNotEmpty ? meme.thumbUrl : meme.url,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Icon(
+                            Icons.broken_image,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () {
+              setState(() {
+                _suggestedMemes = const <MemeItem>[];
+              });
+            },
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: ThemeColors.surfaceDim(context),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.close,
+                size: 14,
+                color: ThemeColors.textSecondary(context),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _scheduleHighlightClear() {

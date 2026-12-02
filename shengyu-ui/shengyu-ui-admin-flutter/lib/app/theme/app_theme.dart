@@ -84,6 +84,18 @@ abstract final class AppTheme {
         color: Color(0xFF1D2129),
       ),
     ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xEB22252A),
+      contentTextStyle: const TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+        color: Colors.white,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 6,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+    ),
   );
 
   static ThemeData get dark => ThemeData(
@@ -166,6 +178,18 @@ abstract final class AppTheme {
         fontWeight: FontWeight.w700,
         color: Color(0xFFE8EAED),
       ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xEB30343B),
+      contentTextStyle: const TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+        color: Colors.white,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 6,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     ),
   );
 }

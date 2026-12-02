@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:shengyu_ui_admin_im/core/network/api_result.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/meme_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_catalog.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/infrastructure/dtos/meme_item_dto.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/infrastructure/dtos/sticker_item_dto.dart';
 
 class StickerRemoteDataSource {
@@ -97,5 +99,33 @@ class StickerRemoteDataSource {
       '/system/im/sticker/recent/use',
       queryParameters: {'stickerId': stickerId},
     );
+  }
+
+  Future<List<MemeItem>> searchMemes({
+    String? keyword,
+    int pageNo = 1,
+    int pageSize = 30,
+  }) async {
+    final response = await dio.get(
+      '/system/im/sticker/search',
+      queryParameters: {
+        if (keyword != null && keyword.trim().isNotEmpty)
+          'keyword': keyword.trim(),
+        'pageNo': pageNo,
+        'pageSize': pageSize,
+      },
+    );
+    final result = ApiResult.fromJson<List<MemeItem>>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) {
+        final list = raw as List<dynamic>? ?? const [];
+        return list
+            .whereType<Map<String, dynamic>>()
+            .map(MemeItemDto.fromJson)
+            .map((dto) => dto.toEntity())
+            .toList();
+      },
+    );
+    return result.requireData();
   }
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shengyu_ui_admin_im/app/config/app_config.dart';
 
 ImageProvider? resolveChatImageProvider({
   String? localPath,
@@ -23,13 +24,13 @@ ImageProvider? resolveChatImageProvider({
       return NetworkImage(normalizedLocal);
     }
     if (scheme == 'blob' || scheme == 'http' || scheme == 'https') {
-      return NetworkImage(normalizedLocal);
+      return NetworkImage(AppConfig.normalizeLocalUrl(normalizedLocal));
     }
     if (!kIsWeb) {
       return FileImage(File(normalizedLocal));
     }
   }
-  final normalizedRemote = remoteUrl?.trim() ?? '';
+  final normalizedRemote = AppConfig.normalizeLocalUrl(remoteUrl?.trim() ?? '');
   if (normalizedRemote.isNotEmpty && _isValidImageUrl(normalizedRemote)) {
     return NetworkImage(normalizedRemote);
   }

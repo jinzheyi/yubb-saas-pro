@@ -7,6 +7,7 @@ import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.shengyu.module.infra.api.file.FileApi;
 import com.shengyu.module.infra.api.file.dto.FileDTO;
+import com.shengyu.module.system.controller.app.im.vo.sticker.AppImMemeRespVO;
 import com.shengyu.module.system.controller.app.im.vo.sticker.AppImStickerCollectReqVO;
 import com.shengyu.module.system.controller.app.im.vo.sticker.AppImStickerListRespVO;
 import com.shengyu.module.system.controller.app.im.vo.sticker.AppImStickerRespVO;
@@ -66,6 +67,9 @@ public class ImStickerServiceImpl implements ImStickerService {
 
     @Resource
     private FileApi fileApi;
+
+    @Resource
+    private com.shengyu.module.system.dal.mysql.im.ImMemeMapper memeMapper;
 
     @Override
     public AppImStickerListRespVO getStickerList(Long userId) {
@@ -454,5 +458,33 @@ public class ImStickerServiceImpl implements ImStickerService {
                 .max(Integer::compareTo)
                 .orElse(0);
         return maxSortNo + 1;
+    }
+
+    @Override
+    public List<AppImMemeRespVO> searchMemes(String keyword, Integer pageNo, Integer pageSize) {
+        int pNo = pageNo != null && pageNo > 0 ? pageNo : 1;
+        int pSize = pageSize != null && pageSize > 0 && pageSize <= 50 ? pageSize : 20;
+
+        List<com.shengyu.module.system.dal.dataobject.im.ImMemeDO> list = memeMapper.selectMemes(keyword, pNo, pSize);
+        if (CollUtil.isEmpty(list)) {
+            return java.util.Collections.emptyList();
+        }
+
+        return list.stream().map(item -> {
+            List<String> tagList = StrUtil.isNotBlank(item.getTags())
+                    ? StrUtil.splitTrim(item.getTags(), ",")
+                    : java.util.Collections.emptyList();
+            return AppImMemeRespVO.builder()
+                    .id(String.valueOf(item.getId()))
+                    .title(item.getTitle())
+                    .url(item.getUrl())
+                    .thumbUrl(StrUtil.isNotBlank(item.getThumbUrl()) ? item.getThumbUrl() : item.getUrl())
+                    .width(item.getWidth())
+                    .height(item.getHeight())
+                    .mimeType(item.getMimeType())
+                    .category(null)
+                    .tags(tagList)
+                    .build();
+        }).collect(Collectors.toList());
     }
 }

@@ -106,11 +106,16 @@ abstract final class ChatEmojiCatalog {
   static String decodeAssetLikePath(String rawPath) {
     var current = rawPath.trim();
     for (var i = 0; i < 3; i++) {
-      final decoded = Uri.decodeFull(current);
-      if (decoded == current) {
+      try {
+        final decoded = Uri.decodeFull(current);
+        if (decoded == current) {
+          break;
+        }
+        current = decoded;
+      } catch (_) {
+        // 如果包含无效 percent encoding（例如已被部分解码或含 emoji 等特殊字符），停止继续解码
         break;
       }
-      current = decoded;
     }
     return current;
   }

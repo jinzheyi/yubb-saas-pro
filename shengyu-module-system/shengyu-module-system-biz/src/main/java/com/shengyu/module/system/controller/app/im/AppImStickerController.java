@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.annotation.security.PermitAll;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 
@@ -74,5 +75,15 @@ public class AppImStickerController {
     public CommonResult<Boolean> recordRecentUse(@RequestParam("stickerId") Long stickerId) {
         stickerService.recordRecentUse(SecurityFrameworkUtils.getLoginUserId(), stickerId);
         return success(true);
+    }
+
+    @GetMapping("/search")
+    @PermitAll
+    @Operation(summary = "搜索斗图表情包")
+    public CommonResult<java.util.List<com.shengyu.module.system.controller.app.im.vo.sticker.AppImMemeRespVO>> searchMemes(
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "pageNo", required = false, defaultValue = "1") Integer pageNo,
+            @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
+        return success(stickerService.searchMemes(keyword, pageNo, pageSize));
     }
 }

@@ -42,12 +42,14 @@ class StickerMessageBubble extends StatelessWidget {
               : extractMediaUrlFromRawContent(message.content));
     final emojiAssets = normalizedEmojiToken != null
         ? ChatEmojiCatalog.candidateAssetsFor(normalizedEmojiToken)
-        : <String>[
-            ...?(() {
-              final asset = ChatEmojiCatalog.assetForAssetLikePath(url);
-              return asset == null ? null : <String>[asset];
-            })(),
-          ];
+        : (isEmoji
+            ? <String>[
+                ...?(() {
+                  final asset = ChatEmojiCatalog.assetForAssetLikePath(url);
+                  return asset == null ? null : <String>[asset];
+                })(),
+              ]
+            : const <String>[]);
     final imageProvider = localPath != null && localPath.isNotEmpty
         ? resolveChatImageProvider(localPath: localPath)
         : (emojiAssets.isNotEmpty
@@ -94,6 +96,21 @@ class StickerMessageBubble extends StatelessWidget {
                       child: Image(
                         image: imageProvider,
                         fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) => DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: ThemeColors.surfaceDim(context),
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(isEmoji ? 0 : 4),
+                            ),
+                          ),
+                          child: Center(
+                            child: AppIcon(
+                              AppIconKind.smile,
+                              size: 28,
+                              color: ThemeColors.textSecondary(context),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
             ),

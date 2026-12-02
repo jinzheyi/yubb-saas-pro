@@ -1,3 +1,4 @@
+import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/meme_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_catalog.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/repositories/sticker_repository.dart';
@@ -52,5 +53,18 @@ class StickerRepositoryImpl implements StickerRepository {
   @override
   Future<void> recordRecentUse({required String stickerId}) {
     return _remoteDataSource.recordRecentUse(stickerId: stickerId);
+  }
+
+  @override
+  Future<List<MemeItem>> searchMemes({
+    String? keyword,
+    int pageNo = 1,
+    int pageSize = 30,
+  }) {
+    return _remoteDataSource.searchMemes(
+      keyword: keyword,
+      pageNo: pageNo,
+      pageSize: pageSize,
+    );
   }
 }
