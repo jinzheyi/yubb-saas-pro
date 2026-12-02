@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
@@ -107,16 +108,24 @@ class _StickerManagePageState extends ConsumerState<StickerManagePage> {
                     ],
                   ),
                 ),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.92,
-                  ),
-                  itemCount: _stickers.length,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = context.responsiveGridColumns(
+                      constraints.maxWidth,
+                      compact: 4,
+                      medium: 6,
+                      expanded: 8,
+                    );
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 0.92,
+                      ),
+                      itemCount: _stickers.length,
                   itemBuilder: (context, index) {
                     final item = _stickers[index];
                     final selected = _selectedStickerId == item.stickerId;
@@ -136,6 +145,8 @@ class _StickerManagePageState extends ConsumerState<StickerManagePage> {
                       canMoveTop: index > 0,
                       canMoveBottom: index < _stickers.length - 1,
                     );
+                  },
+                );
                   },
                 ),
               ],

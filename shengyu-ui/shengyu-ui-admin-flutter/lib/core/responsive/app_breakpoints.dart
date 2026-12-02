@@ -33,7 +33,14 @@ extension AppResponsiveContext on BuildContext {
   double get viewportWidth => viewportSize.width;
 
   AppLayoutMode get layoutMode {
-    final width = viewportWidth;
+    final size = viewportSize;
+    final width = size.width;
+    final height = size.height;
+    // 手机横屏时宽度虽常超过 800dp，但高度与最短边仍属于手机尺寸（< 600dp 且高 < 520dp），
+    // 保持 compact 单栏模式，避免误切入三栏导致窄高下导航栏与聊天区挤压溢出。
+    if (size.shortestSide < AppBreakpoints.compactMaxWidth && height < 520) {
+      return AppLayoutMode.compact;
+    }
     if (width < AppBreakpoints.compactMaxWidth) {
       return AppLayoutMode.compact;
     }

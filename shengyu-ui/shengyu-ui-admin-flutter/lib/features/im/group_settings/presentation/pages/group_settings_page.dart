@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/group_context_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/group_setting_detail_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/initiate_group_args.dart';
@@ -258,73 +259,90 @@ class _GroupSettingsPageState extends ConsumerState<GroupSettingsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 5,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.78,
-                  children: [
-                    for (final member in visibleMembers)
-                      _MemberGridItem(
-                        name: member.name.trim().isNotEmpty
-                            ? member.name.trim()
-                            : strings.profileUnknownUser,
-                        userId: member.id,
-                        avatarUrl: member.avatarUrl,
-                        onTap: () {
-                          final displayName = member.name.trim().isNotEmpty
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = context.responsiveGridColumns(
+                      constraints.maxWidth,
+                      compact: 5,
+                      medium: 7,
+                      expanded: 8,
+                    );
+                    final textHeight =
+                        MediaQuery.textScalerOf(context).scale(16).ceilToDouble();
+                    final itemExtent = 54.0 + 8.0 + textHeight + 6.0;
+                    final gridChildren = <Widget>[
+                      for (final member in visibleMembers)
+                        _MemberGridItem(
+                          name: member.name.trim().isNotEmpty
                               ? member.name.trim()
-                              : strings.profileUnknownUser;
-                          context.pushNamed(
-                            RouteNames.contactsProfile,
-                            pathParameters: <String, String>{
-                              'userId': member.id,
-                            },
-                            extra: {
-                              'name': displayName,
-                              'departmentName': member.deptName?.trim() ?? '',
-                            },
-                          );
-                        },
+                              : strings.profileUnknownUser,
+                          userId: member.id,
+                          avatarUrl: member.avatarUrl,
+                          onTap: () {
+                            final displayName = member.name.trim().isNotEmpty
+                                ? member.name.trim()
+                                : strings.profileUnknownUser;
+                            context.pushNamed(
+                              RouteNames.contactsProfile,
+                              pathParameters: <String, String>{
+                                'userId': member.id,
+                              },
+                              extra: {
+                                'name': displayName,
+                                'departmentName': member.deptName?.trim() ?? '',
+                              },
+                            );
+                          },
+                        ),
+                      if (canAddMembers)
+                        _MemberActionGridItem(
+                          icon: Icons.add_rounded,
+                          label: strings.groupSettingsAdd,
+                          onTap: () async {
+                            final changed = await context.pushNamed<bool>(
+                              RouteNames.initiateGroup,
+                              extra: InitiateGroupArgs.add(
+                                groupId: widget.args.groupId,
+                                groupName: title,
+                              ),
+                            );
+                            if (changed == true) {
+                              _pendingRefreshOnResume = true;
+                            }
+                          },
+                        ),
+                      if (canRemoveMembers)
+                        _MemberActionGridItem(
+                          icon: Icons.remove_rounded,
+                          label: strings.groupSettingsRemove,
+                          onTap: () async {
+                            final changed = await context.pushNamed<bool>(
+                              RouteNames.groupMembers,
+                              extra: GroupContextArgs(
+                                groupId: widget.args.groupId,
+                                groupName: title,
+                                mode: GroupMembersPageMode.remove,
+                              ),
+                            );
+                            if (changed == true) {
+                              _pendingRefreshOnResume = true;
+                            }
+                          },
+                        ),
+                    ];
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 8,
+                        mainAxisExtent: itemExtent,
                       ),
-                    if (canAddMembers)
-                      _MemberActionGridItem(
-                        icon: Icons.add_rounded,
-                        label: strings.groupSettingsAdd,
-                        onTap: () async {
-                          final changed = await context.pushNamed<bool>(
-                            RouteNames.initiateGroup,
-                            extra: InitiateGroupArgs.add(
-                              groupId: widget.args.groupId,
-                              groupName: title,
-                            ),
-                          );
-                          if (changed == true) {
-                            _pendingRefreshOnResume = true;
-                          }
-                        },
-                      ),
-                    if (canRemoveMembers)
-                      _MemberActionGridItem(
-                        icon: Icons.remove_rounded,
-                        label: strings.groupSettingsRemove,
-                        onTap: () async {
-                          final changed = await context.pushNamed<bool>(
-                            RouteNames.groupMembers,
-                            extra: GroupContextArgs(
-                              groupId: widget.args.groupId,
-                              groupName: title,
-                              mode: GroupMembersPageMode.remove,
-                            ),
-                          );
-                          if (changed == true) {
-                            _pendingRefreshOnResume = true;
-                          }
-                        },
-                      ),
-                  ],
+                      itemCount: gridChildren.length,
+                      itemBuilder: (context, index) => gridChildren[index],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 InkWell(

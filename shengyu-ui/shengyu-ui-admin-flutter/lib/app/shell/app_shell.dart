@@ -152,68 +152,85 @@ class _AppSideNavigationRail extends ConsumerWidget {
         color: railBg,
         border: Border(right: BorderSide(color: borderColor, width: 1)),
       ),
-      child: Column(
-        children: [
-          const SizedBox(height: 16),
-          Tooltip(
-            message: profile?.nickname ?? strings.tabProfile,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => context.goNamed(RouteNames.profile),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AppAvatar(
-                    avatarUrl: profile?.avatarUrl,
-                    name: resolvedName,
-                    seed: resolvedSeed.isNotEmpty ? resolvedSeed : null,
-                    size: 40,
-                    borderRadius: 10,
-                  ),
-                  Positioned(
-                    right: -2,
-                    bottom: -2,
-                    child: Container(
-                      width: 11,
-                      height: 11,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF22C55E),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: railBg, width: 2),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  children: [
+                    const SizedBox(height: 16),
+                    Tooltip(
+                      message: profile?.nickname ?? strings.tabProfile,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => context.goNamed(RouteNames.profile),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            AppAvatar(
+                              avatarUrl: profile?.avatarUrl,
+                              name: resolvedName,
+                              seed: resolvedSeed.isNotEmpty ? resolvedSeed : null,
+                              size: 40,
+                              borderRadius: 10,
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                width: 11,
+                                height: 11,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF22C55E),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: railBg, width: 2),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 18),
+                    for (final item in items)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: _SideRailButton(
+                          item: item,
+                          selected: currentLocation == item.location,
+                        ),
+                      ),
+                    const Spacer(),
+                    const SizedBox(height: 8),
+                    _SideRailUtilityButton(
+                      tooltip: isDark ? '切换浅色模式' : '切换深色模式',
+                      icon: isDark
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      onTap: () {
+                        ref
+                            .read(appThemeControllerProvider.notifier)
+                            .selectThemeMode(
+                              isDark ? ThemeMode.light : ThemeMode.dark,
+                            );
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    _SideRailUtilityButton(
+                      tooltip: '设置',
+                      icon: Icons.settings_outlined,
+                      onTap: () => context.pushNamed(RouteNames.settings),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-          for (final item in items)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: _SideRailButton(
-                item: item,
-                selected: currentLocation == item.location,
-              ),
-            ),
-          const Spacer(),
-          _SideRailUtilityButton(
-            tooltip: isDark ? '切换浅色模式' : '切换深色模式',
-            icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            onTap: () {
-              ref
-                  .read(appThemeControllerProvider.notifier)
-                  .selectThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
-            },
-          ),
-          const SizedBox(height: 4),
-          _SideRailUtilityButton(
-            tooltip: '设置',
-            icon: Icons.settings_outlined,
-            onTap: () => context.pushNamed(RouteNames.settings),
-          ),
-          const SizedBox(height: 14),
-        ],
+          );
+        },
       ),
     );
   }
