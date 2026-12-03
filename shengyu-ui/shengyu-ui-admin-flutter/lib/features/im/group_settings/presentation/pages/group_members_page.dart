@@ -710,7 +710,7 @@ class _GroupMembersPageState extends ConsumerState<GroupMembersPage> {
       case 'group_member_removed':
       case 'group_owner_transferred':
         // 使用 Future 延迟，避免在 build 期间修改 provider
-        Future(() => controller.load());
+        Future(() => controller.load(force: true));
         break;
       case 'group_disbanded':
         _showSnackBar(context, strings.groupDissolved);
@@ -718,7 +718,7 @@ class _GroupMembersPageState extends ConsumerState<GroupMembersPage> {
         break;
       case 'group_member_mute_changed':
       case 'group_mute_all_changed':
-        Future(() => controller.load());
+        Future(() => controller.load(force: true));
         break;
     }
   }

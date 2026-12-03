@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/chat_entry_args.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_args/file_preview_route_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/forward_combine_detail_route_args.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_args/video_player_route_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
@@ -26,6 +28,7 @@ class _ForwardCombineDetailPageState
   static const int _maxDepth = 20;
 
   bool _loading = true;
+  String _title = '';
   String _comment = '';
   String _emptyText = '';
   List<_ForwardCombineItem> _items = const <_ForwardCombineItem>[];
@@ -83,6 +86,10 @@ class _ForwardCombineDetailPageState
             continue;
           }
           final map = item.map((key, value) => MapEntry(key.toString(), value));
+          final rawMsgType = map['messageType'];
+          final parsedMsgType = rawMsgType is num
+              ? rawMsgType.toInt()
+              : int.tryParse(rawMsgType?.toString() ?? '') ?? 0;
           list.add(
             _ForwardCombineItem(
               messageId: map['messageId']?.toString() ?? '',
@@ -98,12 +105,15 @@ class _ForwardCombineDetailPageState
                 map['content'],
               ),
               refMessageId: map['refMessageId']?.toString() ?? '',
+              messageType: parsedMsgType,
+              rawContent: map['content'],
             ),
           );
         }
       }
       setState(() {
         _loading = false;
+        _title = body['title']?.toString().trim() ?? '';
         _comment = body['comment']?.toString() ?? '';
         _items = list;
         _emptyText = list.isEmpty ? strings.chatForwardCombineDetailEmpty : '';
@@ -274,6 +284,90 @@ class _ForwardCombineDetailPageState
       return;
     }
 
+    final parsedContent = _decodeJson(item.rawContent);
+    final contentMap = parsedContent is Map<String, dynamic>
+        ? parsedContent
+        : null;
+    if (item.messageType == 2 || item.messageType == 101) {
+      final imageUrl =
+          contentMap?['url']?.toString().trim() ??
+          contentMap?['imageUrl']?.toString().trim() ??
+          contentMap?['originUrl']?.toString().trim() ??
+          '';
+      if (imageUrl.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => Dialog(
+            backgroundColor: Colors.black,
+            insetPadding: EdgeInsets.zero,
+            child: Stack(
+              children: [
+                InteractiveViewer(
+                  child: Center(
+                    child: Image.network(imageUrl, fit: BoxFit.contain),
+                  ),
+                ),
+                Positioned(
+                  top: 36,
+                  right: 16,
+                  child: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    if (item.messageType == 4 || item.messageType == 103) {
+      final videoUrl =
+          contentMap?['url']?.toString().trim() ??
+          contentMap?['videoUrl']?.toString().trim() ??
+          '';
+      final fileId = contentMap?['fileId']?.toString().trim() ?? '';
+      if (videoUrl.isNotEmpty || fileId.isNotEmpty) {
+        context.pushNamed(
+          RouteNames.chatVideoPlayer,
+          extra: VideoPlayerRouteArgs(
+            url: videoUrl,
+            fileId: fileId,
+            title: contentMap?['fileName']?.toString().trim(),
+          ),
+        );
+        return;
+      }
+    }
+    if (item.messageType == 5 || item.messageType == 104) {
+      final fileId = contentMap?['fileId']?.toString().trim() ?? '';
+      final fileUrl =
+          contentMap?['url']?.toString().trim() ??
+          contentMap?['fileUrl']?.toString().trim() ??
+          '';
+      if (fileId.isNotEmpty || fileUrl.isNotEmpty) {
+        final rawSize = contentMap?['fileSize'] ?? contentMap?['size'];
+        final fileSize = rawSize is num
+            ? rawSize.toInt()
+            : int.tryParse(rawSize?.toString() ?? '') ?? 0;
+        context.pushNamed(
+          RouteNames.filePreview,
+          extra: FilePreviewRouteArgs(
+            fileId: fileId,
+            fileName:
+                contentMap?['fileName']?.toString().trim() ??
+                strings.chatPreviewFile,
+            mimeType: contentMap?['mimeType']?.toString().trim() ?? '',
+            fileSize: fileSize,
+            fileUrl: fileUrl.isEmpty ? null : fileUrl,
+            sourceType: 'chat',
+          ),
+        );
+        return;
+      }
+    }
+
     final sourceChatId = item.sourceChatId.trim();
     final messageId = item.messageId.trim();
     if (sourceChatId.isEmpty || messageId.isEmpty) {
@@ -333,7 +427,11 @@ class _ForwardCombineDetailPageState
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.chatForwardCombineDetailTitle)),
+      appBar: AppBar(
+        title: Text(
+          _title.isNotEmpty ? _title : strings.chatForwardCombineDetailTitle,
+        ),
+      ),
       backgroundColor: const Color(0xFFF7F8FA),
       body: _loading
           ? Center(
@@ -468,6 +566,8 @@ class _ForwardCombineItem {
     required this.sendTime,
     required this.preview,
     required this.refMessageId,
+    required this.messageType,
+    this.rawContent,
   });
 
   final String messageId;
@@ -477,4 +577,6 @@ class _ForwardCombineItem {
   final String sendTime;
   final String preview;
   final String refMessageId;
+  final int messageType;
+  final Object? rawContent;
 }

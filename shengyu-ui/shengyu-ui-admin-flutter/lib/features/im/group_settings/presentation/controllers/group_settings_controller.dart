@@ -40,7 +40,7 @@ class GroupSettingsController extends StateNotifier<GroupSettingsState> {
     state = next;
   }
 
-  Future<void> load() async {
+  Future<void> load({bool force = false}) async {
     if (_disposed) {
       return;
     }
@@ -48,19 +48,34 @@ class GroupSettingsController extends StateNotifier<GroupSettingsState> {
     if (_loadCompleter != null) {
       return _loadCompleter!.future;
     }
-    // 优化：如果已有数据且非错误状态，不重复加载
-    if (state.status == GroupSettingsStatus.ready &&
+    // 优化：非强制刷新且已有数据且非错误状态，不重复加载
+    if (!force &&
+        state.status == GroupSettingsStatus.ready &&
         state.chatId.isNotEmpty) {
       return;
     }
 
     _loadCompleter = Completer<void>();
-    _setStateIfActive(
-      state.copyWith(status: GroupSettingsStatus.loading, error: null),
-    );
+    if (state.status != GroupSettingsStatus.ready) {
+      _setStateIfActive(
+        state.copyWith(status: GroupSettingsStatus.loading, error: null),
+      );
+    }
     try {
-      final snapshot = await _repository.getGroupSettings(_args.groupId);
-      final members = await _repository.getGroupMembers(_args.groupId);
+      final results = await Future.wait<dynamic>([
+        _repository.getGroupSettings(_args.groupId),
+        _repository.getGroupMembers(_args.groupId),
+        _repository.getGroupConversationSettings(_args.groupId).catchError(
+          (_) => GroupConversationSettings(
+            chatId: state.chatId.isEmpty ? '' : state.chatId,
+            pinned: state.pinned,
+            noDisturb: state.noDisturb,
+          ),
+        ),
+      ]);
+      final snapshot = results[0] as dynamic;
+      final members = results[1] as List<GroupMember>;
+      final conversationSettings = results[2] as GroupConversationSettings;
       GroupMember? currentMember;
       for (final member in members) {
         if (member.userId == _currentUserId) {
@@ -74,21 +89,10 @@ class GroupSettingsController extends StateNotifier<GroupSettingsState> {
           _currentUserId.trim().isNotEmpty &&
           currentMember == null;
       final currentUserRoleCode = currentMember?.role ?? 0;
-      var pendingRequestCount = snapshot.pendingJoinRequestCount;
+      var pendingRequestCount = snapshot.pendingJoinRequestCount as int;
       if (currentUserRoleCode == 1 || currentUserRoleCode == 2) {
         pendingRequestCount = await _repository.getPendingJoinRequestCount(
           _args.groupId,
-        );
-      }
-      GroupConversationSettings conversationSettings;
-      try {
-        conversationSettings = await _repository
-            .getGroupConversationSettings(_args.groupId);
-      } catch (_) {
-        conversationSettings = GroupConversationSettings(
-          chatId: state.chatId.isEmpty ? '' : state.chatId,
-          pinned: state.pinned,
-          noDisturb: state.noDisturb,
         );
       }
       _setStateIfActive(state.copyWith(
@@ -303,7 +307,7 @@ class GroupSettingsController extends StateNotifier<GroupSettingsState> {
       return;
     }
     try {
-      _setStateIfActive(state.copyWith(status: GroupSettingsStatus.loading));
+      // 静默刷新成员预览，避免把整个页面切换回 loading 造成全屏闪屏
       final members = await _repository.getGroupMembers(_args.groupId);
       final previewItems = members.take(8).map((member) {
         return GroupMemberPreviewItem(
@@ -352,7 +356,7 @@ class GroupSettingsController extends StateNotifier<GroupSettingsState> {
     if (_disposed) {
       return;
     }
-    await load();
+    await load(force: true);
   }
 
   void applyRealtimeMembers(List<GroupMemberPreviewItem> members) {

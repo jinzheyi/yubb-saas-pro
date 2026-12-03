@@ -5,6 +5,7 @@ import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.datapermission.core.annotation.DataPermission;
 import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.module.system.controller.app.im.vo.message.AppImMessageBatchDeleteReqVO;
 import com.shengyu.module.system.controller.app.im.vo.message.AppImMessageForwardReqVO;
 import com.shengyu.module.system.controller.app.im.vo.message.AppImMessageHistoryReqVO;
 import com.shengyu.module.system.controller.app.im.vo.message.AppImMessageHistoryRespVO;
@@ -134,6 +135,13 @@ public class AppImMessageController {
         Long userId = SecurityFrameworkUtils.getLoginUserId();
         messageService.deleteMessage(userId, id);
         return success(true);
+    }
+
+    @DeleteMapping("/delete-batch")
+    @Operation(summary = "批量删除消息（对我删除）")
+    public CommonResult<Integer> deleteMessagesBatch(@Valid @RequestBody AppImMessageBatchDeleteReqVO reqVO) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        return success(messageService.deleteMessagesBatch(userId, reqVO.getIds()));
     }
 
     @DeleteMapping("/clear")

@@ -324,14 +324,12 @@ public class ImGroupServiceImpl implements ImGroupService {
         }
         groupMapper.updateById(group);
 
-        // 获取群成员和会话信息，用于后续通知
-        List<ImGroupUserDO> members = groupUserMapper.selectListByGroupId(group.getId());
-        List<Long> memberIds = members.stream().map(ImGroupUserDO::getUserId).collect(Collectors.toList());
-        ImChatDO groupChat = chatMapper.selectGroupChat(group.getId(), 2);
-        Long chatId = groupChat != null ? groupChat.getId() : null;
-
         // 如果名称发生变化，通知所有群成员并触发会话刷新
         if (nameChanged) {
+            List<ImGroupUserDO> members = groupUserMapper.selectListByGroupId(group.getId());
+            List<Long> memberIds = members.stream().map(ImGroupUserDO::getUserId).collect(Collectors.toList());
+            ImChatDO groupChat = chatMapper.selectGroupChat(group.getId(), 2);
+            Long chatId = groupChat != null ? groupChat.getId() : null;
             final Long finalTenantId = TenantContextHolder.getTenantId() != null ? TenantContextHolder.getTenantId() : 0L;
             final Long finalGroupId = group.getId();
             final String finalName = group.getName();
@@ -511,7 +509,7 @@ public class ImGroupServiceImpl implements ImGroupService {
 
     @Override
     public AppImGroupRespVO getGroup(Long userId, Long groupId) {
-        ImGroupDO group = groupMapper.selectById(groupId);
+        ImGroupDO group = imCacheService.getGroupCache(groupId);
         if (group == null) {
             throw exception(GROUP_NOT_EXISTS);
         }
@@ -563,14 +561,11 @@ public class ImGroupServiceImpl implements ImGroupService {
             List<Long> memberUserIds = members.stream()
                     .map(ImGroupUserDO::getUserId)
                     .collect(Collectors.toList());
-            List<AdminUserDO> memberUsers = userMapper.selectBatchIds(memberUserIds);
-            if (memberUsers != null) {
+            Map<Long, AdminUserDO> memberUserMap = imCacheService.batchGetUserCache(memberUserIds);
+            if (!memberUserMap.isEmpty()) {
                 List<AppImGroupRespVO.GroupMemberItem> items = new ArrayList<>();
                 for (ImGroupUserDO member : members) {
-                    AdminUserDO user = memberUsers.stream()
-                            .filter(u -> u != null && u.getId().equals(member.getUserId()))
-                            .findFirst()
-                            .orElse(null);
+                    AdminUserDO user = memberUserMap.get(member.getUserId());
                     if (user != null) {
                         AppImGroupRespVO.GroupMemberItem item = new AppImGroupRespVO.GroupMemberItem();
                         item.setUserId(user.getId());
@@ -738,11 +733,11 @@ public class ImGroupServiceImpl implements ImGroupService {
             throw exception(GROUP_NOT_EXISTS);
         }
 
-        // 检查操作者是群成员（操作类方法：严格校验）
-        assertIsGroupMember(userId, addReqVO.getGroupId());
-        
-        // 检查权限(群主、管理员或允许成员邀请)
+        // 检查操作者是群成员并检查权限(群主、管理员或允许成员邀请)
         ImGroupUserDO groupUser = groupUserMapper.selectByGroupIdAndUserId(addReqVO.getGroupId(), userId);
+        if (groupUser == null) {
+            throw exception(GROUP_MEMBER_NOT_EXISTS);
+        }
 
         boolean isOwnerOrAdmin = ImGroupMemberRoleEnum.isOwner(groupUser.getRole()) || 
                                  ImGroupMemberRoleEnum.isAdmin(groupUser.getRole());
@@ -812,14 +807,13 @@ public class ImGroupServiceImpl implements ImGroupService {
             throw exception(GROUP_NOT_EXISTS);
         }
 
-        // 检查操作者是群成员（操作类方法：严格校验）
-        assertIsGroupMember(userId, groupId);
-        
-        // 检查权限(只有群主和管理员可以移除成员)
+        // 检查操作者权限(只有群主和管理员可以移除成员)
         ImGroupUserDO groupUser = groupUserMapper.selectByGroupIdAndUserId(groupId, userId);
-        if (groupUser == null || 
-            (!ImGroupMemberRoleEnum.isOwner(groupUser.getRole()) && 
-             !ImGroupMemberRoleEnum.isAdmin(groupUser.getRole()))) {
+        if (groupUser == null) {
+            throw exception(GROUP_MEMBER_NOT_EXISTS);
+        }
+        if (!ImGroupMemberRoleEnum.isOwner(groupUser.getRole()) && 
+            !ImGroupMemberRoleEnum.isAdmin(groupUser.getRole())) {
             throw exception(GROUP_PERMISSION_DENIED);
         }
 
@@ -1041,14 +1035,13 @@ public class ImGroupServiceImpl implements ImGroupService {
             throw exception(GROUP_NOT_EXISTS);
         }
 
-        // 检查操作者是群成员（操作类方法：严格校验）
-        assertIsGroupMember(userId, groupId);
-        
-        // 检查权限(只有群主和管理员可以禁言)
+        // 检查操作者权限(只有群主和管理员可以禁言)
         ImGroupUserDO groupUser = groupUserMapper.selectByGroupIdAndUserId(groupId, userId);
-        if (groupUser == null || 
-            (!ImGroupMemberRoleEnum.isOwner(groupUser.getRole()) && 
-             !ImGroupMemberRoleEnum.isAdmin(groupUser.getRole()))) {
+        if (groupUser == null) {
+            throw exception(GROUP_MEMBER_NOT_EXISTS);
+        }
+        if (!ImGroupMemberRoleEnum.isOwner(groupUser.getRole()) && 
+            !ImGroupMemberRoleEnum.isAdmin(groupUser.getRole())) {
             throw exception(GROUP_PERMISSION_DENIED);
         }
 
@@ -1117,6 +1110,7 @@ public class ImGroupServiceImpl implements ImGroupService {
                         : ImSystemMessageI18nSupport.EVENT_GROUP_MUTE_ALL_DISABLED,
                 Collections.emptyMap());
         runAfterCommit(() -> {
+            imCacheService.evictGroupCache(groupId);
             persistGroupSystemTipConversationUpdate(groupId, userId, tipContent, tipContent, tipExtra);
             pushGroupMuteAllChangedNotify(groupId, muted, userId, tipContent, tipExtra);
         });
@@ -1295,10 +1289,13 @@ public class ImGroupServiceImpl implements ImGroupService {
             groupUserMapper.updateById(oldOwner);
         }
 
-        String tipContent = buildGroupOwnerTransferredTipContent(newOwnerId, newOwner);
-        String tipExtra = buildGroupOwnerTransferredTipExtra(newOwnerId, newOwner);
-        persistGroupSystemTipConversationUpdate(groupId, userId, tipContent, tipContent, tipExtra);
-        pushGroupOwnerTransferredNotify(groupId, userId, newOwnerId, tipContent, tipExtra);
+        final String tipContent = buildGroupOwnerTransferredTipContent(newOwnerId, newOwner);
+        final String tipExtra = buildGroupOwnerTransferredTipExtra(newOwnerId, newOwner);
+        runAfterCommit(() -> {
+            imCacheService.evictGroupCache(groupId);
+            persistGroupSystemTipConversationUpdate(groupId, userId, tipContent, tipContent, tipExtra);
+            pushGroupOwnerTransferredNotify(groupId, userId, newOwnerId, tipContent, tipExtra);
+        });
 
         log.info("[ImGroupService] 转让群主成功, groupId: {}, oldOwnerId: {}, newOwnerId: {}", 
                 groupId, userId, newOwnerId);
@@ -1728,10 +1725,16 @@ public class ImGroupServiceImpl implements ImGroupService {
                 reqVO.getPinNotice(),
                 reqVO.getNotifyMembers());
         
-        // 6. 如果需要推送通知：更新会话预览/未读，并推送角标与会话刷新
-        if (Boolean.TRUE.equals(reqVO.getNotifyMembers()) && reqVO.getNotice() != null && !reqVO.getNotice().isEmpty()) {
-            pushGroupNoticeConversationUpdate(userId, reqVO.getGroupId());
-        }
+        // 6. 事务提交后清除群缓存并按需异步推送公告通知
+        final Long finalGroupId = reqVO.getGroupId();
+        final boolean shouldNotify = Boolean.TRUE.equals(reqVO.getNotifyMembers())
+                && reqVO.getNotice() != null && !reqVO.getNotice().isEmpty();
+        runAfterCommit(() -> {
+            imCacheService.evictGroupCache(finalGroupId);
+            if (shouldNotify) {
+                pushGroupNoticeConversationUpdate(userId, finalGroupId);
+            }
+        });
     }
 
     private void pushGroupNoticeConversationUpdate(Long operatorUserId, Long groupId) {
@@ -1784,11 +1787,26 @@ public class ImGroupServiceImpl implements ImGroupService {
         if (tenantId == null) {
             tenantId = 0L;
         }
+        // 批量预加载群成员会话记录与批量分配 cursorVersion，消除 N+1 查库与逐个 Redis 调用
+        List<ImChatUserDO> existingChatUsers = chatUserMapper.selectListByChatIdAndUserIds(chat.getId(), memberIds);
+        Map<Long, ImChatUserDO> chatUserMap = new HashMap<>(existingChatUsers.size());
+        for (ImChatUserDO cu : existingChatUsers) {
+            if (cu != null && cu.getUserId() != null) {
+                chatUserMap.put(cu.getUserId(), cu);
+            }
+        }
+        Map<Long, Long> preAllocatedCursorMap = Collections.emptyMap();
+        try {
+            preAllocatedCursorMap = cursorVersionService.allocateNextCursorVersions(tenantId, memberIds);
+        } catch (Exception e) {
+            log.warn("[ImGroupService] 批量分配 cursorVersion 失败，降级逐个分配: {}", e.getMessage());
+        }
+
         Map<Long, Long> userCursorVersionMap = new LinkedHashMap<>();
         for (Long targetUserId : memberIds) {
             try {
                 int unreadDelta = Objects.equals(targetUserId, operatorUserId) ? 0 : 1;
-                ImChatUserDO chatUser = chatUserMapper.selectByUserIdAndChatId(targetUserId, chat.getId());
+                ImChatUserDO chatUser = chatUserMap.get(targetUserId);
                 if (chatUser != null) {
                     chatUserMapper.updateLastMessageAndIncrementUnread(
                             chatUser.getId(),
@@ -1803,7 +1821,10 @@ public class ImGroupServiceImpl implements ImGroupService {
                     );
                 }
 
-                Long cursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, targetUserId);
+                Long cursorVersion = preAllocatedCursorMap.get(targetUserId);
+                if (cursorVersion == null) {
+                    cursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, targetUserId);
+                }
                 if (Objects.equals(targetUserId, operatorUserId)) {
                     // 操作者：unread_count 强制归零（自己触发的系统消息不应产生未读）
                     conversationUserStateMapper.upsertAfterMessageForSender(
@@ -1914,11 +1935,12 @@ public class ImGroupServiceImpl implements ImGroupService {
     private String buildGroupMembersAddedTipExtra(List<Long> addedMemberIds) {
         List<String> names = new ArrayList<>();
         if (CollUtil.isNotEmpty(addedMemberIds)) {
+            Map<Long, AdminUserDO> userMap = imCacheService.batchGetUserCache(addedMemberIds);
             for (Long memberUserId : addedMemberIds) {
                 if (memberUserId == null) {
                     continue;
                 }
-                AdminUserDO user = userMapper.selectById(memberUserId);
+                AdminUserDO user = userMap.get(memberUserId);
                 String nickname = user != null && user.getNickname() != null ? user.getNickname().trim() : "";
                 if (!nickname.isEmpty()) {
                     names.add(nickname);
@@ -1962,7 +1984,7 @@ public class ImGroupServiceImpl implements ImGroupService {
             memberName = member.getNickname().trim();
         }
         if (memberName.isEmpty() && memberUserId != null) {
-            AdminUserDO user = userMapper.selectById(memberUserId);
+            AdminUserDO user = imCacheService.getUserCache(memberUserId);
             if (user != null && user.getNickname() != null) {
                 memberName = user.getNickname().trim();
             }
@@ -1986,7 +2008,7 @@ public class ImGroupServiceImpl implements ImGroupService {
             memberName = newOwner.getNickname().trim();
         }
         if (memberName.isEmpty() && newOwnerId != null) {
-            AdminUserDO user = userMapper.selectById(newOwnerId);
+            AdminUserDO user = imCacheService.getUserCache(newOwnerId);
             if (user != null && user.getNickname() != null) {
                 memberName = user.getNickname().trim();
             }
@@ -2008,7 +2030,7 @@ public class ImGroupServiceImpl implements ImGroupService {
             memberName = member.getNickname().trim();
         }
         if (memberName.isEmpty() && memberUserId != null) {
-            AdminUserDO user = userMapper.selectById(memberUserId);
+            AdminUserDO user = imCacheService.getUserCache(memberUserId);
             if (user != null && user.getNickname() != null) {
                 memberName = user.getNickname().trim();
             }

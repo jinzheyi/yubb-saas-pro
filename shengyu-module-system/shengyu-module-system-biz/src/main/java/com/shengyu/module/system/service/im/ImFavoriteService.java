@@ -6,9 +6,13 @@ import com.shengyu.module.system.controller.app.im.vo.favorite.AppImFavoriteResp
 import com.shengyu.module.system.controller.app.im.vo.favorite.AppImFavoriteSearchReqVO;
 import com.shengyu.module.system.controller.app.im.vo.favorite.AppImFavoriteSearchRespVO;
 
+import java.util.List;
+
 public interface ImFavoriteService {
 
     void addFavorite(Long userId, Long messageId);
+
+    int addFavoritesBatch(Long userId, List<Long> messageIds);
 
     void removeFavorite(Long userId, Long favoriteId);
 

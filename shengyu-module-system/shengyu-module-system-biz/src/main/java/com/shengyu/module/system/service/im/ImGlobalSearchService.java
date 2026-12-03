@@ -182,6 +182,9 @@ public class ImGlobalSearchService {
         return respVO;
     }
 
+    @Resource(name = "imTaskExecutor")
+    private java.util.concurrent.Executor imTaskExecutor;
+
     private <T> CompletableFuture<T> supplySearchAsync(Long tenantId, Supplier<T> supplier) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -192,7 +195,7 @@ public class ImGlobalSearchService {
             } finally {
                 TenantContextHolder.clear();
             }
-        });
+        }, imTaskExecutor);
     }
 
     private PageResult<AppImContactRespVO> safeSearchContactsPage(Long userId, String keyword, int pageNo, int pageSize) {

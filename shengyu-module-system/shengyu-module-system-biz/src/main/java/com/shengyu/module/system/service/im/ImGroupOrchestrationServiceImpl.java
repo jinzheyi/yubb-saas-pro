@@ -42,14 +42,8 @@ public class ImGroupOrchestrationServiceImpl implements ImGroupOrchestrationServ
             memberIds.add(userId);
         }
 
-        AppImConversationRespVO conversation = null;
-        for (Long memberId : memberIds) {
-            AppImConversationRespVO memberConversation =
-                    conversationService.getOrCreateGroupConversation(memberId, groupId);
-            if (Objects.equals(memberId, userId)) {
-                conversation = memberConversation;
-            }
-        }
+        AppImConversationRespVO conversation =
+                conversationService.initializeGroupConversationsForMembers(userId, groupId, memberIds);
         if (conversation == null || conversation.getChatId() == null) {
             throw exception(CONVERSATION_CREATE_FAILED);
         }

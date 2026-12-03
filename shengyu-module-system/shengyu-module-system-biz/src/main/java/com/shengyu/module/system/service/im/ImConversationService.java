@@ -193,6 +193,25 @@ public interface ImConversationService {
     AppImConversationRespVO getOrCreateGroupConversation(Long userId, Long groupId);
 
     /**
+     * 建群时在同一事务内批量为所有初始成员初始化会话记录，仅构建返回发起人的会话 VO
+     *
+     * @param ownerUserId 群创建者用户ID
+     * @param groupId     群组ID
+     * @param memberIds   初始成员ID列表
+     * @return 发起人的会话 VO
+     */
+    AppImConversationRespVO initializeGroupConversationsForMembers(Long ownerUserId, Long groupId, java.util.List<Long> memberIds);
+
+    /**
+     * 批量补齐缺失的群成员会话记录并返回各成员的 cursorVersion（用于群刷新消费端去重）
+     *
+     * @param groupId   群组ID
+     * @param memberIds 成员ID列表
+     * @return memberId -> cursorVersion 映射
+     */
+    java.util.Map<Long, Long> ensureGroupConversationsBatch(Long groupId, java.util.List<Long> memberIds);
+
+    /**
      * 置顶会话
      *
      * @param userId 用户ID

@@ -16,6 +16,8 @@ import com.shengyu.module.system.controller.app.im.vo.message.AppImMessageWindow
 import com.shengyu.module.system.controller.app.im.vo.message.AppImMessageForwardReqVO;
 import com.shengyu.module.system.controller.app.im.vo.message.AppImMessageRecallConfigRespVO;
 
+import java.util.List;
+
 /**
  * IM 消息 Service 接口
  *
@@ -76,6 +78,15 @@ public interface ImMessageService {
      * @param messageId 消息ID
      */
     void deleteMessage(Long userId, Long messageId);
+
+    /**
+     * 批量删除消息（对我删除，单事务幂等）
+     *
+     * @param userId     用户ID
+     * @param messageIds 消息ID列表
+     * @return 实际处理的消息数
+     */
+    int deleteMessagesBatch(Long userId, List<Long> messageIds);
 
     /**
      * 清空会话消息（对我清空，跨端一致）

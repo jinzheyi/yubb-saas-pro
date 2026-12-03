@@ -63,8 +63,10 @@ class _CommonGlobalSearchPageState
     _searchController = TextEditingController(text: widget.initialKeyword);
     _searchFocusNode = FocusNode();
     Future.microtask(() async {
-      await _loadHistoryFromStorage();
-      await _loadHotFromStorage();
+      await Future.wait([
+        _loadHistoryFromStorage(),
+        _loadHotFromStorage(),
+      ]);
       if (_normalizedKeyword().isNotEmpty) {
         await _handleSearchConfirm();
       }

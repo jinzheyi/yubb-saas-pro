@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Mapper
 public interface ImMessageFavoriteMapper extends BaseMapperX<ImMessageFavoriteDO> {
@@ -28,6 +29,18 @@ public interface ImMessageFavoriteMapper extends BaseMapperX<ImMessageFavoriteDO
                 .eq(ImMessageFavoriteDO::getMessageId, messageId)
                 .last("LIMIT 1"));
     }
+
+    @Select({"<script>",
+            "SELECT message_id FROM im_message_favorite",
+            "WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0",
+            "AND message_id IN",
+            "<foreach collection='messageIds' item='id' open='(' separator=',' close=')'>",
+            "#{id}",
+            "</foreach>",
+            "</script>"})
+    Set<Long> selectFavoriteMessageIdsByUserAndMessageIds(@Param("tenantId") Long tenantId,
+                                                          @Param("userId") Long userId,
+                                                          @Param("messageIds") List<Long> messageIds);
 
     @Select("SELECT COUNT(1) FROM im_message_favorite WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0")
     Long countByUserId(@Param("tenantId") Long tenantId, @Param("userId") Long userId);

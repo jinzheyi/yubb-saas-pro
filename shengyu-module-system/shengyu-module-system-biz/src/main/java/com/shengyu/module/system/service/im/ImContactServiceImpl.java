@@ -51,6 +51,9 @@ public class ImContactServiceImpl implements ImContactService {
     private AdminUserMapper userMapper;
 
     @Resource
+    private ImCacheService imCacheService;
+
+    @Resource
     private DeptMapper deptMapper;
 
     @Resource
@@ -346,11 +349,40 @@ public class ImContactServiceImpl implements ImContactService {
                 .collect(Collectors.toList());
         Map<Long, Long> userToActualDeptMap = buildUserToActualDeptMap(matchedUserIds);
 
+        // 批量预加载部门和岗位信息，消除 3N+1 查库
+        java.util.Set<Long> deptIds = userToActualDeptMap.values().stream()
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, DeptDO> deptMap = deptIds.isEmpty()
+                ? java.util.Collections.emptyMap()
+                : deptMapper.selectBatchIds(deptIds).stream()
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toMap(DeptDO::getId, d -> d, (a, b) -> a));
+
+        List<UserPostDO> allUserPosts = matchedUserIds.isEmpty()
+                ? java.util.Collections.emptyList()
+                : userPostMapper.selectList(new com.shengyu.framework.mybatis.core.query.LambdaQueryWrapperX<UserPostDO>()
+                        .in(UserPostDO::getUserId, matchedUserIds));
+        Map<Long, Long> userFirstPostIdMap = new java.util.HashMap<>(matchedUserIds.size());
+        java.util.Set<Long> postIds = new java.util.HashSet<>();
+        for (UserPostDO up : allUserPosts) {
+            if (up != null && up.getUserId() != null && up.getPostId() != null
+                    && !userFirstPostIdMap.containsKey(up.getUserId())) {
+                userFirstPostIdMap.put(up.getUserId(), up.getPostId());
+                postIds.add(up.getPostId());
+            }
+        }
+        Map<Long, PostDO> postMap = postIds.isEmpty()
+                ? java.util.Collections.emptyMap()
+                : postMapper.selectBatchIds(postIds).stream()
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toMap(PostDO::getId, p -> p, (a, b) -> a));
+
         // 过滤并转换
         List<AppImContactRespVO> list = users.stream()
                 .map(user -> {
                     Long actualDeptId = userToActualDeptMap.get(user.getId());
-                    AppImContactRespVO respVO = buildContactRespVO(user, actualDeptId);
+                    AppImContactRespVO respVO = buildContactRespVO(user, actualDeptId, deptMap, userFirstPostIdMap, postMap);
 
                     // 填充个性化设置
                     ImContactSettingDO setting = settingMap.get(user.getId());
@@ -370,8 +402,8 @@ public class ImContactServiceImpl implements ImContactService {
 
     @Override
     public AppImContactRespVO getContact(Long userId, Long contactId) {
-        // 查询联系人用户信息
-        AdminUserDO user = userMapper.selectById(contactId);
+        // 查询联系人用户信息（优先命中 ImCacheService Redis 缓存）
+        AdminUserDO user = imCacheService.getUserCache(contactId);
         if (user == null) {
             throw exception(CONTACT_NOT_EXISTS);
         }
@@ -397,8 +429,8 @@ public class ImContactServiceImpl implements ImContactService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateContactSetting(Long userId, AppImContactSettingUpdateReqVO updateReqVO) {
-        // 验证联系人是否存在
-        AdminUserDO contact = userMapper.selectById(updateReqVO.getContactId());
+        // 验证联系人是否存在（优先命中 ImCacheService Redis 缓存）
+        AdminUserDO contact = imCacheService.getUserCache(updateReqVO.getContactId());
         if (contact == null) {
             throw exception(CONTACT_NOT_EXISTS);
         }
@@ -511,6 +543,13 @@ public class ImContactServiceImpl implements ImContactService {
     }
 
     private AppImContactRespVO buildContactRespVO(AdminUserDO user, Long actualDeptId) {
+        return buildContactRespVO(user, actualDeptId, null, null, null);
+    }
+
+    private AppImContactRespVO buildContactRespVO(AdminUserDO user, Long actualDeptId,
+                                                  Map<Long, DeptDO> deptMap,
+                                                  Map<Long, Long> userFirstPostIdMap,
+                                                  Map<Long, PostDO> postMap) {
         AppImContactRespVO respVO = new AppImContactRespVO();
         respVO.setId(user.getId());
         respVO.setNickname(user.getNickname());
@@ -519,19 +558,29 @@ public class ImContactServiceImpl implements ImContactService {
         
         // 查询部门信息
         if (actualDeptId != null) {
-            DeptDO dept = deptMapper.selectById(actualDeptId);
+            DeptDO dept = deptMap != null ? deptMap.get(actualDeptId) : deptMapper.selectById(actualDeptId);
             if (dept != null) {
                 respVO.setDeptName(dept.getName());
             }
         }
         
         // 查询岗位信息（取第一个岗位）
-        List<UserPostDO> userPosts = userPostMapper.selectListByUserId(user.getId());
-        if (userPosts != null && !userPosts.isEmpty()) {
-            Long postId = userPosts.get(0).getPostId();
-            PostDO post = postMapper.selectById(postId);
-            if (post != null) {
-                respVO.setPostName(post.getName());
+        if (userFirstPostIdMap != null && postMap != null) {
+            Long postId = userFirstPostIdMap.get(user.getId());
+            if (postId != null) {
+                PostDO post = postMap.get(postId);
+                if (post != null) {
+                    respVO.setPostName(post.getName());
+                }
+            }
+        } else {
+            List<UserPostDO> userPosts = userPostMapper.selectListByUserId(user.getId());
+            if (userPosts != null && !userPosts.isEmpty()) {
+                Long postId = userPosts.get(0).getPostId();
+                PostDO post = postMapper.selectById(postId);
+                if (post != null) {
+                    respVO.setPostName(post.getName());
+                }
             }
         }
         

@@ -1112,6 +1112,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                   if (_isSelectionMode)
                     ChatMultiSelectToolbar(
                       onForward: () => _confirmSelectionForward(context),
+                      onFavorite: () => _favoriteSelectedMessages(context),
                       onDelete: () => _deleteSelectedMessages(context),
                     )
                   else if (isReadOnly || groupRestrictionHint != null)
@@ -1935,16 +1936,24 @@ class _ChatPageState extends ConsumerState<ChatPage>
       return;
     }
     try {
+      final serverMessageIds = selectedMessages
+          .where(_hasValidServerMessageId)
+          .map((m) => m.messageId.trim())
+          .toSet()
+          .toList(growable: false);
+      if (serverMessageIds.isNotEmpty) {
+        await ref
+            .read(messageRepositoryProvider)
+            .deleteMessagesBatch(messageIds: serverMessageIds);
+      }
+      final selectionKeys = selectedMessages
+          .map(_messageSelectionKey)
+          .where((key) => key.isNotEmpty)
+          .toSet();
       final timelineController = ref.read(
         chatTimelineControllerProvider(widget.args.chatId).notifier,
       );
-      for (final message in selectedMessages) {
-        final selectionKey = _messageSelectionKey(message);
-        if (selectionKey.isEmpty) {
-          continue;
-        }
-        timelineController.removeByAnyMessageId(selectionKey);
-      }
+      timelineController.removeByAnyMessageIds(selectionKeys);
       _exitSelectionMode();
       if (!mounted) {
         return;
@@ -1955,6 +1964,41 @@ class _ChatPageState extends ConsumerState<ChatPage>
         return;
       }
       _showAttachmentError(this.context, strings.chatDeleteFailed);
+    }
+  }
+
+  Future<void> _favoriteSelectedMessages(BuildContext context) async {
+    final strings = ref.read(appStringsProvider);
+    final selectedMessages = _selectedMessages;
+    if (selectedMessages.isEmpty) {
+      _showAttachmentError(context, strings.chatChooseForwardMessage);
+      return;
+    }
+    final favoritableIds = selectedMessages
+        .where(
+          (m) => _hasValidServerMessageId(m) && _canFavoriteMessageByType(m),
+        )
+        .map((m) => m.messageId.trim())
+        .toSet()
+        .toList(growable: false);
+    if (favoritableIds.isEmpty) {
+      _showAttachmentError(context, '当前选中消息暂不支持收藏');
+      return;
+    }
+    try {
+      await ref
+          .read(messageRepositoryProvider)
+          .addFavoritesBatch(messageIds: favoritableIds);
+      _exitSelectionMode();
+      if (!mounted) {
+        return;
+      }
+      _showAttachmentSuccess(this.context, strings.chatFavoriteSuccess);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showAttachmentError(this.context, '收藏失败，请稍后重试');
     }
   }
 
@@ -2474,23 +2518,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     );
   }
 
-  Future<bool?> _showForwardConfirmDialog(
-    BuildContext context, {
-    required String title,
-    required String targetLabel,
-    required String previewText,
-    required String confirmText,
-  }) {
-    return showChatForwardConfirmDialog(
-      context,
-      strings: ref.read(appStringsProvider),
-      title: title,
-      targetLabel: targetLabel,
-      previewText: previewText,
-      confirmText: confirmText,
-    );
-  }
-
   Future<void> _showCallOptions(
     BuildContext context, {
     required String chatTitle,
@@ -2708,7 +2735,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
         return;
       }
       if (result.noticeMessage.isNotEmpty) {
-        if (action == ChatMessageAction.favorite) {
+        if (action == ChatMessageAction.favorite ||
+            action == ChatMessageAction.copy) {
           _showAttachmentSuccess(context, result.noticeMessage);
         } else {
           _showAttachmentError(context, result.noticeMessage);
@@ -3641,7 +3669,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
       return false;
     }
     final content = message.content.trim();
-    return content.isNotEmpty && !content.contains('撤回');
+    return content.isNotEmpty;
   }
 
   void _startQuoteReply(Message message) {
@@ -3656,6 +3684,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         preview: preview,
       );
     });
+    _composerFocusNode.requestFocus();
   }
 
   bool _ensureConversationWritable(BuildContext context) {
@@ -4054,6 +4083,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
       _isSelectionMode = false;
       _isFullExpanded = false;
     });
+    _composerFocusNode.requestFocus();
   }
 
   bool _canReeditAfterRecall(Message message) {
@@ -4097,16 +4127,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     );
     if (forwardValidationError != null) {
       _showAttachmentError(context, forwardValidationError);
-      return;
-    }
-    final confirmed = await _showForwardConfirmDialog(
-      context,
-      title: strings.chatForwardMenu,
-      targetLabel: strings.chatForwardSelectTarget,
-      previewText: strings.chatChooseForwardMessage,
-      confirmText: strings.chatForwardDialogSend,
-    );
-    if (confirmed != true) {
       return;
     }
     if (!context.mounted) {
@@ -4153,16 +4173,16 @@ class _ChatPageState extends ConsumerState<ChatPage>
     if (!context.mounted) {
       return false;
     }
-    if (_isSelectionMode) {
-      _exitSelectionMode();
-    }
-    await context.pushNamed(
+    final sent = await context.pushNamed<bool>(
       RouteNames.chatForwardTarget,
       extra: ForwardTargetRouteArgs(
         messageIds: messageIds,
         initialForwardType: 1,
       ),
     );
+    if (sent == true && mounted && _isSelectionMode) {
+      _exitSelectionMode();
+    }
     return true;
   }
 
@@ -4198,20 +4218,19 @@ class _ChatPageState extends ConsumerState<ChatPage>
       _isSelectionMode = true;
       _isMorePanelVisible = false;
       _isEmojiPanelVisible = false;
-      _selectedMessageIds.clear();
-    });
-    Future<void>.delayed(const Duration(milliseconds: 100), () {
-      if (!mounted) {
-        return;
-      }
-      _scrollTimelineToBottom();
+      _selectedMessageIds
+        ..clear()
+        ..add(selectionKey);
     });
   }
 
   void _toggleSelection(Message message) {
     final selectionKey = _messageSelectionKey(message);
     final strings = ref.read(appStringsProvider);
-    if (selectionKey.isEmpty || message.type == MessageType.system) {
+    if (selectionKey.isEmpty ||
+        message.type == MessageType.system ||
+        message.type == MessageType.voice ||
+        message.type == MessageType.location) {
       return;
     }
     final isSelecting = !_selectedMessageIds.contains(selectionKey);

@@ -389,41 +389,10 @@ class ConversationListController extends StateNotifier<ConversationListState> {
     }
   }
 
-  /// 【新增】后台增量同步
+  /// 【Phase 4】后台增量同步（复用 syncIncrementally 的 _syncInFlight 去重锁，避免重复并发同步）
   Future<void> _backgroundIncrementalSync() async {
     try {
-      final result = await _syncConversationsIncrementallyUseCase(
-        cursorVersion: state.cursorVersion,
-      );
-
-      if (!mounted) return;
-
-      if (result.items.isNotEmpty) {
-        final merged = _mergeSyncedConversations(
-          current: state.conversations,
-          incoming: result.items,
-        );
-
-        state = state.copyWith(
-          conversations: merged,
-          cursorVersion: result.cursorVersion,
-        );
-
-        // 更新缓存（异步，不阻塞）
-        unawaited(
-          _unifiedCacheManager.setConversationList(
-            _currentUserId,
-            merged,
-            result.cursorVersion,
-          ),
-        );
-        unawaited(
-          _cursorVersionStore.setConversationListCursor(
-            _currentUserId,
-            result.cursorVersion,
-          ),
-        );
-      }
+      await syncIncrementally();
     } catch (e) {
       debugPrint('[ConversationList] Background sync failed: $e');
     }

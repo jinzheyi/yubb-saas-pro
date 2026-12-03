@@ -91,6 +91,27 @@ class ChatController extends StateNotifier<ChatPageState> {
     });
   }
 
+  int? _lastMarkedReadSequence;
+
+  Future<void> _markReadIfNeeded(String chatId, String? readSequence) async {
+    if (readSequence == null || readSequence.isEmpty) {
+      return;
+    }
+    final parsed = int.tryParse(readSequence);
+    if (parsed != null &&
+        _lastMarkedReadSequence != null &&
+        parsed <= _lastMarkedReadSequence!) {
+      return;
+    }
+    if (parsed != null) {
+      _lastMarkedReadSequence = parsed;
+    }
+    await _markConversationReadUseCase(
+      chatId: chatId,
+      readSequence: readSequence,
+    );
+  }
+
   void updateChatTitle(String title) {
     if (state.chatTitle == title) {
       return;
@@ -202,12 +223,7 @@ class ChatController extends StateNotifier<ChatPageState> {
       final readSequence = _resolveLatestReadableSequence(
         result.window.messages,
       );
-      if (readSequence != null) {
-        await _markConversationReadUseCase(
-          chatId: args.chatId,
-          readSequence: readSequence,
-        );
-      }
+      await _markReadIfNeeded(args.chatId, readSequence);
       _conversationListController.markConversationRead(args.chatId);
       state = state.copyWith(
         pageStatus: ChatPageStatus.ready,
@@ -278,12 +294,7 @@ class ChatController extends StateNotifier<ChatPageState> {
       final readSequence = _resolveLatestReadableSequence(
         result.window.messages,
       );
-      if (readSequence != null) {
-        await _markConversationReadUseCase(
-          chatId: args.chatId,
-          readSequence: readSequence,
-        );
-      }
+      await _markReadIfNeeded(args.chatId, readSequence);
       _conversationListController.markConversationRead(args.chatId);
 
       // 更新缓存

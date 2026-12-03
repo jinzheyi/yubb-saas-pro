@@ -728,6 +728,28 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
     _writeMessagesToCache();
   }
 
+  void removeByAnyMessageIds(Set<String> messageIds) {
+    if (messageIds.isEmpty) {
+      return;
+    }
+    final nextMessages = state.messages
+        .where(
+          (item) =>
+              !messageIds.contains(item.messageId) &&
+              !messageIds.contains(item.clientMessageId),
+        )
+        .toList();
+    if (nextMessages.length == state.messages.length) {
+      return;
+    }
+    state = state.copyWith(
+      status: ChatTimelineStatus.ready,
+      messages: nextMessages,
+      error: null,
+    );
+    _writeMessagesToCache();
+  }
+
   void applyReeditHint({
     required String messageId,
     required String content,

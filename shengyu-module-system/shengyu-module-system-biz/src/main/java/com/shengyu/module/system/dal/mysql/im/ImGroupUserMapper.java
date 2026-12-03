@@ -176,39 +176,38 @@ public interface ImGroupUserMapper extends BaseMapperX<ImGroupUserDO> {
         return selectCount(ImGroupUserDO::getGroupId, groupId);
     }
 
+    @org.apache.ibatis.annotations.Select("<script>" +
+            "SELECT id, group_id, user_id, role, nickname, mute_end_time, join_time, create_time, update_time, creator, updater, deleted, tenant_id " +
+            "FROM (" +
+            "  SELECT id, group_id, user_id, role, nickname, mute_end_time, join_time, create_time, update_time, creator, updater, deleted, tenant_id, " +
+            "         ROW_NUMBER() OVER (PARTITION BY group_id ORDER BY join_time ASC, id ASC) AS rn " +
+            "  FROM im_group_member " +
+            "  WHERE deleted = 0 AND group_id IN " +
+            "  <foreach collection='groupIds' item='gid' open='(' separator=',' close=')'>#{gid}</foreach>" +
+            ") t WHERE t.rn &lt;= #{limitPerGroup}" +
+            "</script>")
+    List<ImGroupUserDO> selectTopMembersPerGroup(@Param("groupIds") List<Long> groupIds,
+                                                 @Param("limitPerGroup") int limitPerGroup);
+
     /**
      * 批量查询多个群的前N个成员（用于组合头像展示）
-     * 使用一次SQL查询替代N+1循环查询
+     * 使用窗口函数在 SQL 层按群截断，避免大群场景全量拉取所有成员到内存
      *
      * @param groupIds 群ID列表
      * @param limitPerGroup 每个群最多查询的成员数
      * @return Map<groupId, 该群的前N个成员列表>
      */
     default Map<Long, List<ImGroupUserDO>> selectBatchGroupMembersWithLimit(List<Long> groupIds, int limitPerGroup) {
-        if (groupIds == null || groupIds.isEmpty()) {
+        if (groupIds == null || groupIds.isEmpty() || limitPerGroup <= 0) {
             return Collections.emptyMap();
         }
-        // 一次查询所有群的成员。joinTime 相同（例如批量建群）时再按成员
-        // 主键排序，保证组合头像在每次列表/增量同步中的成员顺序完全一致。
-        List<ImGroupUserDO> members = selectList(new LambdaQueryWrapperX<ImGroupUserDO>()
-                .in(ImGroupUserDO::getGroupId, groupIds)
-                .orderByAsc(ImGroupUserDO::getGroupId, ImGroupUserDO::getJoinTime,
-                        ImGroupUserDO::getId));
-
-        // 内存分组并按 groupId 限制数量
-        Map<Long, List<ImGroupUserDO>> result = new HashMap<>();
-        Map<Long, Integer> groupCount = new HashMap<>();
+        List<ImGroupUserDO> members = selectTopMembersPerGroup(groupIds, limitPerGroup);
+        Map<Long, List<ImGroupUserDO>> result = new HashMap<>(groupIds.size());
         for (ImGroupUserDO member : members) {
             if (member == null || member.getGroupId() == null) {
                 continue;
             }
-            Long gid = member.getGroupId();
-            int count = groupCount.getOrDefault(gid, 0);
-            if (count >= limitPerGroup) {
-                continue;
-            }
-            result.computeIfAbsent(gid, k -> new ArrayList<>()).add(member);
-            groupCount.put(gid, count + 1);
+            result.computeIfAbsent(member.getGroupId(), k -> new ArrayList<>()).add(member);
         }
         return result;
     }

@@ -67,6 +67,11 @@ class MessageRepositoryImpl implements MessageRepository {
   }
 
   @override
+  Future<int> addFavoritesBatch({required List<String> messageIds}) async {
+    return _remoteDataSource.addFavoritesBatch(messageIds: messageIds);
+  }
+
+  @override
   Future<void> markVoicePlayed({required String messageId}) async {
     await _remoteDataSource.markVoicePlayed(messageId: messageId);
   }
@@ -100,6 +105,11 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<void> deleteMessage({required String messageId}) async {
     await _remoteDataSource.deleteMessage(messageId: messageId);
+  }
+
+  @override
+  Future<int> deleteMessagesBatch({required List<String> messageIds}) async {
+    return _remoteDataSource.deleteMessagesBatch(messageIds: messageIds);
   }
 
   @override
@@ -342,12 +352,14 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<int?> forwardMessages({
     required String targetChatId,
+    List<String>? targetChatIds,
     required List<String> messageIds,
     int forwardType = 1,
     String? comment,
   }) async {
     return _remoteDataSource.forwardMessages(
       targetChatId: targetChatId,
+      targetChatIds: targetChatIds,
       messageIds: messageIds,
       forwardType: forwardType,
       comment: comment,

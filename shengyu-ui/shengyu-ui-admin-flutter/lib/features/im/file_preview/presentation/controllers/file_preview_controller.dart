@@ -7,6 +7,7 @@ import 'package:shengyu_ui_admin_im/features/im/file_preview/application/service
 import 'package:shengyu_ui_admin_im/features/im/file_preview/application/services/file_preview_capability_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/file_preview/domain/entities/file_preview_action.dart';
 import 'package:shengyu_ui_admin_im/features/im/file_preview/domain/entities/file_preview_args.dart';
+import 'package:shengyu_ui_admin_im/features/im/file_preview/domain/entities/file_preview_descriptor.dart';
 import 'package:shengyu_ui_admin_im/features/im/file_preview/domain/entities/file_preview_status.dart';
 import 'package:shengyu_ui_admin_im/features/im/file_preview/presentation/states/file_preview_state.dart';
 
@@ -25,7 +26,37 @@ class FilePreviewController extends StateNotifier<FilePreviewState> {
   final FileExternalOpenerService _externalOpenerService;
   final FileDownloadService _downloadService;
 
+  static final Map<String, _CachedDescriptor> _descriptorCache = {};
+  static const Duration _descriptorCacheTtl = Duration(seconds: 60);
+
+  String _cacheKey(FilePreviewArgs args) {
+    final fid = args.fileId.trim();
+    if (fid.isNotEmpty) return 'fid:$fid';
+    return 'url:${(args.fileUrl ?? '').trim()}';
+  }
+
   Future<void> initialize(FilePreviewArgs args) async {
+    final key = _cacheKey(args);
+    final cached = _descriptorCache[key];
+    if (cached != null &&
+        DateTime.now().difference(cached.cachedAt) < _descriptorCacheTtl) {
+      final capability = _capabilityService.resolve(cached.descriptor);
+      final openPlan = _fileOpenCoordinator.resolve(
+        descriptor: cached.descriptor,
+        capability: capability,
+      );
+      state = FilePreviewState(
+        args: args,
+        descriptor: cached.descriptor,
+        capability: capability,
+        openPlan: openPlan,
+        status: openPlan.shouldDownloadOnly
+            ? FilePreviewStatus.downloadOnly
+            : FilePreviewStatus.rendering,
+      );
+      return;
+    }
+
     state = FilePreviewState(
       args: args,
       status: FilePreviewStatus.loadingStrategy,
@@ -33,6 +64,10 @@ class FilePreviewController extends StateNotifier<FilePreviewState> {
 
     try {
       final descriptor = await _fileRepository.getFilePreviewDescriptor(args);
+      if (_descriptorCache.length >= 100) {
+        _descriptorCache.clear();
+      }
+      _descriptorCache[key] = _CachedDescriptor(descriptor);
       final capability = _capabilityService.resolve(descriptor);
       final openPlan = _fileOpenCoordinator.resolve(
         descriptor: descriptor,
@@ -60,6 +95,7 @@ class FilePreviewController extends StateNotifier<FilePreviewState> {
     if (args == null) {
       return;
     }
+    _descriptorCache.remove(_cacheKey(args));
     state = state.copyWith(pendingAction: FilePreviewAction.retrying);
     await initialize(args);
     state = state.copyWith(pendingAction: FilePreviewAction.none);
@@ -150,4 +186,10 @@ class FilePreviewController extends StateNotifier<FilePreviewState> {
     }
     return null;
   }
+}
+
+class _CachedDescriptor {
+  _CachedDescriptor(this.descriptor);
+  final FilePreviewDescriptor descriptor;
+  final DateTime cachedAt = DateTime.now();
 }

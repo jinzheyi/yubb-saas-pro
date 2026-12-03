@@ -1983,7 +1983,7 @@ public class ImMessageServiceImpl implements ImMessageService {
         if (chat == null || senderId == null || chat.getGroupId() == null || !ImConversationTypeEnum.isGroup(chat.getChatType())) {
             return null;
         }
-        if (groupNicknameMap != null && groupNicknameMap.containsKey(senderId)) {
+        if (groupNicknameMap != null) {
             return StrUtil.trimToNull(groupNicknameMap.get(senderId));
         }
         ImGroupUserDO groupUser = groupUserMapper.selectByGroupIdAndUserId(chat.getGroupId(), senderId);
@@ -2054,12 +2054,26 @@ public class ImMessageServiceImpl implements ImMessageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public List<Long> forwardMessages(Long userId, AppImMessageForwardReqVO forwardReqVO) {
-        Long targetChatId = forwardReqVO.getTargetChatId();
+        List<Long> targetChatIds = new java.util.ArrayList<>();
+        if (forwardReqVO.getTargetChatIds() != null) {
+            for (Long cid : forwardReqVO.getTargetChatIds()) {
+                if (cid != null && cid > 0 && !targetChatIds.contains(cid)) {
+                    targetChatIds.add(cid);
+                }
+            }
+        }
+        if (forwardReqVO.getTargetChatId() != null && forwardReqVO.getTargetChatId() > 0
+                && !targetChatIds.contains(forwardReqVO.getTargetChatId())) {
+            targetChatIds.add(forwardReqVO.getTargetChatId());
+        }
         List<Long> messageIds = forwardReqVO.getMessageIds();
         Integer forwardType = forwardReqVO.getForwardType();
 
-        if (targetChatId == null || targetChatId <= 0) {
+        if (targetChatIds.isEmpty()) {
             throw exception(MESSAGE_SEND_FAILED, "目标会话不能为空");
+        }
+        if (targetChatIds.size() > 20) {
+            throw exception(MESSAGE_SEND_FAILED, "单次最多转发20个会话");
         }
         if (messageIds == null || messageIds.isEmpty()) {
             throw exception(MESSAGE_SEND_FAILED, "转发消息不能为空");
@@ -2081,21 +2095,25 @@ public class ImMessageServiceImpl implements ImMessageService {
         }
 
         try {
-            log.info("[IM][forward] start userId={}, targetChatId={}, forwardType={}, messageIds.size={}",
-                    userId, targetChatId, forwardType, messageIds != null ? messageIds.size() : 0);
+            log.info("[IM][forward] start userId={}, targetChatIds={}, forwardType={}, messageIds.size={}",
+                    userId, targetChatIds, forwardType, messageIds.size());
         } catch (Exception ignore) {
             // ignore
         }
 
-        // 1. 校验目标会话
-        ImChatUserDO targetChatUser = chatUserMapper.selectByUserIdAndChatId(userId, targetChatId);
-        if (targetChatUser == null) {
+        // 1. 批量校验所有目标会话
+        List<ImChatUserDO> targetChatUsers = chatUserMapper.selectListByUserIdAndChatIds(userId, targetChatIds);
+        if (targetChatUsers == null || targetChatUsers.size() < targetChatIds.size()) {
             throw exception(CONVERSATION_NOT_EXISTS);
         }
-        ImChatDO targetChat = chatMapper.selectById(targetChatId);
-        if (targetChat == null) {
+        List<ImChatDO> targetChats = chatMapper.selectBatchIds(targetChatIds);
+        if (targetChats == null || targetChats.size() < targetChatIds.size()) {
             throw exception(CONVERSATION_NOT_EXISTS);
         }
+        Map<Long, ImChatDO> targetChatMap = targetChats.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(ImChatDO::getId, c -> c, (a, b) -> a));
+        ImChatDO targetChat = targetChatMap.get(targetChatIds.get(0));
 
         try {
             log.info("[IM][forward] target chat meta chatId={}, chatType={}, groupId={}, singleUser1={}, singleUser2={}",
@@ -2209,50 +2227,35 @@ public class ImMessageServiceImpl implements ImMessageService {
             // ignore
         }
 
-        // 3. 获取原发送者信息用于隐私保护展示
+        // 3. 获取原发送者信息（优先命中 ImCacheService Redis 缓存）
         List<Long> senderIds = forwardableMessages.stream()
                 .map(ImChatMessageDO::getSenderId)
+                .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, AdminUserDO> senderMap = new java.util.HashMap<>();
-        if (!senderIds.isEmpty()) {
-            List<AdminUserDO> senders = userMapper.selectBatchIds(senderIds);
-            if (senders != null) {
-                for (AdminUserDO sender : senders) {
-                    senderMap.put(sender.getId(), sender);
-                }
-            }
-        }
+        Map<Long, AdminUserDO> senderMap = senderIds.isEmpty()
+                ? Collections.emptyMap()
+                : imCacheService.batchGetUserCache(senderIds);
 
         List<Long> newMessageIds = new java.util.ArrayList<>();
         LocalDateTime forwardTime = LocalDateTime.now();
 
-        // 4. 根据转发类型处理
-        if (Objects.equals(forwardType, ImMessageForwardTypeEnum.COMBINE.getType())) {
-            // 合并转发：生成一条 FORWARD_COMBINE 类型消息
-            Long newMessageId = createCombineForwardMessage(userId, targetChat, forwardableMessages, 
-                    senderMap, forwardReqVO.getComment(), forwardTime);
-            newMessageIds.add(newMessageId);
-
-            try {
-                log.info("[IM][forward] combine ok userId={}, targetChatId={}, newMessageId={}, originalCount={}",
-                        userId, targetChat.getId(), newMessageId, forwardableMessages.size());
-            } catch (Exception ignore) {
-                // ignore
+        // 4. 根据转发类型处理（支持多目标会话批量转发）
+        for (Long tChatId : targetChatIds) {
+            ImChatDO currentTargetChat = targetChatMap.get(tChatId);
+            if (currentTargetChat == null) {
+                continue;
             }
-        } else {
-            // 逐条转发：每条消息生成新消息
-            for (ImChatMessageDO originalMsg : forwardableMessages) {
-                Long newMessageId = createSingleForwardMessage(userId, targetChat, originalMsg, 
-                        senderMap.get(originalMsg.getSenderId()), forwardTime);
+            if (Objects.equals(forwardType, ImMessageForwardTypeEnum.COMBINE.getType())) {
+                // 合并转发：生成一条 FORWARD_COMBINE 类型消息
+                Long newMessageId = createCombineForwardMessage(userId, currentTargetChat, forwardableMessages,
+                        senderMap, forwardReqVO.getComment(), forwardTime);
                 newMessageIds.add(newMessageId);
-            }
-
-            try {
-                log.info("[IM][forward] single ok userId={}, targetChatId={}, newMessageIds.size={}, originalCount={}",
-                        userId, targetChat.getId(), newMessageIds.size(), forwardableMessages.size());
-            } catch (Exception ignore) {
-                // ignore
+            } else {
+                // 逐条转发：批量插入消息记录，再顺序更新会话与推送
+                List<Long> batchIds = createSingleForwardMessagesBatch(userId, currentTargetChat, forwardableMessages,
+                        senderMap, forwardTime);
+                newMessageIds.addAll(batchIds);
             }
         }
 
@@ -2272,51 +2275,56 @@ public class ImMessageServiceImpl implements ImMessageService {
     /**
      * 创建单条转发消息
      */
-    private Long createSingleForwardMessage(Long userId, ImChatDO targetChat, ImChatMessageDO originalMsg,
-                                             AdminUserDO originalSender, LocalDateTime forwardTime) {
-        ImChatMessageDO newMessage = new ImChatMessageDO();
-        newMessage.setChatId(targetChat.getId());
-        newMessage.setSenderId(userId);
-        newMessage.setMessageType(originalMsg.getMessageType());
-        newMessage.setContent(originalMsg.getContent());
-        newMessage.setExtra(originalMsg.getExtra());
+    private List<Long> createSingleForwardMessagesBatch(Long userId, ImChatDO targetChat,
+                                                        List<ImChatMessageDO> originalMessages,
+                                                        Map<Long, AdminUserDO> senderMap, LocalDateTime forwardTime) {
+        List<ImChatMessageDO> newMessages = new java.util.ArrayList<>(originalMessages.size());
+        for (ImChatMessageDO originalMsg : originalMessages) {
+            AdminUserDO originalSender = senderMap.get(originalMsg.getSenderId());
+            ImChatMessageDO newMessage = new ImChatMessageDO();
+            newMessage.setChatId(targetChat.getId());
+            newMessage.setSenderId(userId);
+            newMessage.setMessageType(originalMsg.getMessageType());
+            newMessage.setContent(originalMsg.getContent());
+            newMessage.setExtra(originalMsg.getExtra());
 
-        Long sequence = chatSequenceService.nextSequence(targetChat.getId());
-        newMessage.setSequence(sequence);
-        newMessage.setSendTime(forwardTime);
-        newMessage.setRev(1L);
-        newMessage.setStatus(ImMessageStatusEnum.SENT.getStatus());
+            Long sequence = chatSequenceService.nextSequence(targetChat.getId());
+            newMessage.setSequence(sequence);
+            newMessage.setSendTime(forwardTime);
+            newMessage.setRev(1L);
+            newMessage.setStatus(ImMessageStatusEnum.SENT.getStatus());
 
-        // 构建转发来源信息
-        JSONObject forwardedFrom = new JSONObject();
-        forwardedFrom.set("originalMessageId", originalMsg.getId() != null ? originalMsg.getId().toString() : "");
-        forwardedFrom.set("originalChatId", originalMsg.getChatId() != null ? originalMsg.getChatId().toString() : "");
-        forwardedFrom.set("originalSenderId", originalMsg.getSenderId() != null ? originalMsg.getSenderId().toString() : "");
-        forwardedFrom.set("originalSenderName", originalSender != null ? originalSender.getNickname() : "");
-        forwardedFrom.set("forwardTime", forwardTime.toString());
-        newMessage.setForwardedFrom(forwardedFrom.toString());
-
-        chatMessageMapper.insert(newMessage);
-
-        try {
-            log.info("[IM][forward] insert single ok newMessageId={}, targetChatId={}, originalMessageId={}, originalChatId={}, originalType={}",
-                    newMessage.getId(), targetChat.getId(),
-                    originalMsg.getId(), originalMsg.getChatId(), originalMsg.getMessageType());
-        } catch (Exception ignore) {
-            // ignore
+            JSONObject forwardedFrom = new JSONObject();
+            forwardedFrom.set("originalMessageId", originalMsg.getId() != null ? originalMsg.getId().toString() : "");
+            forwardedFrom.set("originalChatId", originalMsg.getChatId() != null ? originalMsg.getChatId().toString() : "");
+            forwardedFrom.set("originalSenderId", originalMsg.getSenderId() != null ? originalMsg.getSenderId().toString() : "");
+            forwardedFrom.set("originalSenderName", originalSender != null ? originalSender.getNickname() : "");
+            forwardedFrom.set("forwardTime", forwardTime.toString());
+            newMessage.setForwardedFrom(forwardedFrom.toString());
+            newMessages.add(newMessage);
         }
 
-        // 更新会话状态并推送
-        String preview = getMessagePreview(originalMsg.getMessageType(), originalMsg.getContent());
-        AppImMessageSendReqVO sendReqVO = new AppImMessageSendReqVO();
-        sendReqVO.setMessageType(originalMsg.getMessageType());
-        sendReqVO.setContent(originalMsg.getContent());
-        sendReqVO.setExtra(originalMsg.getExtra());
-        sendReqVO.setMentions(originalMsg.getMentions());
-        fillForwardPushRoute(sendReqVO, targetChat, userId);
-        updateChatUsersAfterSend(targetChat, newMessage.getId(), sequence, 1L, preview, forwardTime, userId, sendReqVO);
+        for (ImChatMessageDO newMessage : newMessages) {
+            chatMessageMapper.insert(newMessage);
+        }
 
-        return newMessage.getId();
+        List<Long> ids = new java.util.ArrayList<>(newMessages.size());
+        for (int i = 0; i < newMessages.size(); i++) {
+            ImChatMessageDO newMessage = newMessages.get(i);
+            ImChatMessageDO originalMsg = originalMessages.get(i);
+            ids.add(newMessage.getId());
+
+            String preview = getMessagePreview(originalMsg.getMessageType(), originalMsg.getContent());
+            AppImMessageSendReqVO sendReqVO = new AppImMessageSendReqVO();
+            sendReqVO.setMessageType(originalMsg.getMessageType());
+            sendReqVO.setContent(originalMsg.getContent());
+            sendReqVO.setExtra(originalMsg.getExtra());
+            sendReqVO.setMentions(originalMsg.getMentions());
+            fillForwardPushRoute(sendReqVO, targetChat, userId);
+            updateChatUsersAfterSend(targetChat, newMessage.getId(), newMessage.getSequence(), 1L,
+                    preview, forwardTime, userId, sendReqVO);
+        }
+        return ids;
     }
 
     /**
@@ -2330,9 +2338,14 @@ public class ImMessageServiceImpl implements ImMessageService {
         // 合并转发使用 CUSTOM 类型，前端按合并消息渲染
         newMessage.setMessageType(ImMessageTypeEnum.CUSTOM.getType());
 
+        // 构建合并消息标题与前 4 条微信风格预览摘要
+        String combineTitle = resolveCombineForwardTitle(originalMessages, senderMap);
+        List<String> previewLines = new java.util.ArrayList<>(4);
+
         // 构建合并消息内容
         JSONObject body = new JSONObject();
         body.set("type", "FORWARD_COMBINE");
+        body.set("title", combineTitle);
 
         // 构建消息列表
         List<JSONObject> messages = new java.util.ArrayList<>();
@@ -2379,11 +2392,25 @@ public class ImMessageServiceImpl implements ImMessageService {
 
             msgObj.set("senderId", msg.getSenderId() != null ? msg.getSenderId().toString() : "");
             AdminUserDO sender = senderMap.get(msg.getSenderId());
-            msgObj.set("senderName", sender != null ? sender.getNickname() : "");
+            String senderName = sender != null && StrUtil.isNotBlank(sender.getNickname()) ? sender.getNickname().trim() : "";
+            msgObj.set("senderName", senderName);
             msgObj.set("sendTime", msg.getSendTime() != null ? msg.getSendTime().toString() : "");
             messages.add(msgObj);
+
+            if (previewLines.size() < 4) {
+                String msgSummary = isNestedCombine
+                        ? "[聊天记录]"
+                        : getMessagePreview(msg.getMessageType(), msg.getContent());
+                if (StrUtil.isBlank(msgSummary)) {
+                    msgSummary = "[消息]";
+                } else if (msgSummary.length() > 40) {
+                    msgSummary = msgSummary.substring(0, 40) + "...";
+                }
+                previewLines.add(StrUtil.isNotBlank(senderName) ? (senderName + ": " + msgSummary) : msgSummary);
+            }
         }
         body.set("messages", messages);
+        body.set("previewLines", previewLines);
         body.set("count", messages.size());
         int combineDepth = maxNestedDepth > 0 ? (maxNestedDepth + 1) : 1;
         if (combineDepth > MAX_FORWARD_COMBINE_DEPTH) {
@@ -2395,6 +2422,12 @@ public class ImMessageServiceImpl implements ImMessageService {
         }
 
         newMessage.setContent(body.toString());
+        JSONObject combineExtra = new JSONObject();
+        combineExtra.set("type", "FORWARD_COMBINE");
+        combineExtra.set("title", combineTitle);
+        combineExtra.set("previewLines", previewLines);
+        combineExtra.set("count", messages.size());
+        newMessage.setExtra(combineExtra.toString());
 
         Long sequence = chatSequenceService.nextSequence(targetChat.getId());
         newMessage.setSequence(sequence);
@@ -2419,14 +2452,71 @@ public class ImMessageServiceImpl implements ImMessageService {
         }
 
         // 更新会话状态并推送
-        String preview = "[合并转发] " + originalMessages.size() + "条消息";
+        String preview = "[聊天记录]";
         AppImMessageSendReqVO sendReqVO = new AppImMessageSendReqVO();
         sendReqVO.setMessageType(ImMessageTypeEnum.CUSTOM.getType());
         sendReqVO.setContent(newMessage.getContent());
+        sendReqVO.setExtra(newMessage.getExtra());
         fillForwardPushRoute(sendReqVO, targetChat, userId);
         updateChatUsersAfterSend(targetChat, newMessage.getId(), sequence, 1L, preview, forwardTime, userId, sendReqVO);
 
         return newMessage.getId();
+    }
+
+    private String resolveCombineForwardTitle(List<ImChatMessageDO> originalMessages, Map<Long, AdminUserDO> senderMap) {
+        if (originalMessages == null || originalMessages.isEmpty()) {
+            return "聊天记录";
+        }
+        Long sourceChatId = originalMessages.get(0).getChatId();
+        if (sourceChatId != null) {
+            ImChatDO sourceChat = chatMapper.selectById(sourceChatId);
+            if (sourceChat != null) {
+                if (ImConversationTypeEnum.isGroup(sourceChat.getChatType()) && sourceChat.getGroupId() != null) {
+                    ImGroupDO group = imCacheService.getGroupCache(sourceChat.getGroupId());
+                    if (group != null && StrUtil.isNotBlank(group.getName())) {
+                        return group.getName().trim() + "的聊天记录";
+                    }
+                    return "群聊的聊天记录";
+                }
+                List<Long> pairIds = new java.util.ArrayList<>(2);
+                if (sourceChat.getSingleUser1() != null) pairIds.add(sourceChat.getSingleUser1());
+                if (sourceChat.getSingleUser2() != null && !sourceChat.getSingleUser2().equals(sourceChat.getSingleUser1())) {
+                    pairIds.add(sourceChat.getSingleUser2());
+                }
+                if (!pairIds.isEmpty()) {
+                    Map<Long, AdminUserDO> pairMap = imCacheService.batchGetUserCache(pairIds);
+                    List<String> names = new java.util.ArrayList<>(2);
+                    for (Long uid : pairIds) {
+                        AdminUserDO u = pairMap.get(uid);
+                        if (u != null && StrUtil.isNotBlank(u.getNickname())) {
+                            names.add(u.getNickname().trim());
+                        }
+                    }
+                    if (names.size() >= 2) {
+                        return names.get(0) + "和" + names.get(1) + "的聊天记录";
+                    } else if (names.size() == 1) {
+                        return names.get(0) + "的聊天记录";
+                    }
+                }
+            }
+        }
+        List<String> distinctSenders = new java.util.ArrayList<>(2);
+        for (ImChatMessageDO msg : originalMessages) {
+            AdminUserDO u = senderMap.get(msg.getSenderId());
+            if (u != null && StrUtil.isNotBlank(u.getNickname())) {
+                String n = u.getNickname().trim();
+                if (!distinctSenders.contains(n)) {
+                    distinctSenders.add(n);
+                    if (distinctSenders.size() >= 2) break;
+                }
+            }
+        }
+        if (distinctSenders.size() >= 2) {
+            return distinctSenders.get(0) + "和" + distinctSenders.get(1) + "的聊天记录";
+        } else if (distinctSenders.size() == 1) {
+            return distinctSenders.get(0) + "的聊天记录";
+        }
+        return "聊天记录";
     }
 
     private void fillForwardPushRoute(AppImMessageSendReqVO sendReqVO, ImChatDO targetChat, Long senderId) {
@@ -2527,7 +2617,7 @@ public class ImMessageServiceImpl implements ImMessageService {
         String recallerName = "";
         String senderName = "";
         try {
-            AdminUserDO recaller = userMapper.selectById(userId);
+            AdminUserDO recaller = imCacheService.getUserCache(userId);
             if (recaller != null && StrUtil.isNotBlank(recaller.getNickname())) {
                 recallerName = recaller.getNickname().trim();
             }
@@ -2535,7 +2625,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                 if (Objects.equals(message.getSenderId(), userId) && StrUtil.isNotBlank(recallerName)) {
                     senderName = recallerName;
                 } else {
-                    AdminUserDO sender = userMapper.selectById(message.getSenderId());
+                    AdminUserDO sender = imCacheService.getUserCache(message.getSenderId());
                     if (sender != null && StrUtil.isNotBlank(sender.getNickname())) {
                         senderName = sender.getNickname().trim();
                     }
@@ -2573,32 +2663,37 @@ public class ImMessageServiceImpl implements ImMessageService {
             if (tenantId == null) {
                 tenantId = 0L;
             }
-            ImChatDO messageChat = chatMapper.selectById(message.getChatId());
-            if (messageChat != null) {
-                List<ImChatUserDO> chatUsers = chatUserMapper.selectList(new LambdaQueryWrapperX<ImChatUserDO>()
-                        .eq(ImChatUserDO::getChatId, message.getChatId())
-                        .eq(ImChatUserDO::getDeletedByUser, false)
-                        .eq(ImChatUserDO::getDeleted, false));
-                if (chatUsers != null) {
-                    List<long[]> previewNotifyTargets = new ArrayList<>();
-                    for (ImChatUserDO cu : chatUsers) {
-                        if (cu == null) {
-                            continue;
+            List<ImChatUserDO> chatUsers = chatUserMapper.selectList(new LambdaQueryWrapperX<ImChatUserDO>()
+                    .eq(ImChatUserDO::getChatId, message.getChatId())
+                    .eq(ImChatUserDO::getDeletedByUser, false)
+                    .eq(ImChatUserDO::getDeleted, false));
+            if (chatUsers != null && !chatUsers.isEmpty()) {
+                List<Long> affectedUserIds = new ArrayList<>();
+                for (ImChatUserDO cu : chatUsers) {
+                    if (cu == null) {
+                        continue;
+                    }
+                    // 仅当撤回消息仍是该用户会话 lastMessage 时才更新预览（避免 lastMessage 已推进造成回写覆盖）
+                    int updated = chatUserMapper.updateLastMessagePreviewIfMatch(
+                            cu.getId(),
+                            messageId,
+                            10,
+                            "[消息已撤回]"
+                    );
+                    if (updated > 0 && cu.getUserId() != null) {
+                        affectedUserIds.add(cu.getUserId());
+                    }
+                }
+                if (!affectedUserIds.isEmpty()) {
+                    Map<Long, Long> versionMap = cursorVersionService.allocateNextCursorVersions(tenantId, affectedUserIds);
+                    List<long[]> previewNotifyTargets = new ArrayList<>(affectedUserIds.size());
+                    LocalDateTime msgTime = message.getSendTime() != null ? message.getSendTime() : recallTime;
+                    long msgSeq = message.getSequence() != null ? message.getSequence() : 0L;
+                    for (Long targetUserId : affectedUserIds) {
+                        Long cursorVersion = versionMap != null ? versionMap.get(targetUserId) : null;
+                        if (cursorVersion == null) {
+                            cursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, targetUserId);
                         }
-                        // 仅当撤回消息仍是该用户会话 lastMessage 时才更新预览（避免 lastMessage 已推进造成回写覆盖）
-                        int updated = chatUserMapper.updateLastMessagePreviewIfMatch(
-                                cu.getId(),
-                                messageId,
-                                10,
-                                "[消息已撤回]"
-                        );
-                        if (updated <= 0) {
-                            continue;
-                        }
-
-                        Long targetUserId = cu.getUserId();
-                        Long cursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, targetUserId);
-                        // unreadCount/lastReadSeq 由 existing state/max 规则兜底，这里只用于推动“会话预览变更”跨端可见
                         conversationUserStateMapper.upsertAfterMessage(
                                 tenantId,
                                 message.getChatId(),
@@ -2608,32 +2703,30 @@ public class ImMessageServiceImpl implements ImMessageService {
                                 0L,
                                 null,
                                 messageId,
-                                message.getSequence() != null ? message.getSequence() : 0L,
+                                msgSeq,
                                 message.getSenderId(),
                                 10,
                                 "[消息已撤回]",
                                 false,
-                                message.getSendTime() != null ? message.getSendTime() : recallTime
+                                msgTime
                         );
                         previewNotifyTargets.add(new long[]{targetUserId, cursorVersion});
                     }
-                    if (!previewNotifyTargets.isEmpty()) {
-                        final Long notifyChatId = message.getChatId();
-                        final Long notifyTenantId = tenantId;
-                        runAfterCommitAsync(() -> {
-                            TextMessage notifyBody = TextMessage.newBuilder().setContent("").build();
-                            for (long[] pair : previewNotifyTargets) {
-                                try {
-                                    messageSender.sendToUser(pair[0], MessageType.SYSTEM_NOTIFY, notifyBody,
-                                            0L, pair[0], 0L, notifyTenantId,
-                                            null, null, notifyChatId,
-                                            pair[1], null);
-                                } catch (Exception ignore) {
-                                    // ignore
-                                }
+                    final Long notifyChatId = message.getChatId();
+                    final Long notifyTenantId = tenantId;
+                    runAfterCommitAsync(() -> {
+                        TextMessage notifyBody = TextMessage.newBuilder().setContent("").build();
+                        for (long[] pair : previewNotifyTargets) {
+                            try {
+                                messageSender.sendToUser(pair[0], MessageType.SYSTEM_NOTIFY, notifyBody,
+                                        0L, pair[0], 0L, notifyTenantId,
+                                        null, null, notifyChatId,
+                                        pair[1], null);
+                            } catch (Exception ignore) {
+                                // ignore
                             }
-                        });
-                    }
+                        }
+                    });
                 }
             }
         } catch (Exception e) {
@@ -2643,7 +2736,7 @@ public class ImMessageServiceImpl implements ImMessageService {
 
         // 企业级一致性：撤回必须通过 WS 实时广播到会话参与方（对端/群成员）以及操作者的其他设备
         try {
-            ImChatDO wsChat = chatMapper.selectById(message.getChatId());
+            ImChatDO wsChat = chat;
             if (wsChat == null) {
                 return;
             }
@@ -2813,6 +2906,106 @@ public class ImMessageServiceImpl implements ImMessageService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public int deleteMessagesBatch(Long userId, List<Long> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) {
+            return 0;
+        }
+        List<Long> normalizedIds = messageIds.stream()
+                .filter(Objects::nonNull)
+                .filter(id -> id > 0)
+                .distinct()
+                .limit(50)
+                .collect(Collectors.toList());
+        if (normalizedIds.isEmpty()) {
+            return 0;
+        }
+        List<ImChatMessageDO> messages = chatMessageMapper.selectBatchIds(normalizedIds);
+        if (messages == null || messages.isEmpty()) {
+            throw exception(MESSAGE_NOT_EXISTS);
+        }
+        List<Long> chatIds = messages.stream()
+                .filter(Objects::nonNull)
+                .map(ImChatMessageDO::getChatId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        List<ImChatUserDO> chatUsers = chatIds.isEmpty()
+                ? Collections.emptyList()
+                : chatUserMapper.selectListByUserIdAndChatIds(userId, chatIds);
+        Map<Long, ImChatUserDO> chatUserMap = new java.util.HashMap<>();
+        if (chatUsers != null) {
+            for (ImChatUserDO cu : chatUsers) {
+                if (cu != null && cu.getChatId() != null) {
+                    chatUserMap.putIfAbsent(cu.getChatId(), cu);
+                }
+            }
+        }
+        List<ImChatMessageDO> accessibleMessages = new ArrayList<>(messages.size());
+        for (ImChatMessageDO msg : messages) {
+            if (msg != null && msg.getId() != null && chatUserMap.containsKey(msg.getChatId())) {
+                accessibleMessages.add(msg);
+            }
+        }
+        if (accessibleMessages.isEmpty()) {
+            throw exception(MESSAGE_NOT_EXISTS);
+        }
+
+        Long tenantId = TenantContextHolder.getTenantId();
+        if (tenantId == null) {
+            tenantId = 0L;
+        }
+        chatMessageTombstoneMapper.insertIgnoreBatch(tenantId, userId, accessibleMessages);
+
+        try {
+            Long cursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, userId);
+            List<Long> affectedChatIds = accessibleMessages.stream()
+                    .map(ImChatMessageDO::getChatId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            for (Long affectedChatId : affectedChatIds) {
+                ImChatUserDO cu = chatUserMap.get(affectedChatId);
+                if (cu == null) {
+                    continue;
+                }
+                conversationUserStateMapper.upsertAfterSettings(
+                        tenantId,
+                        affectedChatId,
+                        userId,
+                        cursorVersion,
+                        cu.getIsPinned(),
+                        cu.getNoDisturb(),
+                        cu.getDraft()
+                );
+            }
+            final Long notifyTenantId = tenantId;
+            runAfterCommitAsync(() -> {
+                TextMessage body = TextMessage.newBuilder().setContent("").build();
+                for (Long affectedChatId : affectedChatIds) {
+                    try {
+                        messageSender.sendToUserWithExtra(userId, MessageType.SYSTEM_NOTIFY, body,
+                                0L, userId, 0L, notifyTenantId,
+                                null, null, affectedChatId,
+                                cursorVersion, null, null);
+                    } catch (Exception e) {
+                        log.warn("[IM][deleteBatch] push failed userId={}, chatId={}, err={}",
+                                userId, affectedChatId, e.getMessage());
+                    }
+                }
+                try {
+                    imBadgeService.pushBadgeUpdate(userId);
+                } catch (Exception e) {
+                    log.warn("[ImMessageService] 批量删除推送角标更新失败, userId: {}, error: {}", userId, e);
+                }
+            });
+        } catch (Exception e) {
+            log.warn("[ImMessageService] 批量删除消息写入会话用户态失败, userId: {}, error: {}", userId, e);
+        }
+        return accessibleMessages.size();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void clearConversationMessages(Long userId, Long chatId) {
         ImChatUserDO chatUser = chatUserMapper.selectByUserIdAndChatId(userId, chatId);
         if (chatUser == null) {
@@ -2863,13 +3056,6 @@ public class ImMessageServiceImpl implements ImMessageService {
                             cursorVersion, null);
                 } catch (Exception e) {
                     log.warn("[ImMessageService] 推送清空聊天记录增量同步通知失败, userId: {}, chatId: {}, error: {}",
-                            userId, chatId, e);
-                }
-
-                try {
-                    imBadgeService.pushBadgeUpdate(userId);
-                } catch (Exception e) {
-                    log.warn("[ImMessageService] 推送清空聊天记录角标更新失败, userId: {}, chatId: {}, error: {}",
                             userId, chatId, e);
                 }
             });

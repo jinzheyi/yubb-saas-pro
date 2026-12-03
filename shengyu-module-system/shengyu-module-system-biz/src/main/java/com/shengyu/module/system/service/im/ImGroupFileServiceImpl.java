@@ -108,9 +108,20 @@ public class ImGroupFileServiceImpl implements ImGroupFileService {
                 wrapper
         );
         
-        // 5. 转换为 VO（关联查询文件信息）
+        // 5. 批量预加载上传者缓存，消除 N+1 查库
+        List<Long> uploaderIds = page.getRecords().stream()
+                .map(ImGroupFileDO::getUploaderId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        java.util.Map<Long, AdminUserDO> uploaderMap = uploaderIds.isEmpty()
+                ? java.util.Collections.emptyMap()
+                : userMapper.selectBatchIds(uploaderIds).stream()
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toMap(AdminUserDO::getId, u -> u, (a, b) -> a));
+
         List<AppImGroupFileRespVO> list = page.getRecords().stream()
-                .map(this::convertToRespVO)
+                .map(record -> convertToRespVO(record, uploaderMap))
                 .collect(Collectors.toList());
         
         // 6. 如果有文件名搜索或类型过滤，在内存中过滤
@@ -174,14 +185,12 @@ public class ImGroupFileServiceImpl implements ImGroupFileService {
 
     @Override
     public void incrementDownloadCount(Long id) {
-        ImGroupFileDO groupFile = groupFileMapper.selectById(id);
-        if (groupFile == null) {
+        if (id == null) {
             return;
         }
-        
-        // 增加下载次数
-        groupFile.setDownloadCount(groupFile.getDownloadCount() + 1);
-        groupFileMapper.updateById(groupFile);
+        groupFileMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<ImGroupFileDO>()
+                .eq(ImGroupFileDO::getId, id)
+                .setSql("download_count = IFNULL(download_count, 0) + 1"));
     }
 
     // ========== 私有方法 ==========
@@ -229,6 +238,11 @@ public class ImGroupFileServiceImpl implements ImGroupFileService {
      * 转换为响应 VO
      */
     private AppImGroupFileRespVO convertToRespVO(ImGroupFileDO groupFile) {
+        return convertToRespVO(groupFile, null);
+    }
+
+    private AppImGroupFileRespVO convertToRespVO(ImGroupFileDO groupFile,
+                                                 java.util.Map<Long, AdminUserDO> uploaderMap) {
         AppImGroupFileRespVO vo = BeanUtils.toBean(groupFile, AppImGroupFileRespVO.class);
         
         // 通过 FileApi 查询文件信息
@@ -247,7 +261,9 @@ public class ImGroupFileServiceImpl implements ImGroupFileService {
         }
         
         // 上传者名称
-        AdminUserDO user = userMapper.selectById(groupFile.getUploaderId());
+        AdminUserDO user = uploaderMap != null
+                ? uploaderMap.get(groupFile.getUploaderId())
+                : userMapper.selectById(groupFile.getUploaderId());
         if (user != null) {
             vo.setUploaderName(user.getNickname());
         }

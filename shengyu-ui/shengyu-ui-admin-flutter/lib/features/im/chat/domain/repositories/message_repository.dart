@@ -122,6 +122,8 @@ abstract class MessageRepository {
 
   Future<void> addFavorite({required String messageId});
 
+  Future<int> addFavoritesBatch({required List<String> messageIds});
+
   Future<void> markVoicePlayed({required String messageId});
 
   Future<void> markVoicePlayedBatch({required List<String> messageIds});
@@ -136,6 +138,8 @@ abstract class MessageRepository {
   Future<void> recallMessage({required String messageId});
 
   Future<void> deleteMessage({required String messageId});
+
+  Future<int> deleteMessagesBatch({required List<String> messageIds});
 
   Future<void> clearConversationHistory({required String chatId});
 
@@ -195,6 +199,7 @@ abstract class MessageRepository {
 
   Future<int?> forwardMessages({
     required String targetChatId,
+    List<String>? targetChatIds,
     required List<String> messageIds,
     int forwardType = 1,
     String? comment,

@@ -47,7 +47,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
     final fileId = widget.args.fileId.trim();
     try {
       var resolvedUrl = initialUrl;
-      if (fileId.isNotEmpty) {
+      if (resolvedUrl.isEmpty && fileId.isNotEmpty) {
         final signed = await ref
             .read(fileRepositoryProvider)
             .getPresignedGetUrl(fileId: fileId);

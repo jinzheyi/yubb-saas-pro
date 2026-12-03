@@ -552,7 +552,7 @@ class _GroupSettingsPageState extends ConsumerState<GroupSettingsPage> {
                 _DangerActionTile(
                   title: strings.groupSettingsTransferOwner,
                   onTap: () async {
-                    await context.pushNamed(
+                    final changed = await context.pushNamed<bool>(
                       RouteNames.groupMembers,
                       extra: GroupContextArgs(
                         groupId: widget.args.groupId,
@@ -560,6 +560,9 @@ class _GroupSettingsPageState extends ConsumerState<GroupSettingsPage> {
                         mode: GroupMembersPageMode.transfer,
                       ),
                     );
+                    if (changed == true && mounted) {
+                      unawaited(controller.reloadAll());
+                    }
                   },
                 ),
               // 退出群聊：

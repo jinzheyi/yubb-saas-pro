@@ -17,13 +17,16 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
 
   final GroupSettingsRemoteDataSource _remoteDataSource;
 
-  /// 优化：群成员列表缓存，避免重复请求
+  /// 优化：群成员列表与群设置缓存，避免重复请求
   /// Key: groupId, Value: 缓存数据
   final Map<String, _MemberCache> _memberCache = {};
+  final Map<String, _SettingsCache> _settingsCache = {};
+  final Map<String, String> _chatIdCache = {};
   static const Duration _cacheTtl = Duration(seconds: 30);
 
   /// 优化：并发请求去重，同一时刻相同 groupId 只有一个请求在飞
   final Map<String, Future<List<GroupMember>>> _pendingMemberRequests = {};
+  final Map<String, Future<GroupSettingsSnapshot>> _pendingSettingsRequests = {};
 
   @override
   Future<GroupInviteInfo> getGroupInviteInfo(String groupId) async {
@@ -73,15 +76,21 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
     );
   }
 
+  void invalidateGroupCache(String groupId) {
+    _memberCache.remove(groupId);
+    _settingsCache.remove(groupId);
+  }
+
   @override
   Future<void> addGroupMembers({
     required String groupId,
     required List<String> memberIds,
-  }) {
-    return _remoteDataSource.addGroupMembers(
+  }) async {
+    await _remoteDataSource.addGroupMembers(
       groupId: groupId,
       memberIds: memberIds,
     );
+    invalidateGroupCache(groupId);
   }
 
   @override
@@ -98,7 +107,14 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
 
   @override
   Future<String> ensureGroupChatId(String groupId) async {
+    final cached = _chatIdCache[groupId];
+    if (cached != null && cached.isNotEmpty) {
+      return cached;
+    }
     final dto = await _remoteDataSource.ensureGroupConversation(groupId);
+    if (dto.chatId.isNotEmpty) {
+      _chatIdCache[groupId] = dto.chatId;
+    }
     return dto.chatId;
   }
 
@@ -190,8 +206,29 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
 
   @override
   Future<GroupSettingsSnapshot> getGroupSettings(String groupId) async {
+    final cached = _settingsCache[groupId];
+    if (cached != null &&
+        DateTime.now().difference(cached.cachedAt) < _cacheTtl) {
+      return cached.snapshot;
+    }
+    final pending = _pendingSettingsRequests[groupId];
+    if (pending != null) {
+      return pending;
+    }
+    final future = _fetchGroupSettings(groupId);
+    _pendingSettingsRequests[groupId] = future;
+    try {
+      return await future;
+    } finally {
+      _pendingSettingsRequests.remove(groupId);
+    }
+  }
+
+  Future<GroupSettingsSnapshot> _fetchGroupSettings(String groupId) async {
     final group = await _remoteDataSource.getGroup(groupId);
-    return GroupSettingsDtoMapper.toSnapshot(group, 0);
+    final snapshot = GroupSettingsDtoMapper.toSnapshot(group, 0);
+    _settingsCache[groupId] = _SettingsCache(snapshot: snapshot);
+    return snapshot;
   }
 
   @override
@@ -203,11 +240,12 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
   Future<void> updateGroupName({
     required String groupId,
     required String groupName,
-  }) {
-    return _remoteDataSource.updateGroupName(
+  }) async {
+    await _remoteDataSource.updateGroupName(
       groupId: groupId,
       groupName: groupName,
     );
+    _settingsCache.remove(groupId);
   }
 
   @override
@@ -215,12 +253,13 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
     required String groupId,
     bool? allowMemberInvite,
     bool? needApproval,
-  }) {
-    return _remoteDataSource.updateGroupManageOptions(
+  }) async {
+    await _remoteDataSource.updateGroupManageOptions(
       groupId: groupId,
       allowMemberInvite: allowMemberInvite,
       needApproval: needApproval,
     );
+    _settingsCache.remove(groupId);
   }
 
   @override
@@ -229,18 +268,20 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
     required String notice,
     bool? notifyMembers,
     bool? pinNotice,
-  }) {
-    return _remoteDataSource.updateGroupNotice(
+  }) async {
+    await _remoteDataSource.updateGroupNotice(
       groupId: groupId,
       notice: notice,
       notifyMembers: notifyMembers,
       pinNotice: pinNotice,
     );
+    _settingsCache.remove(groupId);
   }
 
   @override
-  Future<void> updateMuteAll({required String groupId, required bool muted}) {
-    return _remoteDataSource.updateMuteAll(groupId: groupId, muted: muted);
+  Future<void> updateMuteAll({required String groupId, required bool muted}) async {
+    await _remoteDataSource.updateMuteAll(groupId: groupId, muted: muted);
+    _settingsCache.remove(groupId);
   }
 
   @override
@@ -266,37 +307,45 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
   Future<void> updateMyNickname({
     required String groupId,
     required String nickname,
-  }) {
-    return _remoteDataSource.updateMyNickname(
+  }) async {
+    await _remoteDataSource.updateMyNickname(
       groupId: groupId,
       nickname: nickname,
     );
+    _memberCache.remove(groupId);
   }
 
   @override
   Future<void> transferGroupOwner({
     required String groupId,
     required String newOwnerId,
-  }) {
-    return _remoteDataSource.transferGroupOwner(
+  }) async {
+    await _remoteDataSource.transferGroupOwner(
       groupId: groupId,
       newOwnerId: newOwnerId,
     );
+    invalidateGroupCache(groupId);
   }
 
   @override
-  Future<void> dissolveGroup({required String groupId}) {
-    return _remoteDataSource.dissolveGroup(groupId: groupId);
+  Future<void> dissolveGroup({required String groupId}) async {
+    await _remoteDataSource.dissolveGroup(groupId: groupId);
+    invalidateGroupCache(groupId);
+    _chatIdCache.remove(groupId);
   }
 
   @override
-  Future<void> quitGroup({required String groupId}) {
-    return _remoteDataSource.quitGroup(groupId: groupId);
+  Future<void> quitGroup({required String groupId}) async {
+    await _remoteDataSource.quitGroup(groupId: groupId);
+    invalidateGroupCache(groupId);
+    _chatIdCache.remove(groupId);
   }
 
   @override
-  Future<void> approveGroupJoinRequest({required String requestId}) {
-    return _remoteDataSource.approveGroupJoinRequest(requestId: requestId);
+  Future<void> approveGroupJoinRequest({required String requestId}) async {
+    await _remoteDataSource.approveGroupJoinRequest(requestId: requestId);
+    _memberCache.clear();
+    _settingsCache.clear();
   }
 
   @override
@@ -314,11 +363,12 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
   Future<void> removeGroupMember({
     required String groupId,
     required String memberUserId,
-  }) {
-    return _remoteDataSource.removeGroupMember(
+  }) async {
+    await _remoteDataSource.removeGroupMember(
       groupId: groupId,
       memberUserId: memberUserId,
     );
+    invalidateGroupCache(groupId);
   }
 
   @override
@@ -326,12 +376,13 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
     required String groupId,
     required String memberUserId,
     required int role,
-  }) {
-    return _remoteDataSource.setGroupMemberRole(
+  }) async {
+    await _remoteDataSource.setGroupMemberRole(
       groupId: groupId,
       memberUserId: memberUserId,
       role: role,
     );
+    _memberCache.remove(groupId);
   }
 
   @override
@@ -339,12 +390,13 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
     required String groupId,
     required String memberUserId,
     required bool muted,
-  }) {
-    return _remoteDataSource.setGroupMemberMuted(
+  }) async {
+    await _remoteDataSource.setGroupMemberMuted(
       groupId: groupId,
       memberUserId: memberUserId,
       muted: muted,
     );
+    _memberCache.remove(groupId);
   }
 
   @override
@@ -356,5 +408,11 @@ class GroupSettingsRepositoryImpl implements GroupSettingsRepository {
 class _MemberCache {
   _MemberCache({required this.members});
   final List<GroupMember> members;
+  final DateTime cachedAt = DateTime.now();
+}
+
+class _SettingsCache {
+  _SettingsCache({required this.snapshot});
+  final GroupSettingsSnapshot snapshot;
   final DateTime cachedAt = DateTime.now();
 }

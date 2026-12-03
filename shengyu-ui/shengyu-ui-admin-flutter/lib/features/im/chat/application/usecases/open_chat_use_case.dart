@@ -10,15 +10,26 @@ class OpenChatUseCase {
   final ConversationRepository _conversationRepository;
 
   Future<OpenChatResult> call(OpenChatCommand command) async {
-    final conversations = await _conversationRepository.getConversationList();
-    String chatTitle = _resolveFallbackTitle(command);
+    final fallbackTitle = _resolveFallbackTitle(command);
+    final hasExplicitTitle = command.title?.trim().isNotEmpty == true;
+    if (hasExplicitTitle) {
+      final window = await _messageRepository.getMessageWindow(command);
+      return OpenChatResult(chatTitle: fallbackTitle, window: window);
+    }
+
+    final results = await Future.wait<dynamic>([
+      _messageRepository.getMessageWindow(command),
+      _conversationRepository.getConversationList(),
+    ]);
+    final window = results[0] as dynamic;
+    final conversations = results[1] as List;
+    String chatTitle = fallbackTitle;
     for (final conversation in conversations) {
       if (conversation.chatId == command.chatId) {
         chatTitle = conversation.title;
         break;
       }
     }
-    final window = await _messageRepository.getMessageWindow(command);
     return OpenChatResult(chatTitle: chatTitle, window: window);
   }
 

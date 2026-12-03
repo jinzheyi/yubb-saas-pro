@@ -54,6 +54,12 @@ import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.e
 public class AppFileController {
 
     private static final int KK_PROBE_TIMEOUT_MS = 2500;
+    private static final long KK_PROBE_SUCCESS_TTL_MS = 60_000L;
+    private static final long KK_PROBE_FAIL_TTL_MS = 10_000L;
+    private static final int KK_PROBE_CACHE_MAX_SIZE = 512;
+
+    private final java.util.concurrent.ConcurrentHashMap<String, long[]> kkProbeCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     private static final List<String> KK_ERROR_KEYWORDS = Arrays.asList(
             "预览失败",
@@ -398,6 +404,23 @@ public class AppFileController {
         if (previewUrl == null || previewUrl.isEmpty()) {
             return false;
         }
+        long now = System.currentTimeMillis();
+        long[] cached = kkProbeCache.get(previewUrl);
+        if (cached != null && now < cached[1]) {
+            return cached[0] == 1L;
+        }
+        boolean ok = doProbeKkPreviewable(previewUrl);
+        if (kkProbeCache.size() >= KK_PROBE_CACHE_MAX_SIZE) {
+            kkProbeCache.clear();
+        }
+        kkProbeCache.put(previewUrl, new long[]{
+                ok ? 1L : 0L,
+                now + (ok ? KK_PROBE_SUCCESS_TTL_MS : KK_PROBE_FAIL_TTL_MS)
+        });
+        return ok;
+    }
+
+    private boolean doProbeKkPreviewable(String previewUrl) {
         try (HttpResponse resp = HttpRequest.get(previewUrl)
                 .timeout(KK_PROBE_TIMEOUT_MS)
                 .setFollowRedirects(true)

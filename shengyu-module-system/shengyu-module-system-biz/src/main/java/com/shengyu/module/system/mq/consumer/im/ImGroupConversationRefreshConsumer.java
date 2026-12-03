@@ -60,6 +60,28 @@ public class ImGroupConversationRefreshConsumer extends AbstractRedisStreamMessa
             return;
         }
 
+        if (ImConversationTypeEnum.GROUP.getType().equals(conversationType)) {
+            try {
+                java.util.Map<Long, Long> cursorVersions =
+                        conversationService.ensureGroupConversationsBatch(message.getGroupId(), memberIds);
+                for (Long memberId : memberIds) {
+                    if (memberId == null) {
+                        continue;
+                    }
+                    sendConversationSyncNotify(message, memberId, cursorVersions.get(memberId));
+                }
+            } catch (Exception e) {
+                log.warn("[ImGroupConversationRefreshConsumer] ensureGroupConversationsBatch failed, groupId={}, error={}",
+                        message.getGroupId(), e.getMessage(), e);
+                for (Long memberId : memberIds) {
+                    if (memberId != null) {
+                        sendConversationSyncNotify(message, memberId, null);
+                    }
+                }
+            }
+            return;
+        }
+
         for (Long memberId : memberIds) {
             if (memberId == null) {
                 continue;

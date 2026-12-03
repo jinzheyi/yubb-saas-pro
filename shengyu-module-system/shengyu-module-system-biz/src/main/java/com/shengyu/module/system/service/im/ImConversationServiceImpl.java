@@ -561,9 +561,10 @@ public class ImConversationServiceImpl implements ImConversationService {
                     userId, createReqVO.getTargetId(), createReqVO.getConversationType());
             throw exception(CONVERSATION_CREATE_FAILED);
         }
+        ImGroupDO cachedGroup = null;
         if (ImConversationTypeEnum.GROUP.getType().equals(createReqVO.getConversationType())) {
-            ImGroupDO group = groupMapper.selectById(createReqVO.getTargetId());
-            if (group == null) {
+            cachedGroup = groupMapper.selectById(createReqVO.getTargetId());
+            if (cachedGroup == null) {
                 log.warn("[ImConversationService] 创建群聊会话失败，群组不存在, userId: {}, groupId: {}",
                         userId, createReqVO.getTargetId());
                 throw exception(GROUP_NOT_EXISTS);
@@ -606,12 +607,12 @@ public class ImConversationServiceImpl implements ImConversationService {
             String lastMsgContent = chatUser.getLastMessageContent();
             java.time.LocalDateTime lastMsgTime = chatUser.getLastMessageTime();
 
-            // 群聊无消息：使用群创建时间作为会话时间
+            // 群聊无消息：使用群创建时间作为会话时间（复用已查询的 cachedGroup，避免重复查库）
             if (ImConversationTypeEnum.isGroup(chat.getChatType())
                     && lastMsgTime == null
                     && lastMsgId == null
                     && (lastMsgSeq == null || lastMsgSeq <= 0L)) {
-                ImGroupDO group = groupMapper.selectById(chat.getGroupId());
+                ImGroupDO group = cachedGroup != null ? cachedGroup : groupMapper.selectById(chat.getGroupId());
                 if (group != null) {
                     lastMsgTime = group.getCreateTime();
                 }
@@ -674,8 +675,9 @@ public class ImConversationServiceImpl implements ImConversationService {
                     newNoDisturb,
                     chatUser.getDraft()
             );
-            pushConversationStateNotify(userId, tenantId, updateReqVO.getChatId(), cursorVersion,
-                    "设置变更", "[ImConversationService] 推送会话设置变更事件失败");
+            final Long finalChatId = updateReqVO.getChatId();
+            runAfterCommit(() -> pushConversationStateNotify(userId, tenantId, finalChatId, cursorVersion,
+                    "设置变更", "[ImConversationService] 推送会话设置变更事件失败"));
         } catch (Exception e) {
             log.warn("[ImConversationService] 写入会话-用户态设置变更失败, userId: {}, chatId: {}, error: {}",
                     userId, updateReqVO.getChatId(), e);
@@ -720,9 +722,11 @@ public class ImConversationServiceImpl implements ImConversationService {
                     cursorVersion,
                     true
             );
-            pushConversationStateNotify(userId, tenantId, conversationId, cursorVersion,
-                    "删除会话", "[ImConversationService] 推送会话删除事件失败");
-            pushBadgeUpdateSafely(userId, conversationId, "删除会话");
+            runAfterCommit(() -> {
+                pushConversationStateNotify(userId, tenantId, conversationId, cursorVersion,
+                        "删除会话", "[ImConversationService] 推送会话删除事件失败");
+                pushBadgeUpdateSafely(userId, conversationId, "删除会话");
+            });
         } catch (Exception e) {
             log.warn("[ImConversationService] 写入会话-用户态删除失败, userId: {}, chatId: {}, error: {}",
                     userId, conversationId, e);
@@ -742,7 +746,12 @@ public class ImConversationServiceImpl implements ImConversationService {
         }
 
         Long oldReadSeq = chatUser.getLastReadSequence() != null ? chatUser.getLastReadSequence() : 0L;
+        int oldUnread = chatUser.getUnreadCount() != null ? chatUser.getUnreadCount() : 0;
         boolean advanced = seq > oldReadSeq;
+        // 幂等前置拦截：水位未推进且已无未读数时直接返回，避免无意义的行锁 UPDATE 与后续扩散
+        if (!advanced && oldUnread <= 0) {
+            return;
+        }
         chatUserMapper.markReadToSequence(userId, chatId, seq);
 
         // 幂等：未推进水位时不产生 cursorVersion 与跨端事件（避免乱序/重复上报导致无意义扩散）
@@ -1563,6 +1572,150 @@ public class ImConversationServiceImpl implements ImConversationService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public AppImConversationRespVO initializeGroupConversationsForMembers(Long ownerUserId, Long groupId, List<Long> memberIds) {
+        if (ownerUserId == null || groupId == null) {
+            throw exception(CONVERSATION_CREATE_FAILED);
+        }
+        ImGroupDO group = imCacheService.getGroupCache(groupId);
+        if (group == null) {
+            throw exception(GROUP_NOT_EXISTS);
+        }
+        ImChatDO chat = getOrCreateChat(ImConversationTypeEnum.GROUP.getType(), ownerUserId, groupId);
+        if (chat == null || chat.getId() == null) {
+            throw exception(CONVERSATION_CREATE_FAILED);
+        }
+
+        List<Long> distinctMembers = new ArrayList<>();
+        if (memberIds != null) {
+            for (Long mId : memberIds) {
+                if (mId != null && !distinctMembers.contains(mId)) {
+                    distinctMembers.add(mId);
+                }
+            }
+        }
+        if (!distinctMembers.contains(ownerUserId)) {
+            distinctMembers.add(ownerUserId);
+        }
+
+        Long tenantId = resolveTenantId();
+        List<ImChatUserDO> existingChatUsers = chatUserMapper.selectListByChatIdAndUserIds(chat.getId(), distinctMembers);
+        Map<Long, ImChatUserDO> chatUserMap = new HashMap<>(distinctMembers.size());
+        for (ImChatUserDO cu : existingChatUsers) {
+            if (cu != null && cu.getUserId() != null) {
+                chatUserMap.put(cu.getUserId(), cu);
+            }
+        }
+
+        List<ImChatUserDO> missingChatUsers = new ArrayList<>();
+        for (Long memberId : distinctMembers) {
+            if (!chatUserMap.containsKey(memberId)) {
+                ImChatUserDO chatUser = new ImChatUserDO();
+                chatUser.setTenantId(tenantId);
+                chatUser.setUserId(memberId);
+                chatUser.setChatId(chat.getId());
+                chatUser.setUnreadCount(0);
+                chatUser.setIsPinned(false);
+                chatUser.setNoDisturb(false);
+                chatUser.setDeletedByUser(false);
+                missingChatUsers.add(chatUser);
+                chatUserMap.put(memberId, chatUser);
+            }
+        }
+        if (!missingChatUsers.isEmpty()) {
+            chatUserMapper.insertBatch(missingChatUsers);
+        }
+
+        java.time.LocalDateTime groupCreateTime = group.getCreateTime();
+        for (Long memberId : distinctMembers) {
+            ImChatUserDO cu = chatUserMap.get(memberId);
+            if (cu == null) {
+                continue;
+            }
+            try {
+                Long cursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, memberId);
+                Long lastMsgId = cu.getLastMessageId();
+                Long lastMsgSeq = cu.getLastMessageSequence() != null ? cu.getLastMessageSequence() : 0L;
+                java.time.LocalDateTime lastMsgTime = cu.getLastMessageTime();
+                if (lastMsgTime == null && lastMsgId == null && lastMsgSeq <= 0L) {
+                    lastMsgTime = groupCreateTime;
+                }
+                conversationUserStateMapper.upsertInitConversation(
+                        tenantId,
+                        chat.getId(),
+                        memberId,
+                        cursorVersion,
+                        cu.getUnreadCount() != null ? Math.max(cu.getUnreadCount(), 0) : 0,
+                        cu.getLastReadSequence() != null ? cu.getLastReadSequence() : 0L,
+                        null,
+                        lastMsgId,
+                        lastMsgSeq,
+                        cu.getLastMessageSenderId(),
+                        cu.getLastMessageType(),
+                        cu.getLastMessageContent(),
+                        false,
+                        lastMsgTime,
+                        cu.getIsPinned(),
+                        cu.getNoDisturb(),
+                        cu.getDraft()
+                );
+            } catch (Exception e) {
+                log.warn("[ImConversationService] 批量初始化会话-用户态失败, memberId={}, chatId={}, error={}",
+                        memberId, chat.getId(), e.getMessage());
+            }
+        }
+        ImChatUserDO ownerChatUser = chatUserMap.get(ownerUserId);
+        return ownerChatUser != null ? toConversationRespVO(ownerUserId, ownerChatUser) : null;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<Long, Long> ensureGroupConversationsBatch(Long groupId, List<Long> memberIds) {
+        if (groupId == null || memberIds == null || memberIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        ImChatDO chat = chatMapper.selectGroupChat(groupId, ImConversationTypeEnum.GROUP.getType());
+        if (chat == null || chat.getId() == null) {
+            // 群会话尚未创建时回退逐个创建（例如历史脏数据场景）
+            Map<Long, Long> result = new HashMap<>(memberIds.size());
+            for (Long memberId : memberIds) {
+                if (memberId == null) {
+                    continue;
+                }
+                AppImConversationRespVO resp = getOrCreateGroupConversation(memberId, groupId);
+                if (resp != null && resp.getCursorVersion() != null) {
+                    result.put(memberId, resp.getCursorVersion());
+                }
+            }
+            return result;
+        }
+
+        List<Long> distinctMembers = memberIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (distinctMembers.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<ImChatUserDO> existingChatUsers = chatUserMapper.selectListByChatIdAndUserIds(chat.getId(), distinctMembers);
+        Set<Long> existingMemberSet = existingChatUsers.stream()
+                .map(ImChatUserDO::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Long, Long> result = new HashMap<>(distinctMembers.size());
+        for (Long memberId : distinctMembers) {
+            if (!existingMemberSet.contains(memberId)) {
+                AppImConversationRespVO resp = getOrCreateGroupConversation(memberId, groupId);
+                if (resp != null && resp.getCursorVersion() != null) {
+                    result.put(memberId, resp.getCursorVersion());
+                }
+            }
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void pinConversation(Long userId, Long conversationId, Boolean isPinned) {
         AppImConversationUpdateReqVO reqVO = new AppImConversationUpdateReqVO();
         reqVO.setChatId(conversationId);
@@ -1600,6 +1753,20 @@ public class ImConversationServiceImpl implements ImConversationService {
     private Long resolveTenantId() {
         Long tenantId = TenantContextHolder.getTenantId();
         return tenantId != null ? tenantId : 0L;
+    }
+
+    private void runAfterCommit(Runnable action) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            action.run();
+                        }
+                    });
+        } else {
+            action.run();
+        }
     }
 
     private void pushConversationStateNotify(Long userId, Long tenantId, Long chatId, Long cursorVersion,

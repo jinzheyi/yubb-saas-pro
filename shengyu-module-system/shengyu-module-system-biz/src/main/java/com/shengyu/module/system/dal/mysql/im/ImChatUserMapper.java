@@ -59,6 +59,15 @@ public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
                 .eq(ImChatUserDO::getChatId, chatId));
     }
 
+    default List<ImChatUserDO> selectListByChatIdAndUserIds(Long chatId, java.util.Collection<Long> userIds) {
+        if (chatId == null || userIds == null || userIds.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        return selectList(new LambdaQueryWrapperX<ImChatUserDO>()
+                .eq(ImChatUserDO::getChatId, chatId)
+                .in(ImChatUserDO::getUserId, userIds));
+    }
+
     default List<ImChatUserDO> selectListByUserId(Long userId) {
         return selectList(new LambdaQueryWrapperX<ImChatUserDO>()
                 .eq(ImChatUserDO::getUserId, userId)

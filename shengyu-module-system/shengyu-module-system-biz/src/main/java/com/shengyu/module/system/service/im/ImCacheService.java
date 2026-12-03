@@ -7,6 +7,7 @@ import com.shengyu.module.system.dal.mysql.user.AdminUserMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -14,7 +15,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * IM 模块缓存服务
@@ -34,6 +34,10 @@ public class ImCacheService {
     
     @Resource
     private ImGroupMapper groupMapper;
+
+    @Lazy
+    @Resource
+    private ImCacheService self;
 
     /**
      * 获取用户信息（带缓存，TTL: 15 分钟）
@@ -59,8 +63,8 @@ public class ImCacheService {
         }
         Map<Long, AdminUserDO> map = new HashMap<>(userIds.size());
         for (Long userId : userIds) {
-            if (userId != null) {
-                AdminUserDO user = getUserCache(userId);
+            if (userId != null && !map.containsKey(userId)) {
+                AdminUserDO user = self.getUserCache(userId);
                 if (user != null) {
                     map.put(userId, user);
                 }
@@ -101,12 +105,16 @@ public class ImCacheService {
         if (groupIds == null || groupIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        return groupIds.stream()
-                .collect(Collectors.toMap(
-                        groupId -> groupId,
-                        this::getGroupCache,
-                        (v1, v2) -> v1
-                ));
+        Map<Long, ImGroupDO> map = new HashMap<>(groupIds.size());
+        for (Long groupId : groupIds) {
+            if (groupId != null && !map.containsKey(groupId)) {
+                ImGroupDO group = self.getGroupCache(groupId);
+                if (group != null) {
+                    map.put(groupId, group);
+                }
+            }
+        }
+        return map;
     }
 
     /**

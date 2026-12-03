@@ -578,6 +578,26 @@ class MessageRemoteDataSource {
     await dio.post('/system/im/favorite/add', data: {'messageId': messageId});
   }
 
+  Future<int> addFavoritesBatch({required List<String> messageIds}) async {
+    final normalized = messageIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && e != '0')
+        .toSet()
+        .toList(growable: false);
+    if (normalized.isEmpty) {
+      return 0;
+    }
+    final response = await dio.post(
+      '/system/im/favorite/add-batch',
+      data: {'messageIds': normalized},
+    );
+    final result = ApiResult.fromJson<int?>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) => raw is num ? raw.toInt() : int.tryParse('$raw'),
+    );
+    return result.data ?? normalized.length;
+  }
+
   Future<void> markVoicePlayed({required String messageId}) async {
     await dio.put(
       '/system/im/message/mark-voice-played',
@@ -645,6 +665,26 @@ class MessageRemoteDataSource {
       '/system/im/message/delete',
       queryParameters: {'id': messageId},
     );
+  }
+
+  Future<int> deleteMessagesBatch({required List<String> messageIds}) async {
+    final normalized = messageIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && e != '0')
+        .toSet()
+        .toList(growable: false);
+    if (normalized.isEmpty) {
+      return 0;
+    }
+    final response = await dio.delete(
+      '/system/im/message/delete-batch',
+      data: {'ids': normalized},
+    );
+    final result = ApiResult.fromJson<int?>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) => raw is num ? raw.toInt() : int.tryParse('$raw'),
+    );
+    return result.data ?? normalized.length;
   }
 
   Future<void> clearConversationHistory({required String chatId}) async {
@@ -921,22 +961,32 @@ class MessageRemoteDataSource {
 
   Future<int?> forwardMessages({
     required String targetChatId,
+    List<String>? targetChatIds,
     required List<String> messageIds,
     int forwardType = 1,
     String? comment,
   }) async {
     final normalizedTargetChatId = targetChatId.trim();
+    final normalizedTargetChatIds = (targetChatIds ?? const <String>[])
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty && item != '0')
+        .toSet()
+        .toList(growable: false);
     final normalizedMessageIds = messageIds
         .map((item) => item.trim())
         .where((item) => item.isNotEmpty && item != '0')
         .toList(growable: false);
-    if (normalizedTargetChatId.isEmpty || normalizedMessageIds.isEmpty) {
+    if ((normalizedTargetChatId.isEmpty && normalizedTargetChatIds.isEmpty) ||
+        normalizedMessageIds.isEmpty) {
       throw ArgumentError('invalid forward params');
     }
     final response = await dio.post(
       '/system/im/message/forward',
       data: {
-        'targetChatId': normalizedTargetChatId,
+        if (normalizedTargetChatId.isNotEmpty)
+          'targetChatId': normalizedTargetChatId,
+        if (normalizedTargetChatIds.isNotEmpty)
+          'targetChatIds': normalizedTargetChatIds,
         'messageIds': normalizedMessageIds,
         'forwardType': forwardType == 2 ? 2 : 1,
         if (comment != null && comment.isNotEmpty) 'comment': comment,

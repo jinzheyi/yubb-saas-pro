@@ -101,12 +101,16 @@ class CustomMessageBubble extends StatelessWidget {
   }
 
   _CustomCardModel _buildCardModel(AppLocalizations strings) {
-    final body = _decodeMap(message.content);
-    if ((message.extra.customType?.toUpperCase() ?? '') == 'FORWARD_COMBINE') {
+    final rawBody = _decodeMap(message.content);
+    final body = _unwrapForwardPayload(rawBody);
+    final bodyType = (body?['type']?.toString() ?? '').trim().toUpperCase();
+    final customType = (message.extra.customType ?? '').trim().toUpperCase();
+    if (customType == 'FORWARD_COMBINE' || bodyType == 'FORWARD_COMBINE') {
       final comment = body?['comment']?.toString().trim() ?? '';
-      final lines = _buildForwardCombineLines(body, strings);
+      final rawTitle = body?['title']?.toString().trim() ?? '';
+      final lines = _extractForwardPreviewLines(body, strings);
       return _CustomCardModel(
-        title: strings.chatForwardCombine,
+        title: rawTitle.isNotEmpty ? rawTitle : strings.chatForwardCombine,
         comment: comment,
         lines: lines,
         isForwardCombine: true,
@@ -115,29 +119,95 @@ class CustomMessageBubble extends StatelessWidget {
     return _CustomCardModel(title: strings.chatCustomMessage);
   }
 
-  List<String> _buildForwardCombineLines(
+  Map<String, dynamic>? _unwrapForwardPayload(Map<String, dynamic>? body) {
+    if (body == null) {
+      return null;
+    }
+    if (body['messages'] is List || body['previewLines'] is List) {
+      return body;
+    }
+    for (final key in const ['content', 'body', 'data']) {
+      final nested = body[key];
+      if (nested is Map<String, dynamic>) {
+        return nested;
+      }
+      if (nested is Map) {
+        return nested.map((k, v) => MapEntry(k.toString(), v));
+      }
+      if (nested is String) {
+        final decoded = _decodeMap(nested);
+        if (decoded != null) {
+          return decoded;
+        }
+      }
+    }
+    return body;
+  }
+
+  List<String> _extractForwardPreviewLines(
     Map<String, dynamic>? body,
     AppLocalizations strings,
   ) {
-    final rawItems = body?['messages'];
-    if (rawItems is! List) {
-      return const <String>[];
+    if (body == null) {
+      return const [];
     }
-    final lines = <String>[];
-    for (final item in rawItems.take(3)) {
+    final rawPreview = body['previewLines'];
+    if (rawPreview is List && rawPreview.isNotEmpty) {
+      final lines = rawPreview
+          .map((e) => e?.toString().trim() ?? '')
+          .where((e) => e.isNotEmpty)
+          .take(4)
+          .toList(growable: false);
+      if (lines.isNotEmpty) {
+        return lines;
+      }
+    }
+    final rawMessages = body['messages'];
+    if (rawMessages is! List || rawMessages.isEmpty) {
+      return const [];
+    }
+    final result = <String>[];
+    for (final item in rawMessages.take(4)) {
       if (item is! Map) {
         continue;
       }
-      final map = item.map((key, value) => MapEntry(key.toString(), value));
-      final senderName = map['senderName']?.toString().trim() ?? '';
-      final preview = _forwardCombinePreviewForItem(map, strings);
-      if (senderName.isNotEmpty) {
-        lines.add('$senderName：$preview');
-      } else {
-        lines.add(preview);
+      final sender = (item['senderName']?.toString() ?? '').trim();
+      final msgType = (item['type']?.toString() ?? '').trim().toUpperCase();
+      final content = (item['content']?.toString() ?? '').trim();
+      String summary;
+      switch (msgType) {
+        case 'IMAGE':
+          summary = strings.chatPreviewImage;
+        case 'VIDEO':
+          summary = strings.chatPreviewVideo;
+        case 'FILE':
+          summary = strings.chatPreviewFile;
+        case 'VOICE':
+        case 'AUDIO':
+          summary = strings.chatPreviewVoice;
+        case 'LOCATION':
+          summary = strings.chatPreviewLocation;
+        case 'FORWARD_COMBINE':
+          summary = '[${strings.chatForwardCombine}]';
+        default:
+          if (item['messageType'] != null) {
+            summary = _forwardCombinePreviewForItem(
+              item.map((k, v) => MapEntry(k.toString(), v)),
+              strings,
+            );
+          } else {
+            summary = content.replaceAll(RegExp(r'\s+'), ' ');
+            if (summary.isEmpty) {
+              summary = strings.chatPreviewMessage;
+            }
+          }
       }
+      if (summary.length > 36) {
+        summary = '${summary.substring(0, 36)}...';
+      }
+      result.add(sender.isNotEmpty ? '$sender: $summary' : summary);
     }
-    return lines;
+    return result;
   }
 
   String _forwardCombinePreviewForItem(

@@ -463,6 +463,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (CommonStatusEnum.isDisable(status)) {
             oauth2TokenService.removeAccessToken(id, UserTypeEnum.ADMIN.getValue());
         }
+        imCacheService.evictUserCache(id);
     }
 
     @Override
@@ -476,6 +477,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         updateObj.setId(id);
         updateObj.setDeptId(deptId);
         userMapper.updateById(updateObj);
+        imCacheService.evictUserCache(id);
     }
 
     @Override
@@ -489,6 +491,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         permissionService.processUserDeleted(id);
         // 删除用户岗位
         userPostMapper.deleteByUserId(id);
+        imCacheService.evictUserCache(id);
     }
 
     @Override

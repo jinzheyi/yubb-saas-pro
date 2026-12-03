@@ -44,6 +44,9 @@ public class ImFavoriteServiceImpl implements ImFavoriteService {
     private ImChatUserMapper chatUserMapper;
 
     @Resource
+    private ImCacheService imCacheService;
+
+    @Resource
     private AdminUserMapper adminUserMapper;
 
     @Resource
@@ -84,6 +87,80 @@ public class ImFavoriteServiceImpl implements ImFavoriteService {
                 .sourceSendTime(message.getSendTime())
                 .build();
         favoriteMapper.insert(favorite);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int addFavoritesBatch(Long userId, java.util.List<Long> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) {
+            return 0;
+        }
+        java.util.List<Long> normalizedIds = messageIds.stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(id -> id > 0)
+                .distinct()
+                .limit(50)
+                .collect(java.util.stream.Collectors.toList());
+        if (normalizedIds.isEmpty()) {
+            return 0;
+        }
+        java.util.List<ImChatMessageDO> messages = chatMessageMapper.selectBatchIds(normalizedIds);
+        if (messages == null || messages.isEmpty()) {
+            throw exception(MESSAGE_NOT_EXISTS);
+        }
+        java.util.Set<Long> chatIds = messages.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(ImChatMessageDO::getChatId)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        java.util.Set<Long> accessibleChatIds = chatIds.isEmpty()
+                ? java.util.Collections.emptySet()
+                : chatUserMapper.selectAccessibleChatIds(userId, chatIds);
+        if (accessibleChatIds == null) {
+            accessibleChatIds = java.util.Collections.emptySet();
+        }
+        java.util.List<ImChatMessageDO> accessibleMessages = new java.util.ArrayList<>(messages.size());
+        java.util.List<Long> accessibleMessageIds = new java.util.ArrayList<>(messages.size());
+        for (ImChatMessageDO msg : messages) {
+            if (msg != null && msg.getId() != null && accessibleChatIds.contains(msg.getChatId())) {
+                accessibleMessages.add(msg);
+                accessibleMessageIds.add(msg.getId());
+            }
+        }
+        if (accessibleMessages.isEmpty()) {
+            throw exception(MESSAGE_NOT_EXISTS);
+        }
+
+        Long tenantId = TenantContextHolder.getTenantId();
+        if (tenantId == null) {
+            tenantId = 0L;
+        }
+        java.util.Set<Long> alreadyFavorited = favoriteMapper.selectFavoriteMessageIdsByUserAndMessageIds(
+                tenantId, userId, accessibleMessageIds);
+        if (alreadyFavorited == null) {
+            alreadyFavorited = java.util.Collections.emptySet();
+        }
+        int addedCount = 0;
+        for (ImChatMessageDO msg : accessibleMessages) {
+            if (alreadyFavorited.contains(msg.getId())) {
+                continue;
+            }
+            ImMessageFavoriteDO favorite = ImMessageFavoriteDO.builder()
+                    .userId(userId)
+                    .messageId(msg.getId())
+                    .chatId(msg.getChatId())
+                    .anchorSequence(msg.getSequence())
+                    .messageType(msg.getMessageType())
+                    .messagePreview(buildMessagePreview(msg.getMessageType(), msg.getContent(), null))
+                    .messageContent(msg.getContent())
+                    .messageExtra(msg.getExtra())
+                    .messageSnapshot(buildMessageSnapshot(msg))
+                    .sourceSendTime(msg.getSendTime())
+                    .build();
+            favoriteMapper.insert(favorite);
+            addedCount++;
+        }
+        return addedCount > 0 ? addedCount : accessibleMessages.size();
     }
 
     @Override
@@ -295,7 +372,7 @@ public class ImFavoriteServiceImpl implements ImFavoriteService {
         Long senderId = extractSenderId(favorite);
         respVO.setSenderId(senderId);
         if (senderId != null) {
-            AdminUserDO sender = senderMap != null ? senderMap.get(senderId) : adminUserMapper.selectById(senderId);
+            AdminUserDO sender = senderMap != null ? senderMap.get(senderId) : imCacheService.getUserCache(senderId);
             if (sender != null) {
                 respVO.setSenderNickname(sender.getNickname());
                 respVO.setSenderAvatar(sender.getAvatar());
@@ -320,9 +397,7 @@ public class ImFavoriteServiceImpl implements ImFavoriteService {
         if (senderIds.isEmpty()) {
             return new HashMap<>();
         }
-        return adminUserMapper.selectBatchIds(senderIds).stream()
-                .filter(Objects::nonNull)
-                .collect(Collectors.toMap(AdminUserDO::getId, item -> item, (left, right) -> left));
+        return imCacheService.batchGetUserCache(new ArrayList<>(senderIds));
     }
 
     /**

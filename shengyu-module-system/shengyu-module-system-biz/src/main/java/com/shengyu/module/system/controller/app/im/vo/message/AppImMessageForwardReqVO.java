@@ -19,9 +19,11 @@ import java.util.List;
 @Data
 public class AppImMessageForwardReqVO {
 
-    @Schema(description = "目标ChatID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @NotNull(message = "{validation.im.target_chat_id.required}")
+    @Schema(description = "目标ChatID（单目标时必传，多目标时可传 targetChatIds）", example = "1")
     private Long targetChatId;
+
+    @Schema(description = "多目标ChatID列表（支持一次转发到多个会话，最多20个）", example = "[1, 2]")
+    private List<Long> targetChatIds;
 
     @Schema(description = "待转发的消息ID列表", requiredMode = Schema.RequiredMode.REQUIRED, example = "[100, 101]")
     @NotEmpty(message = "{validation.im.forward_message_ids.required}")

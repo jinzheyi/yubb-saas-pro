@@ -444,10 +444,12 @@ class _ContactProfilePageState extends ConsumerState<ContactProfilePage> {
     if (_followLoading || widget.userId.trim().isEmpty) {
       return;
     }
+    final previous = _isFollowing;
+    final nextValue = !previous;
     setState(() {
       _followLoading = true;
+      _isFollowing = nextValue;
     });
-    final nextValue = !_isFollowing;
     try {
       await ref
           .read(contactsRepositoryProvider)
@@ -455,9 +457,7 @@ class _ContactProfilePageState extends ConsumerState<ContactProfilePage> {
       if (!mounted) {
         return;
       }
-      setState(() {
-        _isFollowing = nextValue;
-      });
+      ref.invalidate(starContactsProvider);
       _showMessage(
         nextValue
             ? strings.contactsDetailFollowSuccess
@@ -467,6 +467,9 @@ class _ContactProfilePageState extends ConsumerState<ContactProfilePage> {
       if (!mounted) {
         return;
       }
+      setState(() {
+        _isFollowing = previous;
+      });
       _showMessage(strings.contactsDetailActionFailedRetry);
     } finally {
       if (mounted) {

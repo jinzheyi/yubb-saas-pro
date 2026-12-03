@@ -1,6 +1,7 @@
 package com.shengyu.module.system.dal.mysql.im;
 
 import com.shengyu.framework.mybatis.core.mapper.BaseMapperX;
+import com.shengyu.module.system.dal.dataobject.im.ImChatMessageDO;
 import com.shengyu.module.system.dal.dataobject.im.ImChatMessageTombstoneDO;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
@@ -19,6 +20,16 @@ public interface ImChatMessageTombstoneMapper extends BaseMapperX<ImChatMessageT
                      @Param("chatId") Long chatId,
                      @Param("userId") Long userId,
                      @Param("messageId") Long messageId);
+
+    @Insert({"<script>",
+            "INSERT IGNORE INTO im_chat_message_tombstone(tenant_id, chat_id, user_id, message_id, deleted_at, creator, create_time, updater, update_time, deleted) VALUES",
+            "<foreach collection='messages' item='msg' separator=','>",
+            "(#{tenantId}, #{msg.chatId}, #{userId}, #{msg.id}, NOW(), '', NOW(), '', NOW(), 0)",
+            "</foreach>",
+            "</script>"})
+    int insertIgnoreBatch(@Param("tenantId") Long tenantId,
+                          @Param("userId") Long userId,
+                          @Param("messages") List<ImChatMessageDO> messages);
 
     @Select({"<script>",
             "SELECT message_id FROM im_chat_message_tombstone",

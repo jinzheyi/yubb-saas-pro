@@ -5,9 +5,12 @@ import 'package:shengyu_ui_admin_im/features/im/favorite/domain/repositories/fav
 import 'package:shengyu_ui_admin_im/features/im/favorite/infrastructure/datasources/favorite_remote_data_source.dart';
 
 class FavoriteRepositoryImpl implements FavoriteRepository {
-  const FavoriteRepositoryImpl(this._remoteDataSource);
+  FavoriteRepositoryImpl(this._remoteDataSource);
 
   final FavoriteRemoteDataSource _remoteDataSource;
+  final Map<String, _CachedFavPage> _pageCache = {};
+  final Map<String, _CachedFavDetail> _detailCache = {};
+  static const Duration _cacheTtl = Duration(seconds: 30);
 
   @override
   Future<FavoritePageResult> getFavorites({
@@ -16,13 +19,22 @@ class FavoriteRepositoryImpl implements FavoriteRepository {
     int pageNo = 1,
     int pageSize = 20,
   }) async {
+    final canCache = keyword.trim().isEmpty && pageNo == 1;
+    final cacheKey = '$tab:$pageSize';
+    if (canCache) {
+      final cached = _pageCache[cacheKey];
+      if (cached != null &&
+          DateTime.now().difference(cached.cachedAt) < _cacheTtl) {
+        return cached.result;
+      }
+    }
     final page = await _remoteDataSource.getFavorites(
       keyword: keyword,
       tab: tab,
       pageNo: pageNo,
       pageSize: pageSize,
     );
-    return FavoritePageResult(
+    final result = FavoritePageResult(
       items: page.items
           .map(
           (item) => FavoriteItem(
@@ -45,17 +57,28 @@ class FavoriteRepositoryImpl implements FavoriteRepository {
       total: page.total,
       hasMore: page.hasMore,
     );
+    if (canCache) {
+      _pageCache[cacheKey] = _CachedFavPage(result);
+    }
+    return result;
   }
 
   @override
-  Future<void> removeFavorite(String favoriteId) {
-    return _remoteDataSource.removeFavorite(favoriteId);
+  Future<void> removeFavorite(String favoriteId) async {
+    await _remoteDataSource.removeFavorite(favoriteId);
+    _pageCache.clear();
+    _detailCache.remove(favoriteId);
   }
 
   @override
   Future<FavoriteDetail> getFavoriteDetail(String favoriteId) async {
+    final cached = _detailCache[favoriteId];
+    if (cached != null &&
+        DateTime.now().difference(cached.cachedAt) < _cacheTtl) {
+      return cached.detail;
+    }
     final detail = await _remoteDataSource.getFavoriteDetail(favoriteId);
-    return FavoriteDetail(
+    final result = FavoriteDetail(
       favoriteId: detail.favoriteId,
       messageType: detail.messageType,
       messagePreview: detail.messagePreview,
@@ -65,6 +88,8 @@ class FavoriteRepositoryImpl implements FavoriteRepository {
       sendTime: detail.sendTime,
       favoriteTime: detail.favoriteTime,
     );
+    _detailCache[favoriteId] = _CachedFavDetail(result);
+    return result;
   }
 
   @override
@@ -77,4 +102,16 @@ class FavoriteRepositoryImpl implements FavoriteRepository {
       targetChatId: targetChatId,
     );
   }
+}
+
+class _CachedFavPage {
+  _CachedFavPage(this.result);
+  final FavoritePageResult result;
+  final DateTime cachedAt = DateTime.now();
+}
+
+class _CachedFavDetail {
+  _CachedFavDetail(this.detail);
+  final FavoriteDetail detail;
+  final DateTime cachedAt = DateTime.now();
 }

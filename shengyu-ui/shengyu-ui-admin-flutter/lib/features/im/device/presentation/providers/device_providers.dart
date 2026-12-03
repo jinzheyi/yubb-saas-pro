@@ -34,12 +34,15 @@ class DeviceListState {
     List<DeviceInfo>? devices,
     String? error,
     int? kickingDeviceType,
+    bool clearKickingDeviceType = false,
   }) {
     return DeviceListState(
       status: status ?? this.status,
       devices: devices ?? this.devices,
       error: error ?? this.error,
-      kickingDeviceType: kickingDeviceType ?? this.kickingDeviceType,
+      kickingDeviceType: clearKickingDeviceType
+          ? null
+          : (kickingDeviceType ?? this.kickingDeviceType),
     );
   }
 }
@@ -52,10 +55,12 @@ class DeviceListController extends StateNotifier<DeviceListState> {
   final DeviceRemoteDataSource _dataSource;
 
   Future<void> load() async {
-    state = state.copyWith(
-      status: DeviceListStatus.loading,
-      error: null,
-    );
+    if (state.devices.isEmpty) {
+      state = state.copyWith(
+        status: DeviceListStatus.loading,
+        error: null,
+      );
+    }
     try {
       final devices = await _dataSource.getDeviceList();
       state = state.copyWith(
@@ -64,10 +69,12 @@ class DeviceListController extends StateNotifier<DeviceListState> {
         error: null,
       );
     } catch (error, stackTrace) {
-      state = state.copyWith(
-        status: DeviceListStatus.failed,
-        error: AppErrorMapper.map(error, stackTrace).toString(),
-      );
+      if (state.devices.isEmpty) {
+        state = state.copyWith(
+          status: DeviceListStatus.failed,
+          error: AppErrorMapper.map(error, stackTrace).toString(),
+        );
+      }
     }
   }
 
@@ -77,14 +84,20 @@ class DeviceListController extends StateNotifier<DeviceListState> {
     state = state.copyWith(kickingDeviceType: deviceType);
     try {
       await _dataSource.kickDevice(deviceType, deviceId: deviceId);
-      // 踢出后刷新列表
+      state = state.copyWith(
+        devices: state.devices
+            .where((d) =>
+                !(d.deviceType.value == deviceType &&
+                    (deviceId == null || d.deviceId == deviceId)))
+            .toList(growable: false),
+      );
       await load();
     } catch (error, stackTrace) {
       state = state.copyWith(
         error: AppErrorMapper.map(error, stackTrace).toString(),
       );
     } finally {
-      state = state.copyWith(kickingDeviceType: null);
+      state = state.copyWith(clearKickingDeviceType: true);
     }
   }
 }

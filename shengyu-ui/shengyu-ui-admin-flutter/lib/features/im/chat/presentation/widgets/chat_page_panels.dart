@@ -569,10 +569,12 @@ class ChatMultiSelectToolbar extends StatelessWidget {
     super.key,
     required this.onForward,
     required this.onDelete,
+    this.onFavorite,
   });
 
   final VoidCallback onForward;
   final VoidCallback onDelete;
+  final VoidCallback? onFavorite;
 
   @override
   Widget build(BuildContext context) {
@@ -601,6 +603,14 @@ class ChatMultiSelectToolbar extends StatelessWidget {
                 onTap: onForward,
               ),
             ),
+            if (onFavorite != null)
+              Expanded(
+                child: _BottomToolbarAction(
+                  icon: AppIconKind.starOutline,
+                  label: strings.chatActionFavorite,
+                  onTap: onFavorite!,
+                ),
+              ),
             Expanded(
               child: _BottomToolbarAction(
                 icon: AppIconKind.delete,

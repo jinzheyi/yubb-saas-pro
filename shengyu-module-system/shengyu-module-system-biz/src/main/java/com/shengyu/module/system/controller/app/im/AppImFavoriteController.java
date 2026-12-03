@@ -6,6 +6,7 @@ import com.shengyu.framework.datapermission.core.annotation.DataPermission;
 import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.module.system.controller.app.im.vo.favorite.AppImFavoriteAddReqVO;
+import com.shengyu.module.system.controller.app.im.vo.favorite.AppImFavoriteBatchAddReqVO;
 import com.shengyu.module.system.controller.app.im.vo.favorite.AppImFavoritePageReqVO;
 import com.shengyu.module.system.controller.app.im.vo.favorite.AppImFavoriteResendReqVO;
 import com.shengyu.module.system.controller.app.im.vo.favorite.AppImFavoriteRespVO;
@@ -52,6 +53,13 @@ public class AppImFavoriteController {
         Long userId = SecurityFrameworkUtils.getLoginUserId();
         favoriteService.addFavorite(userId, reqVO.getMessageId());
         return success(true);
+    }
+
+    @PostMapping("/add-batch")
+    @Operation(summary = "批量收藏消息")
+    public CommonResult<Integer> addFavoritesBatch(@Valid @RequestBody AppImFavoriteBatchAddReqVO reqVO) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        return success(favoriteService.addFavoritesBatch(userId, reqVO.getMessageIds()));
     }
 
     @DeleteMapping("/remove")

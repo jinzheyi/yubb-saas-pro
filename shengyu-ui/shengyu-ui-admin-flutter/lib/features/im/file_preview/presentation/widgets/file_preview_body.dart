@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,10 +39,10 @@ class FilePreviewBody extends StatelessWidget {
           child: InteractiveViewer(
             minScale: 0.8,
             maxScale: 4,
-            child: Image.network(
-              resolvedUrl,
+            child: CachedNetworkImage(
+              imageUrl: resolvedUrl,
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) {
+              errorWidget: (context, url, error) {
                 return _FallbackDetail(
                   fileName: fileName,
                   strategyLabel: _strategyLabel(strings, plan?.renderStrategy),

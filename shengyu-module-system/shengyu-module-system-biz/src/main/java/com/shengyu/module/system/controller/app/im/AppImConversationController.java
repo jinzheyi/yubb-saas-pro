@@ -152,7 +152,6 @@ public class AppImConversationController {
                                                                @RequestParam("readSequence") Long readSequence) {
         Long userId = SecurityFrameworkUtils.getLoginUserId();
         conversationService.markConversationReadBySequence(userId, chatId, readSequence);
-        imBadgeService.pushBadgeUpdate(userId);
         return success(true);
     }
 

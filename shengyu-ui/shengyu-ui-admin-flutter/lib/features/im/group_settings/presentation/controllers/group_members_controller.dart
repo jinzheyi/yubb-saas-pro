@@ -33,7 +33,7 @@ class GroupMembersController extends StateNotifier<GroupMembersState> {
     super.dispose();
   }
 
-  Future<void> load() async {
+  Future<void> load({bool force = false}) async {
     if (_disposed) {
       return;
     }
@@ -41,13 +41,17 @@ class GroupMembersController extends StateNotifier<GroupMembersState> {
     if (_loadCompleter != null) {
       return _loadCompleter!.future;
     }
-    // 优化：如果已有数据且非错误状态，不重复加载（防抖）
-    if (state.status == GroupMembersStatus.ready && state.members.isNotEmpty) {
+    // 优化：非强制刷新且已有数据且非错误状态，不重复加载（防抖）
+    if (!force &&
+        state.status == GroupMembersStatus.ready &&
+        state.members.isNotEmpty) {
       return;
     }
 
     _loadCompleter = Completer<void>();
-    state = state.copyWith(status: GroupMembersStatus.loading, error: null);
+    if (state.members.isEmpty) {
+      state = state.copyWith(status: GroupMembersStatus.loading, error: null);
+    }
     try {
       final members = await _repository.getGroupMembers(_args.groupId);
       if (_disposed) {
@@ -125,13 +129,41 @@ class GroupMembersController extends StateNotifier<GroupMembersState> {
   }
 
   Future<void> removeMembers(List<String> memberIds) async {
-    for (final memberId in memberIds) {
-      await _repository.removeGroupMember(
-        groupId: _args.groupId,
-        memberUserId: memberId,
+    await Future.wait(
+      memberIds.map(
+        (memberId) => _repository.removeGroupMember(
+          groupId: _args.groupId,
+          memberUserId: memberId,
+        ),
+      ),
+    );
+    if (!_disposed) {
+      final removedSet = memberIds.toSet();
+      state = state.copyWith(
+        members: state.members
+            .where((item) => !removedSet.contains(item.id))
+            .toList(growable: false),
       );
     }
-    await load();
+    await load(force: true);
+  }
+
+  GroupMemberPreviewItem _copyMemberItem(
+    GroupMemberPreviewItem item, {
+    int? roleCode,
+    bool? isMuted,
+  }) {
+    return GroupMemberPreviewItem(
+      id: item.id,
+      name: item.name,
+      roleCode: roleCode ?? item.roleCode,
+      colorValue: item.colorValue,
+      avatarUrl: item.avatarUrl,
+      deptName: item.deptName,
+      joinTime: item.joinTime,
+      muteEndTime: item.muteEndTime,
+      isMuted: isMuted ?? item.isMuted,
+    );
   }
 
   Future<void> transferOwner(String memberId) async {
@@ -139,7 +171,21 @@ class GroupMembersController extends StateNotifier<GroupMembersState> {
       groupId: _args.groupId,
       newOwnerId: memberId,
     );
-    await load();
+    if (!_disposed) {
+      state = state.copyWith(
+        currentUserRoleCode: _currentUserId == memberId ? 1 : 3,
+        members: state.members.map((item) {
+          if (item.id == memberId) {
+            return _copyMemberItem(item, roleCode: 1);
+          }
+          if (item.id == _currentUserId) {
+            return _copyMemberItem(item, roleCode: 3);
+          }
+          return item;
+        }).toList(growable: false),
+      );
+    }
+    await load(force: true);
   }
 
   Future<void> setMemberRole({
@@ -151,7 +197,18 @@ class GroupMembersController extends StateNotifier<GroupMembersState> {
       memberUserId: memberId,
       role: role,
     );
-    await load();
+    if (!_disposed) {
+      state = state.copyWith(
+        members: state.members
+            .map(
+              (item) => item.id == memberId
+                  ? _copyMemberItem(item, roleCode: role)
+                  : item,
+            )
+            .toList(growable: false),
+      );
+    }
+    await load(force: true);
   }
 
   Future<void> setMemberMuted({
@@ -163,7 +220,18 @@ class GroupMembersController extends StateNotifier<GroupMembersState> {
       memberUserId: memberId,
       muted: muted,
     );
-    await load();
+    if (!_disposed) {
+      state = state.copyWith(
+        members: state.members
+            .map(
+              (item) => item.id == memberId
+                  ? _copyMemberItem(item, isMuted: muted)
+                  : item,
+            )
+            .toList(growable: false),
+      );
+    }
+    await load(force: true);
   }
 
   int _memberColorValue(String seed) {
