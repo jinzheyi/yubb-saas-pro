@@ -169,7 +169,7 @@ Map<String, dynamic> _mergeMessageJson(
     'type', 'status', 'content', 'createdAt', 'createdTime', 'sentAt',
     'sendTime', 'timestamp', 'isOutgoing', 'isSelf',
     'clientMessageId', 'reqMessageId', 'sequence', 'sortKey',
-    'revision', 'rev',
+    'revision', 'rev', 'quoteInfo',
   ];
 
   for (final field in basicFields) {
@@ -193,7 +193,7 @@ Map<String, dynamic> _mergeMessageJson(
     merged['extra'] = mergedExtra;
   }
 
-  // content 字段合并（可能是 JSON 字符串或对象）
+  // content 字段合并（可能是 JSON 字符串或对象，合并后统一保持 JSON 字符串格式，避免下游 .toString() 破坏 JSON）
   final prevContentMap = _parseExtra(previous['content']);
   final nextContentMap = _parseExtra(next['content']);
   if (prevContentMap.isNotEmpty || nextContentMap.isNotEmpty) {
@@ -203,7 +203,7 @@ Map<String, dynamic> _mergeMessageJson(
         mergedContent[key] = value;
       }
     });
-    merged['content'] = mergedContent;
+    merged['content'] = jsonEncode(mergedContent);
   }
 
   return merged;

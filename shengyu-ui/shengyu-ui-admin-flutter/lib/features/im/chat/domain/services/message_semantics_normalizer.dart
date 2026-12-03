@@ -17,6 +17,16 @@ abstract final class MessageSemanticsNormalizer {
     }
 
     final structuredType = payload['type']?.toString().trim().toUpperCase() ?? '';
+    if (structuredType == 'FORWARD_COMBINE') {
+      if (message.type == MessageType.custom &&
+          message.extra.customType?.toUpperCase() == 'FORWARD_COMBINE') {
+        return message;
+      }
+      return message.copyWith(
+        type: MessageType.custom,
+        extra: message.extra.copyWith(customType: 'FORWARD_COMBINE'),
+      );
+    }
     if (structuredType != 'CONTACT_CARD') {
       return message;
     }

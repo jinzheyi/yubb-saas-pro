@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message_extra.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_info.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_status.dart';
@@ -92,6 +94,22 @@ class Message {
 
   /// 从 JSON 反序列化（用于 Isolate 返回结果解析）
   factory Message.fromJson(Map<String, dynamic> json) {
+    final rawContent = json['content'];
+    final resolvedContent = (rawContent is Map || rawContent is List)
+        ? jsonEncode(rawContent)
+        : (rawContent?.toString() ?? '');
+    final extra = json['extra'] != null
+        ? MessageExtra.fromJson(json['extra'] as Map<String, dynamic>)
+        : const MessageExtra();
+    final quoteInfo = json['quoteInfo'] != null
+        ? QuoteInfo.fromJson(json['quoteInfo'] as Map<String, dynamic>)
+        : (extra.quoteMessageId?.trim().isNotEmpty == true
+              ? QuoteInfo(
+                  messageId: extra.quoteMessageId!.trim(),
+                  senderName: extra.quoteSenderName ?? '',
+                  preview: extra.quoteContent ?? '',
+                )
+              : null);
     return Message(
       messageId: json['messageId']?.toString() ?? '',
       chatId: json['chatId']?.toString() ?? '',
@@ -100,17 +118,13 @@ class Message {
       senderAvatar: json['senderAvatar']?.toString(),
       type: _parseMessageType(json['type']?.toString() ?? 'text'),
       status: _parseMessageStatus(json['status']?.toString() ?? 'sent'),
-      content: json['content']?.toString() ?? '',
+      content: resolvedContent,
       sentAt: _parseSentAt(json['sentAt']),
       isOutgoing: json['isOutgoing'] == true,
       clientMessageId: json['clientMessageId']?.toString(),
       sequence: json['sequence']?.toString(),
-      quoteInfo: json['quoteInfo'] != null
-          ? QuoteInfo.fromJson(json['quoteInfo'] as Map<String, dynamic>)
-          : null,
-      extra: json['extra'] != null
-          ? MessageExtra.fromJson(json['extra'] as Map<String, dynamic>)
-          : const MessageExtra(),
+      quoteInfo: quoteInfo,
+      extra: extra,
     );
   }
 

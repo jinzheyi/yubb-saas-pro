@@ -492,6 +492,9 @@ class MessageDto {
       }
       return raw;
     }
+    if (raw is Map) {
+      return jsonEncode(raw.map((key, value) => MapEntry(key.toString(), value)));
+    }
     return raw?.toString() ?? '';
   }
 
@@ -634,11 +637,21 @@ class MessageDto {
     Map<String, dynamic> extra,
     Map<String, dynamic> contentMap,
   ) {
+    final nestedQuote = extra['quoteInfo'] is Map
+        ? Map<String, dynamic>.from(extra['quoteInfo'] as Map)
+        : (json['quoteInfo'] is Map
+              ? Map<String, dynamic>.from(json['quoteInfo'] as Map)
+              : const <String, dynamic>{});
     final messageId =
-        _pickString(json, extra, ['quoteMessageId']) ??
+        _pickString(json, extra, ['quoteMessageId', 'quotedMessageId']) ??
         _pickString(contentMap, contentMap, [
           'quotedMessageId',
           'quoteMessageId',
+        ]) ??
+        _pickString(nestedQuote, nestedQuote, [
+          'messageId',
+          'quoteMessageId',
+          'quotedMessageId',
         ]) ??
         _extractQuoteIdFromRaw(json['content']) ??
         _extractQuoteIdFromRaw(json['extra']);
@@ -646,10 +659,15 @@ class MessageDto {
       return null;
     }
     final senderName =
-        _pickString(json, extra, ['quoteSenderName']) ??
+        _pickString(json, extra, ['quoteSenderName', 'quotedSenderName']) ??
         _pickString(contentMap, contentMap, [
           'quotedSenderName',
           'quoteSenderName',
+        ]) ??
+        _pickString(nestedQuote, nestedQuote, [
+          'senderName',
+          'quoteSenderName',
+          'quotedSenderName',
         ]) ??
         _extractStringFieldFromRaw(json['content'], const [
           'quotedSenderName',
@@ -658,10 +676,15 @@ class MessageDto {
         _extractStringFieldFromRaw(json['extra'], const ['quoteSenderName']) ??
         '未知';
     final preview =
-        _pickString(json, extra, ['quoteContent']) ??
+        _pickString(json, extra, ['quoteContent', 'quotedContent']) ??
         _pickString(contentMap, contentMap, [
           'quotedContent',
           'quoteContent',
+        ]) ??
+        _pickString(nestedQuote, nestedQuote, [
+          'preview',
+          'quoteContent',
+          'quotedContent',
         ]) ??
         _extractStringFieldFromRaw(json['content'], const [
           'quotedContent',

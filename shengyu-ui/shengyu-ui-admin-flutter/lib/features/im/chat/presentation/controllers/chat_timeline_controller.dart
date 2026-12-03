@@ -1162,6 +1162,7 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       isOutgoing: next.isOutgoing || previous.isOutgoing,
       clientMessageId: next.clientMessageId ?? previous.clientMessageId,
       sequence: _pickNonEmpty(next.sequence, previous.sequence),
+      quoteInfo: next.quoteInfo ?? previous.quoteInfo,
       extra: _mergeExtra(previous, next),
     );
   }

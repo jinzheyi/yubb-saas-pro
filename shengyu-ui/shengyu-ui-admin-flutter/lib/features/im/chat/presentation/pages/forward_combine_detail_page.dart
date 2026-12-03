@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,8 +11,10 @@ import 'package:shengyu_ui_admin_im/app/router/route_args/video_player_route_arg
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
+import 'package:shengyu_ui_admin_im/infrastructure/cache/im_cache_manager.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 
 class ForwardCombineDetailPage extends ConsumerStatefulWidget {
   const ForwardCombineDetailPage({super.key, required this.args});
@@ -30,12 +33,15 @@ class _ForwardCombineDetailPageState
   bool _loading = true;
   String _title = '';
   String _comment = '';
+  String _dateRangeLabel = '';
   String _emptyText = '';
   List<_ForwardCombineItem> _items = const <_ForwardCombineItem>[];
+  bool _initializedWithLocal = false;
 
   @override
   void initState() {
     super.initState();
+    _title = widget.args.initialTitle?.trim() ?? '';
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -58,10 +64,44 @@ class _ForwardCombineDetailPageState
       });
       return;
     }
-    setState(() {
-      _loading = true;
-      _emptyText = '';
-    });
+
+    // 性能优化：若对话时间线已携带完整 content，先 0ms 本地解析渲染，避免白屏转圈
+    final initialContent = widget.args.initialContent?.trim() ?? '';
+    var hasLocalItems = false;
+    var needsAvatarRefresh = false;
+    if (initialContent.isNotEmpty) {
+      final localBody = _parseForwardCombineBody(initialContent);
+      if (localBody != null) {
+        final localItems = _buildItemsFromBody(localBody, strings);
+        if (localItems.isNotEmpty) {
+          hasLocalItems = true;
+          _initializedWithLocal = true;
+          needsAvatarRefresh = localItems.any(
+            (e) => e.senderAvatar.isEmpty && e.senderId.isNotEmpty,
+          );
+          setState(() {
+            _loading = false;
+            _title = localBody['title']?.toString().trim() ?? _title;
+            _comment = localBody['comment']?.toString() ?? '';
+            _items = localItems;
+            _dateRangeLabel = _buildDateRangeLabel(localItems);
+            _emptyText = '';
+          });
+        }
+      }
+    }
+
+    if (hasLocalItems && !needsAvatarRefresh) {
+      return;
+    }
+
+    if (!hasLocalItems) {
+      setState(() {
+        _loading = true;
+        _emptyText = '';
+      });
+    }
+
     try {
       final detail = await ref
           .read(messageRepositoryProvider)
@@ -71,55 +111,26 @@ class _ForwardCombineDetailPageState
         return;
       }
       if (body == null) {
-        setState(() {
-          _loading = false;
-          _emptyText = strings.chatForwardCombineDetailContentUnavailable;
-          _items = const <_ForwardCombineItem>[];
-        });
+        if (!hasLocalItems) {
+          setState(() {
+            _loading = false;
+            _emptyText = strings.chatForwardCombineDetailContentUnavailable;
+            _items = const <_ForwardCombineItem>[];
+          });
+        }
         return;
       }
-      final rawItems = body['messages'];
-      final list = <_ForwardCombineItem>[];
-      if (rawItems is List) {
-        for (final item in rawItems) {
-          if (item is! Map) {
-            continue;
-          }
-          final map = item.map((key, value) => MapEntry(key.toString(), value));
-          final rawMsgType = map['messageType'];
-          final parsedMsgType = rawMsgType is num
-              ? rawMsgType.toInt()
-              : int.tryParse(rawMsgType?.toString() ?? '') ?? 0;
-          list.add(
-            _ForwardCombineItem(
-              messageId: map['messageId']?.toString() ?? '',
-              sourceChatId: map['sourceChatId']?.toString() ?? '',
-              sourceSequence: map['sourceSequence']?.toString(),
-              senderName: map['senderName']?.toString() ?? '',
-              sendTime: _formatEnterpriseTime(
-                map['sendTime']?.toString() ?? map['timestamp']?.toString(),
-              ),
-              preview: _buildPreview(
-                strings,
-                map['messageType'],
-                map['content'],
-              ),
-              refMessageId: map['refMessageId']?.toString() ?? '',
-              messageType: parsedMsgType,
-              rawContent: map['content'],
-            ),
-          );
-        }
-      }
+      final list = _buildItemsFromBody(body, strings);
       setState(() {
         _loading = false;
-        _title = body['title']?.toString().trim() ?? '';
+        _title = body['title']?.toString().trim() ?? _title;
         _comment = body['comment']?.toString() ?? '';
         _items = list;
+        _dateRangeLabel = _buildDateRangeLabel(list);
         _emptyText = list.isEmpty ? strings.chatForwardCombineDetailEmpty : '';
       });
     } catch (_) {
-      if (!mounted) {
+      if (!mounted || _initializedWithLocal) {
         return;
       }
       setState(() {
@@ -129,6 +140,85 @@ class _ForwardCombineDetailPageState
       });
       _showError(strings.chatForwardCombineDetailLoadFailed);
     }
+  }
+
+  List<_ForwardCombineItem> _buildItemsFromBody(
+    Map<String, dynamic> body,
+    AppLocalizations strings,
+  ) {
+    final rawItems = body['messages'];
+    if (rawItems is! List || rawItems.isEmpty) {
+      return const <_ForwardCombineItem>[];
+    }
+    final list = <_ForwardCombineItem>[];
+    String? prevSenderKey;
+    for (final item in rawItems) {
+      if (item is! Map) {
+        continue;
+      }
+      final map = item.map((key, value) => MapEntry(key.toString(), value));
+      final rawMsgType = map['messageType'];
+      final parsedMsgType = rawMsgType is num
+          ? rawMsgType.toInt()
+          : int.tryParse(rawMsgType?.toString() ?? '') ?? 0;
+      final senderId = map['senderId']?.toString().trim() ?? '';
+      final senderName = map['senderName']?.toString().trim() ?? '';
+      final senderAvatar =
+          (map['senderAvatar']?.toString() ??
+                  map['avatarUrl']?.toString() ??
+                  map['avatar']?.toString() ??
+                  '')
+              .trim();
+      final rawTime =
+          map['sendTime']?.toString() ?? map['timestamp']?.toString();
+      final parsedTime = rawTime != null
+          ? DateTime.tryParse(rawTime.trim())?.toLocal()
+          : null;
+      final senderKey = senderId.isNotEmpty ? senderId : senderName;
+      final showAvatar = senderKey.isEmpty || senderKey != prevSenderKey;
+      prevSenderKey = senderKey;
+
+      list.add(
+        _ForwardCombineItem(
+          messageId: map['messageId']?.toString() ?? '',
+          sourceChatId: map['sourceChatId']?.toString() ?? '',
+          sourceSequence: map['sourceSequence']?.toString(),
+          senderId: senderId,
+          senderName: senderName,
+          senderAvatar: senderAvatar,
+          sendTime: _formatEnterpriseTime(rawTime),
+          sentAt: parsedTime,
+          showAvatar: showAvatar,
+          preview: _buildPreview(strings, map['messageType'], map['content']),
+          refMessageId: map['refMessageId']?.toString() ?? '',
+          messageType: parsedMsgType,
+          rawContent: map['content'],
+          rawExtra: map['extra'],
+        ),
+      );
+    }
+    return list;
+  }
+
+  String _buildDateRangeLabel(List<_ForwardCombineItem> items) {
+    final dates = items.map((e) => e.sentAt).whereType<DateTime>().toList();
+    if (dates.isEmpty) {
+      return '';
+    }
+    dates.sort();
+    final first = dates.first;
+    final last = dates.last;
+    String fmt(DateTime dt) =>
+        '${dt.year}年${dt.month.toString().padLeft(2, '0')}月${dt.day.toString().padLeft(2, '0')}日';
+    if (first.year == last.year &&
+        first.month == last.month &&
+        first.day == last.day) {
+      return fmt(first);
+    }
+    if (first.year == last.year) {
+      return '${fmt(first)} - ${last.month.toString().padLeft(2, '0')}月${last.day.toString().padLeft(2, '0')}日';
+    }
+    return '${fmt(first)} - ${fmt(last)}';
   }
 
   Map<String, dynamic>? _parseForwardCombineBody(String raw) {
@@ -221,8 +311,9 @@ class _ForwardCombineDetailPageState
       4 || 103 => strings.chatPreviewVideo,
       5 || 104 => strings.chatPreviewFile,
       6 || 105 => strings.chatPreviewLocation,
-      7 => strings.chatPreviewEmoji,
-      8 => strings.chatPreviewSticker,
+      7 || 107 => strings.chatPreviewEmoji,
+      8 || 108 => strings.chatPreviewSticker,
+      11 || 209 => '[通话记录]',
       _ => strings.chatPreviewMessage,
     };
   }
@@ -257,6 +348,22 @@ class _ForwardCombineDetailPageState
     return '${local.year}-$mon-$day $hh:$mm';
   }
 
+  Map<String, dynamic>? _mergeContentAndExtra(_ForwardCombineItem item) {
+    final parsedContent = _decodeJson(item.rawContent);
+    final parsedExtra = _decodeJson(item.rawExtra);
+    if (parsedContent is Map<String, dynamic> &&
+        parsedExtra is Map<String, dynamic>) {
+      return <String, dynamic>{...parsedExtra, ...parsedContent};
+    }
+    if (parsedContent is Map<String, dynamic>) {
+      return parsedContent;
+    }
+    if (parsedExtra is Map<String, dynamic>) {
+      return parsedExtra;
+    }
+    return null;
+  }
+
   Future<void> _openItem(_ForwardCombineItem item) async {
     final strings = AppLocalizations.of(context);
     final refMessageId = item.refMessageId.trim();
@@ -273,27 +380,24 @@ class _ForwardCombineDetailPageState
       if (!mounted) {
         return;
       }
-      context.pushNamed(
+      final nestedTargetId = await context.pushNamed<String>(
         RouteNames.chatForwardCombineDetail,
         extra: ForwardCombineDetailRouteArgs(
           messageId: refMessageId,
           depth: nextDepth,
           trace: <String>[...widget.args.trace, refMessageId],
+          currentChatId: widget.args.currentChatId,
         ),
       );
+      if (nestedTargetId != null && nestedTargetId.trim().isNotEmpty && mounted) {
+        Navigator.of(context).pop(nestedTargetId.trim());
+      }
       return;
     }
 
-    final parsedContent = _decodeJson(item.rawContent);
-    final contentMap = parsedContent is Map<String, dynamic>
-        ? parsedContent
-        : null;
+    final contentMap = _mergeContentAndExtra(item);
     if (item.messageType == 2 || item.messageType == 101) {
-      final imageUrl =
-          contentMap?['url']?.toString().trim() ??
-          contentMap?['imageUrl']?.toString().trim() ??
-          contentMap?['originUrl']?.toString().trim() ??
-          '';
+      final imageUrl = _resolveImageUrl(item, contentMap);
       if (imageUrl.isNotEmpty) {
         await showDialog<void>(
           context: context,
@@ -304,7 +408,11 @@ class _ForwardCombineDetailPageState
               children: [
                 InteractiveViewer(
                   child: Center(
-                    child: Image.network(imageUrl, fit: BoxFit.contain),
+                    child: CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      cacheManager: ImCacheManager.instance,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
                 Positioned(
@@ -326,7 +434,10 @@ class _ForwardCombineDetailPageState
       final videoUrl =
           contentMap?['url']?.toString().trim() ??
           contentMap?['videoUrl']?.toString().trim() ??
-          '';
+          (item.rawContent is String &&
+                  item.rawContent.toString().trim().startsWith('http')
+              ? item.rawContent.toString().trim()
+              : '');
       final fileId = contentMap?['fileId']?.toString().trim() ?? '';
       if (videoUrl.isNotEmpty || fileId.isNotEmpty) {
         context.pushNamed(
@@ -357,6 +468,7 @@ class _ForwardCombineDetailPageState
             fileId: fileId,
             fileName:
                 contentMap?['fileName']?.toString().trim() ??
+                contentMap?['name']?.toString().trim() ??
                 strings.chatPreviewFile,
             mimeType: contentMap?['mimeType']?.toString().trim() ?? '',
             fileSize: fileSize,
@@ -368,10 +480,38 @@ class _ForwardCombineDetailPageState
       }
     }
 
+    if ((item.messageType == 9 || item.messageType == 106) &&
+        contentMap?['type']?.toString().trim().toUpperCase() == 'CONTACT_CARD') {
+      final userId =
+          contentMap?['userId']?.toString().trim() ??
+          contentMap?['contactUserId']?.toString().trim() ??
+          '';
+      if (userId.isNotEmpty) {
+        context.pushNamed(
+          RouteNames.contactsProfile,
+          pathParameters: <String, String>{'userId': userId},
+          extra: <String, String>{
+            'name':
+                contentMap?['displayName']?.toString().trim() ??
+                item.senderName,
+            'departmentName': contentMap?['deptName']?.toString().trim() ?? '',
+          },
+        );
+        return;
+      }
+    }
+
     final sourceChatId = item.sourceChatId.trim();
     final messageId = item.messageId.trim();
     if (sourceChatId.isEmpty || messageId.isEmpty) {
       _showError(strings.chatForwardCombineDetailInvalidParams);
+      return;
+    }
+
+    // 若来源会话就是当前已打开的会话，直接返回该 ChatPage 并定位高亮，避免同 chatId 双实例状态冲突
+    final currentChatId = widget.args.currentChatId?.trim() ?? '';
+    if (currentChatId.isNotEmpty && currentChatId == sourceChatId) {
+      Navigator.of(context).pop(messageId);
       return;
     }
 
@@ -414,6 +554,26 @@ class _ForwardCombineDetailPageState
     context.pushNamed(RouteNames.chat, extra: entryArgs);
   }
 
+  String _resolveImageUrl(
+    _ForwardCombineItem item,
+    Map<String, dynamic>? contentMap,
+  ) {
+    final fromMap =
+        contentMap?['thumbnailUrl']?.toString().trim() ??
+        contentMap?['url']?.toString().trim() ??
+        contentMap?['imageUrl']?.toString().trim() ??
+        contentMap?['originUrl']?.toString().trim() ??
+        '';
+    if (fromMap.isNotEmpty) {
+      return fromMap;
+    }
+    final raw = item.rawContent?.toString().trim() ?? '';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return raw;
+    }
+    return '';
+  }
+
   void _showError(String message) {
     if (!mounted) {
       return;
@@ -426,13 +586,18 @@ class _ForwardCombineDetailPageState
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    final hasHeader = _dateRangeLabel.isNotEmpty || _comment.trim().isNotEmpty;
+    final headerCount = hasHeader ? 1 : 0;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
           _title.isNotEmpty ? _title : strings.chatForwardCombineDetailTitle,
         ),
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
       ),
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: Colors.white,
       body: _loading
           ? Center(
               child: Column(
@@ -450,110 +615,420 @@ class _ForwardCombineDetailPageState
                 ],
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.all(12),
+          : _items.isEmpty
+          ? Center(
+              child: Text(
+                _emptyText,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF98A1B2),
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.only(bottom: 24),
+              itemCount: _items.length + headerCount,
+              itemBuilder: (context, index) {
+                if (hasHeader && index == 0) {
+                  return _buildTopHeader();
+                }
+                final itemIndex = index - headerCount;
+                final item = _items[itemIndex];
+                final isLast = itemIndex == _items.length - 1;
+                final nextShowsAvatar =
+                    !isLast && _items[itemIndex + 1].showAvatar;
+                return _buildWeChatRecordRow(
+                  context,
+                  item,
+                  strings,
+                  showDivider: !isLast && nextShowsAvatar,
+                );
+              },
+            ),
+    );
+  }
+
+  Widget _buildTopHeader() {
+    return Column(
+      children: [
+        if (_dateRangeLabel.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Row(
               children: [
-                if (_comment.trim().isNotEmpty)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE8ECF3)),
-                    ),
-                    child: Text(
-                      _comment.trim(),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF202531),
-                        height: 1.45,
-                      ),
+                const Expanded(
+                  child: Divider(height: 0.5, color: Color(0xFFE5E6EB)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    _dateRangeLabel,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF86909C),
                     ),
                   ),
-                if (_items.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 120),
-                    child: Center(
-                      child: Text(
-                        _emptyText,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF98A1B2),
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  ..._items.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Material(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => _openItem(item),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFFE8ECF3),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.senderName.trim().isEmpty
-                                            ? strings.chatPreviewUnknownSender
-                                            : item.senderName.trim(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF202531),
-                                        ),
-                                      ),
-                                    ),
-                                    if (item.sendTime.trim().isNotEmpty)
-                                      Text(
-                                        item.sendTime.trim(),
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF98A1B2),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  item.preview.trim().isEmpty
-                                      ? strings.chatPreviewMessage
-                                      : item.preview.trim(),
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF5C667A),
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ],
+                ),
+                const Expanded(
+                  child: Divider(height: 0.5, color: Color(0xFFE5E6EB)),
+                ),
+              ],
+            ),
+          ),
+        if (_comment.trim().isNotEmpty)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F8FA),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFE5E6EB)),
+            ),
+            child: Text(
+              _comment.trim(),
+              style: const TextStyle(
+                fontSize: 14,
+                color: Color(0xFF1F2329),
+                height: 1.45,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildWeChatRecordRow(
+    BuildContext context,
+    _ForwardCombineItem item,
+    AppLocalizations strings, {
+    required bool showDivider,
+  }) {
+    final displayName = item.senderName.isEmpty
+        ? strings.chatPreviewUnknownSender
+        : item.senderName;
+    return InkWell(
+      onTap: () => _openItem(item),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          item.showAvatar ? 12 : 4,
+          16,
+          showDivider ? 0 : 8,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (item.showAvatar)
+              AppAvatar(
+                name: displayName,
+                avatarUrl: item.senderAvatar,
+                seed: item.senderId.isNotEmpty ? item.senderId : displayName,
+                size: 38,
+                borderRadius: 6,
+                fontSize: 15,
+              )
+            else
+              const SizedBox(width: 38),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (item.showAvatar) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF6B7380),
                             ),
                           ),
                         ),
-                      ),
+                        if (item.sendTime.isNotEmpty)
+                          Text(
+                            item.sendTime,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Color(0xFF98A1B2),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                  ],
+                  _buildItemBody(context, item, strings),
+                  if (showDivider) ...[
+                    const SizedBox(height: 12),
+                    const Divider(height: 0.5, color: Color(0xFFECEEF2)),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildItemBody(
+    BuildContext context,
+    _ForwardCombineItem item,
+    AppLocalizations strings,
+  ) {
+    final contentMap = _mergeContentAndExtra(item);
+
+    // 嵌套聊天记录
+    if (item.refMessageId.trim().isNotEmpty &&
+        item.refMessageId.trim() != '0') {
+      return _buildMiniCard(
+        icon: Icons.chat_bubble_outline_rounded,
+        title: strings.chatForwardCombine,
+        subtitle: strings.chatClickToViewDetail,
+      );
+    }
+
+    // 图片消息
+    if (item.messageType == 2 || item.messageType == 101) {
+      final imageUrl = _resolveImageUrl(item, contentMap);
+      if (imageUrl.isNotEmpty) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180, maxHeight: 200),
+            child: CachedNetworkImage(
+              imageUrl: imageUrl,
+              cacheManager: ImCacheManager.instance,
+              memCacheWidth: 400,
+              fit: BoxFit.cover,
+              placeholder: (context, url) => Container(
+                width: 140,
+                height: 110,
+                color: const Color(0xFFF3F4F6),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.image_outlined,
+                  color: Color(0xFFB0B7C3),
+                ),
+              ),
+              errorWidget: (context, url, error) => Container(
+                width: 140,
+                height: 110,
+                color: const Color(0xFFF3F4F6),
+                alignment: Alignment.center,
+                child: Text(
+                  strings.chatPreviewImage,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF86909C),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    // 视频消息
+    if (item.messageType == 4 || item.messageType == 103) {
+      final fileName = contentMap?['fileName']?.toString().trim() ?? '';
+      return _buildMiniCard(
+        icon: Icons.play_circle_outline_rounded,
+        title: fileName.isNotEmpty ? fileName : strings.chatPreviewVideo,
+        subtitle: strings.chatPreviewVideo,
+      );
+    }
+
+    // 文件消息
+    if (item.messageType == 5 || item.messageType == 104) {
+      final fileName =
+          contentMap?['fileName']?.toString().trim() ??
+          contentMap?['name']?.toString().trim() ??
+          strings.chatPreviewFile;
+      final rawSize = contentMap?['fileSize'] ?? contentMap?['size'];
+      final sizeBytes = rawSize is num
+          ? rawSize.toInt()
+          : int.tryParse(rawSize?.toString() ?? '') ?? 0;
+      return _buildMiniCard(
+        icon: Icons.insert_drive_file_outlined,
+        title: fileName,
+        subtitle: sizeBytes > 0
+            ? _formatFileSize(sizeBytes)
+            : strings.chatPreviewFile,
+      );
+    }
+
+    // 位置消息
+    if (item.messageType == 6 || item.messageType == 105) {
+      final locName =
+          contentMap?['name']?.toString().trim() ??
+          contentMap?['locationName']?.toString().trim() ??
+          strings.chatPreviewLocation;
+      final address =
+          contentMap?['address']?.toString().trim() ??
+          contentMap?['locationAddress']?.toString().trim() ??
+          '';
+      return _buildMiniCard(
+        icon: Icons.location_on_outlined,
+        title: locName,
+        subtitle: address.isNotEmpty ? address : strings.chatPreviewLocation,
+      );
+    }
+
+    // 贴纸
+    if (item.messageType == 8 ||
+        item.messageType == 108 ||
+        (contentMap?['type']?.toString().toUpperCase() == 'STICKER')) {
+      final stickerUrl =
+          contentMap?['url']?.toString().trim() ??
+          contentMap?['thumbUrl']?.toString().trim() ??
+          '';
+      if (stickerUrl.isNotEmpty) {
+        return CachedNetworkImage(
+          imageUrl: stickerUrl,
+          cacheManager: ImCacheManager.instance,
+          width: 84,
+          height: 84,
+          memCacheWidth: 180,
+          fit: BoxFit.contain,
+          errorWidget: (context, url, error) => Text(strings.chatPreviewSticker),
+        );
+      }
+    }
+
+    // 文本 / 引用回复
+    if (item.messageType == 1 ||
+        item.messageType == 100 ||
+        item.messageType == 205) {
+      final quotedSender =
+          contentMap?['quotedSenderName']?.toString().trim() ??
+          contentMap?['quoteSenderName']?.toString().trim() ??
+          '';
+      final quotedContent =
+          contentMap?['quotedContent']?.toString().trim() ??
+          contentMap?['quoteContent']?.toString().trim() ??
+          '';
+      final bodyText = item.preview.trim().isEmpty
+          ? strings.chatPreviewMessage
+          : item.preview.trim();
+      if (quotedContent.isNotEmpty) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                quotedSender.isNotEmpty
+                    ? '$quotedSender: $quotedContent'
+                    : quotedContent,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF6B7380),
+                  height: 1.35,
+                ),
+              ),
+            ),
+            Text(
+              bodyText,
+              style: const TextStyle(
+                fontSize: 15,
+                color: Color(0xFF1F2329),
+                height: 1.45,
+              ),
+            ),
+          ],
+        );
+      }
+      return Text(
+        bodyText,
+        style: const TextStyle(
+          fontSize: 15,
+          color: Color(0xFF1F2329),
+          height: 1.45,
+        ),
+      );
+    }
+
+    return Text(
+      item.preview.trim().isEmpty
+          ? strings.chatPreviewMessage
+          : item.preview.trim(),
+      style: const TextStyle(
+        fontSize: 14,
+        color: Color(0xFF4E5969),
+        height: 1.45,
+      ),
+    );
+  }
+
+  Widget _buildMiniCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F8FA),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFE5E6EB)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 24, color: const Color(0xFF4E5969)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF1F2329),
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF86909C),
                     ),
                   ),
+                ],
               ],
             ),
+          ),
+        ],
+      ),
     );
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '${bytes}B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)}KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)}MB';
   }
 }
 
@@ -562,21 +1037,31 @@ class _ForwardCombineItem {
     required this.messageId,
     required this.sourceChatId,
     required this.sourceSequence,
+    required this.senderId,
     required this.senderName,
+    required this.senderAvatar,
     required this.sendTime,
+    required this.sentAt,
+    required this.showAvatar,
     required this.preview,
     required this.refMessageId,
     required this.messageType,
     this.rawContent,
+    this.rawExtra,
   });
 
   final String messageId;
   final String sourceChatId;
   final String? sourceSequence;
+  final String senderId;
   final String senderName;
+  final String senderAvatar;
   final String sendTime;
+  final DateTime? sentAt;
+  final bool showAvatar;
   final String preview;
   final String refMessageId;
   final int messageType;
   final Object? rawContent;
+  final Object? rawExtra;
 }

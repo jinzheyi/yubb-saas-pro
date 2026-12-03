@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/config/app_config.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session.dart';
+import 'package:shengyu_ui_admin_im/core/network/network_monitor_service.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_envelope.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_auth_payload_builder.dart';
@@ -30,22 +31,39 @@ final imSocketClientProvider = Provider<ImSocketClient>((ref) {
     socketUrlResolver: () => AppConfig.socketUrl,
     authPayloadBuilder: SocketAuthPayloadBuilder(),
   );
-  ref.onDispose(client.dispose);
+  var lastNetworkStatus = NetworkMonitorService().currentStatus;
+  final netSub = NetworkMonitorService().statusStream.listen((status) {
+    final wasOffline = lastNetworkStatus == NetworkStatus.none;
+    lastNetworkStatus = status;
+    if (status == NetworkStatus.wifi || status == NetworkStatus.mobile) {
+      if (wasOffline ||
+          client.state == ImSocketConnectionState.reconnectWaiting ||
+          client.state == ImSocketConnectionState.disconnected) {
+        unawaited(client.reconnect());
+      }
+    }
+  });
+  ref.onDispose(() {
+    netSub.cancel();
+    client.dispose();
+  });
   return client;
 });
 
-/// WebSocket 连接状态 Provider
+/// WebSocket 连接状态 Provider（先推送当前快照，再订阅后续变更）
 final socketConnectionStateProvider = StreamProvider<ImSocketConnectionState>((
   ref,
-) {
+) async* {
   final client = ref.watch(imSocketClientProvider);
-  return client.states;
+  yield client.state;
+  yield* client.states;
 });
 
-/// 当前重连次数 Provider
-final socketReconnectAttemptsProvider = StreamProvider<int>((ref) {
+/// 当前重连次数 Provider（先推送当前快照，再订阅后续变更）
+final socketReconnectAttemptsProvider = StreamProvider<int>((ref) async* {
   final client = ref.watch(imSocketClientProvider);
-  return client.reconnectAttemptsStream;
+  yield client.reconnectAttempts;
+  yield* client.reconnectAttemptsStream;
 });
 
 /// 最大重连次数 Provider
@@ -85,6 +103,7 @@ class ImSocketClient {
   Timer? _heartbeatTimer;
   Timer? _heartbeatTimeoutTimer;
   Timer? _reconnectTimer;
+  Completer<void>? _reconnectDelayCompleter;
   Future<void>? _reconnectFuture;
   Completer<void>? _authCompleter;
   AuthSession? _activeSession;
@@ -144,8 +163,16 @@ class ImSocketClient {
     final channel = _channelFactory(Uri.parse(resolvedSocketUrl));
     _channel = channel;
 
-    // ===== 企业级：等待 WebSocket ready，避免在连接未建立时发送消息 =====
-    await channel.ready;
+    // ===== 企业级：等待 WebSocket ready，并加超时保护防止断网恢复期间底层 Socket 无限挂起 =====
+    try {
+      await channel.ready.timeout(const Duration(seconds: 8));
+    } catch (error) {
+      if (identical(_channel, channel)) {
+        _channel = null;
+      }
+      unawaited(channel.sink.close().catchError((_) {}));
+      rethrow;
+    }
 
     _channelSubscription = channel.stream.listen(
       _handleInboundFrame,
@@ -338,8 +365,12 @@ class ImSocketClient {
   }
 
   void notifyHeartbeatTimeout() {
+    if (_disposed || _manualDisconnect) {
+      return;
+    }
     _clearHeartbeatTimers();
     _failAllPendingAcks(TimeoutException('Socket heartbeat timeout'));
+    unawaited(_closeChannel());
     _dispatcher.dispatch(
       const ImSocketEvent(type: SocketEventTypes.heartbeatTimeout),
     );
@@ -431,6 +462,24 @@ class ImSocketClient {
   }
 
   Future<void> reconnect() async {
+    if (_disposed || _manualDisconnect || !_allowReconnect) {
+      return;
+    }
+    if (_state == ImSocketConnectionState.connected && _channel != null) {
+      return;
+    }
+    final session = _activeSession;
+    if (session == null || !session.isAuthenticated) {
+      return;
+    }
+    // 取消正在等待的退避定时器，并重置重连计数，确保网络恢复后立即重连
+    _cancelReconnectTimer();
+    final delayCompleter = _reconnectDelayCompleter;
+    if (delayCompleter != null && !delayCompleter.isCompleted) {
+      delayCompleter.complete();
+    }
+    _reconnectAttempts = 0;
+    _emitReconnectAttempts();
     await _scheduleReconnect(immediate: true);
   }
 
@@ -601,10 +650,14 @@ class ImSocketClient {
         _setState(ImSocketConnectionState.disconnected);
         return;
       }
-      _setState(ImSocketConnectionState.reconnectWaiting);
-      _dispatcher.dispatch(
-        const ImSocketEvent(type: SocketEventTypes.reconnecting),
-      );
+      if (immediate) {
+        _setState(ImSocketConnectionState.connecting);
+      } else {
+        _setState(ImSocketConnectionState.reconnectWaiting);
+        _dispatcher.dispatch(
+          const ImSocketEvent(type: SocketEventTypes.reconnecting),
+        );
+      }
       if (delay > Duration.zero) {
         await _waitReconnectDelay(delay);
       }
@@ -667,6 +720,7 @@ class ImSocketClient {
 
   Future<void> _waitReconnectDelay(Duration delay) {
     final completer = Completer<void>();
+    _reconnectDelayCompleter = completer;
     _cancelReconnectTimer();
     _reconnectTimer = Timer(delay, () {
       _reconnectTimer = null;
@@ -674,12 +728,21 @@ class ImSocketClient {
         completer.complete();
       }
     });
-    return completer.future;
+    return completer.future.whenComplete(() {
+      if (identical(_reconnectDelayCompleter, completer)) {
+        _reconnectDelayCompleter = null;
+      }
+    });
   }
 
   void _cancelReconnectTimer() {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
+    final completer = _reconnectDelayCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+    _reconnectDelayCompleter = null;
   }
 
   void _startHeartbeat() {

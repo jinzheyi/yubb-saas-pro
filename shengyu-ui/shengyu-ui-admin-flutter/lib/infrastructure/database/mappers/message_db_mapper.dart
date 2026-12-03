@@ -5,11 +5,14 @@ import 'package:shengyu_ui_admin_im/infrastructure/database/tables/messages_tabl
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart' as domain;
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message_extra.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_info.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/domain/services/message_semantics_normalizer.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_status.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_type.dart';
 
 /// 消息 Domain Entity ↔ Drift 数据库行 映射器
 class MessageDbMapper {
+  static const String _dbMessageTypeKey = '__dbMessageType';
+
   /// Domain Entity → Drift Companion（用于写入数据库）
   static MessagesCompanion toCompanion(
     domain.Message entity, {
@@ -28,7 +31,7 @@ class MessageDbMapper {
       sentAt: Value(entity.sentAt),
       sequence: Value(entity.sequence),
       isOutgoing: Value(entity.isOutgoing),
-      extraJson: Value(_encodeExtra(entity.extra)),
+      extraJson: Value(_encodeExtra(entity.extra, type: entity.type)),
       quoteInfoJson: Value(_encodeQuoteInfo(entity.quoteInfo)),
       createdAt: Value(DateTime.now()),
       userId: Value(userId),
@@ -38,21 +41,28 @@ class MessageDbMapper {
 
   /// Drift 查询结果 → Domain Entity
   static domain.Message toEntity(Message row) {
-    return domain.Message(
-      messageId: row.messageId,
-      chatId: row.chatId,
-      senderId: row.senderId,
-      senderName: row.senderName,
-      senderAvatar: row.senderAvatar,
-      type: _fromDbTypeType(row.type),
-      status: _fromDbStatus(row.status),
-      content: row.content,
-      sentAt: row.sentAt,
-      isOutgoing: row.isOutgoing,
-      clientMessageId: row.clientMessageId,
-      sequence: row.sequence,
-      quoteInfo: _decodeQuoteInfo(row.quoteInfoJson),
-      extra: _decodeExtra(row.extraJson),
+    final decodedMap = _decodeExtraMap(row.extraJson);
+    final extra = decodedMap != null
+        ? MessageExtra.fromJson(decodedMap)
+        : const MessageExtra();
+    final resolvedType = _resolveEntityType(row.type, extra, decodedMap);
+    return MessageSemanticsNormalizer.normalize(
+      domain.Message(
+        messageId: row.messageId,
+        chatId: row.chatId,
+        senderId: row.senderId,
+        senderName: row.senderName,
+        senderAvatar: row.senderAvatar,
+        type: resolvedType,
+        status: _fromDbStatus(row.status),
+        content: row.content,
+        sentAt: row.sentAt,
+        isOutgoing: row.isOutgoing,
+        clientMessageId: row.clientMessageId,
+        sequence: row.sequence,
+        quoteInfo: _decodeQuoteInfo(row.quoteInfoJson),
+        extra: extra,
+      ),
     );
   }
 
@@ -100,18 +110,79 @@ class MessageDbMapper {
     }
   }
 
-  static String? _encodeExtra(MessageExtra extra) {
-    if (extra == const MessageExtra()) return null;
-    return jsonEncode(extra.toJson());
+  static String? _encodeExtra(MessageExtra extra, {required MessageType type}) {
+    final needsTypeTag =
+        type != MessageType.text &&
+        type != MessageType.image &&
+        type != MessageType.voice &&
+        type != MessageType.video &&
+        type != MessageType.file &&
+        type != MessageType.system;
+    if (extra == const MessageExtra() && !needsTypeTag) return null;
+    final map = extra.toJson();
+    if (needsTypeTag) {
+      map[_dbMessageTypeKey] = type.name;
+    }
+    return map.isEmpty ? null : jsonEncode(map);
   }
 
-  static MessageExtra _decodeExtra(String? json) {
-    if (json == null || json.isEmpty) return const MessageExtra();
+  static Map<String, dynamic>? _decodeExtraMap(String? json) {
+    if (json == null || json.isEmpty) return null;
     try {
-      return MessageExtra.fromJson(jsonDecode(json));
+      final decoded = jsonDecode(json);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) {
+        return decoded.map((k, v) => MapEntry(k.toString(), v));
+      }
+      return null;
     } catch (_) {
-      return const MessageExtra();
+      return null;
     }
+  }
+
+  static MessageType _resolveEntityType(
+    MessageTypeDb dbType,
+    MessageExtra extra,
+    Map<String, dynamic>? decodedMap,
+  ) {
+    final taggedName = decodedMap?[_dbMessageTypeKey]?.toString().trim() ?? '';
+    if (taggedName.isNotEmpty) {
+      for (final candidate in MessageType.values) {
+        if (candidate.name == taggedName) {
+          return candidate;
+        }
+      }
+    }
+    final baseType = _fromDbTypeType(dbType);
+    if (baseType != MessageType.text) {
+      return baseType;
+    }
+    // 兼容历史已落盘但未带 __dbMessageType 的缓存行，从 extra 还原真实消息类型
+    final customType = (extra.customType ?? '').trim().toUpperCase();
+    if (customType == 'CONTACT_CARD') {
+      return MessageType.contactCard;
+    }
+    if (customType == 'STICKER') {
+      return MessageType.sticker;
+    }
+    if (customType.isNotEmpty) {
+      return MessageType.custom;
+    }
+    if (extra.callId?.trim().isNotEmpty == true || extra.callType != null) {
+      return MessageType.callRecord;
+    }
+    if (extra.locationLatitude != null ||
+        extra.locationName?.trim().isNotEmpty == true ||
+        extra.locationAddress?.trim().isNotEmpty == true) {
+      return MessageType.location;
+    }
+    if (extra.stickerId?.trim().isNotEmpty == true) {
+      return MessageType.sticker;
+    }
+    if (extra.contactUserId?.trim().isNotEmpty == true) {
+      return MessageType.contactCard;
+    }
+    return baseType;
   }
 
   static String? _encodeQuoteInfo(QuoteInfo? quoteInfo) {

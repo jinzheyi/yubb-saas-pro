@@ -67,7 +67,7 @@ class NetworkStatusNoticeBar extends ConsumerWidget {
 
 /// 用于持有网络状态的 Notifier
 class _NetworkStatusNotifier extends StateNotifier<NetworkStatus> {
-  _NetworkStatusNotifier() : super(NetworkStatus.unknown) {
+  _NetworkStatusNotifier() : super(NetworkMonitorService().currentStatus) {
     NetworkMonitorService().statusStream.listen((status) {
       state = status;
     });

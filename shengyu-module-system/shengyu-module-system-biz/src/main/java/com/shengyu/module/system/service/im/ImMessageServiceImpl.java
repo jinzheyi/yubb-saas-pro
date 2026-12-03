@@ -594,7 +594,81 @@ public class ImMessageServiceImpl implements ImMessageService {
         applyReeditFieldsForCurrentUser(respVO, message, userId);
         sanitizeRecalledMessage(respVO, message, userId);
         fillVoicePlayedFlags(userId, Collections.singletonList(respVO), message.getChatId());
+        enrichForwardCombineSenderAvatars(respVO);
         return respVO;
+    }
+
+    /**
+     * 为合并转发消息补齐发送者头像与昵称（兼容历史未持久化 senderAvatar 的消息）
+     */
+    private void enrichForwardCombineSenderAvatars(AppImMessageRespVO respVO) {
+        if (respVO == null || !Objects.equals(respVO.getMessageType(), ImMessageTypeEnum.CUSTOM.getType())) {
+            return;
+        }
+        String rawContent = respVO.getContent();
+        if (StrUtil.isBlank(rawContent) || !rawContent.contains("FORWARD_COMBINE")) {
+            return;
+        }
+        try {
+            JSONObject body = JSONUtil.parseObj(rawContent);
+            if (!"FORWARD_COMBINE".equalsIgnoreCase(body.getStr("type", ""))) {
+                return;
+            }
+            cn.hutool.json.JSONArray messages = body.getJSONArray("messages");
+            if (messages == null || messages.isEmpty()) {
+                return;
+            }
+            java.util.Set<Long> missingSenderIds = new java.util.LinkedHashSet<>();
+            for (int i = 0; i < messages.size(); i++) {
+                JSONObject item = messages.getJSONObject(i);
+                if (item == null) {
+                    continue;
+                }
+                boolean missingAvatar = StrUtil.isBlank(item.getStr("senderAvatar", ""));
+                boolean missingName = StrUtil.isBlank(item.getStr("senderName", ""));
+                if (missingAvatar || missingName) {
+                    Long sid = item.getLong("senderId", null);
+                    if (sid != null && sid > 0) {
+                        missingSenderIds.add(sid);
+                    }
+                }
+            }
+            if (missingSenderIds.isEmpty()) {
+                return;
+            }
+            Map<Long, AdminUserDO> userMap = imCacheService.batchGetUserCache(new java.util.ArrayList<>(missingSenderIds));
+            if (userMap == null || userMap.isEmpty()) {
+                return;
+            }
+            boolean updated = false;
+            for (int i = 0; i < messages.size(); i++) {
+                JSONObject item = messages.getJSONObject(i);
+                if (item == null) {
+                    continue;
+                }
+                Long sid = item.getLong("senderId", null);
+                if (sid == null || sid <= 0) {
+                    continue;
+                }
+                AdminUserDO user = userMap.get(sid);
+                if (user == null) {
+                    continue;
+                }
+                if (StrUtil.isBlank(item.getStr("senderAvatar", "")) && StrUtil.isNotBlank(user.getAvatar())) {
+                    item.set("senderAvatar", user.getAvatar().trim());
+                    updated = true;
+                }
+                if (StrUtil.isBlank(item.getStr("senderName", "")) && StrUtil.isNotBlank(user.getNickname())) {
+                    item.set("senderName", user.getNickname().trim());
+                    updated = true;
+                }
+            }
+            if (updated) {
+                respVO.setContent(body.toString());
+            }
+        } catch (Exception ignore) {
+            // ignore
+        }
     }
 
     private void applyReeditFieldsForCurrentUser(AppImMessageRespVO respVO, ImChatMessageDO message, Long userId) {
@@ -1688,7 +1762,13 @@ public class ImMessageServiceImpl implements ImMessageService {
                 messageBody = TextMessage.newBuilder()
                         .setContent(customPayload.toString())
                         .build();
-                headerExtra = customPayload.toString();
+                // FORWARD_COMBINE 的 extra 仅携带轻量摘要（type/title/previewLines/count），避免在 header.extra 重复传输整包 messages
+                if ("FORWARD_COMBINE".equalsIgnoreCase(customPayload.getStr("type", ""))
+                        && StrUtil.isNotBlank(sendReqVO.getExtra())) {
+                    headerExtra = sendReqVO.getExtra();
+                } else {
+                    headerExtra = customPayload.toString();
+                }
                 break;
             default:
                 messageType = MessageType.SYSTEM_NOTIFY;
@@ -2393,7 +2473,9 @@ public class ImMessageServiceImpl implements ImMessageService {
             msgObj.set("senderId", msg.getSenderId() != null ? msg.getSenderId().toString() : "");
             AdminUserDO sender = senderMap.get(msg.getSenderId());
             String senderName = sender != null && StrUtil.isNotBlank(sender.getNickname()) ? sender.getNickname().trim() : "";
+            String senderAvatar = sender != null && StrUtil.isNotBlank(sender.getAvatar()) ? sender.getAvatar().trim() : "";
             msgObj.set("senderName", senderName);
+            msgObj.set("senderAvatar", senderAvatar);
             msgObj.set("sendTime", msg.getSendTime() != null ? msg.getSendTime().toString() : "");
             messages.add(msgObj);
 
@@ -3524,28 +3606,92 @@ public class ImMessageServiceImpl implements ImMessageService {
      * 获取消息预览文本
      */
     private String getMessagePreview(Integer messageType, String content) {
+        if (messageType == null) {
+            return "[未知消息]";
+        }
+        String safeContent = content != null ? content : "";
         switch (messageType) {
             case 1: // 文本
-                return content.length() > 50 ? content.substring(0, 50) + "..." : content;
+            case 100:
+            case 205: { // 引用回复
+                String text = safeContent.trim();
+                if (text.startsWith("{") && text.endsWith("}")) {
+                    try {
+                        JSONObject obj = JSONUtil.parseObj(text);
+                        String replyContent = obj.getStr("replyContent", "");
+                        if (StrUtil.isNotBlank(replyContent)) {
+                            text = replyContent.trim();
+                        } else {
+                            String nested = obj.getStr("content", "");
+                            if (StrUtil.isNotBlank(nested)) {
+                                text = nested.trim();
+                            }
+                        }
+                    } catch (Exception ignore) {
+                        // ignore
+                    }
+                }
+                if (StrUtil.isBlank(text)) {
+                    return "[消息]";
+                }
+                return text.length() > 50 ? text.substring(0, 50) + "..." : text;
+            }
             case 2: // 图片
+            case 101:
                 return "[图片]";
             case 3: // 语音
+            case 102:
                 return "[语音]";
             case 4: // 视频
+            case 103:
                 return "[视频]";
             case 5: // 文件
+            case 104: {
+                String trimmed = safeContent.trim();
+                if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+                    try {
+                        JSONObject obj = JSONUtil.parseObj(trimmed);
+                        String fileName = obj.getStr("fileName", obj.getStr("name", ""));
+                        if (StrUtil.isNotBlank(fileName)) {
+                            return "[文件] " + fileName.trim();
+                        }
+                    } catch (Exception ignore) {
+                        // ignore
+                    }
+                }
                 return "[文件]";
+            }
             case 6: // 位置
+            case 105: {
+                String trimmed = safeContent.trim();
+                if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+                    try {
+                        JSONObject obj = JSONUtil.parseObj(trimmed);
+                        String locName = obj.getStr("name", obj.getStr("address", ""));
+                        if (StrUtil.isNotBlank(locName)) {
+                            return "[位置] " + locName.trim();
+                        }
+                    } catch (Exception ignore) {
+                        // ignore
+                    }
+                }
                 return "[位置]";
+            }
             case 7: // 表情包
+            case 107:
                 return "[表情]";
             case 8: // 自定义贴纸
+            case 108:
                 return "[动画表情]";
             case 9: // 自定义消息
-                String customPreview = getCustomMessagePreview(content);
+            case 106:
+                String customPreview = getCustomMessagePreview(safeContent);
                 return StrUtil.isNotBlank(customPreview) ? customPreview : "[自定义消息]";
             case 10: // 系统消息
                 return "[系统消息]";
+            case 11: // 通话记录
+            case 209:
+                return "[通话记录]";
             default:
                 return "[未知消息]";
         }

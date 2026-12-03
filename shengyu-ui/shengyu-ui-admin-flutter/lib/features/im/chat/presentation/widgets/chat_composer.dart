@@ -549,7 +549,7 @@ class _QuoteReplyBar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemeColors.surface(context),
                 borderRadius: BorderRadius.circular(4),
                 border: const Border(
                   left: BorderSide(color: Color(0xFF1677FF), width: 3),

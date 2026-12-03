@@ -30,10 +30,15 @@ class CustomMessageBubble extends StatelessWidget {
   final bool showOutgoingStatusFooter;
   final String? outgoingFooterLabel;
 
+  static final Map<String, _CustomCardModel> _cardModelCache =
+      <String, _CustomCardModel>{};
+  static const int _maxCardCacheSize = 200;
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final model = _buildCardModel(strings);
+    final model = _getCachedCardModel(strings);
+    final useWeChatCardSurface = model.isForwardCombine;
 
     return Column(
       crossAxisAlignment: message.isOutgoing
@@ -50,16 +55,18 @@ class CustomMessageBubble extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             child: Container(
               constraints: BoxConstraints(
-                maxWidth: context.isWideLayout ? 360 : 280,
+                maxWidth: context.isWideLayout ? 360 : 272,
               ),
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(12, 11, 12, 9),
               decoration: BoxDecoration(
-                color: message.isOutgoing
-                    ? const Color(0xFFD2E3FC)
-                    : ThemeColors.chatBubbleIncoming(context),
-                border: message.isOutgoing
-                    ? null
-                    : Border.all(color: ThemeColors.divider(context)),
+                color: useWeChatCardSurface
+                    ? ThemeColors.chatBubbleIncoming(context)
+                    : (message.isOutgoing
+                          ? const Color(0xFFD2E3FC)
+                          : ThemeColors.chatBubbleIncoming(context)),
+                border: (useWeChatCardSurface || !message.isOutgoing)
+                    ? Border.all(color: ThemeColors.divider(context))
+                    : null,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(10),
                   topRight: const Radius.circular(10),
@@ -69,10 +76,10 @@ class CustomMessageBubble extends StatelessWidget {
               ),
               child: model.isForwardCombine
                   ? _ForwardCombineCard(
-                      message: message,
-                      title: strings.chatForwardCombine,
+                      title: model.title,
                       comment: model.comment,
                       lines: model.lines,
+                      count: model.count,
                       footer: strings.chatClickToViewDetail,
                     )
                   : Text(
@@ -100,6 +107,21 @@ class CustomMessageBubble extends StatelessWidget {
     );
   }
 
+  _CustomCardModel _getCachedCardModel(AppLocalizations strings) {
+    final key =
+        '${message.messageId}_${message.content.hashCode}_${message.extra.customType ?? ''}_${strings.localeName}';
+    final cached = _cardModelCache[key];
+    if (cached != null) {
+      return cached;
+    }
+    final built = _buildCardModel(strings);
+    if (_cardModelCache.length >= _maxCardCacheSize) {
+      _cardModelCache.remove(_cardModelCache.keys.first);
+    }
+    _cardModelCache[key] = built;
+    return built;
+  }
+
   _CustomCardModel _buildCardModel(AppLocalizations strings) {
     final rawBody = _decodeMap(message.content);
     final body = _unwrapForwardPayload(rawBody);
@@ -109,10 +131,18 @@ class CustomMessageBubble extends StatelessWidget {
       final comment = body?['comment']?.toString().trim() ?? '';
       final rawTitle = body?['title']?.toString().trim() ?? '';
       final lines = _extractForwardPreviewLines(body, strings);
+      final rawCount = body?['count'];
+      final count = rawCount is num
+          ? rawCount.toInt()
+          : int.tryParse(rawCount?.toString() ?? '') ??
+                (body?['messages'] is List
+                    ? (body!['messages'] as List).length
+                    : lines.length);
       return _CustomCardModel(
         title: rawTitle.isNotEmpty ? rawTitle : strings.chatForwardCombine,
         comment: comment,
         lines: lines,
+        count: count,
         isForwardCombine: true,
       );
     }
@@ -292,60 +322,53 @@ class _CustomCardModel {
     required this.title,
     this.comment = '',
     this.lines = const <String>[],
+    this.count = 0,
     this.isForwardCombine = false,
   });
 
   final String title;
   final String comment;
   final List<String> lines;
+  final int count;
   final bool isForwardCombine;
 }
 
 class _ForwardCombineCard extends StatelessWidget {
   const _ForwardCombineCard({
-    required this.message,
     required this.title,
     required this.comment,
     required this.lines,
+    required this.count,
     required this.footer,
   });
 
-  final Message message;
   final String title;
   final String comment;
   final List<String> lines;
+  final int count;
   final String footer;
 
   @override
   Widget build(BuildContext context) {
-    final isOutgoing = message.isOutgoing;
-    final titleColor = isOutgoing ? Colors.white : ThemeColors.textPrimary(context);
-    final secondaryColor = isOutgoing
-        ? const Color(0xFFD7E3FF)
-        : ThemeColors.textSecondary(context);
+    final titleColor = ThemeColors.textPrimary(context);
+    final secondaryColor = ThemeColors.textSecondary(context);
+    final dividerColor = ThemeColors.divider(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            AppIcon(AppIconKind.topic, size: 18, color: titleColor),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: titleColor,
-                ),
-              ),
-            ),
-          ],
+        Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: titleColor,
+            height: 1.3,
+          ),
         ),
         if (comment.isNotEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             comment,
             maxLines: 1,
@@ -354,25 +377,18 @@ class _ForwardCombineCard extends StatelessWidget {
           ),
         ],
         if (lines.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Container(
-            height: 0.5,
-            color: isOutgoing
-                ? const Color(0x6697B9F3)
-                : const Color(0xFFE5E6EB),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var i = 0; i < lines.length; i++) ...[
-                if (i > 0) const SizedBox(height: 6),
+                if (i > 0) const SizedBox(height: 3),
                 Text(
                   lines[i],
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     color: secondaryColor,
                     height: 1.35,
                   ),
@@ -382,27 +398,25 @@ class _ForwardCombineCard extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 8),
-        Container(
-          height: 0.5,
-          color: isOutgoing
-              ? const Color(0x6697B9F3)
-              : const Color(0xFFE5E6EB),
-        ),
-        const SizedBox(height: 8),
+        Container(height: 0.5, color: dividerColor),
+        const SizedBox(height: 6),
         Row(
           children: [
             Expanded(
               child: Text(
-                footer,
+                count > 0 ? '聊天记录 · $count条' : footer,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: secondaryColor),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: secondaryColor.withValues(alpha: 0.85),
+                ),
               ),
             ),
             AppIcon(
               AppIconKind.chevronRight,
-              size: 14,
-              color: secondaryColor,
+              size: 13,
+              color: secondaryColor.withValues(alpha: 0.7),
             ),
           ],
         ),

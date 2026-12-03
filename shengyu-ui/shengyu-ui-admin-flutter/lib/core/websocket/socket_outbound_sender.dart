@@ -45,26 +45,46 @@ class SocketOutboundSender {
     String? groupId,
     int? messageType,
     Map<String, dynamic>? extra,
+    String? quotedMessageId,
+    String? quotedContent,
+    String? quotedSenderName,
+    List<String>? atUserIds,
+    List<Map<String, dynamic>>? mentions,
   }) async {
     // 服务端 JsonBusinessMessageHandler 要求 header.messageId 必须为正整数（Long），否则会直接关闭连接
     final numericMessageId = DateTime.now().microsecondsSinceEpoch.toString();
+    final isQuoteReply =
+        messageType == SocketMessageType.quoteReply ||
+        (quotedMessageId != null && quotedMessageId.trim().isNotEmpty);
+    final resolvedMessageType =
+        messageType ??
+        (isQuoteReply ? SocketMessageType.quoteReply : SocketMessageType.text);
+    final body = <String, Object?>{
+      'chatId': chatId,
+      'clientMessageId': clientMessageId,
+      'content': content,
+      'type': isQuoteReply ? 'quoteReply' : 'text',
+      'extra': ?extra,
+      if (isQuoteReply) ...{
+        'replyContent': content,
+        'quotedMessageId': quotedMessageId?.trim() ?? '',
+        'quotedContent': quotedContent ?? '',
+        'quotedSenderName': quotedSenderName ?? '',
+      },
+      if (atUserIds != null && atUserIds.isNotEmpty) 'atUserIds': atUserIds,
+      if (mentions != null && mentions.isNotEmpty) 'mentions': mentions,
+    };
     final envelope = <String, Object?>{
       'header': {
         'messageId': numericMessageId,
-        'messageType': messageType ?? SocketMessageType.text,
+        'messageType': resolvedMessageType,
         'chatId': chatId,
         'clientMessageId': clientMessageId,
         'timestamp': DateTime.now().millisecondsSinceEpoch,
         'receiverId': ?receiverId,
         'groupId': ?groupId,
       },
-      'body': {
-        'chatId': chatId,
-        'clientMessageId': clientMessageId,
-        'content': content,
-        'type': 'text',
-        'extra': ?extra,
-      },
+      'body': body,
     };
 
     final ack = await _socketClient.sendEnvelopeWithAck(
@@ -74,12 +94,14 @@ class SocketOutboundSender {
       requireAuthenticated: true,
     );
 
-    // 检查 ACK 是否表示发送成功（兼容标准 ACK 及服务端 TextMessageProcessor 原样回推确认）
+    // 检查 ACK 是否表示发送成功（兼容标准 ACK 及服务端 TextMessageProcessor / QuoteReplyMessageProcessor 原样回推确认）
     final header = ack['header'] as Map<String, dynamic>?;
     final ackMsgType = header?['messageType'];
     final isEchoAck =
         ackMsgType == SocketMessageType.text ||
-        ackMsgType?.toString() == '${SocketMessageType.text}';
+        ackMsgType?.toString() == '${SocketMessageType.text}' ||
+        ackMsgType == SocketMessageType.quoteReply ||
+        ackMsgType?.toString() == '${SocketMessageType.quoteReply}';
     final success =
         isEchoAck || header?['success'] == true || header?['code'] == 0;
     if (!success) {

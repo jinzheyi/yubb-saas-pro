@@ -256,10 +256,9 @@ class ConversationDto {
       case '8':
         return MessageType.sticker;
       case 'custom':
-        return MessageType.custom;
       case '9':
       case '106':
-        return MessageType.contactCard;
+        return MessageType.custom;
       case 'contact_card':
       case 'contactcard':
       case 'business_card':

@@ -731,6 +731,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
             _suggestedMemes = const <MemeItem>[];
           });
         }
+        final quoteInfo = _quoteInfo;
+        final mentionPayload = _buildMentionPayload(trimmedValue);
         composer.clear();
         _updateComposerLineCount('');
         _clearQuoteReply();
@@ -742,12 +744,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
             _isFullExpanded = false;
           });
         }
-        final mentionPayload = _buildMentionPayload(trimmedValue);
         final sent = await ref
             .read(chatControllerProvider(widget.args.chatId).notifier)
             .sendText(
               trimmedValue,
-              quoteInfo: _quoteInfo,
+              quoteInfo: quoteInfo,
               atUserIds: mentionPayload.atUserIds,
               mentions: mentionPayload.mentions,
             );
@@ -2094,13 +2095,23 @@ class _ChatPageState extends ConsumerState<ChatPage>
       if (message.extra.customType?.toUpperCase() == 'FORWARD_COMBINE') {
         final messageId = message.messageId.trim();
         if (messageId.isNotEmpty && messageId != '0') {
-          context.pushNamed(
-            RouteNames.chatForwardCombineDetail,
-            extra: ForwardCombineDetailRouteArgs(
-              messageId: messageId,
-              trace: <String>[messageId],
-            ),
-          );
+          context
+              .pushNamed<String>(
+                RouteNames.chatForwardCombineDetail,
+                extra: ForwardCombineDetailRouteArgs(
+                  messageId: messageId,
+                  trace: <String>[messageId],
+                  initialContent: message.content,
+                  currentChatId: widget.args.chatId,
+                ),
+              )
+              .then((targetMessageId) {
+                if (targetMessageId != null &&
+                    targetMessageId.trim().isNotEmpty &&
+                    mounted) {
+                  unawaited(_openQuotedMessage(targetMessageId.trim()));
+                }
+              });
           return;
         }
         _showAttachmentError(
@@ -4132,7 +4143,86 @@ class _ChatPageState extends ConsumerState<ChatPage>
     if (!context.mounted) {
       return;
     }
-    await _openForwardTargetPage(context, selectedMessages);
+    var initialForwardType = 1;
+    if (selectedMessages.length > 1) {
+      final chosenType = await _showForwardModeSheet(context, strings);
+      if (chosenType == null || !context.mounted) {
+        return;
+      }
+      initialForwardType = chosenType;
+    }
+    await _openForwardTargetPage(
+      context,
+      selectedMessages,
+      initialForwardType: initialForwardType,
+    );
+  }
+
+  Future<int?> _showForwardModeSheet(
+    BuildContext context,
+    AppLocalizations strings,
+  ) {
+    return showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final surface = Theme.of(sheetContext).colorScheme.surface;
+        return SafeArea(
+          top: false,
+          child: Container(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  title: Text(
+                    strings.chatForwardTargetSingleForward,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  onTap: () => Navigator.of(sheetContext).pop(1),
+                ),
+                const Divider(height: 0.5),
+                ListTile(
+                  title: Text(
+                    strings.chatForwardTargetCombineForward,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  onTap: () => Navigator.of(sheetContext).pop(2),
+                ),
+                Container(
+                  height: 8,
+                  color: const Color(0xFFF3F4F6),
+                ),
+                ListTile(
+                  title: Text(
+                    strings.cancelAction,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: Color(0xFF6B7380),
+                    ),
+                  ),
+                  onTap: () => Navigator.of(sheetContext).pop(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   String? _validateForwardMessages({
@@ -4144,8 +4234,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   Future<bool> _openForwardTargetPage(
     BuildContext context,
-    List<Message> messages,
-  ) async {
+    List<Message> messages, {
+    int initialForwardType = 1,
+  }) async {
     final strings = ref.read(appStringsProvider);
     final forwardValidationError = _validateForwardMessages(
       messages: messages,
@@ -4177,7 +4268,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
       RouteNames.chatForwardTarget,
       extra: ForwardTargetRouteArgs(
         messageIds: messageIds,
-        initialForwardType: 1,
+        initialForwardType: initialForwardType == 2 ? 2 : 1,
       ),
     );
     if (sent == true && mounted && _isSelectionMode) {

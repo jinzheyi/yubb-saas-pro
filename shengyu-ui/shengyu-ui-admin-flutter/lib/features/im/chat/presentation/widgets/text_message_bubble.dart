@@ -384,28 +384,27 @@ class _QuotePreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = isOutgoing
-        ? const Color(0xFFE4EDFF)
-        : const Color(0xFF246BFD);
+    const titleColor = Color(0xFF246BFD);
     final contentColor = isOutgoing
-        ? const Color(0xFFD7E3FF)
-        : const Color(0xFF6B7380);
+        ? const Color(0xFF4E5969)
+        : ThemeColors.textSecondary(context);
+    final bgColor = isOutgoing
+        ? Colors.white.withValues(alpha: 0.62)
+        : ThemeColors.surfaceDim(context);
     final strings = AppLocalizations.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(6),
       child: Container(
         constraints: BoxConstraints(
           maxWidth: context.isWideLayout ? 440 : 236,
         ),
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
         decoration: BoxDecoration(
-          color: isOutgoing
-              ? Colors.white.withValues(alpha: 0.14)
-              : const Color(0x0D000000),
-          borderRadius: BorderRadius.circular(4),
+          color: bgColor,
+          borderRadius: BorderRadius.circular(6),
           border: const Border(
-            left: BorderSide(color: Color(0xFF1677FF), width: 3),
+            left: BorderSide(color: Color(0xFF246BFD), width: 3),
           ),
         ),
         child: Column(
@@ -467,12 +466,10 @@ class _QuoteChainItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = isOutgoing
-        ? const Color(0xFFE4EDFF)
-        : const Color(0xFF246BFD);
+    const titleColor = Color(0xFF246BFD);
     final contentColor = isOutgoing
-        ? const Color(0xFFD7E3FF)
-        : const Color(0xFF6B7380);
+        ? const Color(0xFF4E5969)
+        : ThemeColors.textSecondary(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.only(left: isNested ? 6 : 0),
@@ -480,9 +477,7 @@ class _QuoteChainItem extends StatelessWidget {
           ? BoxDecoration(
               border: Border(
                 left: BorderSide(
-                  color: isOutgoing
-                      ? Colors.white.withValues(alpha: 0.18)
-                      : const Color(0x1F000000),
+                  color: ThemeColors.divider(context),
                   width: 1,
                 ),
               ),
