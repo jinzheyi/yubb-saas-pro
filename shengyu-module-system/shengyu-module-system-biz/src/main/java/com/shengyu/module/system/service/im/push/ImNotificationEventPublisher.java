@@ -30,7 +30,7 @@ public class ImNotificationEventPublisher {
                 tenantId, senderId, groupId, receiverId, chatId, messageId, sentAt));
     }
 
-    @Async("imTaskExecutor")
+    @Async("imPushExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void dispatchAfterCommit(ImMessagePushEvent event) {
         List<Long> recipients = event.getGroupId() != null && event.getGroupId() > 0
@@ -44,7 +44,7 @@ public class ImNotificationEventPublisher {
             // P0 deliberately pushes only when the user has no authenticated
             // WebSocket session.  It is a noise-reduction heuristic, not a
             // delivery guarantee or a substitute for conversation sync.
-            if (!sessionManager.getSessionsByUserId(userId).isEmpty()) continue;
+            if (sessionManager.hasActiveSession(userId)) continue;
             FcmDispatchStatus status = dispatcher.dispatchMessage(event.getTenantId(), userId,
                     String.valueOf(event.getChatId()), String.valueOf(event.getMessageId()), event.getSentAt());
             log.info("[ImPush] offline message dispatch tenantId={}, userId={}, deviceId=multiple, eventId={}, status={}",

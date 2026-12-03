@@ -121,6 +121,9 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
     private ImCursorVersionService cursorVersionService;
 
     @Resource
+    private com.shengyu.module.system.service.im.ImChatSequenceService chatSequenceService;
+
+    @Resource
     private NettyMessageSender nettyMessageSender;
 
     @Resource
@@ -290,13 +293,27 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
             return;
         }
 
-        List<Long> filteredIds = new ArrayList<>();
+        Set<Long> chatIds = new HashSet<>();
+        for (ImChatMessageDO m : messages) {
+            if (m != null && m.getChatId() != null) {
+                chatIds.add(m.getChatId());
+            }
+        }
+        if (chatIds.isEmpty()) {
+            return;
+        }
+        Set<Long> allowedChatIds = chatUserMapper.selectListByUserAndChatIds(userId, new ArrayList<>(chatIds))
+                .stream()
+                .map(ImChatUserDO::getChatId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        List<Long> filteredIds = new ArrayList<>(messages.size());
         for (ImChatMessageDO m : messages) {
             if (m == null || m.getId() == null || m.getChatId() == null) {
                 continue;
             }
-            ImChatUserDO chatUser = chatUserMapper.selectAnyByUserIdAndChatId(userId, m.getChatId());
-            if (chatUser == null) {
+            if (!allowedChatIds.contains(m.getChatId())) {
                 continue;
             }
             filteredIds.add(m.getId());
@@ -558,8 +575,8 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
             String mentionsJson = buildMentionsForDb(message);
             Long quoteMessageId = parseQuoteMessageId(message);
 
-            // 2.1 分配会话内 sequence（单调递增）
-            Long sequence = chatMapper.nextSequence(chatId);
+            // 2.1 分配会话内 sequence（Redis 原子 INCR 无锁分配，消除 im_chat 行锁争抢）
+            Long sequence = chatSequenceService.nextSequence(chatId);
 
             // 3. 保存到新消息表（全局会话单份存储）
             LocalDateTime sendTime = LocalDateTime.now();
@@ -887,6 +904,14 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
                 }
             }
 
+            // 同步持久化 im_chat.last_sequence（非热路径异步兜底，避免主事务锁行）
+            if (messageDO.getSequence() != null && messageDO.getSequence() > 0) {
+                try {
+                    chatMapper.syncLastSequenceIfHigher(chatId, messageDO.getSequence());
+                } catch (Exception ignore) {
+                }
+            }
+
             // 解析原始消息体，便于群聊实时转发（避免仅角标更新 204）
             MessageLite bizBody = parseBizBody(rawMessage);
 
@@ -997,29 +1022,8 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
                         messageDO.getSendTime()
                 );
                 imBadgeService.pushIncrementalBadgeUpdate(header.getReceiverId(), chatId, 1);
-
-                // 单聊接收方实时转发业务消息（携带 rev），保证后续最终态合并一致
-                try {
-                    if (bizBody != null) {
-                        nettyMessageSender.sendToUserWithExtra(
-                                header.getReceiverId(),
-                                header.getMessageType(),
-                                bizBody,
-                                header.getSenderId(),
-                                header.getReceiverId(),
-                                0L,
-                                header.getTenantId(),
-                                messageDO.getId(),
-                                messageDO.getSequence(),
-                                chatId,
-                                receiverCursorVersion,
-                                null,
-                                extraWithRev
-                        );
-                    }
-                } catch (Exception ignore) {
-                    // ignore
-                }
+                // 注：单聊接收方实时消息已由各 MessageProcessor（如 TextMessageProcessor）在落库后立即转发，
+                // 此处不再重复推送，避免双倍 WS 流量与端侧重复处理。
             }
         } catch (Exception e) {
             log.error("[MessageStorage] 更新会话失败", e);
@@ -1225,7 +1229,31 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
                                                    MentionParseResult mentionParsed, MessageLite bizBody,
                                                    String extraWithRev) {
 
-        // 发送者仍然写扩散，保证自身状态正确
+        // 1. 最高优先级：立即整群批量推送给在线成员（零 DB 依赖，毫秒级直达，贴近微信群聊即时体验）
+        List<Long> targetMemberIds = new ArrayList<>(memberIds.size());
+        for (Long memberId : memberIds) {
+            if (memberId != null && !memberId.equals(senderId)) {
+                targetMemberIds.add(memberId);
+            }
+        }
+        if (!targetMemberIds.isEmpty() && bizBody != null) {
+            nettyMessageSender.sendToUsersWithExtra(
+                    targetMemberIds,
+                    header.getMessageType(),
+                    bizBody,
+                    senderId,
+                    header.getGroupId(),
+                    tenantId,
+                    messageDO.getId(),
+                    messageDO.getSequence(),
+                    chatId,
+                    0L,
+                    null,
+                    extraWithRev
+            );
+        }
+
+        // 2. 发送者写扩散，保证自身状态正确
         Long senderCursorVersion = cursorVersionService.allocateNextCursorVersion(tenantId, senderId);
         conversationUserStateMapper.upsertAfterMessageForSender(
                 tenantId, chatId, senderId, senderCursorVersion,
@@ -1240,57 +1268,36 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
             // ignore
         }
 
-        // 预加载当前会话已有的 chatUser 记录，消除循环内 N 次 SELECT 查库
+        // 3. 批量记录大群未读状态到 Redis（Pipeline 单次 RTT）
+        if (!targetMemberIds.isEmpty()) {
+            largeGroupUnreadRedisDAO.batchRecordUnread(
+                    chatId,
+                    targetMemberIds,
+                    messageDO.getId(),
+                    messageDO.getSequence(),
+                    messageDO.getContent(),
+                    senderId
+            );
+        }
+
+        // 4. 预加载当前会话已有的 chatUser 记录，补充缺失的 chat_user 及 @提及角标推送
         Map<Long, ImChatUserDO> chatUserMap = chatUserMapper.selectListByChatId(chatId)
                 .stream()
                 .filter(item -> item.getUserId() != null)
                 .collect(Collectors.toMap(ImChatUserDO::getUserId, item -> item, (a, b) -> a));
 
-        // 其余成员采用读扩散：未读状态写入 Redis，同时实时推送业务消息给在线成员
-        for (Long memberId : memberIds) {
-            if (memberId.equals(senderId)) {
-                continue;
-            }
+        for (Long memberId : targetMemberIds) {
             try {
                 // 确保 chat_user 记录存在（优先命中预加载 Map）
                 if (!chatUserMap.containsKey(memberId)) {
                     ensureChatUser(memberId, chatId);
                 }
 
-                // 将未读消息写入 Redis
-                largeGroupUnreadRedisDAO.recordUnread(
-                        chatId,
-                        memberId,
-                        messageDO.getId(),
-                        messageDO.getSequence(),
-                        messageDO.getContent(),
-                        senderId
-                );
-
-                // @所有人或被@的用户，立即推送实时通知
+                // @所有人或被@的用户，立即推送实时通知（ImBadgeService 内部对离线用户 O(1) 跳过）
                 boolean lastMessageHasAtMe = mentionParsed != null && (mentionParsed.atAll
                         || (mentionParsed.userIds != null && mentionParsed.userIds.contains(memberId)));
                 if (lastMessageHasAtMe) {
                     imBadgeService.pushIncrementalBadgeUpdate(memberId, chatId, 1);
-                }
-
-                // 补齐大群普通成员的实时业务消息推送（在线成员毫秒级直达，不在线由 NettyMessageSender O(1) 跳过）
-                if (bizBody != null) {
-                    nettyMessageSender.sendToUserWithExtra(
-                            memberId,
-                            header.getMessageType(),
-                            bizBody,
-                            senderId,
-                            memberId,
-                            header.getGroupId(),
-                            tenantId,
-                            messageDO.getId(),
-                            messageDO.getSequence(),
-                            chatId,
-                            0L,
-                            null,
-                            extraWithRev
-                    );
                 }
             } catch (Exception e) {
                 log.warn("[MessageStorage] 大群未读记录失败, chatId: {}, memberId: {}, messageId: {}",

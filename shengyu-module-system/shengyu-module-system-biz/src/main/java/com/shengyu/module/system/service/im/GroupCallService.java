@@ -92,17 +92,14 @@ public class GroupCallService {
         if (!validMemberIds.contains(callerId)) {
             throw new IllegalStateException("发起人不是群成员");
         }
-        if (callService.isUserBusy(callerId)) {
-            throw exception(IM_CALL_USER_BUSY);
-        }
         for (Long inviteeId : uniqueInvitees) {
             if (!validMemberIds.contains(inviteeId)) {
                 throw new IllegalArgumentException("被邀请用户不是群成员: " + inviteeId);
             }
-            if (callService.isUserBusy(inviteeId)) {
-                // 返回稳定业务错误码，且不把成员 userId 暴露给终端用户。
-                throw exception(IM_CALL_USER_BUSY);
-            }
+        }
+        // 批量检查发起人与所有受邀成员的忙线状态（2-3 次 SQL 替代 N*4 次循环查询）
+        if (callService.isAnyUserBusy(allCheckUserIds)) {
+            throw exception(IM_CALL_USER_BUSY);
         }
         // 生成通话ID。房间、记录和完整受邀名单在发邀请前处于同一事务中，
         // 消除过去“先建单聊、再扩成群聊”的接听竞态。
@@ -133,13 +130,14 @@ public class GroupCallService {
         
         callService.saveCallRecord(callRecord);
 
-        // Persist both the initiator and invited members before broadcasting.
-        // Previously the participant table stayed empty, so join/leave events
-        // had no recipients and a restarted server lost the group-call roster.
-        saveParticipant(callId, callerId, deviceId, 1, 1);
+        // Persist both the initiator and invited members in a single batch insert.
+        LocalDateTime joinNow = LocalDateTime.now();
+        List<ImCallParticipantDO> participants = new ArrayList<>(uniqueInvitees.size() + 1);
+        participants.add(buildParticipant(callId, callerId, deviceId, 1, 1, joinNow));
         for (Long inviteeId : uniqueInvitees) {
-            saveParticipant(callId, inviteeId, null, 2, 2);
+            participants.add(buildParticipant(callId, inviteeId, null, 2, 2, joinNow));
         }
+        callParticipantMapper.insertBatch(participants);
         
         // 2. 更新状态为 RINGING
         callService.updateCallState(callId, ImCallStateEnum.RINGING.getState(), 
@@ -272,18 +270,19 @@ public class GroupCallService {
 
     // ===== 发送群组通话事件 =====
 
-    private void saveParticipant(String callId, Long userId, String deviceId, int role, int status) {
-        callParticipantMapper.insert(ImCallParticipantDO.builder()
+    private ImCallParticipantDO buildParticipant(String callId, Long userId, String deviceId,
+                                                 int role, int status, LocalDateTime now) {
+        return ImCallParticipantDO.builder()
                 .callId(callId)
                 .userId(userId)
                 .deviceId(deviceId)
                 .role(role)
-                .joinTime(LocalDateTime.now())
+                .joinTime(now)
                 .status(status)
                 .inviteState(status == 1 ? "ACCEPTED" : "PENDING")
                 .joinState(status == 1 ? "JOINED" : "NOT_JOINED")
-                .joinedAt(status == 1 ? LocalDateTime.now() : null)
-                .build());
+                .joinedAt(status == 1 ? now : null)
+                .build();
     }
 
     /**

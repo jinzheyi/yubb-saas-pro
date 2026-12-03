@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.shengyu.framework.mybatis.core.mapper.BaseMapperX;
 import com.shengyu.module.system.dal.dataobject.im.ImCallRecordDO;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,6 +38,25 @@ public interface ImCallRecordMapper extends BaseMapperX<ImCallRecordDO> {
                 .select(ImCallRecordDO::getId)
                 .in(ImCallRecordDO::getCallId, callIds)
                 .in(ImCallRecordDO::getState, java.util.Arrays.asList(states))
+                .last("LIMIT 1")) != null;
+    }
+
+    default boolean existsBusyCallForAnyUser(java.util.Collection<Long> userIds, String... states) {
+        if (userIds == null || userIds.isEmpty() || states == null || states.length == 0) {
+            return false;
+        }
+        List<String> stateList = java.util.Arrays.asList(states);
+        if (selectOne(new LambdaQueryWrapper<ImCallRecordDO>()
+                .select(ImCallRecordDO::getId)
+                .in(ImCallRecordDO::getCallerId, userIds)
+                .in(ImCallRecordDO::getState, stateList)
+                .last("LIMIT 1")) != null) {
+            return true;
+        }
+        return selectOne(new LambdaQueryWrapper<ImCallRecordDO>()
+                .select(ImCallRecordDO::getId)
+                .in(ImCallRecordDO::getCalleeId, userIds)
+                .in(ImCallRecordDO::getState, stateList)
                 .last("LIMIT 1")) != null;
     }
 
@@ -176,11 +198,13 @@ public interface ImCallRecordMapper extends BaseMapperX<ImCallRecordDO> {
         return update(null, wrapper);
     }
 
-    /** 查询在指定时刻之前进入某状态的通话，用于服务端权威的超时回收。 */
+    /** 查询在指定时刻之前进入某状态的通话，用于服务端权威的超时回收（限制单批条数防 OOM）。 */
     default List<ImCallRecordDO> selectByStateBefore(String state, LocalDateTime before) {
         LambdaQueryWrapper<ImCallRecordDO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ImCallRecordDO::getState, state);
         wrapper.le(ImCallRecordDO::getStartTime, before);
+        wrapper.orderByAsc(ImCallRecordDO::getId);
+        wrapper.last("LIMIT 200");
         return selectList(wrapper);
     }
 
@@ -222,24 +246,22 @@ public interface ImCallRecordMapper extends BaseMapperX<ImCallRecordDO> {
         return update(null, wrapper) == 1;
     }
 
-    /** 为同一通话分配严格递增的业务事件版本，避免群成员事件被 outbox 去重误吞。 */
+    @Update("UPDATE im_call_record SET state_version = LAST_INSERT_ID(COALESCE(state_version, 0) + 1) WHERE call_id = #{callId}")
+    int bumpStateVersion(@Param("callId") String callId);
+
+    @Select("SELECT LAST_INSERT_ID()")
+    Integer selectLastInsertStateVersion();
+
+    /** 为同一通话原子分配严格递增的业务事件版本，消除高并发群聊 CAS 重试冲突。 */
     default int allocateNextStateVersion(String callId) {
-        for (int attempt = 0; attempt < 8; attempt++) {
-            ImCallRecordDO record = selectByCallId(callId);
-            if (record == null) {
-                return 0;
-            }
-            int current = record.getStateVersion() == null ? 0 : record.getStateVersion();
-            int next = current + 1;
-            LambdaUpdateWrapper<ImCallRecordDO> wrapper = new LambdaUpdateWrapper<>();
-            wrapper.eq(ImCallRecordDO::getCallId, callId)
-                    .eq(ImCallRecordDO::getStateVersion, current)
-                    .set(ImCallRecordDO::getStateVersion, next);
-            if (update(null, wrapper) == 1) {
-                return next;
-            }
+        if (callId == null || callId.isEmpty()) {
+            return 0;
         }
-        throw new IllegalStateException("通话事件版本分配冲突: " + callId);
+        if (bumpStateVersion(callId) <= 0) {
+            return 0;
+        }
+        Integer next = selectLastInsertStateVersion();
+        return next != null ? next : 0;
     }
 
 }

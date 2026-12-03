@@ -54,6 +54,9 @@ public interface ImChatMapper extends BaseMapperX<ImChatDO> {
     @Update("UPDATE im_chat SET last_sequence = LAST_INSERT_ID(last_sequence + 1) WHERE id = #{chatId}")
     int bumpLastSequence(@Param("chatId") Long chatId);
 
+    @Update("UPDATE im_chat SET last_sequence = GREATEST(last_sequence, #{sequence}) WHERE id = #{chatId} AND last_sequence < #{sequence}")
+    int syncLastSequenceIfHigher(@Param("chatId") Long chatId, @Param("sequence") Long sequence);
+
     @Select("SELECT LAST_INSERT_ID()")
     Long selectLastInsertId();
 

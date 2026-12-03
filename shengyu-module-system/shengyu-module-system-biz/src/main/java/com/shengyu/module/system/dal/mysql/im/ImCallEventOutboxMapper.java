@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.shengyu.framework.mybatis.core.mapper.BaseMapperX;
 import com.shengyu.module.system.dal.dataobject.im.ImCallEventOutboxDO;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -50,4 +52,7 @@ public interface ImCallEventOutboxMapper extends BaseMapperX<ImCallEventOutboxDO
                 .set(ImCallEventOutboxDO::getStatus, "FAILED")
                 .set(ImCallEventOutboxDO::getRetryCount, retryCount));
     }
+
+    @Delete("DELETE FROM im_call_event_outbox WHERE status IN ('PUBLISHED', 'SKIPPED', 'FAILED') AND created_at < #{before} LIMIT #{limit}")
+    int deleteProcessedBefore(@Param("before") LocalDateTime before, @Param("limit") int limit);
 }

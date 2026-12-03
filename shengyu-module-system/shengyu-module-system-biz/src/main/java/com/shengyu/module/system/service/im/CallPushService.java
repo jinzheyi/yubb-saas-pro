@@ -52,19 +52,23 @@ public class CallPushService {
             if (recipientId == null) {
                 continue;
             }
-            int onlineSessionCount = sessionManager.getSessionsByUserId(recipientId).size();
-            log.info("[CallPush] 下发通话事件, recipientId={}, tenantId={}, type={}, onlineSessions={}",
-                    recipientId, tenantId, payload.getStr("type"), onlineSessionCount);
-            messageSender.sendToUserWithExtra(recipientId, MessageType.SYSTEM_NOTIFY, textMessage,
-                    senderId, recipientId, 0L, tenantId, null, null, null, null, null, payload.toString());
-            if (onlineSessionCount == 0 && isInvite(payload)) {
+            boolean isOnline = sessionManager.hasActiveSession(recipientId);
+            if (log.isDebugEnabled()) {
+                log.debug("[CallPush] 下发通话事件, recipientId={}, tenantId={}, type={}, isOnline={}",
+                        recipientId, tenantId, payload.getStr("type"), isOnline);
+            }
+            if (isOnline) {
+                // 传入 cursorVersion=0L 跳过同步 buildSnapshot 多表查库，保证通话信令毫秒级直达
+                messageSender.sendToUserWithExtra(recipientId, MessageType.SYSTEM_NOTIFY, textMessage,
+                        senderId, recipientId, 0L, tenantId, null, null, null, 0L, null, payload.toString());
+            } else if (isInvite(payload)) {
                 OfflineCallPushResult pushResult = offlinePushService.pushCallInvite(recipientId, pushData(payload, tenantId));
                 if (pushResult == OfflineCallPushResult.RETRYABLE_FAILURE) {
                     throw new RetryableCallDeliveryException("离线来电推送发生可重试故障");
                 }
                 if (pushResult != OfflineCallPushResult.DELIVERED) {
                     deliveryResult = CallEventDeliveryResult.SKIPPED;
-                    log.info("[CallPush] 离线来电未投递且不重试, recipientId={}, callId={}, result={}",
+                    log.debug("[CallPush] 离线来电未投递且不重试, recipientId={}, callId={}, result={}",
                             recipientId, payload.getStr("callId"), pushResult);
                 }
             }

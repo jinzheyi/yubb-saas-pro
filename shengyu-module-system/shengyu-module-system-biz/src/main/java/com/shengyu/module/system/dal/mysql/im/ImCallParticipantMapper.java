@@ -159,4 +159,27 @@ public interface ImCallParticipantMapper extends BaseMapperX<ImCallParticipantDO
                 .distinct()
                 .collect(java.util.stream.Collectors.toList());
     }
+
+    /**
+     * 批量投影多个用户的最近可恢复通话 callId（群组忙线检查 1 次 SQL 替代 N 次）。
+     */
+    default List<String> selectRecoverableCallIdsByUserIds(java.util.Collection<Long> userIds, int limit) {
+        if (userIds == null || userIds.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        LambdaQueryWrapper<ImCallParticipantDO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.select(ImCallParticipantDO::getCallId);
+        wrapper.in(ImCallParticipantDO::getUserId, userIds);
+        wrapper.in(ImCallParticipantDO::getInviteState, "PENDING", "ACCEPTED");
+        wrapper.ne(ImCallParticipantDO::getJoinState, "LEFT");
+        wrapper.orderByDesc(ImCallParticipantDO::getId);
+        if (limit > 0) {
+            wrapper.last("LIMIT " + limit);
+        }
+        return selectObjs(wrapper).stream()
+                .filter(java.util.Objects::nonNull)
+                .map(Object::toString)
+                .distinct()
+                .collect(java.util.stream.Collectors.toList());
+    }
 }

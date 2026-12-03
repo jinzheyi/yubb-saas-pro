@@ -10,15 +10,18 @@ import com.shengyu.module.system.dal.mysql.im.ImCallParticipantMapper;
 import com.shengyu.module.system.dal.mysql.im.ImCallRecordMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 /**
  * 通话业务事件唯一出口：先落库，再向已在线设备投递 SYSTEM_NOTIFY。
@@ -35,6 +38,8 @@ public class CallEventPublisher {
     private final ImCallRecordMapper callRecordMapper;
     private final ImCallParticipantMapper callParticipantMapper;
     private final CallPushService callPushService;
+    @Qualifier("imTaskExecutor")
+    private final Executor imTaskExecutor;
 
     public void publish(Collection<Long> recipientIds, Long senderId, Long tenantId, JSONObject payload) {
         String callId = payload.getStr("callId", payload.getStr("callSessionId", "unknown"));
@@ -53,44 +58,76 @@ public class CallEventPublisher {
     public void publish(Collection<Long> recipientIds, Long senderId, Long tenantId,
                         String callId, int eventVersion, JSONObject payload) {
         if (recipientIds == null || recipientIds.isEmpty() || tenantId == null) return;
+        String payloadStr = payload.toString();
+        String eventType = payload.getStr("type");
+        LocalDateTime now = LocalDateTime.now();
+        List<ImCallEventOutboxDO> outboxes = new ArrayList<>(recipientIds.size());
         for (Long recipientId : new LinkedHashSet<>(recipientIds)) {
             if (recipientId == null) continue;
             ImCallEventOutboxDO outbox = new ImCallEventOutboxDO();
             outbox.setTenantId(tenantId);
             outbox.setCallId(callId);
-            outbox.setEventType(payload.getStr("type"));
+            outbox.setEventType(eventType);
             outbox.setEventVersion(eventVersion);
             outbox.setRecipientId(recipientId);
-            outbox.setPayload(payload.toString());
+            outbox.setPayload(payloadStr);
             outbox.setStatus("PENDING");
             outbox.setRetryCount(0);
-            outbox.setCreatedAt(LocalDateTime.now());
+            outbox.setCreatedAt(now);
+            outboxes.add(outbox);
+        }
+        if (outboxes.isEmpty()) {
+            return;
+        }
+        List<ImCallEventOutboxDO> inserted = new ArrayList<>(outboxes.size());
+        if (outboxes.size() == 1) {
+            ImCallEventOutboxDO single = outboxes.get(0);
             try {
-                outboxMapper.insert(outbox);
-            } catch (DuplicateKeyException duplicate) {
-                continue;
+                outboxMapper.insert(single);
+                inserted.add(single);
+            } catch (DuplicateKeyException ignored) {
+                return;
             }
-            dispatchAfterCommit(outbox, senderId, payload);
+        } else {
+            try {
+                outboxMapper.insertBatch(outboxes);
+                inserted.addAll(outboxes);
+            } catch (DuplicateKeyException dup) {
+                for (ImCallEventOutboxDO item : outboxes) {
+                    try {
+                        outboxMapper.insert(item);
+                        inserted.add(item);
+                    } catch (DuplicateKeyException ignored) {
+                    }
+                }
+            }
+        }
+        if (!inserted.isEmpty()) {
+            dispatchBatchAfterCommit(inserted, senderId, payload);
         }
     }
 
     /**
-     * 事务内只写 outbox；在线投递必须等提交成功后执行，避免回滚事务产生幽灵来电。
-     * 无事务的重试/管理操作保持同步投递，失败仍保留 PENDING 供下一轮扫描。
+     * 事务内只写 outbox；在线投递与离线推送在事务提交后提交至 imTaskExecutor 并行异步执行，
+     * 避免阻塞 Tomcat HTTP 请求线程（尤其是群聊多离线成员 FCM 推送场景）。
      */
-    private void dispatchAfterCommit(ImCallEventOutboxDO outbox, Long senderId, JSONObject payload) {
-        Runnable dispatch = () -> dispatch(outbox, senderId, payload);
+    private void dispatchBatchAfterCommit(List<ImCallEventOutboxDO> outboxes, Long senderId, JSONObject payload) {
+        Runnable submitAll = () -> {
+            for (ImCallEventOutboxDO outbox : outboxes) {
+                imTaskExecutor.execute(() -> dispatch(outbox, senderId, payload));
+            }
+        };
         if (TransactionSynchronizationManager.isSynchronizationActive()
                 && TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    dispatch.run();
+                    submitAll.run();
                 }
             });
             return;
         }
-        dispatch.run();
+        submitAll.run();
     }
 
     private void dispatch(ImCallEventOutboxDO outbox, Long senderId, JSONObject payload) {

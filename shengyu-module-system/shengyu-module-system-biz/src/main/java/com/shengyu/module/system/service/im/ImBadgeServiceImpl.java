@@ -5,6 +5,7 @@ import com.shengyu.framework.websocket.core.protocol.ConversationBadge;
 import com.shengyu.framework.websocket.core.protocol.MenuBadge;
 import com.shengyu.framework.websocket.core.protocol.MessageType;
 import com.shengyu.framework.websocket.core.sender.NettyMessageSender;
+import com.shengyu.framework.websocket.core.session.NettySessionManager;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImBadgeRespVO;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImConversationBadgeRespVO;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImMenuBadgeRespVO;
@@ -27,6 +28,9 @@ public class ImBadgeServiceImpl implements ImBadgeService {
 
     @Resource
     private NettyMessageSender messageSender;
+
+    @Resource
+    private NettySessionManager sessionManager;
 
     @Resource
     private ImConversationService conversationService;
@@ -65,6 +69,9 @@ public class ImBadgeServiceImpl implements ImBadgeService {
 
     @Override
     public void pushBadgeUpdate(Long userId) {
+        if (userId == null || !sessionManager.hasActiveSession(userId)) {
+            return;
+        }
         log.debug("[ImBadgeService] 推送角标更新, userId: {}", userId);
 
         try {
@@ -131,6 +138,9 @@ public class ImBadgeServiceImpl implements ImBadgeService {
 
     @Override
     public void pushIncrementalBadgeUpdate(Long userId, Long chatId, int newUnreadCount) {
+        if (userId == null || !sessionManager.hasActiveSession(userId)) {
+            return;
+        }
         log.debug("[ImBadgeService] 增量推送角标, userId: {}, chatId: {}, unread: {}", 
                 userId, chatId, newUnreadCount);
         

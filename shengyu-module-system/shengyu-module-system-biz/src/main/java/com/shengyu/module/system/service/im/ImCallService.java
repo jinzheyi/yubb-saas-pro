@@ -147,6 +147,11 @@ public interface ImCallService {
     boolean isUserBusy(Long userId);
 
     /**
+     * 批量检查多个用户中是否存在任一忙线（群通话发起消除 N+1）
+     */
+    boolean isAnyUserBusy(java.util.Collection<Long> userIds);
+
+    /**
      * 记录通话事件
      *
      * @param event 通话事件

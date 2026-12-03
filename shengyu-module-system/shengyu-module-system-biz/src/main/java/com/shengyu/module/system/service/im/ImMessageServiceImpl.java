@@ -158,6 +158,9 @@ public class ImMessageServiceImpl implements ImMessageService {
     private ImChatMapper chatMapper;
 
     @Resource
+    private ImChatSequenceService chatSequenceService;
+
+    @Resource
     private ImChatUserMapper chatUserMapper;
 
     @Resource
@@ -328,8 +331,8 @@ public class ImMessageServiceImpl implements ImMessageService {
             message.setContent(sendReqVO.getContent());
             message.setExtra(sendReqVO.getExtra());
         }
-        // 分配会话内 sequence（单调递增），用于会话水位与未读计算
-        Long sequence = chatMapper.nextSequence(chatId);
+        // 分配会话内 sequence（Redis 原子 INCR 无锁分配，消除 im_chat 行锁争抢）
+        Long sequence = chatSequenceService.nextSequence(chatId);
         message.setSequence(sequence);
         message.setSendTime(LocalDateTime.now());
         message.setRev(1L);
@@ -1200,107 +1203,120 @@ public class ImMessageServiceImpl implements ImMessageService {
         } catch (Exception ignore) {
             // ignore
         }
+        final Long seqForSync = lastMessageSequence;
+        final Long chatIdForSeqSync = chat != null ? chat.getId() : null;
+        if (seqForSync != null && seqForSync > 0 && chatIdForSeqSync != null) {
+            runAfterCommitAsync(() -> {
+                try {
+                    chatMapper.syncLastSequenceIfHigher(chatIdForSeqSync, seqForSync);
+                } catch (Exception ignore) {
+                }
+            });
+        }
         ImMessageValidationSupport.MentionParseResult mentionParsed = validationSupport.parseMentions(sendReqVO != null ? sendReqVO.getMentions() : null);
         if (ImConversationTypeEnum.isGroup(chat.getChatType())) {
-            List<Long> memberIds = imGroupService.getGroupMemberIds(chat.getGroupId());
-            String senderDisplayName = resolveConversationPreviewSenderName(senderId);
-            Map<Long, Long> cursorVerMap;
-            try {
-                cursorVerMap = cursorVersionService.allocateNextCursorVersions(tenantId, memberIds);
-            } catch (Exception e) {
-                cursorVerMap = Collections.emptyMap();
-                log.warn("[ImMessageService] 批量分配 cursorVersion 失败(群消息), chatId: {}, groupId: {}",
-                        chat.getId(), chat.getGroupId(), e);
-            }
+            final Long finalTenantId = tenantId;
+            final String senderDisplayName = resolveConversationPreviewSenderName(senderId);
+            final Long voiceGroupId = resolveVoiceGroupId(chat);
+            final PreparedPushPayload pushPayload = preparePushPayload(chat, finalRev, senderId, sendReqVO, voiceGroupId);
+            final Long chatIdForFanOut = chat.getId();
+            final Long groupIdForFanOut = chat.getGroupId();
 
-            Long voiceGroupId = resolveVoiceGroupId(chat);
-            PreparedPushPayload pushPayload = preparePushPayload(chat, finalRev, senderId, sendReqVO, voiceGroupId);
-
-            // 批量预加载群成员 chatUser，避免在循环中对每个成员重复执行 selectByUserIdAndChatId (消除 N 次 SELECT)
-            Map<Long, ImChatUserDO> chatUserMap = chatUserMapper.selectListByChatId(chat.getId())
-                    .stream()
-                    .filter(item -> item.getUserId() != null)
-                    .collect(Collectors.toMap(ImChatUserDO::getUserId, item -> item, (a, b) -> a));
-            List<Long> badgeTargetUserIds = new ArrayList<>(memberIds.size());
-
-            for (Long memberId : memberIds) {
-                ImChatUserDO chatUser = chatUserMap.get(memberId);
-                if (chatUser != null) {
-                    if (Boolean.TRUE.equals(chatUser.getDeletedByUser())) {
-                        chatUserMapper.reviveSoftDeleted(chatUser.getId());
-                        chatUser.setDeletedByUser(false);
-                    }
-                } else {
-                    chatUser = ensureChatUser(memberId, chat.getId());
-                }
-                boolean isSender = Objects.equals(memberId, senderId);
-                String finalPreview = buildGroupConversationPreview(
-                        lastMessageContent, isSender, senderDisplayName, senderId);
-                chatUserMapper.updateLastMessageAndIncrementUnread(
-                        chatUser.getId(), lastMessageId, lastMessageSequence, dbMessageType, finalPreview, lastMessageTime,
-                        isSender ? 0 : 1,
-                        Boolean.TRUE.equals(chatUser.getNoDisturb()),
-                        senderId);
-
-				// 发送者侧：持久化推进已读水位，避免重登后自己的消息出现未读角标
-				if (isSender && lastMessageSequence != null) {
-					try {
-						chatUserMapper.markReadToSequence(senderId, chat.getId(), lastMessageSequence);
-					} catch (Exception ignore) {
-						// ignore
-					}
-				}
-
-                // 同步写入 im_conversation_user_state，支持离线重连后 /sync 增量拉取
-                try {
-                    Long cursorVer = cursorVerMap.get(memberId);
-                    if (cursorVer == null) {
-                        cursorVer = cursorVersionService.allocateNextCursorVersion(tenantId, memberId);
-                    }
-                    if (isSender) {
-                        // 发送者：unread_count 强制归零
-                        conversationUserStateMapper.upsertAfterMessageForSender(
-                                tenantId, chat.getId(), memberId, cursorVer,
-                                lastMessageSequence, lastMessageTime,
-                                lastMessageId, lastMessageSequence, senderId, dbMessageType, finalPreview, false, lastMessageTime);
-                    } else {
-                        int unreadDelta = 1;
-                        Long lastReadSeq = null;
-                        LocalDateTime lastReadTime = null;
-                        Boolean lastMessageHasAtMe = Boolean.FALSE;
-                        if (mentionParsed.isAtAll()) {
-                            lastMessageHasAtMe = Boolean.TRUE;
-                        } else if (mentionParsed.getUserIds() != null && mentionParsed.getUserIds().contains(memberId)) {
-                            lastMessageHasAtMe = Boolean.TRUE;
-                        }
-                        conversationUserStateMapper.upsertAfterMessage(
-                                tenantId, chat.getId(), memberId, cursorVer,
-                                unreadDelta, lastReadSeq, lastReadTime,
-                                lastMessageId, lastMessageSequence, senderId, dbMessageType, finalPreview, lastMessageHasAtMe, lastMessageTime);
-                    }
-                } catch (Exception e) {
-                    log.warn("[ImMessageService] 写入会话-用户态失败(群消息), chatId: {}, memberId: {}, error: {}",
-                            chat.getId(), memberId, e);
-                }
-
-                if (!isSender) {
-                    badgeTargetUserIds.add(memberId);
-                }
-            }
-
-            // 将大群角标推送与 WebSocket 实时推送移至事务提交后异步执行，避免阻塞发送主事务并释放数据库连接
-            dispatchBadgeUpdatesAfterCommit(tenantId, badgeTargetUserIds);
-            final List<Long> pushMemberIds = memberIds != null ? new ArrayList<>(memberIds) : Collections.emptyList();
-            final Long chatIdForPush = chat.getId();
+            // 将群成员扇出写库、角标推送与 WebSocket 实时推送统一移至主事务提交后异步执行，
+            // 立即释放 im_chat 行锁与数据库连接，避免大群发送阻塞主事务
             runAfterCommitAsync(() -> {
-                for (Long memberId : pushMemberIds) {
+                List<Long> memberIds = imGroupService.getGroupMemberIds(groupIdForFanOut);
+                if (memberIds == null || memberIds.isEmpty()) {
+                    return;
+                }
+                Map<Long, Long> cursorVerMap;
+                try {
+                    cursorVerMap = cursorVersionService.allocateNextCursorVersions(finalTenantId, memberIds);
+                } catch (Exception e) {
+                    cursorVerMap = Collections.emptyMap();
+                    log.warn("[ImMessageService] 批量分配 cursorVersion 失败(群消息), chatId: {}, groupId: {}",
+                            chatIdForFanOut, groupIdForFanOut, e);
+                }
+
+                // 批量预加载群成员 chatUser，避免在循环中对每个成员重复执行 selectByUserIdAndChatId (消除 N 次 SELECT)
+                Map<Long, ImChatUserDO> chatUserMap = chatUserMapper.selectListByChatId(chatIdForFanOut)
+                        .stream()
+                        .filter(item -> item.getUserId() != null)
+                        .collect(Collectors.toMap(ImChatUserDO::getUserId, item -> item, (a, b) -> a));
+
+                for (Long memberId : memberIds) {
                     if (memberId == null || memberId <= 0) {
                         continue;
                     }
-                    pushMessageToUser(memberId, chatIdForPush, lastMessageId, lastMessageSequence, senderId, pushPayload);
+                    ImChatUserDO chatUser = chatUserMap.get(memberId);
+                    if (chatUser != null) {
+                        if (Boolean.TRUE.equals(chatUser.getDeletedByUser())) {
+                            chatUserMapper.reviveSoftDeleted(chatUser.getId());
+                            chatUser.setDeletedByUser(false);
+                        }
+                    } else {
+                        chatUser = ensureChatUser(memberId, chatIdForFanOut);
+                    }
+                    boolean isSender = Objects.equals(memberId, senderId);
+                    String finalPreview = buildGroupConversationPreview(
+                            lastMessageContent, isSender, senderDisplayName, senderId);
+                    chatUserMapper.updateLastMessageAndIncrementUnread(
+                            chatUser.getId(), lastMessageId, lastMessageSequence, dbMessageType, finalPreview, lastMessageTime,
+                            isSender ? 0 : 1,
+                            Boolean.TRUE.equals(chatUser.getNoDisturb()),
+                            senderId);
+
+                    // 发送者侧：持久化推进已读水位，避免重登后自己的消息出现未读角标
+                    if (isSender && lastMessageSequence != null) {
+                        try {
+                            chatUserMapper.markReadToSequence(senderId, chatIdForFanOut, lastMessageSequence);
+                        } catch (Exception ignore) {
+                            // ignore
+                        }
+                    }
+
+                    // 同步写入 im_conversation_user_state，支持离线重连后 /sync 增量拉取
+                    try {
+                        Long cursorVer = cursorVerMap.get(memberId);
+                        if (cursorVer == null) {
+                            cursorVer = cursorVersionService.allocateNextCursorVersion(finalTenantId, memberId);
+                        }
+                        if (isSender) {
+                            conversationUserStateMapper.upsertAfterMessageForSender(
+                                    finalTenantId, chatIdForFanOut, memberId, cursorVer,
+                                    lastMessageSequence, lastMessageTime,
+                                    lastMessageId, lastMessageSequence, senderId, dbMessageType, finalPreview, false, lastMessageTime);
+                        } else {
+                            int unreadDelta = 1;
+                            Long lastReadSeq = null;
+                            LocalDateTime lastReadTime = null;
+                            Boolean lastMessageHasAtMe = Boolean.FALSE;
+                            if (mentionParsed.isAtAll()) {
+                                lastMessageHasAtMe = Boolean.TRUE;
+                            } else if (mentionParsed.getUserIds() != null && mentionParsed.getUserIds().contains(memberId)) {
+                                lastMessageHasAtMe = Boolean.TRUE;
+                            }
+                            conversationUserStateMapper.upsertAfterMessage(
+                                    finalTenantId, chatIdForFanOut, memberId, cursorVer,
+                                    unreadDelta, lastReadSeq, lastReadTime,
+                                    lastMessageId, lastMessageSequence, senderId, dbMessageType, finalPreview, lastMessageHasAtMe, lastMessageTime);
+                        }
+                    } catch (Exception e) {
+                        log.warn("[ImMessageService] 写入会话-用户态失败(群消息), chatId: {}, memberId: {}, error: {}",
+                                chatIdForFanOut, memberId, e);
+                    }
+
+                    if (!isSender) {
+                        try {
+                            imBadgeService.pushIncrementalBadgeUpdate(memberId, chatIdForFanOut, 1);
+                        } catch (Exception e) {
+                            log.warn("[ImMessageService] 增量推送角标失败(群消息), memberId: {}", memberId, e);
+                        }
+                    }
+                    pushMessageToUser(memberId, chatIdForFanOut, lastMessageId, lastMessageSequence, senderId, pushPayload);
                 }
                 // 处理@提及强提醒：被@用户即使群免打扰也收到推送
-                handleMentionNotifications(chat, lastMessageId, lastMessageSequence, finalRev, senderId, sendReqVO, pushMemberIds);
+                handleMentionNotifications(chat, lastMessageId, lastMessageSequence, finalRev, senderId, sendReqVO, memberIds);
             });
         } else {
             // 单聊：发送者侧添加"我:"前缀，接收者侧保持原样
@@ -2265,7 +2281,7 @@ public class ImMessageServiceImpl implements ImMessageService {
         newMessage.setContent(originalMsg.getContent());
         newMessage.setExtra(originalMsg.getExtra());
 
-        Long sequence = chatMapper.nextSequence(targetChat.getId());
+        Long sequence = chatSequenceService.nextSequence(targetChat.getId());
         newMessage.setSequence(sequence);
         newMessage.setSendTime(forwardTime);
         newMessage.setRev(1L);
@@ -2380,7 +2396,7 @@ public class ImMessageServiceImpl implements ImMessageService {
 
         newMessage.setContent(body.toString());
 
-        Long sequence = chatMapper.nextSequence(targetChat.getId());
+        Long sequence = chatSequenceService.nextSequence(targetChat.getId());
         newMessage.setSequence(sequence);
         newMessage.setSendTime(forwardTime);
         newMessage.setRev(1L);

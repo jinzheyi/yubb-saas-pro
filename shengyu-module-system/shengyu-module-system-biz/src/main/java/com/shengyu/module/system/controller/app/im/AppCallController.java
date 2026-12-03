@@ -27,8 +27,12 @@ import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.shengyu.framework.common.pojo.CommonResult.success;
@@ -508,47 +512,44 @@ public class AppCallController {
      */
     /**
      * 批量转换通话记录响应 VO
-     * 将 DO 列表转换为 VO 列表，并填充用户信息
+     * 跨整页批量查询用户信息，消除循环内的 N+1 查询
      */
     private List<AppCallRecordRespVO> convertToRecordRespVOList(List<ImCallRecordDO> records, Long currentUserId) {
-        return records.stream()
-                .map(record -> convertToRecordRespVO(record, currentUserId))
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * 转换单条通话记录响应 VO
-     * 使用 BeanUtil 进行属性拷贝，并填充用户信息
-     */
-    private AppCallRecordRespVO convertToRecordRespVO(ImCallRecordDO record, Long currentUserId) {
-        AppCallRecordRespVO vo = BeanUtil.copyProperties(record, AppCallRecordRespVO.class);
-        vo.setIsCaller(record.getCallerId().equals(currentUserId));
-        fillUserInfo(vo, record);
-        return vo;
-    }
-
-    /**
-     * 填充用户信息（主叫方和被叫方的昵称和头像）
-     * 批量查询用户信息，避免循环查询
-     */
-    private void fillUserInfo(AppCallRecordRespVO vo, ImCallRecordDO record) {
-        try {
-            List<Long> userIds = Arrays.asList(record.getCallerId(), record.getCalleeId());
-            Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
-
-            AdminUserRespDTO caller = userMap.get(record.getCallerId());
+        if (records == null || records.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<Long> userIds = new LinkedHashSet<>(records.size() * 2);
+        for (ImCallRecordDO record : records) {
+            if (record.getCallerId() != null) {
+                userIds.add(record.getCallerId());
+            }
+            if (record.getCalleeId() != null) {
+                userIds.add(record.getCalleeId());
+            }
+        }
+        Map<Long, AdminUserRespDTO> userMap = Collections.emptyMap();
+        if (!userIds.isEmpty()) {
+            try {
+                userMap = adminUserApi.getUserMap(userIds);
+            } catch (Exception e) {
+                log.warn("[convertToRecordRespVOList] 批量查询用户信息失败", e);
+            }
+        }
+        final Map<Long, AdminUserRespDTO> finalUserMap = userMap;
+        return records.stream().map(record -> {
+            AppCallRecordRespVO vo = BeanUtil.copyProperties(record, AppCallRecordRespVO.class);
+            vo.setIsCaller(Objects.equals(record.getCallerId(), currentUserId));
+            AdminUserRespDTO caller = finalUserMap.get(record.getCallerId());
             if (caller != null) {
                 vo.setCallerName(caller.getNickname());
                 vo.setCallerAvatar(caller.getAvatar());
             }
-
-            AdminUserRespDTO callee = userMap.get(record.getCalleeId());
+            AdminUserRespDTO callee = finalUserMap.get(record.getCalleeId());
             if (callee != null) {
                 vo.setCalleeName(callee.getNickname());
                 vo.setCalleeAvatar(callee.getAvatar());
             }
-        } catch (Exception e) {
-            log.warn("[fillUserInfo] 填充用户信息失败, callId={}", record.getCallId(), e);
-        }
+            return vo;
+        }).collect(Collectors.toList());
     }
 }

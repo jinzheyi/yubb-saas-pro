@@ -81,6 +81,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
       },
     )..addListener(_refresh);
     if (widget.args.entryMode == CallEntryMode.outgoing) {
+      _startRingingOnce();
       unawaited(_runInitial(_controller.startOutgoing()));
     } else if (widget.args.entryMode == CallEntryMode.restore) {
       unawaited(_runInitial(_controller.restore()));

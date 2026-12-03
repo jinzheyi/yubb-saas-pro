@@ -3,6 +3,7 @@ package com.shengyu.module.system.service.im;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -35,7 +36,11 @@ public final class ImMemeGiteeCatalog {
                 if (i > 0) {
                     sb.append('/');
                 }
-                sb.append(URLEncoder.encode(segments[i], StandardCharsets.UTF_8).replace("+", "%20"));
+                try {
+                    sb.append(URLEncoder.encode(segments[i], StandardCharsets.UTF_8.name()).replace("+", "%20"));
+                } catch (UnsupportedEncodingException e) {
+                    throw new IllegalStateException(e);
+                }
             }
             return sb.toString();
         }

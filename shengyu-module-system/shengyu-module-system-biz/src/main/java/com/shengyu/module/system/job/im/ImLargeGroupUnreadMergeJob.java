@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ImLargeGroupUnreadMergeJob implements JobHandler {
 
-    private static final int MAX_DIRTY_KEYS_PER_RUN = 200;
+    private static final int MAX_DIRTY_KEYS_PER_RUN = 1000;
 
     @Resource
     private LargeGroupUnreadRedisDAO largeGroupUnreadRedisDAO;

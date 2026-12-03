@@ -85,6 +85,13 @@ public class ImCallServiceImpl implements ImCallService {
     private ImCursorVersionService cursorVersionService;
 
     @Resource
+    private ImChatSequenceService chatSequenceService;
+
+    @Resource
+    @org.springframework.beans.factory.annotation.Qualifier("imTaskExecutor")
+    private java.util.concurrent.Executor imTaskExecutor;
+
+    @Resource
     private AdminUserMapper adminUserMapper;
 
     @Resource
@@ -261,8 +268,8 @@ public class ImCallServiceImpl implements ImCallService {
 
         log.info("[rejectCall] 拒绝通话成功, callId={}, userId={}, reason={}", callId, userId, reason);
 
-        // 创建通话记录消息（type=11）并广播给所有参与者
-        createCallRecordMessage(callRecord, tenantId);
+        // 拒绝通话（非群通话）不产生长时间响铃，异步记录通话记录消息避免阻塞主事务
+        dispatchCallRecordMessageAfterCommit(callRecord, tenantId);
     }
 
     @Override
@@ -297,8 +304,8 @@ public class ImCallServiceImpl implements ImCallService {
 
         log.info("[cancelCall] 取消通话成功, callId={}, userId={}, reason={}", callId, userId, reason);
 
-        // 创建通话记录消息（type=11）并广播给所有参与者
-        createCallRecordMessage(callRecord, tenantId);
+        // 拒绝通话（非群通话）不产生长时间响铃，异步记录通话记录消息避免阻塞主事务
+        dispatchCallRecordMessageAfterCommit(callRecord, tenantId);
     }
 
     @Override
@@ -325,7 +332,7 @@ public class ImCallServiceImpl implements ImCallService {
         callDurationLimiter.unregisterCall(callId);
 
         log.info("[timeoutCall] 通话无人接听，callId={}", callId);
-        createCallRecordMessage(callRecord, callRecord.getTenantId());
+        dispatchCallRecordMessageAfterCommit(callRecord, callRecord.getTenantId());
         publishTimeoutEvent(callRecord);
     }
 
@@ -407,8 +414,8 @@ public class ImCallServiceImpl implements ImCallService {
         log.info("[hangupCall] 挂断通话成功, callId={}, userId={}, reason={}, duration={}",
                 callId, userId, reason, callRecord.getDuration());
 
-        // 创建通话记录消息（type=11）并广播给所有参与者
-        createCallRecordMessage(callRecord, tenantId);
+        // 拒绝通话（非群通话）不产生长时间响铃，异步记录通话记录消息避免阻塞主事务
+        dispatchCallRecordMessageAfterCommit(callRecord, tenantId);
     }
 
     @Override
@@ -514,6 +521,21 @@ public class ImCallServiceImpl implements ImCallService {
                 ImCallStateEnum.RINGING.getState(),
                 ImCallStateEnum.CONNECTING.getState(),
                 ImCallStateEnum.CONNECTED.getState());
+    }
+
+    @Override
+    public boolean isAnyUserBusy(java.util.Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return false;
+        }
+        String ringing = ImCallStateEnum.RINGING.getState();
+        String connecting = ImCallStateEnum.CONNECTING.getState();
+        String connected = ImCallStateEnum.CONNECTED.getState();
+        if (callRecordMapper.existsBusyCallForAnyUser(userIds, ringing, connecting, connected)) {
+            return true;
+        }
+        List<String> recoverableCallIds = callParticipantMapper.selectRecoverableCallIdsByUserIds(userIds, 100);
+        return callRecordMapper.existsBusyCallByCallIds(recoverableCallIds, ringing, connecting, connected);
     }
 
     private void expirePendingCalls(Long userId) {
@@ -877,6 +899,26 @@ public class ImCallServiceImpl implements ImCallService {
         }
     }
 
+    private void dispatchCallRecordMessageAfterCommit(ImCallRecordDO callRecord, Long tenantId) {
+        if (callRecord == null) {
+            return;
+        }
+        Runnable task = () -> imTaskExecutor.execute(() ->
+                com.shengyu.framework.tenant.core.util.TenantUtils.execute(tenantId, () -> createCallRecordMessage(callRecord, tenantId)));
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()
+                && org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            task.run();
+                        }
+                    });
+            return;
+        }
+        task.run();
+    }
+
     /**
      * 创建通话记录消息并广播给所有会话参与者
      * 
@@ -1005,8 +1047,8 @@ public class ImCallServiceImpl implements ImCallService {
             // 全局任务处于 TenantIgnore 模式，租户字段必须由业务记录显式继承。
             message.setTenantId(tenantId);
 
-            // 获取下一个 sequence
-            Long sequence = chatMapper.nextSequence(chatId);
+            // 获取下一个 sequence（Redis 原子 INCR 无锁分配）
+            Long sequence = chatSequenceService.nextSequence(chatId);
             message.setSequence(sequence);
 
             // 插入消息
@@ -1131,7 +1173,7 @@ public class ImCallServiceImpl implements ImCallService {
                             message.getId(),  // messageId (Long)
                             message.getSequence(),  // sequence (Long)
                             chatId,  // chatId (Long)
-                            null,  // cursorVersion
+                            0L,  // cursorVersion=0L 跳过同步 buildSnapshot 多表查库
                             null,  // conversationVersion
                             message.getExtra()  // headerExtra
                         );

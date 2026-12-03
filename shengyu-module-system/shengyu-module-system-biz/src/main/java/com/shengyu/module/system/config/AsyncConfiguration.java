@@ -45,13 +45,13 @@ public class AsyncConfiguration {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         
         // 核心线程数
-        executor.setCorePoolSize(16);
+        executor.setCorePoolSize(32);
         
         // 最大线程数
-        executor.setMaxPoolSize(64);
+        executor.setMaxPoolSize(128);
         
         // 队列容量
-        executor.setQueueCapacity(2000);
+        executor.setQueueCapacity(4000);
         
         // 线程名称前缀
         executor.setThreadNamePrefix("im-async-");
@@ -72,7 +72,41 @@ public class AsyncConfiguration {
         executor.setAwaitTerminationSeconds(60);
 
         // 透传多租户上下文到异步线程，并在任务结束后自动清理避免线程复用污染
-        executor.setTaskDecorator(runnable -> {
+        executor.setTaskDecorator(createTenantTaskDecorator());
+
+        // 初始化
+        executor.initialize();
+        
+        log.info("[AsyncConfig] IM 异步任务执行器初始化完成, corePoolSize: {}, maxPoolSize: {}, queueCapacity: {}", 
+                executor.getCorePoolSize(), executor.getMaxPoolSize(), executor.getQueueCapacity());
+        
+        return executor;
+    }
+
+    /**
+     * 离线推送（FCM 等外部 HTTP 推送）专用异步执行器
+     * 与实时消息扇出执行器 imTaskExecutor 隔离，避免外部推送慢响应拖垮实时 IM 投递
+     */
+    @Bean("imPushExecutor")
+    public Executor imPushExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(8);
+        executor.setMaxPoolSize(32);
+        executor.setQueueCapacity(4000);
+        executor.setThreadNamePrefix("im-push-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardOldestPolicy());
+        executor.setKeepAliveSeconds(60);
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(30);
+        executor.setTaskDecorator(createTenantTaskDecorator());
+        executor.initialize();
+        log.info("[AsyncConfig] IM 离线推送执行器初始化完成, corePoolSize: {}, maxPoolSize: {}, queueCapacity: {}",
+                executor.getCorePoolSize(), executor.getMaxPoolSize(), executor.getQueueCapacity());
+        return executor;
+    }
+
+    private org.springframework.core.task.TaskDecorator createTenantTaskDecorator() {
+        return runnable -> {
             Long tenantId = TenantContextHolder.getTenantId();
             boolean ignore = TenantContextHolder.isIgnore();
             return () -> {
@@ -93,14 +127,6 @@ public class AsyncConfiguration {
                     TenantContextHolder.setIgnore(prevIgnore);
                 }
             };
-        });
-
-        // 初始化
-        executor.initialize();
-        
-        log.info("[AsyncConfig] IM 异步任务执行器初始化完成, corePoolSize: {}, maxPoolSize: {}, queueCapacity: {}", 
-                executor.getCorePoolSize(), executor.getMaxPoolSize(), executor.getQueueCapacity());
-        
-        return executor;
+        };
     }
 }

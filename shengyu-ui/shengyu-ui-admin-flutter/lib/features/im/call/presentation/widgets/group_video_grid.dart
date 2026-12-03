@@ -49,7 +49,7 @@ class GroupVideoGrid extends StatelessWidget {
                     child: row * columns + column < visible.length
                         ? KeyedSubtree(
                             key: ValueKey(
-                              'group-video-cell-${row * columns + column}',
+                              'group-video-cell-${visible[row * columns + column].identity}',
                             ),
                             child: _tile(visible[row * columns + column]),
                           )

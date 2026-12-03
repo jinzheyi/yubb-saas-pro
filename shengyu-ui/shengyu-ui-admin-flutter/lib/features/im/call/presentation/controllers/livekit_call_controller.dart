@@ -59,6 +59,9 @@ class LiveKitCallController extends ChangeNotifier {
   static Future<void>? _liveKitInitialization;
 
   static const RoomOptions _communicationRoomOptions = RoomOptions(
+    adaptiveStream: true,
+    dynacast: true,
+    defaultVideoPublishOptions: VideoPublishOptions(simulcast: true),
     defaultAudioCaptureOptions: AudioCaptureOptions(
       echoCancellation: true,
       noiseSuppression: true,
@@ -141,8 +144,11 @@ class LiveKitCallController extends ChangeNotifier {
     if (_connecting || _connected) return;
     try {
       _validateOutgoingArgs();
-      await _ensureMediaPermissions();
-      final device = await _deviceInfoService.getOrCreate();
+      final (_, device, _) = await (
+        _ensureMediaPermissions(),
+        _deviceInfoService.getOrCreate(),
+        _ensureLiveKitInitialized(),
+      ).wait;
       final response = await _dio.post(
         args.isGroupCall
             ? '/system/im/call/group/create-invite'
@@ -195,8 +201,11 @@ class LiveKitCallController extends ChangeNotifier {
       final callId = args.callSessionId;
       if (callId.isEmpty) throw StateError('来电缺少 callSessionId');
       _serverPhase = _ServerCallPhase.incomingRinging;
-      await _ensureMediaPermissions();
-      final device = await _deviceInfoService.getOrCreate();
+      final (_, device, _) = await (
+        _ensureMediaPermissions(),
+        _deviceInfoService.getOrCreate(),
+        _ensureLiveKitInitialized(),
+      ).wait;
       final response = await _dio.post(
         '/system/im/call/accept',
         data: {'callSessionId': callId, 'deviceId': device.deviceId},
@@ -410,10 +419,17 @@ class LiveKitCallController extends ChangeNotifier {
         await AudioManager.instance.setSpeakerOutputPreferred(preferSpeaker);
         _speakerEnabled = preferSpeaker;
       }
-      await room.localParticipant?.setMicrophoneEnabled(true);
-      if (args.callType == CallType.video) {
-        await room.localParticipant?.setCameraEnabled(true);
-        _cameraEnabled = true;
+      final localParticipant = room.localParticipant;
+      if (localParticipant != null) {
+        if (args.callType == CallType.video) {
+          await Future.wait([
+            localParticipant.setMicrophoneEnabled(true),
+            localParticipant.setCameraEnabled(true),
+          ]);
+          _cameraEnabled = true;
+        } else {
+          await localParticipant.setMicrophoneEnabled(true);
+        }
       }
       _room = room;
       _connected = true;
@@ -584,7 +600,7 @@ class LiveKitCallController extends ChangeNotifier {
     final expectedCallId = _callId.isNotEmpty ? _callId : args.callSessionId;
     if (event.callId != expectedCallId) return;
     if (event.version > 0 && event.version <= _lastEventVersion) return;
-    if (event.version > _lastEventVersion + 1 && _lastEventVersion > 0) {
+    if (event.version > _lastEventVersion + 1) {
       unawaited(_reconcileState());
     }
     if (event.version > 0) _lastEventVersion = event.version;

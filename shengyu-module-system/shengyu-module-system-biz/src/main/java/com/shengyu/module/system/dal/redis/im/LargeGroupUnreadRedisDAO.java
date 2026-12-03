@@ -3,11 +3,14 @@ package com.shengyu.module.system.dal.redis.im;
 import cn.hutool.json.JSONUtil;
 import com.shengyu.module.system.dal.redis.RedisKeyConstants;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
 import javax.annotation.Resource;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -63,6 +66,45 @@ public class LargeGroupUnreadRedisDAO {
         } catch (Exception e) {
             log.error("[LargeGroupUnreadRedis] recordUnread failed, chatId: {}, userId: {}, messageId: {}",
                     chatId, userId, messageId, e);
+        }
+    }
+
+    /**
+     * 批量记录大群未读消息到 Redis（Pipeline 单次网络往返，消除 N*3 次 RTT）
+     */
+    public void batchRecordUnread(Long chatId, Collection<Long> userIds, Long messageId, Long sequence,
+                                  String content, Long senderId) {
+        if (chatId == null || userIds == null || userIds.isEmpty() || messageId == null) {
+            return;
+        }
+        try {
+            String field = String.valueOf(messageId);
+            String value = JSONUtil.createObj()
+                    .set("sequence", sequence)
+                    .set("content", content != null ? content : "")
+                    .set("senderId", senderId)
+                    .toString();
+            byte[] fieldBytes = field.getBytes(StandardCharsets.UTF_8);
+            byte[] valueBytes = value.getBytes(StandardCharsets.UTF_8);
+            byte[] dirtySetBytes = RedisKeyConstants.LARGE_GROUP_UNREAD_DIRTY.getBytes(StandardCharsets.UTF_8);
+            long ttlSeconds = TimeUnit.HOURS.toSeconds(UNREAD_TTL_HOURS);
+
+            stringRedisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+                for (Long userId : userIds) {
+                    if (userId == null) {
+                        continue;
+                    }
+                    byte[] keyBytes = formatUnreadKey(chatId, userId).getBytes(StandardCharsets.UTF_8);
+                    byte[] dirtyMemberBytes = (chatId + ":" + userId).getBytes(StandardCharsets.UTF_8);
+                    connection.hashCommands().hSet(keyBytes, fieldBytes, valueBytes);
+                    connection.keyCommands().expire(keyBytes, ttlSeconds);
+                    connection.setCommands().sAdd(dirtySetBytes, dirtyMemberBytes);
+                }
+                return null;
+            });
+        } catch (Exception e) {
+            log.error("[LargeGroupUnreadRedis] batchRecordUnread failed, chatId: {}, messageId: {}",
+                    chatId, messageId, e);
         }
     }
 

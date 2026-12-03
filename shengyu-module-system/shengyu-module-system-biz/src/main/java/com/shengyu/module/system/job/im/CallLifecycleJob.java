@@ -42,6 +42,9 @@ public class CallLifecycleJob implements JobHandler {
     private CallEventPublisher callEventPublisher;
     @Value("${im.call.ring-timeout-seconds:30}")
     private long ringTimeoutSeconds;
+    @Resource
+    private com.shengyu.module.system.dal.mysql.im.ImCallEventOutboxMapper outboxMapper;
+
     @Value("${im.call.max-duration-minutes:240}")
     private long maxDurationMinutes;
 
@@ -51,7 +54,16 @@ public class CallLifecycleJob implements JobHandler {
         callEventPublisher.retryPendingEvents();
         expirePendingCalls();
         expireConnectedCalls();
+        cleanupProcessedOutbox();
         return "通话生命周期巡检完成";
+    }
+
+    private void cleanupProcessedOutbox() {
+        try {
+            outboxMapper.deleteProcessedBefore(LocalDateTime.now().minusDays(1), 500);
+        } catch (Exception e) {
+            log.warn("[CallLifecycleJob] 清理已处理 outbox 记录失败", e);
+        }
     }
 
     /**
@@ -61,7 +73,7 @@ public class CallLifecycleJob implements JobHandler {
     @Scheduled(fixedDelayString = "${im.call.lifecycle-check-delay-ms:10000}")
     @TenantIgnore
     public void scheduledExecute() {
-        execute("");
+        com.shengyu.framework.tenant.core.util.TenantUtils.executeIgnore(() -> execute(""));
     }
 
     private void expirePendingCalls() {
