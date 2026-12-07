@@ -5,7 +5,7 @@ spring:
   profiles:
     # dev: 生产环境
     # local: 本地开发环境
-    active: dev
+    active: local
 
   main:
     allow-circular-references: true # 允许循环依赖，因为项目是三层架构，无法避免这个情况。
@@ -209,6 +209,8 @@ shengyu:
       - ${management.endpoints.web.base-path}/** # 不处理 Actuator 的请求
   security:
     permit-all-urls:
+      - /app-api/system/security/** # App 端传输安全公钥与握手协商接口
+      - /admin-api/system/security/** # 传输安全公钥与握手协商接口
       - /admin-api/mp/open/** # 微信公众号开放平台，微信回调接口，不需要登录
       - /platform-api/infra/file/** # 租户端也需要操作图片，不需要登录
       - /app-api/system/im/sticker/categories # 斗图分类列表
@@ -288,6 +290,8 @@ shengyu:
     enable: true
     ignore-urls:
       # 租户pc后管端
+      - /app-api/system/security/** # App 端传输安全握手，和租户无关
+      - /admin-api/system/security/** # 传输安全握手，和租户无关
       - /admin-api/system/tenant/get-id-by-name # 基于名字获取租户，不许带租户编号
       - /admin-api/system/tenant/get-by-website # 基于域名获取租户，不许带租户编号
       - /admin-api/system/captcha/get # 获取图片验证码，和租户无关

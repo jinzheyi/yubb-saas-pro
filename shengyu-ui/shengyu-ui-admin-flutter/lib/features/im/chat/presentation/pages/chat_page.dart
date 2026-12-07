@@ -2045,6 +2045,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
       }
       return;
     }
+    if (message.type == MessageType.callRecord) {
+      _handleCallRecordMessageTap(context, message);
+      return;
+    }
     if (_isContactCardMessage(message)) {
       final userId = message.extra.contactUserId;
       if (userId == null || userId.isEmpty) {
@@ -2555,6 +2559,78 @@ class _ChatPageState extends ConsumerState<ChatPage>
       callType: callType,
       isGroupChat: isGroupChat,
       groupId: groupId,
+    );
+  }
+
+  void _handleCallRecordMessageTap(BuildContext context, Message message) {
+    final strings = ref.read(appStringsProvider);
+    final conversations = ref.read(conversationListControllerProvider).conversations;
+    final conversation = _resolveConversation(conversations);
+    final isGroupChat =
+        widget.args.conversationType == ConversationType.group ||
+        (message.extra.isGroupCall ?? false);
+    final convTitle = conversation?.title.trim() ?? '';
+    final argTitle = widget.args.title?.trim() ?? '';
+    final String chatTitle = convTitle.isNotEmpty
+        ? convTitle
+        : (argTitle.isNotEmpty ? argTitle : strings.chatTitle);
+    final rawCallType =
+        (message.extra.callType?.toString() ?? '').trim().toLowerCase();
+    final callType =
+        (rawCallType == 'video' || rawCallType == '2')
+            ? CallType.video
+            : CallType.audio;
+
+    if (isGroupChat) {
+      if (conversation != null) {
+        if (conversation.isGroupLeft) {
+          _showAttachmentError(context, strings.groupLeftCannotSend);
+          return;
+        }
+        if (conversation.isGroupKicked) {
+          _showAttachmentError(context, strings.groupKickedCannotSend);
+          return;
+        }
+        if (conversation.isGroupDisbanded) {
+          _showAttachmentError(context, strings.groupDisbandedCannotSend);
+          return;
+        }
+      }
+      final groupId = _resolveGroupId(true);
+      if (groupId == null || groupId.isEmpty) {
+        _showAttachmentError(context, '群聊信息不完整，暂无法发起通话');
+        return;
+      }
+      final groupSettingsState = ref.read(
+        groupSettingsControllerProvider(
+          GroupContextArgs(groupId: groupId, groupName: chatTitle),
+        ),
+      );
+      if (groupSettingsState.membershipBlocked) {
+        _showAttachmentError(context, strings.chatGroupRemovedCannotSend);
+        return;
+      }
+      _openCallPage(
+        context,
+        chatTitle: chatTitle,
+        callType: callType,
+        isGroupChat: true,
+        groupId: groupId,
+      );
+      return;
+    }
+
+    final targetId = widget.args.targetId?.trim() ?? '';
+    final currentUserId = ref.read(authSessionProvider).userId.trim();
+    if (targetId.isEmpty || targetId == currentUserId) {
+      _showAttachmentError(context, '联系人信息不完整，暂无法发起通话');
+      return;
+    }
+    _openCallPage(
+      context,
+      chatTitle: chatTitle,
+      callType: callType,
+      isGroupChat: false,
     );
   }
 

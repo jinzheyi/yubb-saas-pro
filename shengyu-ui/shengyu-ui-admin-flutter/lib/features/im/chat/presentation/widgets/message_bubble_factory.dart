@@ -200,6 +200,7 @@ abstract final class MessageBubbleFactory {
             'inviteeNames': message.extra.inviteeNames,
           }),
           isOutgoing: message.isOutgoing,
+          onTap: () => onOpenMessage(message),
         );
     }
   }

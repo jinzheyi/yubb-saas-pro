@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shengyu_ui_admin_im/app/config/app_config.dart';
@@ -11,24 +12,64 @@ import 'package:shengyu_ui_admin_im/app/config/app_config.dart';
 /// microphone capture and remote-call audio.
 class CallAudioCueService {
   CallAudioCueService({AudioPlayer? ringtonePlayer, AudioPlayer? endPlayer})
-    : _ringtonePlayer = ringtonePlayer ?? AudioPlayer(),
-      _endPlayer = endPlayer ?? AudioPlayer();
+    : _ringtonePlayer =
+          ringtonePlayer ??
+          AudioPlayer(
+            handleInterruptions: false,
+            handleAudioSessionActivation: false,
+          ),
+      _endPlayer =
+          endPlayer ??
+          AudioPlayer(
+            handleInterruptions: false,
+            handleAudioSessionActivation: false,
+          );
+
+  static const AndroidAudioAttributes _voipCueAudioAttributes =
+      AndroidAudioAttributes(
+        contentType: AndroidAudioContentType.speech,
+        usage: AndroidAudioUsage.voiceCommunicationSignalling,
+      );
 
   final AudioPlayer _ringtonePlayer;
   final AudioPlayer _endPlayer;
   Future<void> _ringOperation = Future<void>.value();
   int _ringGeneration = 0;
   bool _disposed = false;
+  bool _ringtoneAttributesConfigured = false;
+  bool _endAttributesConfigured = false;
   DateTime? _lastEndCueAt;
+
+  Future<void> _ensureRingtoneAttributes() async {
+    if (_ringtoneAttributesConfigured) return;
+    _ringtoneAttributesConfigured = true;
+    try {
+      await _ringtonePlayer.setAndroidAudioAttributes(_voipCueAudioAttributes);
+    } catch (error) {
+      debugPrint('[CallAudioCueService] 配置铃声音频属性失败: $error');
+    }
+  }
+
+  Future<void> _ensureEndAttributes() async {
+    if (_endAttributesConfigured) return;
+    _endAttributesConfigured = true;
+    try {
+      await _endPlayer.setAndroidAudioAttributes(_voipCueAudioAttributes);
+    } catch (error) {
+      debugPrint('[CallAudioCueService] 配置挂断音音频属性失败: $error');
+    }
+  }
 
   Future<void> startRinging() {
     final generation = ++_ringGeneration;
     return _ringOperation = _ringOperation.then((_) async {
       if (_disposed || generation != _ringGeneration) return;
       try {
+        await _ensureRingtoneAttributes();
         await _ringtonePlayer.stop();
         await _ringtonePlayer.setAsset(AppConfig.callRingtoneAsset);
         await _ringtonePlayer.setLoopMode(LoopMode.one);
+        await _ringtonePlayer.setVolume(1.0);
         if (_disposed || generation != _ringGeneration) return;
         unawaited(
           _ringtonePlayer.play().catchError((Object error) {
@@ -64,9 +105,11 @@ class CallAudioCueService {
     }
     _lastEndCueAt = now;
     try {
+      await _ensureEndAttributes();
       await _endPlayer.stop();
       await _endPlayer.setAsset(AppConfig.callEndSoundAsset);
       await _endPlayer.setLoopMode(LoopMode.off);
+      await _endPlayer.setVolume(1.0);
       unawaited(
         _endPlayer.play().catchError((Object error) {
           debugPrint('[CallAudioCueService] 播放通话结束音失败: $error');

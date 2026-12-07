@@ -36,10 +36,6 @@
             <artifactId>shengyu-module-platform-biz</artifactId>
             <version>${revision}</version>
         </dependency>
-        <dependency>
-            <groupId>io.github.jinzheyi</groupId>
-            <artifactId>shengyu-spring-boot-starter-biz-error-code</artifactId>
-        </dependency>
 
 
         <!-- 会员中心。默认注释，保证编译速度 -->
@@ -102,10 +98,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>io.github.jinzheyi</groupId>
-            <artifactId>shengyu-spring-boot-starter-banner</artifactId>
         </dependency>
 
         <!-- 服务保障相关 -->

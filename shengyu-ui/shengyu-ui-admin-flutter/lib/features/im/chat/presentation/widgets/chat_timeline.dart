@@ -359,10 +359,13 @@ class _ChatMessageItem extends StatelessWidget {
     if (message.type == MessageType.callRecord) {
       final isGroupCall = message.extra.isGroupCall ?? false;
       if (isGroupCall) {
-        // 群聊通话记录：居中系统消息样式
+        // 群聊通话记录：居中系统消息样式，点击可直接发起群通话
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: _CallRecordCenteredMessage(message: message),
+          child: _CallRecordCenteredMessage(
+            message: message,
+            onTap: () => onOpenMessage(message),
+          ),
         );
       }
       // 1v1 通话记录：走正常气泡渲染流程
@@ -1077,14 +1080,15 @@ class _SystemMessageState extends State<_SystemMessage> {
 /// - 通话结束："{语音/视频}通话已经结束"
 /// 样式：居中显示，灰色文字，无气泡背景
 class _CallRecordCenteredMessage extends StatelessWidget {
-  const _CallRecordCenteredMessage({required this.message});
+  const _CallRecordCenteredMessage({required this.message, this.onTap});
 
   final Message message;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final displayText = _buildDisplayText(context);
-    return Center(
+    final content = Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Text(
@@ -1097,6 +1101,12 @@ class _CallRecordCenteredMessage extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (onTap == null) return content;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: content,
     );
   }
 
