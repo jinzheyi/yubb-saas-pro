@@ -59,8 +59,6 @@
 
 ## 🎯 系统架构
 
-![圣钰SaaS系统架构图](%E5%9C%A3%E9%92%B0SaaS%E6%9E%B6%E6%9E%84%E5%9B%BE.png)
-
 ### 端到端运行关系
 
 ```text
@@ -120,7 +118,7 @@ flowchart LR
 **钰信企业通讯 App（Flutter）**
 - Flutter（Android、iOS、Web 工程）+ Riverpod + GoRouter
 - Dio、WebSocket Channel、Drift/SQLite 与安全存储（网络、实时连接、本地缓存与会话凭据）
-- LiveKit + 音频会话/原生来电能力（单聊、群聊语音与视频通话）
+- LiveKit + 音频会话/原生来电能力（单聊、群聊语音与视频通话，支持应用内悬浮小窗、Android 桌面画中画 PiP 与系统来电自动静音）
 - Firebase 消息与本地通知（设备推送与来电/消息提醒）
 - ARB 国际化资源，当前包含中文、英文、日文、韩文语言资源
 
@@ -135,7 +133,7 @@ flowchart LR
 - Node.js 16+
 - pnpm 8.6+
 
-### 本地开发
+### 传统部署（本地 / 独立服务器）
 
 1. **克隆项目**
 ```bash
@@ -145,22 +143,21 @@ cd yubb-saas-pro
 
 2. **初始化数据库**
 ```bash
-# 导入数据库脚本
-mysql -u root -p < sql/mysql/1.0/shengyu-saas.sql
+# 导入纯净初始化脚本（含完整表结构 + 平台/租户/菜单/字典/定时任务等必备基础数据，不含历史测试日志与聊天记录）
+mysql -u root -p < sql/mysql/shengyu-saas.sql
 ```
 
-3. **启动后端服务**
+3. **编译并启动后端服务**
 ```bash
-# 修改配置文件 shengyu-server/src/main/resources/application-local.yaml
-# 配置数据库和 Redis 连接信息
-
-# 编译并启动
-mvn clean install
-cd shengyu-server
-mvn spring-boot:run
+# 1) 如本地联调自研底层框架 shengyu-core（19 模块），请先在 shengyu-core 目录执行：
+#    mvn clean install -Dmaven.test.skip=true
+# 2) 修改 shengyu-server/src/main/resources/application-local.yaml 中的 MySQL / Redis 连接信息
+# 3) 编译打包并启动
+mvn clean package -Dmaven.test.skip=true
+java -Xms512m -Xmx2048m -jar shengyu-server/target/shengyu-server.jar --spring.profiles.active=local
 ```
 
-4. **启动前端项目**
+4. **启动 Web 管理后台（Vue3）**
 
 租户端：
 ```bash
@@ -176,36 +173,46 @@ pnpm install
 pnpm front
 ```
 
+> 传统 Nginx 生产部署：分别执行 `pnpm build:prod`，将生成的 `dist-admin` / `dist-platform` 静态资源交由 Nginx 托管并反向代理 `/admin-api`、`/platform-api` 至后端 `48080`、`/ws` 至 `9000`。
+
 5. **启动钰信 Flutter App**
 ```bash
 cd shengyu-ui/shengyu-ui-admin-flutter
 flutter pub get
 flutter run
 
-# 构建 Android 调试包（按需）
-flutter build apk --debug
+# 构建瘦身混淆版 Android Release 分架构安装包（arm64 约 26.8MB）
+flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/app/outputs/symbols
 ```
 
 钰信除 HTTP API 外还需要访问 IM WebSocket（默认服务端端口 `9000`）。需要进行语音视频通话联调时，请先按 [`deploy/livekit/README.md`](deploy/livekit/README.md) 部署或启动 LiveKit；真机必须能路由访问 LiveKit 节点公布的地址，不能使用 Docker `172.x` bridge 地址。
 
-### Docker 部署
+### Docker 一键部署
 
 ```bash
-# 使用 Docker Compose 一键启动
-docker-compose up -d
+# 1. 先打后端可执行 Jar 包（供 shengyu-server/Dockerfile 使用）
+mvn clean package -Dmaven.test.skip=true
+
+# 2. 按需修改 docker.env（数据库密码、LiveKit 密钥、前端 API 地址等）后一键启动全套容器
+docker compose --env-file docker.env up -d --build
+
+# 3. （可选）启动配套 LiveKit 实时音视频集群
+cd deploy/livekit && docker compose up -d
 ```
 
 访问地址：
-- 租户端：http://localhost:8080
-- 平台端：http://localhost:8081
-- 后端接口：http://localhost:48080
-- IM WebSocket：`ws://localhost:9000`（容器端口可通过 `IM_WEBSOCKET_HOST_PORT` 调整）
+- 租户端管理后台：http://localhost:8080
+- 平台端管理后台：http://localhost:8081
+- 钰信 Flutter Web：http://localhost:8082
+- 后端 HTTP 接口：http://localhost:48080
+- IM Netty WebSocket：`ws://localhost:9000`（容器端口可通过 `IM_WEBSOCKET_HOST_PORT` 调整）
+- kkFileView 文件预览：http://localhost:48090
 
 ### 部署说明
 
-- 根目录 `docker-compose.yml` 编排 MySQL、Redis、kkFileView、后端、租户端 Vue 与平台端 Vue；环境变量可覆盖数据库、缓存、端口及前端 API 地址。
+- 根目录 `docker-compose.yml` 编排 MySQL（首次启动自动导入 `sql/mysql/shengyu-saas.sql`）、Redis、kkFileView、后端 `server`、租户端 `admin-vue3`、平台端 `platform-vue3` 与 `im-flutter-web`；环境变量统一在 `docker.env` 管理。
+- 若宿主机已运行 MySQL/Redis（如传统混合部署），可取消 `docker.env` 中 `host.docker.internal` 注释或使用 [`deploy/local-docker/`](deploy/local-docker/README.md) 提供的宿主机复用编排。
 - `deploy/livekit/` 提供独立的 LiveKit Compose、局域网启动脚本与网络校验脚本。生产环境需要配置独立密钥、DNS/TLS/WSS、RTC/TURN 端口及客户端可路由的节点地址。
-- `deploy/local-docker/` 提供本地 Docker 环境相关说明与配置。请将开发密钥、示例账号和本地网络配置与生产配置严格隔离。
 
 ## 🌐 在线体验
 
@@ -224,7 +231,26 @@ docker-compose up -d
 
 安装包大小和 SHA-256 校验值以官网[快速体验](https://shengyukj.top/guide/explain/experience.html)页面展示的当前发布记录为准。
 
-### 演示环境
+### 初始化账号与环境配置说明（开源自部署必读）
+
+导入 [`sql/mysql/shengyu-saas.sql`](sql/mysql/shengyu-saas.sql) 后，系统内置以下脱敏演示账号与基础配置：
+
+**1. 初始登录账号**
+- **平台端管理后台**（默认端口 `8081` / Docker `8081`）：账号 `admin`，密码 `admin123`
+- **租户端管理后台 & 钰信 Flutter App**（演示企业：`圣钰科技演示企业`）：
+  - 管理员账号：`demo@shengyukj.top` / `123456`
+  - 成员测试账号：`user1@shengyukj.top` / `123456`（可用于双端互加好友、单聊与音视频通话测试）
+  - 通用新建用户默认初始密码（`sys.user.init-password`）：`123456`（上线前请务必全部修改）
+
+**2. 头像与文件存储域名配置**
+- 为避免开源后出现死链或泄露本地环境信息，初始化脚本已将内置账号历史头像置空（App 与后台会自动展示默认首字母/占位头像）。登录后可在「个人中心」重新上传头像。
+- 初始化脚本内置了本地文件存储配置（默认开启 `本地存储（示例）`，`basePath` 为 `/tmp/shengyu-upload`，`domain` 为 `http://127.0.0.1:48080`）。**部署到非本机/公网或真机联调时**，请登录平台端或租户端「基础设施 → 文件配置」，将 `domain` 修改为你的实际后端访问域名/局域网 IP（如 `https://api.yourdomain.com` 或 `http://192.168.1.100:48080`），或切换配置阿里云/腾讯云/MinIO 等对象存储。
+
+**3. 邮箱、短信与地图参数配置**
+- 初始化脚本已预置邮件模板（`tenant_mail_template`）与短信模板（`tenant_sms_template`），但**不包含个人邮箱授权码与云厂商短信私钥**。如需使用「App 邮箱注册验证码」「租户密码重置邮件」等功能，请先在后台「消息中心 → 邮箱账号」中添加你自己的 SMTP 发信账号（如 QQ/163/企业邮箱授权码）。
+- 若需在生产环境使用定位与音视频通话，请同步替换后台参数 `tencent.lbs.key`（腾讯地图 Key）以及 `docker.env` / `application-*.yaml` 中的 `im.call.livekit.*` 密钥。
+
+### 在线演示环境参考
 
 **平台端**
 - 地址：[http://saasadmin.shengyukj.top](http://saasadmin.shengyukj.top)
@@ -380,8 +406,11 @@ yubb-saas-pro/
 │   ├── shengyu-ui-platform-vue3/ # 平台端前端
 │   └── shengyu-ui-admin-flutter/ # 钰信企业级通讯 App（Flutter）
 ├── deploy/                        # Docker、LiveKit 与本地部署配置
-├── docker-compose.yml             # 基础服务与 Web 管理端编排
-└── sql/                           # 数据库脚本
+├── docker.env                     # Docker 一键部署环境变量模板
+├── docker-compose.yml             # 基础服务与 Web 管理端一键编排
+└── sql/
+    └── mysql/
+        └── shengyu-saas.sql       # 纯净数据库初始化脚本（结构 + 基础数据）
 ```
 
 ## 🎨 系统截图
@@ -539,13 +568,11 @@ src/
 - **客户端体验面**：Flutter 端处理麦克风/摄像头权限、音频设备切换、前后台来电通知和原生来电界面；通话状态以服务端状态机为准，保证会话消息展示一致。
 - **交付前检查**：局域网和公网必须分别验证 DNS/TLS、信令、RTC TCP/UDP、TURN 及可路由 IP。`deploy/livekit/verify-network.sh` 可辅助检查节点发布和容器网络状态。
 
-### 工作流引擎（FlowLong）
+### 全链路传输安全（零成本企业级加固）
 
-集成 FlowLong 工作流引擎：
-- 可视化流程设计器
-- 支持流程分类、表单设计
-- 任务管理、流程实例管理
-- 支持流程转办配置
+- **动态密钥协商**：App 端通过 `/app-api/system/security/public-key` 与 `/handshake` 使用 `RSA-2048-OAEP (SHA-256)` 协商 256-bit AES 会话密钥（服务端托管于 Redis），无客户端硬编码密钥风险。
+- **双向透明加解密与防篡改**：HTTP 请求体与 JSON 响应体全量采用 `AES-256-GCM`（12B IV + AAD）加密，并附加 `HMAC-SHA256` 签名（`X-Sec-Sign`）与 `Timestamp + Redis Nonce` 防重放校验。
+- **端侧抗抓包**：Flutter Release 构建禁止系统 HTTP 代理直连（`DIRECT`）、仅信任系统预置 CA（屏蔽用户自装 Charles/Burp 根证书）、支持 `--dart-define=TLS_CERT_PINS=...` 证书指纹固定，并开启 R8 + Dart 符号混淆。
 
 ### 插件市场
 
@@ -561,7 +588,7 @@ src/
 仓库内与交付直接相关的说明：
 
 - [LiveKit 私有化部署与网络校验](deploy/livekit/README.md)
-- [数据库初始化脚本](sql/mysql/1.0/shengyu-saas.sql)
+- [纯净数据库初始化脚本](sql/mysql/shengyu-saas.sql)
 
 ## 🤝 贡献指南
 
@@ -603,4 +630,4 @@ src/
 
 **版本**：v2025.09-jdk8-SNAPSHOT  
 **作者**：圣钰科技  
-**更新时间**：2026年2月
+**更新时间**：2026年12月

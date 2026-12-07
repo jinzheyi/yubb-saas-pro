@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shengyu_ui_admin_im/app/router/app_router.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_refresh_service.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/auth/session_cleanup_service.dart';
@@ -8,6 +10,34 @@ import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event_types.dart';
+import 'package:shengyu_ui_admin_im/core/widgets/kicked_dialog.dart';
+import 'package:shengyu_ui_admin_im/features/im/call/presentation/providers/livekit_call_session_coordinator.dart';
+
+bool _kickedDialogShowing = false;
+Map<String, Object?>? _pendingKickedPayload;
+_KickedResumeObserver? _kickedResumeObserver;
+
+class _KickedResumeObserver with WidgetsBindingObserver {
+  _KickedResumeObserver(this.ref);
+  final Ref ref;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _pendingKickedPayload != null) {
+      final payload = _pendingKickedPayload!;
+      _pendingKickedPayload = null;
+      _detachObserver();
+      _showGlobalKickedDialog(ref, payload);
+    }
+  }
+
+  void _detachObserver() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_kickedResumeObserver == this) {
+      _kickedResumeObserver = null;
+    }
+  }
+}
 
 final authSessionBindingProvider = Provider<void>((ref) {
   ref.watch(sessionCleanupServiceProvider);
@@ -15,7 +45,12 @@ final authSessionBindingProvider = Provider<void>((ref) {
       .read(socketMessageDispatcherProvider)
       .stream
       .listen((event) => _handleSessionEvent(ref, event));
-  ref.onDispose(subscription.cancel);
+  ref.onDispose(() {
+    subscription.cancel();
+    _kickedResumeObserver?._detachObserver();
+    _pendingKickedPayload = null;
+    _kickedDialogShowing = false;
+  });
 });
 
 void _handleSessionEvent(Ref ref, ImSocketEvent event) {
@@ -24,13 +59,23 @@ void _handleSessionEvent(Ref ref, ImSocketEvent event) {
     case SocketEventTypes.sessionLoggedOut:
     case SocketEventTypes.sessionRevoked:
     case SocketEventTypes.sessionReauthRequired:
+      unawaited(
+        ref
+            .read(liveKitCallSessionCoordinatorProvider)
+            .forceEndOnSessionTerminated(),
+      );
       unawaited(ref.read(imSocketClientProvider).disconnect());
       unawaited(ref.read(authSessionProvider.notifier).clearSession());
       ref.read(sessionCleanupServiceProvider).forceClearAllUserScopes();
       break;
     case SocketEventTypes.sessionKicked:
-      // 被踢出事件由 AppShell 监听并显示弹窗，用户确认后才执行登出
-      // 此处不执行任何操作，避免与弹窗逻辑冲突
+      // 无论当前处于全屏通话、应用内小窗还是桌面 PiP，立即强制结束通话并关闭小窗
+      unawaited(
+        ref
+            .read(liveKitCallSessionCoordinatorProvider)
+            .forceEndOnSessionTerminated(),
+      );
+      _showGlobalKickedDialog(ref, event.payload);
       break;
     case SocketEventTypes.tokenRenewSuggested:
       unawaited(_refreshSession(ref));
@@ -38,6 +83,38 @@ void _handleSessionEvent(Ref ref, ImSocketEvent event) {
     default:
       break;
   }
+}
+
+void _showGlobalKickedDialog(Ref ref, Map<String, Object?> payload) {
+  if (_kickedDialogShowing) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (_kickedDialogShowing) return;
+    final router = ref.read(appRouterProvider);
+    final navContext = router.routerDelegate.navigatorKey.currentContext;
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    // 若当前处于后台（例如刚从桌面 PiP 自动退至后台），先暂存待弹窗，等用户回到前台立即弹出
+    if (navContext == null ||
+        !navContext.mounted ||
+        lifecycleState == AppLifecycleState.paused ||
+        lifecycleState == AppLifecycleState.hidden) {
+      _pendingKickedPayload = payload;
+      _kickedResumeObserver ??= _KickedResumeObserver(ref);
+      WidgetsBinding.instance.addObserver(_kickedResumeObserver!);
+      return;
+    }
+    _kickedDialogShowing = true;
+    showDialog<void>(
+      context: navContext,
+      barrierDismissible: false,
+      builder: (_) => KickedDialog(
+        message: payload['message'] as String? ?? '你的账号已被迫下线',
+        byDevice: payload['byDevice'] as String?,
+        kickedAt: payload['kickedAt'] as int?,
+      ),
+    ).whenComplete(() {
+      _kickedDialogShowing = false;
+    });
+  });
 }
 
 Future<void> _refreshSession(Ref ref) async {
@@ -48,6 +125,9 @@ Future<void> _refreshSession(Ref ref) async {
           () => ref.read(authRefreshServiceProvider).refreshCurrentSession(),
         );
   } catch (_) {
+    await ref
+        .read(liveKitCallSessionCoordinatorProvider)
+        .forceEndOnSessionTerminated();
     await ref.read(imSocketClientProvider).disconnect();
     await ref.read(authSessionProvider.notifier).clearSession();
     ref.read(sessionCleanupServiceProvider).forceClearAllUserScopes();

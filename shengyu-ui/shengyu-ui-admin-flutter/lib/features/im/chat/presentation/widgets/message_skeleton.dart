@@ -134,13 +134,15 @@ class _SkeletonBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final widthRatio = _widthRatios[hashCode.abs() % _widthRatios.length];
     final shimmerColor = _shimmerColor(context, isOutgoing: isOutgoing);
+    final maxW = MediaQuery.sizeOf(context).width * widthRatio;
+    final minW = maxW < 80 ? maxW : 80.0;
 
     return Opacity(
       opacity: opacity,
       child: Container(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * widthRatio,
-          minWidth: 80,
+          maxWidth: maxW,
+          minWidth: minW,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(

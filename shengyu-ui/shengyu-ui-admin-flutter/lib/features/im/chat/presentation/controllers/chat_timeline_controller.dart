@@ -410,6 +410,9 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
   Future<void> pullMessagesAfterReconnect({
     required OpenChatCommand command,
   }) async {
+    if (command.chatId.trim().isEmpty) {
+      return;
+    }
     debugPrint(
       '[ChatTimeline] pullMessagesAfterReconnect: pulling latest messages after reconnect',
     );

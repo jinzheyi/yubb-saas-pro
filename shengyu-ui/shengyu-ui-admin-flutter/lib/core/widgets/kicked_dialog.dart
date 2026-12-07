@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shengyu_ui_admin_im/app/router/app_router.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/auth/session_cleanup_service.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
+import 'package:shengyu_ui_admin_im/features/im/call/presentation/providers/livekit_call_session_coordinator.dart';
 
 /// 被踢出弹窗组件
 ///
@@ -26,6 +29,11 @@ class KickedDialog extends ConsumerWidget {
     // 被销毁而中断。
     Navigator.of(context, rootNavigator: true).pop();
 
+    // 0. 立即终止任何活跃通话并关闭悬浮小窗/PiP
+    await ref
+        .read(liveKitCallSessionCoordinatorProvider)
+        .forceEndOnSessionTerminated();
+
     // 1. 断开 WebSocket 连接
     await ref.read(imSocketClientProvider).disconnect();
 
@@ -35,10 +43,8 @@ class KickedDialog extends ConsumerWidget {
     // 3. 清理所有缓存
     ref.read(sessionCleanupServiceProvider).forceClearAllUserScopes();
 
-    // 4. 跳转登录页
-    if (context.mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
-    }
+    // 4. 使用 GoRouter 跳转登录页
+    ref.read(appRouterProvider).goNamed(RouteNames.login);
   }
 
   String _formatTime(int? timestamp) {

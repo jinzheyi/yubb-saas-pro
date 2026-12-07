@@ -7,6 +7,8 @@ import 'package:shengyu_ui_admin_im/app/shell/global_badge_socket_binding.dart';
 import 'package:shengyu_ui_admin_im/app/splash/app_splash_screen.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_mode_controller.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/providers/livekit_call_providers.dart';
+import 'package:shengyu_ui_admin_im/features/im/call/presentation/providers/livekit_call_session_coordinator.dart';
+import 'package:shengyu_ui_admin_im/features/im/call/presentation/widgets/call_floating_window.dart';
 import 'package:shengyu_ui_admin_im/features/im/notification/presentation/providers/global_im_notification_binding.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 
@@ -47,6 +49,36 @@ class AppBootstrap extends ConsumerWidget {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
+      builder: (context, child) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final isInPip = ref.watch(
+              liveKitCallSessionCoordinatorProvider.select((c) => c.isInPipMode),
+            );
+            final size = MediaQuery.sizeOf(context);
+            final hideMainChild =
+                isInPip || (size.width < 280 && size.height < 280);
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (child != null)
+                  // 保持 Offstage + OverflowBox 节点位置恒定，避免 PiP 进出切换时重建整个 Router/Navigator 栈
+                  Offstage(
+                    offstage: hideMainChild,
+                    child: OverflowBox(
+                      minWidth: hideMainChild ? 390 : null,
+                      maxWidth: hideMainChild ? 390 : null,
+                      minHeight: hideMainChild ? 844 : null,
+                      maxHeight: hideMainChild ? 844 : null,
+                      child: child,
+                    ),
+                  ),
+                const GlobalCallFloatingOverlay(),
+              ],
+            );
+          },
+        );
+      },
     );
 
     // ===== P5-1: 启动期间展示 Splash Screen =====

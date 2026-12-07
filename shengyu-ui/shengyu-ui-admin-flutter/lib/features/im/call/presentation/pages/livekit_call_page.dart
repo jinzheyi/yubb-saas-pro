@@ -4,18 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/call_launch_args.dart';
-import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
-import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
-import 'package:shengyu_ui_admin_im/core/platform/device_info_service.dart';
-import 'package:shengyu_ui_admin_im/features/im/call/infrastructure/call_audio_cue_service.dart';
-import 'package:shengyu_ui_admin_im/features/im/call/infrastructure/call_screen_awake_service.dart';
-import 'package:shengyu_ui_admin_im/features/im/call/infrastructure/native_call_ui_gateway.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/controllers/livekit_call_controller.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/models/call_participant_view_model.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/models/call_visual_state.dart';
-import 'package:shengyu_ui_admin_im/features/im/call/presentation/providers/livekit_call_providers.dart';
+import 'package:shengyu_ui_admin_im/features/im/call/presentation/providers/livekit_call_session_coordinator.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/widgets/call_control_button.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/widgets/call_end_overlay.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/widgets/call_identity_panel.dart';
@@ -39,184 +35,104 @@ class LiveKitCallPage extends ConsumerStatefulWidget {
 }
 
 class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
+  late final LiveKitCallSessionCoordinator _coordinator;
   late final LiveKitCallController _controller;
-  late final LiveKitCallActivityRegistry _callActivity;
-  late final NativeCallUiGateway _nativeCallUi;
-  late final CallAudioCueService _audioCues;
-  late final CallScreenAwakeService _screenAwake;
-  late final Object _screenAwakeLease;
-  late final Object _callActivityLease;
-  final Set<String> _operations = <String>{};
-  bool _accepted = false;
-  bool _accepting = false;
-  bool _closing = false;
   bool _allowPop = false;
-  bool _ringtoneStarted = false;
-  bool _endCueStarted = false;
-  bool _wasReconnecting = false;
-  bool _showRecoveredBanner = false;
-  Timer? _operationMessageTimer;
-  Timer? _recoveredBannerTimer;
+  bool _minimizing = false;
+  bool _isClosingPage = false;
+  bool _popScheduled = false;
 
   @override
   void initState() {
     super.initState();
-    _callActivity = ref.read(liveKitCallActivityProvider);
-    _nativeCallUi = ref.read(nativeCallUiGatewayProvider);
-    _callActivityLease = _callActivity.acquire(widget.args.callSessionId);
-    _audioCues = ref.read(callAudioCueServiceProvider);
-    _screenAwake = ref.read(callScreenAwakeServiceProvider);
-    _screenAwakeLease = _screenAwake.acquire();
-    _controller = LiveKitCallController(
-      dio: ref.read(dioProvider),
-      deviceInfoService: ref.read(deviceInfoServiceProvider),
-      callEvents: ref.read(liveKitCallEventBusProvider).stream,
-      args: widget.args,
-      localUserId: ref.read(authSessionProvider).userId,
-      onCallIdChanged: (callId) {
-        _callActivity.update(_callActivityLease, callId);
-        if (widget.args.entryMode == CallEntryMode.outgoing) {
-          _startRingingOnce();
+    _coordinator = ref.read(liveKitCallSessionCoordinatorProvider);
+    _controller = _coordinator.attachOrStart(
+      widget.args,
+      onLaunchFailure: (failure) {
+        if (failure == CallLaunchFailure.groupMemberBusy) {
+          _coordinator.forceReleaseOnLaunchFailure();
+          unawaited(_allowAndPop(CallPageResult.groupMemberBusy));
         }
       },
-    )..addListener(_refresh);
-    if (widget.args.entryMode == CallEntryMode.outgoing) {
-      _startRingingOnce();
-      unawaited(_runInitial(_controller.startOutgoing()));
-    } else if (widget.args.entryMode == CallEntryMode.restore) {
-      unawaited(_runInitial(_controller.restore()));
-    } else if (widget.args.acceptedFromNative) {
-      _accepted = true;
-      _accepting = true;
-      unawaited(_acceptIncoming());
-    } else {
-      _startRingingOnce();
-    }
-  }
-
-  Future<void> _runInitial(Future<void> operation) async {
-    try {
-      await operation;
-    } catch (error) {
-      debugPrint('[LiveKitCallPage] 建立通话失败: $error');
-      if (_controller.launchFailure == CallLaunchFailure.groupMemberBusy) {
-        await _allowAndPop(CallPageResult.groupMemberBusy);
-      }
-    }
+    );
+    _coordinator.addListener(_refresh);
   }
 
   void _refresh() {
     if (!mounted) return;
-    final reconnecting = _controller.reconnecting;
-    if (_wasReconnecting && !reconnecting && _controller.connected) {
-      _showRecoveredBanner = true;
-      _recoveredBannerTimer?.cancel();
-      _recoveredBannerTimer = Timer(const Duration(milliseconds: 1500), () {
-        if (mounted) setState(() => _showRecoveredBanner = false);
-      });
-    }
-    _wasReconnecting = reconnecting;
-    if (_controller.operationMessage != null) {
-      _operationMessageTimer?.cancel();
-      _operationMessageTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted) _controller.clearOperationMessage();
-      });
-    }
     setState(() {});
-    if (_controller.answered) unawaited(_audioCues.stopRinging());
-    if (_controller.shouldClose && !_closing) {
+    if (_isClosingPage) return;
+    if (!_coordinator.hasActiveCall && !_coordinator.closing) {
+      _isClosingPage = true;
+      unawaited(_allowAndPop());
+      return;
+    }
+    if (_controller.shouldClose && !_coordinator.closing) {
+      _isClosingPage = true;
       unawaited(_showEndThenClose(const Duration(milliseconds: 800)));
     }
   }
 
-  void _startRingingOnce() {
-    if (_ringtoneStarted || _endCueStarted) return;
-    _ringtoneStarted = true;
-    unawaited(_audioCues.startRinging());
-  }
+  Future<void> _acceptIncoming() => _coordinator.acceptIncoming();
 
-  void _playEndCueOnce() {
-    if (_endCueStarted) return;
-    _endCueStarted = true;
-    unawaited(_audioCues.playEndCue());
-  }
-
-  Future<void> _acceptIncoming() async {
-    if (_operations.contains('accept')) return;
-    _operations.add('accept');
-    if (mounted) setState(() => _accepting = true);
-    await _audioCues.stopRinging();
-    try {
-      await _controller.acceptIncoming();
-      if (!mounted) return;
-      _accepted = true;
-      await _nativeCallUi.setConnected(_controller.callId);
-    } catch (error) {
-      debugPrint('[LiveKitCallPage] 接听失败: $error');
-    } finally {
-      _operations.remove('accept');
-      if (mounted) setState(() => _accepting = false);
-    }
-  }
-
-  Future<void> _runDevice(String key, Future<void> Function() operation) async {
-    if (_operations.contains(key) || _closing) return;
-    setState(() => _operations.add(key));
-    try {
-      await operation();
-    } catch (error) {
-      _controller.reportOperationFailure(error);
-    } finally {
-      if (mounted) setState(() => _operations.remove(key));
-    }
-  }
+  Future<void> _runDevice(String key, Future<void> Function() operation) =>
+      _coordinator.runDeviceOperation(key, operation);
 
   Future<void> _finishAndClose(Future<void> Function() operation) async {
-    if (_closing) return;
-    setState(() => _closing = true);
-    _playEndCueOnce();
-    final serverFinalization = operation();
-    await _controller.disposeCall();
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (_isClosingPage || _coordinator.closing) return;
+    _isClosingPage = true;
+    await _coordinator.finishAndClose((_) => operation());
     await _allowAndPop();
-    unawaited(
-      serverFinalization.catchError((Object error) {
-        debugPrint('[LiveKitCallPage] 服务端终结等待生命周期收敛: $error');
-      }),
-    );
   }
 
   Future<void> _showEndThenClose(Duration delay) async {
-    if (_closing) return;
-    setState(() => _closing = true);
-    _playEndCueOnce();
-    await _controller.disposeCall();
-    await Future<void>.delayed(delay);
+    if (_coordinator.closing) return;
+    _isClosingPage = true;
+    await _coordinator.finishAndClose(
+      (_) => Future<void>.value(),
+      endOverlayDelay: delay,
+    );
     await _allowAndPop();
   }
 
   Future<void> _allowAndPop([Object? result]) async {
-    if (!mounted) return;
+    if (!mounted || _popScheduled) return;
+    _popScheduled = true;
     setState(() => _allowPop = true);
     await WidgetsBinding.instance.endOfFrame;
-    if (mounted) Navigator.of(context).pop(result);
+    if (!mounted) return;
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      router.pop(result);
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop(result);
+    } else {
+      router.goNamed(RouteNames.conversations);
+    }
+  }
+
+  Future<void> _minimizeToFloatingWindow() async {
+    if (_minimizing || _isClosingPage || _coordinator.closing) return;
+    _minimizing = true;
+    _coordinator.minimizeToFloatingWindow();
+    await _allowAndPop();
   }
 
   void _onPopInvoked(bool didPop, Object? _) {
-    if (didPop || _closing) return;
+    if (didPop || _coordinator.closing) return;
     if (_visualState.phase == CallVisualPhase.incoming) {
       unawaited(_finishAndClose(_controller.rejectIncoming));
     } else {
-      unawaited(_finishAndClose(_controller.hangup));
+      unawaited(_minimizeToFloatingWindow());
     }
   }
 
   CallVisualState get _visualState => CallVisualStateResolver.resolve(
     strings: AppLocalizations.of(context),
     args: widget.args,
-    accepted: _accepted,
-    accepting: _accepting,
-    closing: _closing,
+    accepted: _coordinator.accepted,
+    accepting: _coordinator.accepting,
+    closing: _coordinator.closing,
     connected: _controller.connected,
     reconnecting: _controller.reconnecting,
     hasRemoteParticipant: _controller.hasRemoteParticipant,
@@ -229,14 +145,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
 
   @override
   void dispose() {
-    _operationMessageTimer?.cancel();
-    _recoveredBannerTimer?.cancel();
-    _callActivity.release(_callActivityLease);
-    _screenAwake.release(_screenAwakeLease);
-    _controller.removeListener(_refresh);
-    unawaited(_nativeCallUi.end(_controller.callId));
-    unawaited(_audioCues.stopRinging());
-    _controller.dispose();
+    _coordinator.removeListener(_refresh);
     super.dispose();
   }
 
@@ -294,17 +203,63 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
                         if (!visual.isVideo)
                           _audioContent(visual, participants, groupMembers),
                         _controls(visual),
-                        if (_controller.reconnecting || _showRecoveredBanner)
+                        if (visual.phase != CallVisualPhase.incoming &&
+                            visual.phase != CallVisualPhase.ending)
+                          SafeArea(
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 16, top: 14),
+                                child: Tooltip(
+                                  message: '收起小窗',
+                                  child: InkWell(
+                                    onTap: _minimizeToFloatingWindow,
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.36),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white.withValues(alpha: 0.16),
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.close_fullscreen_rounded,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (_coordinator.externalPhoneCallActive)
+                          SafeArea(
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 16),
+                                child: CallStatusBanner(
+                                  text: '系统通话中，已自动静音',
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (_controller.reconnecting ||
+                            _coordinator.showRecoveredBanner)
                           SafeArea(
                             child: Align(
                               alignment: Alignment.topCenter,
                               child: Padding(
                                 padding: const EdgeInsets.only(top: 12),
                                 child: CallStatusBanner(
-                                  text: _showRecoveredBanner
+                                  text: _coordinator.showRecoveredBanner
                                       ? '网络已恢复'
                                       : '网络不稳定，正在恢复…',
-                                  recovered: _showRecoveredBanner,
+                                  recovered: _coordinator.showRecoveredBanner,
                                 ),
                               ),
                             ),
@@ -348,15 +303,19 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
           CallVisualPhase.accepting,
           CallVisualPhase.restoring,
         }.contains(visual.phase)) {
-      return const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF202024), Color(0xFF0B0B0D)],
-          ),
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF1E3765),
+            Color(0xFF142546),
+            Color(0xFF0E1A32),
+          ],
         ),
-      );
+      ),
+    );
     }
     if (visual.isGroup) {
       return Padding(
@@ -411,6 +370,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
                 name: visual.displayName,
                 status: visual.statusText,
                 avatarUrl: visual.avatarUrl,
+                seed: _peerAvatarSeed(visual),
                 avatar: _groupIdentityAvatar(visual, groupMembers),
               ),
             ),
@@ -421,7 +381,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
           child: Align(
             alignment: Alignment.topLeft,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 132, 0),
+              padding: const EdgeInsets.fromLTRB(68, 18, 132, 0),
               child: _buildLiveIdentityPanel(
                 visual: visual,
                 compact: true,
@@ -432,17 +392,30 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
     ];
   }
 
+  String _peerAvatarSeed(CallVisualState visual) {
+    if (widget.args.isGroupCall) {
+      return widget.args.groupId ?? widget.args.chatId;
+    }
+    final raw = widget.args.entryMode == CallEntryMode.outgoing
+        ? widget.args.toUserId
+        : (widget.args.fromUserId ?? widget.args.callerId);
+    if (raw != null && raw.trim().isNotEmpty) return raw.trim();
+    return visual.displayName;
+  }
+
   Widget _buildLiveIdentityPanel({
     required CallVisualState visual,
     String? avatarUrl,
     Widget? avatar,
     bool compact = false,
   }) {
+    final seed = _peerAvatarSeed(visual);
     if (visual.phase != CallVisualPhase.connected) {
       return CallIdentityPanel(
         name: visual.displayName,
         status: visual.statusText,
         avatarUrl: avatarUrl,
+        seed: seed,
         avatar: avatar,
         compact: compact,
       );
@@ -454,6 +427,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
           name: visual.displayName,
           status: formatCallDuration(elapsedSeconds),
           avatarUrl: avatarUrl,
+          seed: seed,
           avatar: avatar,
           compact: compact,
         );
@@ -600,7 +574,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
           label: '拒绝',
           kind: CallControlKind.destructive,
           large: true,
-          enabled: !accepting && !_closing,
+          enabled: !accepting && !_coordinator.closing,
           onPressed: () => _finishAndClose(_controller.rejectIncoming),
         ),
         CallControlButton(
@@ -608,7 +582,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
           label: '接听',
           kind: CallControlKind.accept,
           large: true,
-          enabled: !accepting && !_closing,
+          enabled: !accepting && !_coordinator.closing,
           loading: accepting,
           onPressed: _acceptIncoming,
         ),
@@ -621,7 +595,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
     final mediaEnabled =
         _controller.hasLocalParticipant &&
         !_controller.reconnecting &&
-        !_closing &&
+        !_coordinator.closing &&
         !restoring;
     final destructive = CallControlButton(
       icon: Icons.call_end,
@@ -632,7 +606,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
       ),
       kind: CallControlKind.destructive,
       large: true,
-      enabled: !_closing,
+      enabled: !_coordinator.closing,
       onPressed: () => _finishAndClose(_controller.hangup),
     );
     if (restoring) {
@@ -646,7 +620,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
       label: _controller.microphoneEnabled ? '麦克风已开' : '麦克风已关',
       selected: _controller.microphoneEnabled,
       enabled: mediaEnabled,
-      loading: _operations.contains('microphone'),
+      loading: _coordinator.operations.contains('microphone'),
       onPressed: () => _runDevice('microphone', _controller.toggleMicrophone),
     );
     if (!visual.isVideo) {
@@ -658,7 +632,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
             label: _controller.speakerEnabled ? '扬声器已开' : '扬声器已关',
             selected: _controller.speakerEnabled,
             enabled: mediaEnabled,
-            loading: _operations.contains('speaker'),
+            loading: _coordinator.operations.contains('speaker'),
             onPressed: () => _runDevice('speaker', _controller.toggleSpeaker),
           ),
         );
@@ -684,7 +658,7 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
               label: _controller.cameraEnabled ? '摄像头已开' : '摄像头已关',
               selected: _controller.cameraEnabled,
               enabled: mediaEnabled,
-              loading: _operations.contains('camera'),
+              loading: _coordinator.operations.contains('camera'),
               onPressed: () => _runDevice('camera', _controller.toggleCamera),
             ),
             CallControlButton(
@@ -693,8 +667,8 @@ class _LiveKitCallPageState extends ConsumerState<LiveKitCallPage> {
               enabled:
                   mediaEnabled &&
                   _controller.cameraEnabled &&
-                  !_operations.contains('camera'),
-              loading: _operations.contains('switchCamera'),
+                  !_coordinator.operations.contains('camera'),
+              loading: _coordinator.operations.contains('switchCamera'),
               onPressed: () =>
                   _runDevice('switchCamera', _controller.switchCamera),
             ),

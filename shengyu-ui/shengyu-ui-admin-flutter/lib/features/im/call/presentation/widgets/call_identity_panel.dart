@@ -7,6 +7,7 @@ class CallIdentityPanel extends StatelessWidget {
     required this.name,
     required this.status,
     this.avatarUrl,
+    this.seed,
     this.avatar,
     this.compact = false,
   });
@@ -14,6 +15,7 @@ class CallIdentityPanel extends StatelessWidget {
   final String name;
   final String status;
   final String? avatarUrl;
+  final String? seed;
   final Widget? avatar;
   final bool compact;
 
@@ -27,10 +29,11 @@ class CallIdentityPanel extends StatelessWidget {
               AppAvatar(
                 name: name,
                 avatarUrl: avatarUrl,
-                seed: name,
+                seed: (seed != null && seed!.trim().isNotEmpty) ? seed : name,
                 size: 96,
-                borderRadius: 48,
+                borderRadius: 20,
                 fontSize: 34,
+                fontWeight: FontWeight.w600,
               ),
           const SizedBox(height: 20),
         ],

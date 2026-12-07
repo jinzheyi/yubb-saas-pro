@@ -7,6 +7,7 @@ import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/con
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/active_conversation_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
+import 'package:shengyu_ui_admin_im/features/im/call/presentation/providers/livekit_call_session_coordinator.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_realtime_binding.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/message_cache_queue_binding.dart';
@@ -66,6 +67,15 @@ class SessionCleanupService {
   }
 
   void _clearAllUserScopes([String? previousUserId]) {
+    // 优先强制结束任何活跃的音视频通话、小窗与系统 PiP，避免退出登录/切换租户后音视频残留
+    try {
+      unawaited(
+        _ref
+            .read(liveKitCallSessionCoordinatorProvider)
+            .forceEndOnSessionTerminated(),
+      );
+    } catch (_) {}
+
     // ========== Phase 6.1: 清空内存缓存 ==========
     // 在 invalidate providers 之前，先清空旧用户的内存缓存
     // 这样可以确保下次登录时不会显示旧用户的缓存数据
