@@ -11,7 +11,7 @@ import lombok.EqualsAndHashCode;
 /**
  * 租户应用 DO
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 @TableName("plug_tenant")
 @KeySequence("plug_tenant_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。

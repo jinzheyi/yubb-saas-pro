@@ -5,7 +5,7 @@ import com.shengyu.module.system.api.plug.dto.tenant.PlugAppEnableReqDTO;
 import javax.validation.Valid;
 
 /**
- * @author 朱述勇
+ * @author 圣钰科技
  * @copyright: 版权所有 开源组织 gitee(https://gitee.com/jinzheyi)作者：朱述勇<br/>
  * GitHub(https://github.com/jinzheyi)作者：朱述勇 。
  * @since 2023/4/15 15:28

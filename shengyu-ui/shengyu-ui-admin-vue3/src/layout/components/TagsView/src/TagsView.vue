@@ -10,7 +10,8 @@
   import { ContextMenu, ContextMenuExpose } from '@/layout/components/ContextMenu'
   import { useDesign } from '@/hooks/web/useDesign'
   import { useTemplateRefsList } from '@vueuse/core'
-  import { ElScrollbar } from 'element-plus'
+  import { ElScrollbar, ElIcon } from 'element-plus'
+  import { Close } from '@element-plus/icons-vue'
   import { useScrollTo } from '@/hooks/event/useScrollTo'
   import { useTagsView } from '@/hooks/web/useTagsView'
   import { cloneDeep } from 'lodash-es'
@@ -395,13 +396,13 @@
                   t(item?.meta?.title as string) +
                   (item?.meta?.titleSuffix ? ` (${item?.meta?.titleSuffix})` : '')
                   }}
-                  <Icon
+                  <ElIcon
                     :class="`${prefixCls}__item--close`"
-                    :size="12"
-                    color="#333"
-                    icon="ep:close"
+                    :size="11"
                     @click.prevent.stop="closeSelectedTag(item)"
-                  />
+                  >
+                    <Close />
+                  </ElIcon>
                 </div>
               </router-link>
             </div>
@@ -551,12 +552,14 @@
         top: 50%;
         right: 5px;
         display: none;
+        align-items: center;
+        justify-content: center;
         transform: translate(0, -50%);
       }
 
       &:not(.#{$prefix-cls}__item--affix):hover {
         .#{$prefix-cls}__item--close {
-          display: block;
+          display: inline-flex;
         }
       }
     }

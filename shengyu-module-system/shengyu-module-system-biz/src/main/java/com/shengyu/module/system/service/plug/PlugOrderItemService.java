@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 /**
  * 订单项 Service 接口
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 public interface PlugOrderItemService extends IService<PlugOrderItemDO> {
 

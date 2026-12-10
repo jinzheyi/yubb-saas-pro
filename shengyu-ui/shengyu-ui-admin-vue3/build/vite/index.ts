@@ -64,7 +64,14 @@ export function createVitePlugins() {
       dts: 'src/types/auto-components.d.ts',
       // 自定义组件的解析器
       resolvers: [ElementPlusResolver()],
-      globs: ["src/components/**/**.{vue, md}", '!src/components/DiyEditor/components/mobile/**']
+      globs: [
+        "src/components/**/**.{vue, md}",
+        '!src/components/DiyEditor/components/mobile/**',
+        '!src/components/flowComponents/**',
+        '!src/components/BpmTable/**',
+        '!src/components/BpmForm/**',
+        '!src/components/Modal/**'
+      ]
     }),
     EslintPlugin({
       cache: false,

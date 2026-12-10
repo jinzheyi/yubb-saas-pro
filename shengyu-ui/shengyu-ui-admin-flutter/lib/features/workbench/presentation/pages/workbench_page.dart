@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/app/l10n/app_strings.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_paths.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/primary_page_scaffold.dart';
 
@@ -10,6 +14,7 @@ class WorkbenchPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(appStringsProvider);
+    final pendingCount = ref.watch(bpmPendingCountProvider).valueOrNull;
     final processItems = [
       PrimaryIconGridItem(
         title: strings.workbenchApproval,
@@ -111,7 +116,9 @@ class WorkbenchPage extends ConsumerWidget {
             pendingApprovalLabel: strings.workbenchApproval,
             pendingTodoLabel: strings.workbenchTodo,
             meetingLabel: strings.workbenchMeeting,
-            metricValue: strings.workbenchMetricPlaceholder,
+            metricValue: pendingCount != null
+                ? '$pendingCount'
+                : strings.workbenchMetricPlaceholder,
           ),
           const SizedBox(height: 14),
           PrimaryIconGridSection(
@@ -122,8 +129,15 @@ class WorkbenchPage extends ConsumerWidget {
               color: Color(0xFF8F96A3),
               size: 16,
             ),
-            onTapItem: (item) =>
-                _showComingSoon(context, '${item.title}骨架继续推进中'),
+            onTapItem: (item) {
+              if (item.title == strings.workbenchApproval) {
+                context.push(RoutePaths.bpmCenter, extra: BpmTabKind.myApplication);
+              } else if (item.title == strings.workbenchTodo) {
+                context.push(RoutePaths.bpmCenter, extra: BpmTabKind.pending);
+              } else {
+                _showComingSoon(context, '${item.title}骨架继续推进中');
+              }
+            },
           ),
           const SizedBox(height: 14),
           PrimaryIconGridSection(
@@ -134,8 +148,13 @@ class WorkbenchPage extends ConsumerWidget {
               color: Color(0xFF8F96A3),
               size: 16,
             ),
-            onTapItem: (item) =>
-                _showComingSoon(context, '${item.title}骨架继续推进中'),
+            onTapItem: (item) {
+              if (item.title == strings.workbenchDelegation) {
+                context.push(RoutePaths.bpmDelegation);
+              } else {
+                _showComingSoon(context, '${item.title}骨架继续推进中');
+              }
+            },
           ),
         ],
       ),

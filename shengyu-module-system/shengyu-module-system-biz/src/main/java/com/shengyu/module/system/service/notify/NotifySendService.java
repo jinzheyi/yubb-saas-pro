@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * 站内信发送 Service 接口
  *
- * @author xrcoder
+ * @author 圣钰科技
  */
 public interface NotifySendService {
 

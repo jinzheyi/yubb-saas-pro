@@ -1,0 +1,34 @@
+package com.shengyu.module.bpm.framework.bpm;
+
+import com.shengyu.framework.security.core.LoginUser;
+import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
+
+import java.util.Objects;
+
+/**
+ * BPM 用户会话工具类
+ *
+ * @author 圣钰科技
+ */
+public class UserSession {
+
+    /**
+     * 获取当前登录用户
+     */
+    public static LoginUser getLoginUser() {
+        return SecurityFrameworkUtils.getLoginUser();
+    }
+
+    public static Long getLoginUserId() {
+        return SecurityFrameworkUtils.getLoginUserId();
+    }
+
+    public static String getLoginUserIdStr() {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        return userId != null ? String.valueOf(userId) : null;
+    }
+
+    public static boolean isAdmin(String id) {
+        return Objects.equals("0", id) || Objects.equals("1", id);
+    }
+}

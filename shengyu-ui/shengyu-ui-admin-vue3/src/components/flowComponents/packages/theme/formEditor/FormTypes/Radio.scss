@@ -1,0 +1,10 @@
+@use '../../base' as *;
+@include b(FormTypesRadio) {
+  @include e(blockLayout) {
+    flex-direction: column;
+    align-items: flex-start;
+    .el-radio {
+      margin-right: 0;
+    }
+  }
+}

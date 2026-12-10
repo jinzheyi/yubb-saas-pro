@@ -9,7 +9,7 @@ import javax.annotation.Resource;
 /**
  * 站内信发送 API 实现类
  *
- * @author xrcoder
+ * @author 圣钰科技
  */
 @Service
 public class NotifyMessageSendApiImpl implements NotifyMessageSendApi {

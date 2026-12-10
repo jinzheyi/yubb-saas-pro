@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * 字典数据 Service 接口
  *
- * @author ruoyi
+ * @author 圣钰科技
  */
 public interface DictDataApiService {
 

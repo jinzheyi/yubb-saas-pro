@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * 敏感词 API 接口
  *
- * @author 永不言败
+ * @author 圣钰科技
  */
 public interface SensitiveWordApi {
 

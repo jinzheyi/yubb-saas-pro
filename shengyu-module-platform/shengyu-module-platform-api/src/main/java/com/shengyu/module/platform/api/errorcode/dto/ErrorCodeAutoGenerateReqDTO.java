@@ -9,7 +9,7 @@ import javax.validation.constraints.NotNull;
 /**
  * 错误码自动生成 DTO
  *
- * @author dylan
+ * @author 圣钰科技
  */
 @Data
 @Accessors(chain = true)

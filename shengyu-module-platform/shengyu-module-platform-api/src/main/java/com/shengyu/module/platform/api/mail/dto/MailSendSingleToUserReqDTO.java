@@ -9,7 +9,7 @@ import java.util.Map;
 /**
  * 邮件发送 Request DTO
  *
- * @author wangjingqi
+ * @author 圣钰科技
  */
 @Data
 public class MailSendSingleToUserReqDTO {

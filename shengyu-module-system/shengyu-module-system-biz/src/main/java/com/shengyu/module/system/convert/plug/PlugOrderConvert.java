@@ -10,7 +10,7 @@ import org.mapstruct.factory.Mappers;
 /**
  * 插件订单 Convert
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 @Mapper
 public interface PlugOrderConvert {

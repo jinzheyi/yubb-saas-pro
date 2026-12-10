@@ -7,7 +7,7 @@ import javax.validation.Valid;
 /**
  * 站内信模版 API 接口
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 public interface NotifyTemplateApi {
 

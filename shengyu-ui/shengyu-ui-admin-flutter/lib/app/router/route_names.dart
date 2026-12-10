@@ -49,4 +49,9 @@ abstract final class RouteNames {
   static const groupCallMemberSelect = 'groupCallMemberSelect';
   static const callHistory = 'callHistory';
   static const deviceList = 'deviceList';
+  static const bpmCenter = 'bpmCenter';
+  static const bpmStart = 'bpmStart';
+  static const bpmStartForm = 'bpmStartForm';
+  static const bpmDetail = 'bpmDetail';
+  static const bpmDelegation = 'bpmDelegation';
 }

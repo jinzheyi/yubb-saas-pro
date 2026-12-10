@@ -1,0 +1,9 @@
+import _ from 'lodash-es';
+const importModules = import.meta.glob('./*.svg', { eager: true, query: '?raw', import: 'default' });
+const modules = {};
+_.forIn(importModules, (func, path) => {
+  const re = /[a-zA-Z0-9_-]*(?=\.svg)/g;
+  modules[path.match(re)[0]] = func;
+});
+
+export default modules;

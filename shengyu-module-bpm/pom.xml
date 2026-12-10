@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.shengyu.boot</groupId>
+        <artifactId>shengyu</artifactId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <modules>
+        <module>shengyu-module-bpm-api</module>
+        <module>shengyu-module-bpm-biz</module>
+    </modules>
+    <artifactId>shengyu-module-bpm</artifactId>
+    <packaging>pom</packaging>
+
+    <name>${project.artifactId}</name>
+    <description>bpm 工作流业务模块（流程分类、表单模板、审批中心、转办监控与系统集成）</description>
+
+</project>

@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * 微信小程序订阅消息发送 Request DTO
  *
- * @author HUIHUI
+ * @author 圣钰科技
  */
 @Data
 public class SocialWxaSubscribeMessageSendReqDTO {

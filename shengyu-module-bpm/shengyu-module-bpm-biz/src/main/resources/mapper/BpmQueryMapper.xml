@@ -1,0 +1,478 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shengyu.module.bpm.dal.mysql.BpmQueryMapper">
+
+  <sql id="sqlConditionProcessTask">
+      <if test="dto.processName != null and dto.processName != '' ">
+          AND p.process_name LIKE CONCAT(CONCAT('%',#{dto.processName}),'%')
+      </if>
+      <if test="dto.createBy != null and dto.createBy != '' ">
+          AND p.creator_name LIKE CONCAT(CONCAT('%',#{dto.createBy}),'%')
+      </if>
+      <if test="dto.instanceId != null">
+          AND i.id = #{dto.instanceId}
+      </if>
+      <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
+          AND i.business_key IN
+          <foreach collection="dto.businessKeyList" item="businessKey" separator="," open="(" close=")">
+              #{businessKey}
+          </foreach>
+      </if>
+      <if test="dto.instanceState != null">
+          AND i.instance_state = #{dto.instanceState}
+      </if>
+      <if test="dto.beginTime != null">
+          AND i.create_time >= #{dto.beginTime}
+      </if>
+      <if test="dto.endTime != null">
+          AND i.create_time &lt;= #{dto.endTime}
+      </if>
+      ORDER BY i.create_time DESC
+  </sql>
+
+  <resultMap id="BpmInstanceVOMap" type="com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceVO" autoMapping="true">
+      <result column="task_id" property="taskId" typeHandler="com.shengyu.module.bpm.framework.bpm.LongListTypeHandler"/>
+  </resultMap>
+
+  <resultMap id="ProcessTaskVOMap" type="com.shengyu.module.bpm.controller.admin.vo.vo.ProcessTaskVO" autoMapping="true">
+      <result column="task_id" property="taskId" typeHandler="com.shengyu.module.bpm.framework.bpm.LongListTypeHandler"/>
+  </resultMap>
+
+  <select id="selectMyInstancePage" resultMap="BpmInstanceVOMap">
+      SELECT
+      fhi.id,
+      fhi.creator,
+      fhi.creator_name,
+      fhi.process_id,
+      fhi.current_node_name,
+      fhi.expire_time,
+      fhi.instance_state,
+      fhi.end_time,
+      fhi.duration,
+      fhi.create_time,
+      fhi.id as instance_id,
+      fhi.business_key,
+      fei.process_name,
+      fei.process_type,
+      fei.task_key,
+      (SELECT GROUP_CONCAT(ft.id ORDER BY ft.create_time DESC SEPARATOR ',') FROM sy_bpm_task ft WHERE ft.instance_id = fhi.id AND ft.deleted = 0) as task_id
+      FROM
+      sy_bpm_his_instance fhi
+      INNER JOIN sy_bpm_ext_instance fei ON ( fei.id = fhi.id )
+      LEFT JOIN sy_bpm_process_form fpf ON ( fpf.instance_id = fhi.id )
+      WHERE
+      fhi.deleted = 0
+      AND fei.deleted =0
+      AND (
+      <choose>
+          <!-- businessFlowType = 1: 我的申请 -->
+          <when test="dto.businessFlowType != null and dto.businessFlowType == 1">
+              fhi.creator = #{dto.createId}
+          </when>
+          <!-- businessFlowType = 2: 我的待办 -->
+          <when test="dto.businessFlowType != null and dto.businessFlowType == 2">
+              EXISTS (
+              SELECT 1
+              FROM sy_bpm_task ft
+              INNER JOIN sy_bpm_task_actor fta ON fta.task_id = ft.id
+              WHERE ft.instance_id = fhi.id
+              AND ft.deleted = 0
+              AND fta.deleted = 0
+              <if test="dto.flwTaskActorIdList != null and dto.flwTaskActorIdList.size() > 0">
+                  AND fta.actor_id IN
+                  <foreach collection="dto.flwTaskActorIdList" item="actorId" separator="," open="(" close=")">
+                      #{actorId}
+                  </foreach>
+              </if>
+              AND ft.task_key &lt;&gt; fei.task_key
+              )
+          </when>
+          <!-- businessFlowType = 3: 我的已办 -->
+          <when test="dto.businessFlowType != null and dto.businessFlowType == 3">
+              EXISTS (
+              SELECT 1
+              FROM sy_bpm_his_task fht
+              INNER JOIN sy_bpm_his_task_actor fhta ON fht.id = fhta.task_id
+              WHERE fht.instance_id = fhi.id
+              AND fht.deleted = 0
+              and fhta.deleted = 0
+              AND fhta.actor_id = #{dto.createId}
+              AND fhta.weight IS NULL
+              )
+          </when>
+          <!-- businessFlowType = 4: 我收到的 -->
+          <when test="dto.businessFlowType != null and dto.businessFlowType == 4">
+              EXISTS (
+              SELECT 1
+              FROM sy_bpm_his_task fht
+              INNER JOIN sy_bpm_his_task_actor fhta ON fhta.task_id = fht.id
+              WHERE fht.instance_id = fhi.id
+              AND fht.deleted = 0
+              AND fhta.deleted = 0
+              -- 传阅/抄送
+              AND fht.task_type in (500, 2)
+              AND fhta.actor_id = #{dto.createId}
+              )
+          </when>
+          <!-- 默认：查询所有类型（原有逻辑） -->
+          <otherwise>
+              -- 1. 我的申请：我是创建人
+              fhi.creator = #{dto.createId}
+              OR
+              -- 2. 我的待办：我在待办任务中（且任务未完成）
+              EXISTS (
+              SELECT 1
+              FROM sy_bpm_task ft
+              INNER JOIN sy_bpm_task_actor fta ON fta.task_id = ft.id
+              WHERE ft.instance_id = fhi.id
+              AND ft.deleted = 0
+              AND fta.deleted = 0
+              <if test="dto.flwTaskActorIdList != null and dto.flwTaskActorIdList.size() > 0">
+                  AND fta.actor_id IN
+                  <foreach collection="dto.flwTaskActorIdList" item="actorId" separator="," open="(" close=")">
+                      #{actorId}
+                  </foreach>
+              </if>
+              AND ft.task_key &lt;&gt; fei.task_key
+              )
+              OR
+              -- 3. 我的已办：我在历史任务参与者中（且已办结）
+              EXISTS (
+              SELECT 1
+              FROM sy_bpm_his_task fht
+              INNER JOIN sy_bpm_his_task_actor fhta ON fht.id = fhta.task_id
+              WHERE fht.instance_id = fhi.id
+              AND fht.deleted = 0
+              and fhta.deleted = 0
+              AND fhta.actor_id = #{dto.createId}
+              AND fhta.weight IS NULL
+              )
+              OR
+              -- 4. 我收到的：历史任务类型为500（如抄送/通知），且我是接收人
+              EXISTS (
+              SELECT 1
+              FROM sy_bpm_his_task fht
+              INNER JOIN sy_bpm_his_task_actor fhta ON fhta.task_id = fht.id
+              WHERE fht.instance_id = fhi.id
+              AND fht.deleted = 0
+              AND fhta.deleted = 0
+              -- 传阅/抄送
+              AND fht.task_type in (500, 2)
+              AND fhta.actor_id = #{dto.createId}
+              )
+          </otherwise>
+      </choose>
+      )
+      <!-- 归档状态（已归档）： -->
+      <if test="dto.completed != null and dto.completed">
+          and fhi.end_time is not null
+      </if>
+      <!-- 归档状态（未归档）： -->
+      <if test="dto.completed != null and dto.completed != null and !dto.completed">
+          and fhi.end_time is null
+      </if>
+      <if test="dto.processName != null and dto.processName != '' ">
+          AND fei.process_name LIKE CONCAT(CONCAT('%',#{dto.processName}),'%')
+      </if>
+      <if test="dto.currentNodeName != null and dto.currentNodeName != '' ">
+          AND fhi.current_node_name LIKE CONCAT(CONCAT('%',#{dto.currentNodeName}),'%')
+      </if>
+      <if test="dto.createBy != null and dto.createBy != '' ">
+          AND fhi.creator_name LIKE CONCAT(CONCAT('%',#{dto.createBy}),'%')
+      </if>
+      <if test="dto.instanceId != null">
+          AND fhi.id = #{dto.instanceId}
+      </if>
+      <if test="dto.instanceState != null">
+          AND fhi.instance_state = #{dto.instanceState}
+      </if>
+      <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
+          AND fhi.business_key IN
+          <foreach collection="dto.businessKeyList" item="businessKey" separator="," open="(" close=")">
+              #{businessKey}
+          </foreach>
+      </if>
+      <if test="dto.beginTime != null">
+          AND fhi.create_time >= #{dto.beginTime}
+      </if>
+      <if test="dto.endTime != null">
+          AND fhi.create_time &lt;= #{dto.endTime}
+      </if>
+      ORDER BY fhi.create_time DESC
+  </select>
+
+  <select id="selectPageApproved" resultMap="ProcessTaskVOMap">
+    SELECT
+        i.process_id,
+        p.process_name,
+        p.process_type,
+        i.current_node_name,
+        i.current_node_key,
+        i.id AS instance_id,
+        i.instance_state,
+        i.creator,
+        i.creator_name,
+        i.create_time,
+        i.expire_time,
+        i.end_time,
+        i.duration,
+        i.business_key,
+        (SELECT GROUP_CONCAT(ft.id ORDER BY ft.create_time DESC SEPARATOR ',') FROM sy_bpm_task ft WHERE ft.instance_id = i.id AND ft.deleted = 0) as task_id
+    FROM sy_bpm_his_instance i
+        LEFT JOIN sy_bpm_ext_instance p ON i.id=p.id
+    WHERE EXISTS (
+        SELECT 1 FROM sy_bpm_his_task c
+            JOIN sy_bpm_his_task_actor a ON c.id=a.task_id
+        WHERE
+            i.id=c.instance_id and c.deleted=0 and a.deleted=0 AND a.weight IS NULL AND a.actor_id=#{dto.createId} and c.perform_type &lt;&gt; 0)
+    and i.deleted=0 and p.deleted=0
+    <include refid="sqlConditionProcessTask"></include>
+  </select>
+
+  <select id="selectListHisTaskActorVOByInstanceId"
+    resultType="com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskActorVO">
+    SELECT a.task_id,
+           a.actor_name,
+           (SELECT avatar FROM system_users WHERE CONCAT(id) = a.actor_id) AS avatar,
+           a.weight
+    FROM sy_bpm_his_task_actor a
+    WHERE a.instance_id = #{instanceId} and a.deleted=0
+  </select>
+
+  <select id="selectCountByParentTaskIdAndActorId" resultType="java.lang.Integer">
+    SELECT COUNT(1) FROM sy_bpm_his_task_actor a JOIN sy_bpm_his_task h ON a.task_id=h.id WHERE h.id=#{parentTaskId} and a.deleted=0 AND a.actor_id=#{actorId}
+  </select>
+
+  <select id="selectPagePendingApproval" resultType="com.shengyu.module.bpm.controller.admin.vo.vo.PendingApprovalTaskVO">
+    SELECT
+      fhi.process_id,
+      fhi.instance_state,
+      fhi.business_key,
+      fhi.id AS instance_id,
+      fhi.creator_name AS launch_by,
+      fhi.create_time AS launch_time,
+      fei.process_name,
+      fei.process_type,
+      ft.create_time,
+      ft.task_name,
+      ft.task_key,
+      ft.perform_type,
+      ft.assignor,
+      ft.expire_time,
+      ft.remind_time,
+      ft.remind_repeat,
+      ft.id AS task_id
+    FROM sy_bpm_task ft
+    INNER JOIN sy_bpm_task_actor fta ON fta.task_id = ft.id AND fta.deleted = 0
+    LEFT JOIN sy_bpm_his_instance fhi ON fhi.id = ft.instance_id AND fhi.deleted = 0
+    LEFT JOIN sy_bpm_ext_instance fei ON fei.id = fhi.id AND fei.deleted = 0
+    WHERE ft.deleted = 0
+      AND ft.task_key &lt;&gt; fei.task_key
+      <if test="actorIds != null and actorIds.size() > 0">
+        AND fta.actor_id IN
+        <foreach collection="actorIds" item="actorId" open="(" separator="," close=")">
+          #{actorId}
+        </foreach>
+      </if>
+      <if test="actorIds == null or actorIds.size() == 0">
+        AND 1 = 0
+      </if>
+      <if test="dto != null">
+        <if test="dto.processName != null and dto.processName != ''">
+          AND fei.process_name LIKE CONCAT('%', #{dto.processName}, '%')
+        </if>
+        <if test="dto.createBy != null and dto.createBy != ''">
+          AND fhi.creator_name LIKE CONCAT('%', #{dto.createBy}, '%')
+        </if>
+        <if test="dto.instanceId != null">
+          AND fhi.id = #{dto.instanceId}
+        </if>
+        <if test="dto.instanceState != null">
+          AND fhi.instance_state = #{dto.instanceState}
+        </if>
+        <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
+          AND fhi.business_key IN
+          <foreach collection="dto.businessKeyList" item="bk" open="(" separator="," close=")">
+            #{bk}
+          </foreach>
+        </if>
+        <if test="dto.beginTime != null">
+          AND fhi.create_time &gt;= #{dto.beginTime}
+        </if>
+        <if test="dto.endTime != null">
+          AND fhi.create_time &lt;= #{dto.endTime}
+        </if>
+      </if>
+    ORDER BY fhi.create_time DESC
+  </select>
+
+  <select id="selectPageMyApplication" resultType="com.shengyu.module.bpm.controller.admin.vo.vo.ProcessTaskVO">
+    SELECT
+      fhi.process_id,
+      fhi.current_node_name,
+      fhi.current_node_key,
+      fhi.instance_state,
+      fhi.creator AS create_id,
+      fhi.creator_name AS create_by,
+      fhi.create_time,
+      fhi.expire_time,
+      fhi.end_time,
+      fhi.duration,
+      fhi.business_key,
+      fhi.id AS instance_id,
+      fei.process_name,
+      fei.process_type,
+      fei.task_key AS first_node_key
+    FROM sy_bpm_his_instance fhi
+    LEFT JOIN sy_bpm_ext_instance fei ON fei.id = fhi.id AND fei.deleted = 0
+    WHERE fhi.deleted = 0
+      AND fhi.creator = #{dto.createId}
+      <if test="dto.processName != null and dto.processName != ''">
+        AND fei.process_name LIKE CONCAT('%', #{dto.processName}, '%')
+      </if>
+      <if test="dto.createBy != null and dto.createBy != ''">
+        AND fhi.creator_name LIKE CONCAT('%', #{dto.createBy}, '%')
+      </if>
+      <if test="dto.instanceId != null">
+        AND fhi.id = #{dto.instanceId}
+      </if>
+      <if test="dto.instanceState != null">
+        AND fhi.instance_state = #{dto.instanceState}
+      </if>
+      <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
+        AND fhi.business_key IN
+        <foreach collection="dto.businessKeyList" item="bk" open="(" separator="," close=")">
+          #{bk}
+        </foreach>
+      </if>
+      <if test="dto.beginTime != null">
+        AND fhi.create_time &gt;= #{dto.beginTime}
+      </if>
+      <if test="dto.endTime != null">
+        AND fhi.create_time &lt;= #{dto.endTime}
+      </if>
+    ORDER BY fhi.create_time DESC
+  </select>
+
+  <select id="selectPageMyReceived" resultType="com.shengyu.module.bpm.controller.admin.vo.vo.ProcessTaskVO">
+    SELECT
+      fhi.process_id,
+      fhi.current_node_name,
+      fhi.current_node_key,
+      fhi.instance_state,
+      fhi.creator AS create_id,
+      fhi.creator_name AS create_by,
+      fhi.create_time,
+      fhi.expire_time,
+      fhi.end_time,
+      fhi.duration,
+      fhi.business_key,
+      fhi.id AS instance_id,
+      fei.process_name,
+      fei.process_type,
+      fei.task_key AS first_node_key,
+      fhta.viewed,
+      fhta.extend,
+      fhta.id AS his_task_actor_id,
+      fht.task_type,
+      fht.id AS his_task_id
+    FROM sy_bpm_his_instance fhi
+    LEFT JOIN sy_bpm_ext_instance fei ON fei.id = fhi.id AND fei.deleted = 0
+    INNER JOIN sy_bpm_his_task fht ON fht.instance_id = fhi.id AND fht.deleted = 0
+    INNER JOIN sy_bpm_his_task_actor fhta ON fhta.task_id = fht.id AND fhta.deleted = 0
+    WHERE fhi.deleted = 0
+      AND fht.task_type = #{taskType}
+      AND fhta.actor_id = #{dto.createId}
+      <if test="dto.processName != null and dto.processName != ''">
+        AND fei.process_name LIKE CONCAT('%', #{dto.processName}, '%')
+      </if>
+      <if test="dto.createBy != null and dto.createBy != ''">
+        AND fhi.creator_name LIKE CONCAT('%', #{dto.createBy}, '%')
+      </if>
+      <if test="dto.instanceId != null">
+        AND fhi.id = #{dto.instanceId}
+      </if>
+      <if test="dto.instanceState != null">
+        AND fhi.instance_state = #{dto.instanceState}
+      </if>
+      <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
+        AND fhi.business_key IN
+        <foreach collection="dto.businessKeyList" item="bk" open="(" separator="," close=")">
+          #{bk}
+        </foreach>
+      </if>
+      <if test="dto.beginTime != null">
+        AND fhi.create_time &gt;= #{dto.beginTime}
+      </if>
+      <if test="dto.endTime != null">
+        AND fhi.create_time &lt;= #{dto.endTime}
+      </if>
+    ORDER BY fhi.create_time DESC
+  </select>
+
+  <select id="selectPageInstance" resultType="com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceVO">
+    SELECT
+      fhi.id,
+      fhi.creator AS create_id,
+      fhi.creator_name AS create_by,
+      fhi.process_id,
+      fhi.current_node_name,
+      fhi.expire_time,
+      fhi.instance_state,
+      fhi.end_time,
+      fhi.duration,
+      fhi.create_time,
+      fhi.business_key,
+      fhi.id AS instance_id,
+      fei.process_name,
+      fei.process_type
+    FROM sy_bpm_his_instance fhi
+    INNER JOIN sy_bpm_ext_instance fei ON fei.id = fhi.id AND fei.deleted = 0
+    LEFT JOIN sy_bpm_process_form fpf ON fpf.instance_id = fhi.id AND fpf.deleted = 0
+    WHERE fhi.deleted = 0
+      <if test="processIdList != null and processIdList.size() > 0">
+        AND fei.process_id IN
+        <foreach collection="processIdList" item="pid" open="(" separator="," close=")">
+          #{pid}
+        </foreach>
+      </if>
+      <if test="dto != null">
+        <if test="dto.processName != null and dto.processName != ''">
+          AND fei.process_name LIKE CONCAT('%', #{dto.processName}, '%')
+        </if>
+        <if test="dto.currentNodeName != null and dto.currentNodeName != ''">
+          AND fhi.current_node_name LIKE CONCAT('%', #{dto.currentNodeName}, '%')
+        </if>
+        <if test="dto.instanceId != null">
+          AND fhi.id = #{dto.instanceId}
+        </if>
+        <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
+          AND fhi.business_key IN
+          <foreach collection="dto.businessKeyList" item="bk" open="(" separator="," close=")">
+            #{bk}
+          </foreach>
+        </if>
+        <if test="dto.createId != null and dto.createId != ''">
+          AND fhi.creator_name LIKE CONCAT('%', #{dto.createId}, '%')
+        </if>
+        <if test="dto.businessData != null and dto.businessData != ''">
+          AND fpf.content LIKE CONCAT('%', #{dto.businessData}, '%')
+        </if>
+        <if test="dto.instanceState != null and dto.instanceState.size() > 0">
+          AND fhi.instance_state IN
+          <foreach collection="dto.instanceState" item="st" open="(" separator="," close=")">
+            #{st}
+          </foreach>
+        </if>
+        <if test="dto.beginTime != null">
+          AND fhi.create_time &gt;= #{dto.beginTime}
+        </if>
+        <if test="dto.endTime != null">
+          AND fhi.create_time &lt;= #{dto.endTime}
+        </if>
+      </if>
+    ORDER BY fhi.create_time DESC
+  </select>
+
+</mapper>

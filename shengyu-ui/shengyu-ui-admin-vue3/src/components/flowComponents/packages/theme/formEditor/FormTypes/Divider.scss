@@ -1,0 +1,7 @@
+@use '../../base' as *;
+@include b(FormTypesDivider_pc) {
+  //width: 100% !important;
+  .el-divider__text {
+    //background: none;
+  }
+}

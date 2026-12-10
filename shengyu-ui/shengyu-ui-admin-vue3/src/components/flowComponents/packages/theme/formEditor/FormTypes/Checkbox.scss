@@ -1,0 +1,11 @@
+@use '../../base' as *;
+@include b(FormTypesCheckbox) {
+  @include e(blockLayout) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    .el-checkbox {
+      margin-right: 0;
+    }
+  }
+}

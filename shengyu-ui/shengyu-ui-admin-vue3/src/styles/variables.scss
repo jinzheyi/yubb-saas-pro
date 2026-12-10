@@ -1,4 +1,17 @@
+$prefix: 'le-';
 // 命名空间
 $namespace: v;
 // el命名空间
 $elNamespace: el;
+
+$le-color-primary: var(--el-color-primary);
+$le-color_1: var(--el-text-color-primary);
+$le-color_2: var(--el-text-color-regular);
+$le-color_3: var(--el-text-color-secondary);
+$le-color_4: var(--el-text-color-placeholder);
+$le-color_5: var(--el-color-info);
+$le-border-color_1: var(--el-border-color);
+$le-border-color_2: var(--el-border-color-light);
+$le-border-color_3: var(--el-border-color-lighter);
+$le-hover-color_1: var(--el-fill-color-light);
+$le-bg-color_3: var(--el-fill-color-lighter);

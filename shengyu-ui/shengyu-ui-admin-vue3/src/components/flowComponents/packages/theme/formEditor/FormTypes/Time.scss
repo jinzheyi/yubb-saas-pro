@@ -1,0 +1,4 @@
+@use '../../base' as *;
+@include b(FormTypesTime_pc) {
+  width: 100% !important;
+}

@@ -535,3 +535,120 @@ export const subString = (str: string, start: number, end: number) => {
   }
   return str
 }
+
+// BPM & flowComponents compatibility helpers
+export const flowIconPrefix = (icon?: string) => (icon ? icon : 'ep:document')
+
+export const $log = (...args: any[]) => {
+  if (import.meta.env.DEV) {
+    console.log(...args)
+  }
+}
+
+export const copyText = async (text: string) => {
+  if (navigator?.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return true
+  }
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  document.body.appendChild(textarea)
+  textarea.select()
+  document.execCommand('copy')
+  document.body.removeChild(textarea)
+  return true
+}
+
+export const debounce = <T extends (...args: any[]) => any>(fn: T, delay = 300) => {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  return function (this: any, ...args: Parameters<T>) {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => fn.apply(this, args), delay)
+  }
+}
+
+export const objDeepMerge = (target: Record<string, any> = {}, ...sources: Record<string, any>[]) => {
+  for (const src of sources) {
+    if (!src || typeof src !== 'object') continue
+    for (const key of Object.keys(src)) {
+      const val = src[key]
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        target[key] = objDeepMerge({ ...(target[key] || {}) }, val)
+      } else {
+        target[key] = val
+      }
+    }
+  }
+  return target
+}
+
+export const getPropValue = (obj: any, path: string, defaultValue?: any) => {
+  if (!obj || !path) return defaultValue
+  const keys = path.split('.')
+  let cur = obj
+  for (const k of keys) {
+    if (cur == null) return defaultValue
+    cur = cur[k]
+  }
+  return cur === undefined ? defaultValue : cur
+}
+
+export const millisecondsToMinutesAndSeconds = (ms: number) => {
+  if (!ms || ms < 0) return '00:00'
+  const totalSec = Math.floor(ms / 1000)
+  const mins = Math.floor(totalSec / 60)
+  const secs = totalSec % 60
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+export const ls = {
+  get(key: string, def: any = null) {
+    try {
+      const raw = localStorage.getItem(key)
+      return raw ? JSON.parse(raw) : def
+    } catch {
+      return def
+    }
+  },
+  set(key: string, val: any) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val))
+    } catch {
+      // ignore storage quota errors
+    }
+  },
+  remove(key: string) {
+    localStorage.removeItem(key)
+  }
+}
+
+export const ImageArr = [
+  'approval',
+  'bank-card',
+  'bell',
+  'box',
+  'calendar',
+  'car',
+  'cash',
+  'checklist',
+  'clock',
+  'coin',
+  'contract',
+  'dimission',
+  'exchange',
+  'lightning',
+  'location',
+  'male',
+  'manager',
+  'offboarding',
+  'onboarding',
+  'plane',
+  'presentation',
+  'propotion',
+  'regular',
+  'relation',
+  'ticket',
+  'toolbox',
+  'transfer',
+  'wallet',
+]

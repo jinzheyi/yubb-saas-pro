@@ -9,7 +9,7 @@ import lombok.EqualsAndHashCode;
 /**
  * 字典数据表
  *
- * @author ruoyi
+ * @author 圣钰科技
  */
 @TableName("platform_dict_data")
 @KeySequence("platform_dict_data_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。

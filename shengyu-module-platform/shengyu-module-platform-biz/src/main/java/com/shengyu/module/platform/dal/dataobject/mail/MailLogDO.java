@@ -20,7 +20,7 @@ import lombok.ToString;
  * 邮箱日志 DO
  * 记录每一次邮件的发送
  *
- * @author wangjingyi
+ * @author 圣钰科技
  * @since 2022-03-21
  */
 @TableName(value = "tenant_mail_log", autoResultMap = true)

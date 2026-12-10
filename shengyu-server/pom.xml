@@ -51,12 +51,12 @@
 <!--            <artifactId>shengyu-module-report-biz</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
-<!--        &lt;!&ndash; 工作流 &ndash;&gt;-->
-<!--        <dependency>-->
-<!--            <groupId>com.shengyu.boot</groupId>-->
-<!--            <artifactId>shengyu-module-bpm-biz</artifactId>-->
-<!--            <version>${revision}</version>-->
-<!--        </dependency>-->
+        <!-- 工作流 -->
+        <dependency>
+            <groupId>com.shengyu.boot</groupId>
+            <artifactId>shengyu-module-bpm-biz</artifactId>
+            <version>${revision}</version>
+        </dependency>
         <!-- 支付服务。默认注释，保证编译速度 -->
 <!--        <dependency>-->
 <!--            <groupId>com.shengyu.boot</groupId>-->

@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 插件订单 Mapper
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 @Mapper
 public interface PlugOrderMapper extends BaseMapperX<PlugOrderDO> {

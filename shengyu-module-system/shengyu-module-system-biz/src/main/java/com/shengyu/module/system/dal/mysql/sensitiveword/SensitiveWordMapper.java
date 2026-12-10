@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 /**
  * 敏感词 Mapper
  *
- * @author 永不言败
+ * @author 圣钰科技
  */
 @Mapper
 public interface SensitiveWordMapper extends BaseMapperX<SensitiveWordDO> {

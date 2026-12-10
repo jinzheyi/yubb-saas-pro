@@ -48,4 +48,9 @@ abstract final class RoutePaths {
   static const call = '/call';
   static const groupCallMemberSelect = '/call/group-member-select';
   static const deviceList = '/im/device-list';
+  static const bpmCenter = '/bpm/center';
+  static const bpmStart = '/bpm/start';
+  static const bpmStartForm = '/bpm/start-form';
+  static const bpmDetail = '/bpm/detail';
+  static const bpmDelegation = '/bpm/delegation';
 }

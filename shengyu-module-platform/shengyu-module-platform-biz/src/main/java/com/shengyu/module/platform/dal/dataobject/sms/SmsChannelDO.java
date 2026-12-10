@@ -12,7 +12,7 @@ import lombok.ToString;
 /**
  * 短信渠道 DO
  *
- * @author zzf
+ * @author 圣钰科技
  * @since 2021-01-25
  */
 @TableName(value = "tenant_sms_channel", autoResultMap = true)

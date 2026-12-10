@@ -8,7 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * @author zhusy
+ * @author 圣钰科技
  * @description: 跳转到目标部门的请求 VO
  * @date 2024/3/31 11:42
  */

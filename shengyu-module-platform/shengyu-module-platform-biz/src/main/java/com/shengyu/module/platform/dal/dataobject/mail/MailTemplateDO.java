@@ -12,7 +12,7 @@ import lombok.EqualsAndHashCode;
 /**
  * 邮件模版 DO
  *
- * @author wangjingyi
+ * @author 圣钰科技
  * @since 2022-03-21
  */
 @TableName(value = "tenant_mail_template", autoResultMap = true)

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * @author zhusy
+ * @author 圣钰科技
  * @description: 提供给外部发送邮件的接口实现
  * @date 2024/4/2 21:09
  */

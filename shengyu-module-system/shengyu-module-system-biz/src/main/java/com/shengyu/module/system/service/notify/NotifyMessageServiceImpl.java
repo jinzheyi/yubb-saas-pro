@@ -17,7 +17,7 @@ import java.util.Map;
 /**
  * 站内信 Service 实现类
  *
- * @author xrcoder
+ * @author 圣钰科技
  */
 @Service
 @Validated

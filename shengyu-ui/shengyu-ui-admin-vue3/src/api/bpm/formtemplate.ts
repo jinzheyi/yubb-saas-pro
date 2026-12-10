@@ -1,0 +1,59 @@
+import { defHttp } from '@/config/axios/defHttpCompat';
+import { AxiosPromise } from 'axios';
+
+// apiUrl 流程表单分类
+const api = {
+  update: '/bpm/form-template/update', // id修改信息
+  page: '/bpm/form-template/page', // 分页列表
+  delete: '/bpm/form-template/delete', // 根据ids删除
+  create: '/bpm/form-template/create', // 创建
+  getOneDetail: '/bpm/form-template/get', // 查询id信息
+  getSimpleList: '/bpm/form-template/page-simple', // 分页列表 简单
+};
+
+function formTemplatePageApi(data: any) {
+  return defHttp.request({
+    url: api.page,
+    method: 'post',
+    data,
+  });
+}
+
+function formTemplateSimpleListApi(data: any) {
+  return defHttp.request({
+    url: api.getSimpleList,
+    method: 'post',
+    data,
+  });
+}
+
+function formTemplateAddOrEditSaveApi(data: any) {
+  return defHttp.request({
+    url: data.id ? api.update : api.create,
+    method: 'post',
+    data,
+  });
+}
+
+function formTemplateDeleteApi(data: any) {
+  return defHttp.request({
+    url: api.delete,
+    method: 'post',
+    data,
+  });
+}
+
+function formTemplateDetailApi(id: any) {
+  return defHttp.request({
+    url: `${api.getOneDetail}?id=${id}`,
+    method: 'get',
+  });
+}
+
+export default {
+  formTemplatePageApi,
+  formTemplateAddOrEditSaveApi,
+  formTemplateDeleteApi,
+  formTemplateDetailApi,
+  formTemplateSimpleListApi,
+};

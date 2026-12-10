@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * 站内信模版 Service 接口
  *
- * @author xrcoder
+ * @author 圣钰科技
  */
 public interface NotifyTemplateService {
 

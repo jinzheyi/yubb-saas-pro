@@ -11,7 +11,7 @@ import java.io.File;
 /**
  * Mail 邮件相关消息的 Producer
  *
- * @author wangjingyi
+ * @author 圣钰科技
  * @since 2021/4/19 13:33
  */
 @Slf4j

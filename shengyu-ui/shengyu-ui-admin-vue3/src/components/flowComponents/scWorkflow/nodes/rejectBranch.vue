@@ -1,0 +1,118 @@
+<!--自动拒绝-->
+<template>
+  <div class="node-wrap">
+    <div class="node-wrap-box" :class="[disabled ? 'node-wrap-box--disabled' : '', `node-wrap-box--${nodeConfig.local_status}`]">
+      <div class="title" style="background: var(--el-color-error)">
+        <el-icon class="icon"><promotion /></el-icon>
+        <span v-show="!isEditTitle" class="title_label" @click="editTitle('box_nodeTitle')"
+          >{{ nodeConfig.nodeName }}<el-icon v-if="!disabled" class="edit-icon"><edit /></el-icon
+        ></span>
+        <el-input
+          v-show="isEditTitle"
+          ref="box_nodeTitle"
+          v-model="nodeConfig.nodeName"
+          clearable
+          size="small"
+          @blur="saveTitle"
+          @keyup.enter="saveTitle"
+        />
+        <el-icon v-if="!disabled" class="close" @click.stop="delNode()"><close /></el-icon>
+      </div>
+      <div class="content" @click="show">自动拒绝</div>
+    </div>
+    <add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
+    <el-drawer v-model="drawer" title="自动拒绝" destroy-on-close append-to-body :size="600" class="aDrawer">
+      <template #header>
+        <div class="node-wrap-drawer__title">
+          <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
+            >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
+          ></label>
+          <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
+          <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
+        </div>
+      </template>
+      <el-container>
+        <el-main/>
+        <el-footer>
+          <el-button type="primary" @click="save">保存</el-button>
+          <el-button @click="drawer = false">取消</el-button>
+        </el-footer>
+      </el-container>
+    </el-drawer>
+  </div>
+</template>
+
+<script>
+  import addNode from './addNode.vue';
+  import { ElMessage } from 'element-plus';
+
+  export default {
+    components: {
+      addNode,
+    },
+    inject: ['select'],
+    props: {
+      modelValue: { type: Object, default: () => {} },
+      disabled: {
+        type: Boolean,
+        default: false,
+      },
+    },
+    data() {
+      return {
+        nodeConfig: {},
+        drawer: false,
+        isEditTitle: false,
+        form: {},
+      };
+    },
+    watch: {
+      modelValue() {
+        this.nodeConfig = this.modelValue;
+      },
+    },
+    mounted() {
+      this.nodeConfig = this.modelValue;
+    },
+    methods: {
+      show() {
+        if (this.disabled) return;
+        this.form = JSON.parse(JSON.stringify(this.nodeConfig));
+        this.drawer = true;
+      },
+      editTitle(refName) {
+        if (this.disabled) return;
+        this.isEditTitle = true;
+        this.$nextTick(() => {
+          if (this.$refs[refName]) {
+            this.$refs[refName].focus();
+          }
+        });
+      },
+      saveTitle() {
+        if (!this.nodeConfig.nodeName) {
+          return ElMessage.warning('标题不能为空');
+        }
+        this.isEditTitle = false;
+      },
+      save() {
+        if (!this.form.nodeKey) {
+          return ElMessage.error('请填写nodeKey');
+        }
+        this.$emit('update:modelValue', this.form);
+        this.drawer = false;
+      },
+      delNode() {
+        this.$emit('update:modelValue', this.nodeConfig.childNode);
+      },
+      selectHandle(type, assignees) {
+        this.select(type, { assignees });
+      },
+      toText(nodeConfig) {
+        return '自动拒绝';
+      },
+    },
+  };
+</script>
+
+<style></style>

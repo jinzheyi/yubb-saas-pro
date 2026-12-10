@@ -1,0 +1,30 @@
+%icon-button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+@mixin hover-bg-opacity($lr: 0, $bgColor: var(--el-color-primary), $opacity: 0.08) {
+  position: relative;
+  transition: background 0.3s;
+  &::before {
+    z-index: auto;
+    content: '';
+    background-color: #0000;
+    opacity: $opacity;
+    position: absolute;
+    left: $lr;
+    right: $lr;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+    border-radius: 3px;
+    transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  &:hover {
+    &::before {
+      background-color: $bgColor;
+    }
+  }
+}

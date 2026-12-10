@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 /**
  * 敏感词 API 实现类
  *
- * @author 永不言败
+ * @author 圣钰科技
  */
 @Service
 public class SensitiveWordApiImpl implements SensitiveWordApi {

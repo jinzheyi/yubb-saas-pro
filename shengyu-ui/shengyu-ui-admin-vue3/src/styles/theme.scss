@@ -320,12 +320,15 @@ body.semi {
   .el-fade-in-linear-enter-active,
   .el-fade-in-linear-leave-active,
   .el-fade-in-enter-active,
-  .el-fade-in-leave-active,
+  .el-fade-in-leave-active {
+    transition: opacity var(--antd-transition-duration) var(--antd-transition-timing) !important;
+  }
+
   .el-zoom-in-enter-active,
   .el-zoom-in-leave-active,
   .el-zoom-in-top-enter-active,
   .el-zoom-in-top-leave-active {
-    transition: all var(--antd-transition-duration) var(--antd-transition-timing) !important;
+    transition: opacity var(--antd-transition-duration) var(--antd-transition-timing) !important;
   }
 }
 

@@ -11,7 +11,7 @@ import lombok.EqualsAndHashCode;
  *
  * 用途：配置发送邮箱的账号
  *
- * @author wangjingyi
+ * @author 圣钰科技
  * @since 2022-03-21
  */
 @TableName(value = "tenant_mail_account", autoResultMap = true)

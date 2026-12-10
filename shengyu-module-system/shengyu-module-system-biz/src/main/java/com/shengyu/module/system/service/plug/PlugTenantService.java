@@ -13,7 +13,7 @@ import javax.validation.Valid;
 /**
  * 租户应用 Service 接口
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 public interface PlugTenantService extends IService<PlugTenantDO> {
 

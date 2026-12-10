@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 插件应用 Service 接口
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 public interface PlugAppService {
 

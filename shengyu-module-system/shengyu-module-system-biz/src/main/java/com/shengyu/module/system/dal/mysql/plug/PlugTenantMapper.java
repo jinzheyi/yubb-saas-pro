@@ -14,7 +14,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 租户应用 Mapper
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 @Mapper
 public interface PlugTenantMapper extends BaseMapperX<PlugTenantDO> {

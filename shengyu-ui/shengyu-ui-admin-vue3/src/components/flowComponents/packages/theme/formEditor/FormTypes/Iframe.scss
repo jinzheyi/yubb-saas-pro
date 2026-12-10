@@ -1,0 +1,88 @@
+@use '../../base' as *;
+@include b(FormTypesIframe_pc) {
+  position: relative;
+  width: 100%;
+	background-color: var(--el-input-bg-color, var(--el-fill-color-blank));
+	border-radius: var(--el-input-border-radius, var(--el-border-radius-base));
+	border: 1px solid var(--el-input-border-color, var(--el-border-color));
+	overflow: hidden;
+	.actions {
+		//padding: 8px;
+		//background-color: var(--el-fill-color-lighter);
+		/*display: flex;
+		justify-content: flex-end;
+		align-items: center;*/
+		position: absolute;
+		//z-index: 999;
+		right: -10px;
+		top: -10px;
+		.icon-button {
+			width: 36px;
+			height: 36px;
+			padding: 0;
+			border-radius: 0 0 0 32px;
+			font-size: 16px;
+		}
+	}
+	.placeholder {
+		width: 100%;
+		padding: 0 12px;
+		position: absolute;
+		top: 0;
+		left: 0;
+		color: var(--el-text-color-placeholder);
+	}
+  @include e(clear) {
+    color: $primary-color;
+    position: absolute;
+    z-index: 1;
+    right: 10px;
+    top: 10px;
+    cursor: pointer;
+    font-size: 30px;
+  }
+  @include e(noData) {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  @include e(canvas) {
+    border: 1px dashed #d3d3d3;
+    width: 100%;
+    height: 400px;
+  }
+}
+/*@include b(FormTypesIframe_mobile) {
+  @include e(canvasWrap) {
+    border: 1px dashed #d3d3d3;
+    box-sizing: border-box;
+    width: 100%;
+    height: calc(100vh - 50px);
+    position: relative;
+    &>canvas {
+      width: 100%;
+      height: 100%;
+    }
+  }
+  @include e(clear) {
+    color: $primary-color;
+    position: absolute;
+    z-index: 1;
+    right: 10px;
+    top: 10px;
+    cursor: pointer;
+    font-size: 30px;
+  }
+}*/
+.FormTypesIframe--maximize {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	max-width: 100%;
+	background-color: var(--el-fill-color-extra-light) !important;
+	z-index: 2000;
+}

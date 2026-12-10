@@ -14,7 +14,7 @@ import javax.validation.Valid;
 /**
  * 插件订单 Service 接口
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 public interface PlugOrderService extends IService<PlugOrderDO> {
 

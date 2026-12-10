@@ -1,0 +1,465 @@
+<!--
+ * @Description: 
+ * @Author: 
+ * @Date: 2026-01-14 09:52:17
+-->
+<template>
+  <div class="flow-detail-content">
+    <div class="flow-detail-container">
+      <!-- 2、内容体 -->
+      <div class="flow-detail-box">
+        <!--头部-->
+        <div class="header-box">
+          <div class="summary-info">
+            <div class="title">{{ flowInfo?.processName }}</div>
+            <FlowStatusTag :status="flowInfo?.instanceState" />
+          </div>
+          <div class="initiator-info">
+            <FlowNodeAvatar :name="flowInfo?.createBy" />
+            <div class="begin-time">{{ flowInfo?.createTime }} 提交</div>
+          </div>
+        </div>
+        <el-tabs v-model="tabName">
+          <el-tab-pane
+            v-for="v of tabList"
+            :key="v.value"
+            :label="v.label"
+            :name="v.value"
+          />
+        </el-tabs>
+
+        <!-- 审批信息 -->
+        <div v-show="tabName === 'ApprovalInfo'" class="scroll-wrap">
+          <!-- 系统表单-->
+          <component
+            :is="dyVueComponent"
+            ref="dyVueComponentRef"
+            @form-valid="openComment('consentOrRefuseVisible', 'agree')"
+          />
+          <el-button type="primary" @click="onSaveFormInfo" :loading="saveLoading" style="float: right">保存表单信息</el-button>
+        </div>
+        <!-- 流程图 -->
+        <div v-show="tabName === 'FlowChart'" class="scroll-wrap">
+          <div class="create-approval-header-tab-list">
+            <div
+              v-for="(item, idx) in componentsArr"
+              :key="idx"
+              class="create-approval-header-tab-item"
+              :class="[item.value === activeTab ? 'active' : '']"
+              @click="activeComponent(idx)"
+            >
+              <span>{{ item.label }}</span>
+            </div>
+            <el-button type="primary" @click="onSaveFormModel" :loading="saveModelLoading" class="save-btn">保存表单模型</el-button>
+          </div>
+          <div class="create-approval-main" style="padding-top: 70px">
+            <component :is="item.component" v-for="(item, idx) in componentsArr" v-show="item.value === activeTab" ref="compRefs" :key="idx" from="business" />
+          </div>
+        </div>
+        <!--审批记录-->
+        <div v-show="tabName === 'approvalRecord'">
+          <VerticalStep
+            v-if="activeData.length > 0"
+            :busInstId="flowInfo.busInstId"
+            :steps="activeData"
+            :title="flowInfo?.processName + '审批'"
+            :showGoProcessDetails="false"
+          />
+          <el-empty v-else description="暂无审批记录" style="margin: 50px 0" />
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+<script setup lang="ts">
+import { computed, ref, defineAsyncComponent, provide } from "vue";
+import {
+  processTaskApprovalInfo,
+
+} from "@/api/bpm/processTask";
+import { formatTimestamp } from "@/utils/datetime";
+import { updateProcessForm, updateProcessModel } from './api'
+import VerticalStep from "@/views/bpm/components/verticalStep.vue";
+import FlowDesignTab from './FlowDesign.vue';
+import ExtendSetTab from './ExtendSet.vue';
+import useFlowStore from '@/store/modules/flowMonitor';
+import { ElMessage as message } from "element-plus";
+
+const flowStore = useFlowStore();
+const modules = import.meta.glob("@/views/**/*.vue");
+const flowInfo = ref<any>({}); //流程详情
+const activeData = ref<any>([]); //审批记录
+const modelContentConfig = ref<any>({});
+const localProcessForm = ref<any>({});
+
+const dyVueComponent = ref<any>(undefined);
+const dyVueComponentRef = ref();
+const dyVueForm = ref({});
+provide('dyVueForm', dyVueForm);
+
+const saveLoading = ref(false)
+const saveModelLoading = ref(false)
+
+// 系统表单
+
+const modelContentData = ref();
+const validateForm = ref({
+  rule: [],
+  loading: false,
+});
+
+const tabName = ref("ApprovalInfo");
+const tabList = computed(() => {
+  const list = [
+    {
+      label: "审批信息",
+      value: "ApprovalInfo",
+    },
+    {
+      label: "流程模型",
+      value: "FlowChart",
+    },
+    {
+      label: "审批记录",
+      value: "approvalRecord",
+    },
+  ];
+  return list;
+});
+
+const activeTab = ref('流程设计');
+const compRefs = ref(); // 实例化子组件
+const cache_components = ref({});
+const componentsArr = [
+  {
+    component: FlowDesignTab,
+    label: '流程设计',
+    value: '流程设计',
+  },
+  {
+    component: ExtendSetTab,
+    label: '扩展设置',
+    value: '扩展设置',
+  },
+];
+
+
+const activeComponent = async (index) => {
+  const cur = componentsArr[index];
+  activeTab.value = cur.value;
+  if (activeTab.value !== cur.value) {
+    await saveCurrentPageData(activeTab.value);
+    if (activeTab.value === '表单设计') {
+      compRefs.value[1]?.exportJsonEv();
+    }
+    const cachedData = flowStore.getPageData(cur.value);
+    if (cachedData) {
+      // 如果有缓存数据，直接使用缓存数据设置组件
+      const comp = compRefs.value[index];
+      if (comp && comp.setData) {
+        comp.setData(cachedData);
+      }
+    } else {
+      // 如果没有缓存数据，才使用详情数据初始化
+      if (!cache_components.value[index]) {
+        const updateCompInfo = compRefs.value[index]?.updateCompInfo;
+        if (updateCompInfo) {
+          updateCompInfo(flowInfo.value);
+        }
+      }
+    }
+  }
+};
+
+// 保存当前页面的数据到store
+const saveCurrentPageData = async (pageName) => {
+  const index = componentsArr.findIndex(item => item.value === pageName);
+  if (index !== -1 && compRefs.value && compRefs.value[index]) {
+    const comp = compRefs.value[index];
+    let data = null;
+    
+    // 根据不同页面获取数据
+    if (pageName === '流程设计') {
+      data = await comp.saveDesign();
+    } else if (pageName === '扩展设置') {
+      data = await comp.getData();
+    }
+    
+    // 保存到store
+    if (data !== null) {
+      flowStore.updatePageData(pageName, data);
+    }
+  }
+};
+
+const setData = (item) => {
+  flowInfo.value = item;
+  // getCurrentProcessDetailEv(item.processId)
+  processTaskApprovalInfo({
+    taskId: item.taskId,
+    instanceId: item.instanceId,
+    monitor: true
+    // instanceState: item.instanceState,
+  })
+    .then((data) => {
+      flowInfo.value = data;
+
+      flowStore.clearAllCache();
+      
+      const _refs = compRefs.value;
+      for (let i = 0; i < _refs.length; i++) {
+        const updateCompInfo = compRefs.value[i]?.updateCompInfo;
+        if (updateCompInfo) {
+          updateCompInfo(data);
+        }
+      }
+      //用于模块详情跳转过来流程详情，手动添加到store
+
+      const activeList = data.processApprovals;
+      activeList.forEach((v) => {
+        v.local_timestamp = v.id && formatTimestamp(v.createTime);
+        const _content = v.content;
+        v.local_nodeUserList = _content?.nodeUserList || [];
+        v.local_nodeRoleList = _content?.nodeRoleList || [];
+        v.local_content = _content?.opinion;
+      });
+      activeData.value = activeList;
+      console.log("审批记录1111", activeData.value);
+
+      try {
+        modelContentData.value = JSON.parse(data.modelContent || "{}");
+        const modelContent = JSON.parse(data.modelContent || "{}");
+        const modelContent_config = modelContent.nodeConfig; // ?? modelContent.childNode
+        if (modelContent_config) {
+          // package_modelContentConfig(modelContent_config, data.renderNodes || {});
+        }
+        modelContentConfig.value = modelContent_config || {};
+        window.modelContentConfig = modelContentConfig;
+
+        /* 这里主要是表单设计的逻辑 start */
+        let formContent = null;
+        // const { processType } = currentTaskRow.value;
+        if (data.processType === "business") {
+          if (data?.formTemplate.type === 1) {
+            // 这里包裹获取到流程表单数据
+            const formContentObj = JSON.parse(data.formContent);
+
+            dyVueForm.value = {
+              ...formContentObj,
+              flowFormConfig: data.formConfig ?? [
+                { label: "默认已读", id: "1", opera: "0" },
+              ],
+              allData: data,
+            };
+            // dyVueComponent.value = markRaw(defineAsyncComponent(() => import('@/views/bpm/test/test1.vue')))
+            if (data.formTemplate.pcUrl && modules[data.formTemplate.pcUrl]) {
+              dyVueComponent.value = defineAsyncComponent(
+                async () => await /* @vite-ignore */ modules[data.formTemplate.pcUrl]()
+              );
+            }
+            return;
+          } else {
+            formContent = data.formContent;
+          }
+        } else {
+          formContent = data.formContent;
+        }
+        /* 这里主要是表单设计的逻辑 end */
+      } catch (e) {
+        console.error("解析 descItems 数据出现问题", e);
+        // descItemsData.value.list = []
+        validateForm.value.rule = [];
+      }
+    })
+    .finally(() => {
+      validateForm.value.loading = false;
+    });
+};
+
+//保存表单信息
+const onSaveFormInfo = async () => {
+  saveLoading.value = true
+  try {
+    let formDataC = await dyVueComponentRef.value.validateForm();
+    const formContent = {formData: formDataC}
+    console.log(111111,formDataC);
+ 
+    
+    const params = {
+      instanceId: flowInfo.value.instanceId,
+      processForm: JSON.stringify(formContent)
+    }
+    console.log(111111,params);
+    const res = await updateProcessForm(params)
+    if(res) {
+      message.success('操作成功')
+    } else {
+      message.error('操作失败')
+    }
+    
+  } catch (error) {
+    console.log(error);
+    
+  } finally {
+    saveLoading.value = false
+  }
+  
+}
+
+//保存表单模型
+const onSaveFormModel = async () => {
+  saveModelLoading.value = true
+  
+  try {
+    // 先保存当前页面的数据到store
+    await saveCurrentPageData(activeTab.value);
+    // 从store获取所有页面的数据
+    const allPageData = flowStore.getAllPageData();
+
+    let modelContent = allPageData['流程设计'];
+    if (!modelContent && compRefs.value[0]) {
+      modelContent = await compRefs.value[0].saveDesign();
+    }
+    
+    // 获取扩展设置数据（优先用缓存，没有就用当前组件的数据）
+    let processSetting = allPageData['扩展设置'];
+    if (!processSetting && compRefs.value[1]) {
+      processSetting = await compRefs.value[1].getData();
+    }
+
+    
+    const content = JSON.parse(flowInfo.value.modelContent)
+    const params = {
+      instanceId: flowInfo.value.instanceId,
+      modelContent: JSON.stringify({
+        key: content.key,
+        name: content.name,
+        nodeConfig: JSON.parse(modelContent || '{}'),
+      }),
+      processSetting
+    }
+    console.log(111111,params);
+    
+    
+    const res = await updateProcessModel(params)
+    if(res) {
+      message.success('操作成功')
+    }else {
+      message.error('操作失败')
+    }
+  } catch (error) {
+    console.log(error);
+    
+    saveModelLoading.value = false
+  } finally {
+    saveModelLoading.value = false
+  }
+}
+
+const openComment = async (visibleType, item) => {};
+defineExpose({
+  setData,
+});
+</script>
+<style lang="less" scoped>
+.flow-detail-content {
+  height: 100%;
+  overflow: hidden;
+  background: var(--el-bg-color);
+  border-radius: 6px;
+  flex: 1;
+  // max-height: calc(100vh - 126px);
+  .flow-detail-container {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    //z-index: 0;
+    height: 100%;
+    overflow: hidden;
+
+    // max-height: calc(-126px + 100vh);
+  }
+
+
+  .flow-detail-box {
+    flex: 1;
+    min-height: 0;
+    padding: 0 20px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    .header-box {
+      display: flex;
+      justify-content: center;
+      .summary-info {
+        display: flex;
+        align-items: center;
+        padding-top: 10px;
+        font-size: 24px;
+        .title {
+          font-family: PingFangSC-Semibold, PingFang SC;
+          color: var(--el-text-color-primary);
+        }
+      }
+      .initiator-info {
+        display: flex;
+        align-items: center;
+        margin-top: 16px;
+        .begin-time {
+          margin-left: 16px;
+          font-weight: 350;
+          color: var(--el-text-color-placeholder);
+          font-size: 13px;
+          -webkit-user-select: none;
+          user-select: none;
+        }
+      }
+    }
+
+    .scroll-wrap {
+      position: relative;
+      overflow: hidden;
+      overflow-y: auto;
+      flex: 1;
+      padding-bottom: 10px;
+      .tags-desc {
+        position: absolute;
+        left: 6px;
+        top: 10px;
+        z-index: 1;
+      }
+
+      :deep(.zoom-scale) {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+      }
+    }
+  }
+}
+.create-approval-header-tab-list {
+    margin-left: 10px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+}
+.create-approval-header-tab-item {
+  font-family: PingFang SC, Microsoft YaHei;
+    font-size: 18px;
+    line-height: 28px;
+    color: #646a73;
+    margin-right: 42px;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+}
+.create-approval-header-tab-item.active {
+    border-bottom-color: var(--el-color-primary);
+    color: var(--el-color-primary);
+    font-weight: 500;
+}
+.save-btn {
+  position: absolute;
+  right: 0;
+  top: 70px;
+}
+</style>

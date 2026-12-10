@@ -28,7 +28,7 @@ import static com.shengyu.module.system.enums.ErrorCodeConstants.NOTIFY_TEMPLATE
 /**
  * 站内信模版 Service 实现类
  *
- * @author xrcoder
+ * @author 圣钰科技
  */
 @Service
 @Validated

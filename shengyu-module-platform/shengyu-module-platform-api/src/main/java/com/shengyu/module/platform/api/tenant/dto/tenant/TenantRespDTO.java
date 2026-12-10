@@ -7,7 +7,7 @@ import lombok.Data;
 /**
  * 租户对象
  *
- * @author zhusy
+ * @author 圣钰科技
  * @since 2022/8/6
  */
 @Data

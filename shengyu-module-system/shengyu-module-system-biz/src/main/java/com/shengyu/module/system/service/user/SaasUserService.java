@@ -3,7 +3,7 @@ package com.shengyu.module.system.service.user;
 import com.shengyu.module.system.dal.dataobject.user.SaasUserDO;
 
 /**
- * @author zhusy
+ * @author 圣钰科技
  * @description: 后台SaaS用户接口
  * @date 2024/3/17 23:24
  */

@@ -326,18 +326,22 @@ body.semi {
     top: 0;
     display: inline-flex;
     align-items: center;
-    height: calc(100% - 2px);
-    padding: 0 29px 0 12px;
-    margin: 1px 3px;
+    height: calc(100% - 4px);
+    padding: 0 28px 0 12px;
+    margin: 2px 3px;
+    font-size: 12.5px;
     color: var(--ai-text-muted) !important;
     background: transparent;
     border: 1px solid transparent !important;
-    border-radius: 9px;
+    border-radius: 8px;
     transition:
-      color 180ms ease,
-      background-color 180ms ease,
-      box-shadow 180ms ease,
-      transform 180ms ease;
+      color 160ms ease,
+      background-color 160ms ease,
+      box-shadow 160ms ease;
+
+    &.v-tags-view__item--affix {
+      padding: 0 14px;
+    }
 
     &:hover {
       color: var(--ai-primary) !important;
@@ -345,9 +349,15 @@ body.semi {
     }
 
     .v-tags-view__item--close {
-      right: 8px;
-      padding: 2px;
-      border-radius: 5px;
+      right: 7px;
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      color: inherit;
       transition: background-color 160ms ease;
 
       &:hover { background: rgb(79 70 229 / 14%); }
@@ -358,14 +368,13 @@ body.semi {
     color: #fff !important;
     background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
     border-color: transparent !important;
-    box-shadow: 0 4px 12px rgb(79 70 229 / 22%);
+    box-shadow: 0 2px 8px rgb(79 70 229 / 24%);
 
     &:hover {
       background: linear-gradient(135deg, #4338ca 0%, #5b5fe8 100%) !important;
-      transform: translateY(-1px);
     }
 
-    .v-tags-view__item--close:hover { background: rgb(255 255 255 / 18%); }
+    .v-tags-view__item--close:hover { background: rgb(255 255 255 / 22%); }
 
     * { color: #fff !important; }
   }

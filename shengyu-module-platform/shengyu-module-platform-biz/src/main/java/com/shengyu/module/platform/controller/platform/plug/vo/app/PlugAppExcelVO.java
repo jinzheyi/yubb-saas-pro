@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 /**
  * 插件应用 Excel VO
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 @Data
 public class PlugAppExcelVO {

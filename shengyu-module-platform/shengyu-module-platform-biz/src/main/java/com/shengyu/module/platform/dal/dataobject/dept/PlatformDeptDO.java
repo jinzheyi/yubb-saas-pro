@@ -12,7 +12,7 @@ import lombok.EqualsAndHashCode;
 /**
  * 部门表
  *
- * @author ruoyi
+ * @author 圣钰科技
  * @author 圣钰科技
  */
 @TableName("platform_dept")

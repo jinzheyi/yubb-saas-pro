@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 /**
  * 针对 {@link SmsSendMessage} 的消费者
  *
- * @author zzf
+ * @author 圣钰科技
  */
 @Component
 @Slf4j

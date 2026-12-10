@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
 /**
  * 字典数据 Service 实现类
  *
- * @author ruoyi
+ * @author 圣钰科技
  */
 @Service
 @Slf4j

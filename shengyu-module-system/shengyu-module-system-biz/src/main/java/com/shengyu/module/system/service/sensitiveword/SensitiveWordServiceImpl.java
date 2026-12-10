@@ -35,7 +35,7 @@ import static com.shengyu.module.system.enums.ErrorCodeConstants.SENSITIVE_WORD_
 /**
  * 敏感词 Service 实现类
  *
- * @author 永不言败
+ * @author 圣钰科技
  */
 @Service
 @Slf4j

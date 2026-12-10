@@ -23,6 +23,12 @@ import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_paths.dart';
 import 'package:shengyu_ui_admin_im/app/shell/app_shell.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/pages/bpm_center_page.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/pages/bpm_delegation_page.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/pages/bpm_detail_page.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/pages/bpm_start_form_page.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/pages/bpm_start_list_page.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/pages/contact_group_members_page.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/pages/contact_profile_page.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/pages/contact_search_result_page.dart';
@@ -258,6 +264,58 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       // favorites / initiateGroup / contactsOrg 等路由放在 ShellRoute 外部，与 chat 平级，
       // 避免从 InitiateGroupPage 等 ShellRoute 外部页面导航时出现 Hero key 冲突
+      GoRoute(
+        path: RoutePaths.bpmCenter,
+        name: RouteNames.bpmCenter,
+        pageBuilder: (context, state) {
+          final tab = state.extra is BpmTabKind ? state.extra! as BpmTabKind : BpmTabKind.pending;
+          return _buildRoutePage(
+            state: state,
+            child: BpmCenterPage(initialTab: tab),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.bpmStart,
+        name: RouteNames.bpmStart,
+        pageBuilder: (context, state) => _buildRoutePage(
+          state: state,
+          child: const BpmStartListPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.bpmStartForm,
+        name: RouteNames.bpmStartForm,
+        pageBuilder: (context, state) {
+          final proc = state.extra! as BpmProcessItem;
+          return _buildRoutePage(
+            state: state,
+            child: BpmStartFormPage(process: proc),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.bpmDetail,
+        name: RouteNames.bpmDetail,
+        pageBuilder: (context, state) {
+          final args = state.extra! as ({String instanceId, String? taskId});
+          return _buildRoutePage(
+            state: state,
+            child: BpmDetailPage(
+              instanceId: args.instanceId,
+              taskId: args.taskId,
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.bpmDelegation,
+        name: RouteNames.bpmDelegation,
+        pageBuilder: (context, state) => _buildRoutePage(
+          state: state,
+          child: const BpmDelegationPage(),
+        ),
+      ),
       GoRoute(
         path: RoutePaths.contactsOrg,
         name: RouteNames.contactsOrg,

@@ -11,7 +11,7 @@ import javax.annotation.Resource;
 /**
  * 物理删除 N 天前的错误日志的 Job
  *
- * @author j-sentinel
+ * @author 圣钰科技
  */
 @Slf4j
 @Component

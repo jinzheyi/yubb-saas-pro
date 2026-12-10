@@ -12,7 +12,7 @@ import com.shengyu.module.platform.controller.platform.plug.vo.app.*;
 /**
  * 插件应用 Mapper
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 @Mapper
 public interface PlugAppMapper extends BaseMapperX<PlugAppDO> {

@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * 敏感词 Service 接口
  *
- * @author 永不言败
+ * @author 圣钰科技
  */
 public interface SensitiveWordService {
 

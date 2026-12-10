@@ -14,6 +14,8 @@ export const getAccessToken = () => {
   return accessToken ? accessToken : wsCache.get('ACCESS_TOKEN')
 }
 
+export const getToken = getAccessToken
+
 // 刷新token
 export const getRefreshToken = () => {
   return wsCache.get(RefreshTokenKey)

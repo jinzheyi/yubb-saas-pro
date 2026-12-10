@@ -11,7 +11,7 @@ import lombok.EqualsAndHashCode;
 /**
  * 订单项 DO
  *
- * @author zhusy
+ * @author 圣钰科技
  */
 @TableName("plug_order_item")
 @KeySequence("plug_order_item_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。

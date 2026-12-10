@@ -1,0 +1,272 @@
+<template>
+  <div class="bpm-basic-table">
+    <!-- 搜索表单 -->
+    <el-card v-if="searchSchemas.length > 0" shadow="never" class="mb-3">
+      <el-form :inline="true" :model="searchModel" class="bpm-search-form" @submit.prevent>
+        <el-form-item
+          v-for="item in searchSchemas"
+          :key="item.field"
+          :label="item.label"
+        >
+          <el-select
+            v-if="item.component === 'Select' || item.component === 'JDictSelectTag' || item.component === 'JSelectUserByDept'"
+            v-model="searchModel[item.field]"
+            :multiple="!!getCompProps(item).multiple"
+            clearable
+            filterable
+            style="width: 180px"
+            :placeholder="getCompProps(item).placeholder || '请选择' + item.label"
+            @change="handleSearch"
+          >
+            <el-option
+              v-for="opt in getFieldOptions(item)"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
+          <el-input
+            v-else
+            v-model="searchModel[item.field]"
+            clearable
+            style="width: 180px"
+            :placeholder="getCompProps(item).placeholder || '请输入' + item.label"
+            @keyup.enter="handleSearch"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="handleSearch">查询</el-button>
+          <el-button @click="handleReset">重置</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <el-card shadow="never">
+      <div v-if="$slots.toolbar || tableProps.title" class="mb-3 flex items-center justify-between">
+        <div class="text-base font-medium">{{ tableProps.title }}</div>
+        <div class="flex items-center gap-2">
+          <slot name="toolbar"></slot>
+        </div>
+      </div>
+
+      <el-table
+        ref="elTableRef"
+        v-loading="loading"
+        :data="tableData"
+        :row-key="tableProps.rowKey || 'id'"
+        border
+        stripe
+        style="width: 100%"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column v-if="tableProps.rowSelection" type="selection" width="48" align="center" />
+        <el-table-column v-if="showIndexColumn" type="index" label="序号" width="64" align="center" />
+        <el-table-column
+          v-for="col in columns"
+          :key="col.dataIndex || col.key"
+          :prop="col.dataIndex"
+          :label="col.title"
+          :width="col.width"
+          :min-width="col.minWidth || 120"
+          :align="col.align || 'left'"
+        >
+          <template #default="{ row }">
+            <slot name="bodyCell" :column="{ ...col, key: col.key || col.dataIndex }" :record="row">
+              {{
+                col.customRender
+                  ? col.customRender({ value: row[col.dataIndex], text: row[col.dataIndex], record: row })
+                  : row[col.dataIndex]
+              }}
+            </slot>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="$slots.action" label="操作" fixed="right" :width="actionWidth" align="center">
+          <template #default="{ row }">
+            <slot name="action" :record="row"></slot>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-if="total > 0" class="mt-4 flex justify-end">
+        <el-pagination
+          v-model:current-page="pageNum"
+          v-model:page-size="pageSize"
+          :total="total"
+          layout="total, prev, pager, next, sizes"
+          @current-change="reload"
+          @size-change="reload"
+        />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import userApi from '@/api/bpm/system/user'
+
+withDefaults(
+  defineProps<{
+    showIndexColumn?: boolean
+    indexColumnProps?: Record<string, any>
+  }>(),
+  {
+    showIndexColumn: false,
+    indexColumnProps: () => ({})
+  }
+)
+
+const emit = defineEmits(['register'])
+
+const elTableRef = ref<any>(null)
+const tableProps = ref<Record<string, any>>({})
+const tableData = ref<any[]>([])
+const selectedRows = ref<any[]>([])
+const searchModel = reactive<Record<string, any>>({})
+const userOptions = ref<Array<{ label: string; value: any }>>([])
+const loading = ref(false)
+const total = ref(0)
+const pageNum = ref(1)
+const pageSize = ref(10)
+
+const columns = computed(() => tableProps.value.columns || [])
+const searchSchemas = computed(() => tableProps.value.formConfig?.schemas || [])
+const actionWidth = computed(() => tableProps.value.actionColumn?.width || 220)
+
+const INSTANCE_STATE_OPTIONS = [
+  { label: '暂存待审', value: '-1' },
+  { label: '审批中', value: '0' },
+  { label: '已通过', value: '1' },
+  { label: '已拒绝', value: '2' },
+  { label: '已撤销', value: '3' },
+  { label: '已终止', value: '4' },
+  { label: '已作废', value: '5' }
+]
+
+function getCompProps(item: any) {
+  if (typeof item.componentProps === 'function') {
+    return item.componentProps({ formModel: searchModel }) || {}
+  }
+  return item.componentProps || {}
+}
+
+function getFieldOptions(item: any) {
+  const compProps = getCompProps(item)
+  if (Array.isArray(compProps.options)) return compProps.options
+  if (item.component === 'JSelectUserByDept') return userOptions.value
+  if (compProps.dictCode === 'flow_instance_state') return INSTANCE_STATE_OPTIONS
+  return []
+}
+
+async function ensureUserOptions() {
+  if (userOptions.value.length > 0) return
+  try {
+    const res: any = await userApi.userPageApi({ page: 1, pageSize: 100 })
+    userOptions.value = (res?.records || []).map((u: any) => ({
+      label: u.realName || u.nickname || u.username,
+      value: String(u.id)
+    }))
+  } catch {
+    userOptions.value = []
+  }
+}
+
+function handleSelectionChange(rows: any[]) {
+  selectedRows.value = rows || []
+}
+
+function handleSearch() {
+  pageNum.value = 1
+  reload()
+}
+
+function handleReset() {
+  Object.keys(searchModel).forEach((k) => {
+    delete searchModel[k]
+  })
+  pageNum.value = 1
+  reload()
+}
+
+async function reload(opt?: Record<string, any>) {
+  const api = tableProps.value.api
+  if (typeof api !== 'function') return
+  if (opt?.page) pageNum.value = opt.page
+  loading.value = true
+  try {
+    const rawParams: Record<string, any> = {
+      ...searchModel,
+      pageNo: pageNum.value,
+      pageNum: pageNum.value,
+      pageSize: pageSize.value
+    }
+    // JDictSelectTag multiple values arrive as array in Element Plus; convert to comma string for beforeFetch
+    Object.keys(rawParams).forEach((k) => {
+      if (Array.isArray(rawParams[k])) {
+        rawParams[k] = rawParams[k].join(',')
+      }
+    })
+    const queryParams =
+      typeof tableProps.value.beforeFetch === 'function'
+        ? tableProps.value.beforeFetch(rawParams) || rawParams
+        : rawParams
+
+    const res = await api(queryParams)
+    const payload = res?.data || res || {}
+    tableData.value = payload.records || payload.list || (Array.isArray(payload) ? payload : [])
+    total.value = Number(payload.total ?? tableData.value.length ?? 0)
+  } finally {
+    loading.value = false
+  }
+}
+
+const formMethods = {
+  setFieldsValue(values: Record<string, any>) {
+    Object.assign(searchModel, values || {})
+  },
+  resetFields() {
+    Object.keys(searchModel).forEach((k) => {
+      delete searchModel[k]
+    })
+  },
+  getFieldsValue() {
+    return { ...searchModel }
+  },
+  validate: async () => ({ ...searchModel })
+}
+
+const instance = {
+  setProps(props: Record<string, any>) {
+    tableProps.value = { ...tableProps.value, ...props }
+    if ((props.formConfig?.schemas || []).some((s: any) => s.component === 'JSelectUserByDept')) {
+      ensureUserOptions()
+    }
+  },
+  reload,
+  getForm: () => formMethods,
+  setPagination(info: { current?: number; pageSize?: number }) {
+    if (info?.current) pageNum.value = info.current
+    if (info?.pageSize) pageSize.value = info.pageSize
+  },
+  getSelectRows: () => selectedRows.value,
+  getSelectRowKeys: () => {
+    const key = tableProps.value.rowKey || 'id'
+    return selectedRows.value.map((r) => r[key])
+  },
+  clearSelectedRowKeys: () => {
+    elTableRef.value?.clearSelection?.()
+    selectedRows.value = []
+  },
+  getDataSource: () => tableData.value
+}
+
+onMounted(() => {
+  emit('register', instance)
+  if ((tableProps.value.formConfig?.schemas || []).some((s: any) => s.component === 'JSelectUserByDept')) {
+    ensureUserOptions()
+  }
+  if (tableProps.value.api) {
+    reload()
+  }
+})
+</script>

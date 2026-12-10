@@ -90,6 +90,21 @@ export const useMessage = () => {
         cancelButtonText: t('common.cancel'),
         type: 'warning'
       })
+    },
+    // 兼容 Jeecg/AntDesign 风格 createMessage / createConfirm
+    createMessage: {
+      info: (content: string) => ElMessage.info(content),
+      success: (content: string) => ElMessage.success(content),
+      warning: (content: string) => ElMessage.warning(content),
+      warn: (content: string) => ElMessage.warning(content),
+      error: (content: string) => ElMessage.error(content)
+    },
+    createConfirm(opts: { iconType?: string; title?: string; content?: string; onOk?: () => any }) {
+      return ElMessageBox.confirm(opts.content || '', opts.title || t('common.confirmTitle'), {
+        confirmButtonText: t('common.ok'),
+        cancelButtonText: t('common.cancel'),
+        type: (opts.iconType as any) || 'warning'
+      }).then(() => opts.onOk?.())
     }
   }
 }

@@ -7,7 +7,7 @@ import javax.validation.Valid;
 /**
  * 站内信发送 API 接口
  *
- * @author xrcoder
+ * @author 圣钰科技
  */
 public interface NotifyMessageSendApi {
 

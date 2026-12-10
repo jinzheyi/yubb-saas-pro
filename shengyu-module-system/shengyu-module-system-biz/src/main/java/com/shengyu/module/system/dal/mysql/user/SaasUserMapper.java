@@ -5,7 +5,7 @@ import com.shengyu.module.system.dal.dataobject.user.SaasUserDO;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * @author zhusy
+ * @author 圣钰科技
  * @description: 所属SaaS用户持久层
  * @date 2024/3/17 23:02
  */
