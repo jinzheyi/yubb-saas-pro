@@ -37,6 +37,31 @@
               <div class="begin-time">{{ currentDataDetail?.createTime }} 提交</div>
             </div>
           </div>
+          <!-- 父子流程关联穿透条 -->
+          <div
+            v-if="currentDataDetail?.parentInstanceId || (currentDataDetail?.subInstances && currentDataDetail.subInstances.length)"
+            class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-[13px]"
+          >
+            <template v-if="currentDataDetail?.parentInstanceId">
+              <span class="text-slate-600">来自主流程：</span>
+              <el-link type="primary" :underline="false" @click="openLinkedInstance(currentDataDetail.parentInstanceId, currentDataDetail.parentProcessName)">
+                {{ currentDataDetail.parentProcessName || `流程 #${currentDataDetail.parentInstanceId}` }}（查看主流程）
+              </el-link>
+            </template>
+            <template v-if="currentDataDetail?.subInstances && currentDataDetail.subInstances.length">
+              <span class="text-slate-600">关联子流程：</span>
+              <el-tag
+                v-for="sub in currentDataDetail.subInstances"
+                :key="sub.instanceId"
+                class="cursor-pointer"
+                size="small"
+                :type="sub.instanceState === 1 ? 'success' : sub.instanceState === 0 ? 'warning' : 'info'"
+                @click="openLinkedInstance(sub.instanceId, sub.processName, sub.processId)"
+              >
+                {{ sub.processName }}（点击穿透查看）
+              </el-tag>
+            </template>
+          </div>
           <el-tabs v-model="tabName">
             <el-tab-pane v-for="v of tabList" :key="v.value" :label="v.label" :name="v.value" />
           </el-tabs>
@@ -54,6 +79,17 @@
                 <LeNoData v-if="!validateForm.rule.length" message="表单无数据" />
               </div>
             </template>
+            <!-- 当前节点附加子表单 -->
+            <div
+              v-if="showNodeSubForm"
+              class="mt-4 rounded-xl border border-slate-200 bg-white p-4"
+            >
+              <div class="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+                <span class="text-[14px] font-semibold text-slate-800">节点补充表单：{{ subFormMeta.name }}</span>
+                <el-tag size="small" type="primary" effect="light">当前节点填报</el-tag>
+              </div>
+              <er-form-preview ref="ERSubFormRef" :file-upload-u-r-i="uploadFileApi" :is-show-complete-button="false" />
+            </div>
           </div>
           <!-- 流程图 -->
           <div v-show="tabName === 'FlowChart'" class="scroll-wrap">
@@ -64,6 +100,45 @@
               <el-tag style="margin-left: 4px" type="info" size="small">未执行</el-tag>
             </div>
             <ScWorkflow style="overflow-x: auto" :model-value="modelContentConfig" :process-form="localProcessForm" disabled />
+          </div>
+          <!-- 触发器审计日志 -->
+          <div v-show="tabName === 'TriggerLogs'" class="scroll-wrap">
+            <el-table :data="triggerLogs" border size="small" style="width: 100%">
+              <el-table-column prop="nodeName" label="触发节点" min-width="120" />
+              <el-table-column prop="actionCode" label="动作编码" width="120" />
+              <el-table-column label="执行状态" width="110">
+                <template #default="{ row }">
+                  <el-tag v-if="row.execStatus === 1" type="success" size="small">成功</el-tag>
+                  <el-tag v-else-if="row.execStatus === 2" type="warning" size="small">失败待重试</el-tag>
+                  <el-tag v-else-if="row.execStatus === 3" type="danger" size="small">彻底失败</el-tag>
+                  <el-tag v-else type="info" size="small">执行中</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="retryCount" label="重试次数" width="80" align="center" />
+              <el-table-column prop="durationMs" label="耗时(ms)" width="85" align="center" />
+              <el-table-column prop="requestUrl" label="请求目标" min-width="160" show-overflow-tooltip />
+              <el-table-column label="响应 / 异常摘要" min-width="180" show-overflow-tooltip>
+                <template #default="{ row }">
+                  <span v-if="row.errorMsg" class="text-red-500">{{ row.errorMsg }}</span>
+                  <span v-else>{{ row.responseStatus ? `[${row.responseStatus}] ` : '' }}{{ row.responseBody || '-' }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="100" fixed="right">
+                <template #default="{ row }">
+                  <el-button
+                    v-if="row.execStatus === 2 || row.execStatus === 3"
+                    link
+                    type="primary"
+                    size="small"
+                    :loading="retryingLogId === row.id"
+                    @click="handleRetryTrigger(row)"
+                  >
+                    一键重试
+                  </el-button>
+                  <span v-else class="text-slate-400">-</span>
+                </template>
+              </el-table-column>
+            </el-table>
           </div>
         </div>
 
@@ -255,8 +330,49 @@
   import LeNoData from '@/components/flowComponents/NoData.vue';
   import ScWorkflow from '@/components/flowComponents/scWorkflow/index.vue';
   const modules = import.meta.glob('@/views/**/*.vue');
-  const { VITE_APP_BASE_API } = import.meta.env;
-  const uploadFileApi = ref(`${VITE_APP_BASE_API}/admin-api/infra/file/upload`);
+  import { getUploadUrl } from '@/utils/upload';
+  import formTemplateApi from '@/api/bpm/formtemplate';
+  import { getTriggerLogsApi, retryTriggerLogApi } from '@/api/bpm/process';
+  const uploadFileApi = ref(getUploadUrl());
+  const triggerLogs = ref<any[]>([]);
+  const retryingLogId = ref<any>(null);
+  const loadTriggerLogs = async () => {
+    if (!instanceId.value) return;
+    try {
+      const res = await getTriggerLogsApi(instanceId.value);
+      triggerLogs.value = Array.isArray(res) ? res : [];
+    } catch {
+      triggerLogs.value = [];
+    }
+  };
+  const handleRetryTrigger = async (row: any) => {
+    retryingLogId.value = row.id;
+    try {
+      const ok = await retryTriggerLogApi(row.id);
+      if (ok) {
+        ElMessage.success('补偿重试成功');
+      } else {
+        ElMessage.warning('重试仍未成功，请查看最新异常摘要');
+      }
+      await loadTriggerLogs();
+    } finally {
+      retryingLogId.value = null;
+    }
+  };
+  const ERSubFormRef = ref();
+  const subFormMeta = ref<{ id: string; name: string; structure: any }>({ id: '', name: '', structure: null });
+  const showNodeSubForm = computed(() => {
+    const canAct = Boolean(currentDataDetail.value?.allowRefuse || currentDataDetail.value?.allowRejection);
+    return Boolean(subFormMeta.value.id && subFormMeta.value.structure && canAct);
+  });
+  const openLinkedInstance = (instanceId: any, name?: string, id?: any) => {
+    processInfo.value = {
+      name: name || `流程 #${instanceId}`,
+      id: id || '',
+      instanceId,
+      visible: true,
+    };
+  };
   import { package_modelContentConfig, generatePrintTableData, createPrintTableHTML, printWithIframe } from './config.ts';
   import { processConsentTaskApi } from '@/api/bpm/processTask';
   import { useRoute } from 'vue-router';
@@ -306,6 +422,12 @@
         value: 'FlowChart',
       },
     ];
+    if (triggerLogs.value.length > 0) {
+      list.push({
+        label: `触发器日志 (${triggerLogs.value.length})`,
+        value: 'TriggerLogs',
+      });
+    }
     /*// 待审批 去掉流程图 todo?
     if (props.currentTaskType === 'pendingApproval') {
     	list.splice(1, 1)
@@ -437,6 +559,14 @@
     const form = EReditorRef.value.getSelfFormRef();
     form.validate((valid) => {
       if (!valid) return false;
+      if (showNodeSubForm.value && ERSubFormRef.value?.getSelfFormRef) {
+        const subForm = ERSubFormRef.value.getSelfFormRef();
+        subForm.validate((subValid) => {
+          if (!subValid) return false;
+          openComment('consentOrRefuseVisible', 'agree');
+        });
+        return;
+      }
       openComment('consentOrRefuseVisible', 'agree');
     });
   };
@@ -508,6 +638,15 @@
             instanceId: currentDataDetail.value?.instanceId,
             args: formData,
           };
+          if (showNodeSubForm.value && ERSubFormRef.value?.getData) {
+            const subFormData = ERSubFormRef.value.getData();
+            currentFormData.value.nodeSubFormData = JSON.stringify({
+              templateId: subFormMeta.value.id,
+              templateName: subFormMeta.value.name,
+              formStructure: subFormMeta.value.structure,
+              formData: subFormData,
+            });
+          }
         }
         // 设置当前操作类型
         currentType.value = item;
@@ -555,6 +694,7 @@
     })
       .then((data) => {
         currentDataDetail.value = data;
+        loadTriggerLogs();
         //用于模块详情跳转过来流程详情，手动添加到store
         // if(route.query?.instanceId) {
         //   taskProcessInfo.setCurrentTaskRow({
@@ -664,6 +804,22 @@
             fields: newFields,
             list: newFieldsList,
           };
+          // 加载当前审批节点附加子表单（actionUrl 格式: "templateId:templateName"）
+          subFormMeta.value = { id: '', name: '', structure: null };
+          if (data.actionUrl && (data.allowRefuse || data.allowRejection)) {
+            const [tplId, tplName] = String(data.actionUrl).split(':');
+            if (tplId) {
+              formTemplateApi.formTemplateDetailApi(tplId).then((tplRes: any) => {
+                if (tplRes?.content) {
+                  const structure = typeof tplRes.content === 'string' ? JSON.parse(tplRes.content) : tplRes.content;
+                  subFormMeta.value = { id: tplId, name: tplName || tplRes.name || '补充表单', structure };
+                  nextTick(() => {
+                    ERSubFormRef.value?.setData?.(structure);
+                  });
+                }
+              }).catch((err: any) => console.error('[NodeSubForm] load failed:', err));
+            }
+          }
           cur_formData = formData;
           localProcessForm.value = processForm;
           // flowStore.setProcessForm(cur_processForm_str)

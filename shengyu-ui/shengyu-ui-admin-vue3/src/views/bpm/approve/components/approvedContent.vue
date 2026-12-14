@@ -255,8 +255,8 @@
   import LeNoData from '@/components/flowComponents/NoData.vue';
   import ScWorkflow from '@/components/flowComponents/scWorkflow/index.vue';
   const modules = import.meta.glob('@/views/**/*.vue');
-  const { VITE_APP_BASE_API } = import.meta.env;
-  const uploadFileApi = ref(`${VITE_APP_BASE_API}/admin-api/infra/file/upload`);
+  import { getUploadUrl } from '@/utils/upload';
+  const uploadFileApi = ref(getUploadUrl());
   import { package_modelContentConfig, generatePrintTableData, createPrintTableHTML, printWithIframe } from './config.ts';
   import { processConsentTaskApi } from '@/api/bpm/processTask';
   import { useRoute } from 'vue-router';

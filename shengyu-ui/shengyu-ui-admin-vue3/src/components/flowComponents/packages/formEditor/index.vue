@@ -179,10 +179,8 @@ getDepartmentList()*/
       const options = (res || []).map((v) => {
         return {
           ...v,
-          label: v.name,
-          value: v.code,
-          // // 下拉数据
-          // options: []
+          label: v.label || (v.name && v.code && v.name !== v.code ? `${v.name}（${v.code}）` : v.name || v.code),
+          value: v.value || v.code,
         };
       });
       /*await Promise.all(options.map(v => dict.dictListSelectOptionApi(v.code))).then(codesOptions => {

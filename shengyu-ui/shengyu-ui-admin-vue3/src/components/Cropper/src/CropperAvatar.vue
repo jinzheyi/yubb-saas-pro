@@ -1,7 +1,9 @@
 <template>
-  <div class="user-info-head" @click="open()">
-    <el-avatar v-if="sourceValue" :src="sourceValue" alt="avatar" class="img-circle img-lg" />
-    <el-avatar v-if="!sourceValue" :src="avatar" alt="avatar" class="img-circle img-lg" />
+  <div class="inline-flex flex-col items-center gap-2">
+    <div class="user-info-head" @click="open()">
+      <el-avatar v-if="sourceValue" :src="sourceValue" alt="avatar" class="img-circle img-lg" />
+      <el-avatar v-if="!sourceValue" :src="avatar" alt="avatar" class="img-circle img-lg" />
+    </div>
     <el-button v-if="showBtn" :class="`${prefixCls}-upload-btn`" @click="open()">
       {{ btnText ? btnText : t('cropper.selectImage') }}
     </el-button>
@@ -113,7 +115,14 @@ $prefix-cls: #{$namespace}--cropper-avatar;
 
 .user-info-head {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
 }
 
 .img-circle {
@@ -125,18 +134,23 @@ $prefix-cls: #{$namespace}--cropper-avatar;
   height: 120px;
 }
 
-.user-info-head:hover::after {
+.user-info-head::after {
   position: absolute;
   inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 24px;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-style: normal;
-  line-height: 110px;
-  color: #eee;
-  cursor: pointer;
-  background: rgb(0 0 0 / 50%);
+  color: #fff;
+  background: rgb(0 0 0 / 45%);
   border-radius: 50%;
   content: '+';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.user-info-head:hover::after {
+  opacity: 1;
 }
 </style>

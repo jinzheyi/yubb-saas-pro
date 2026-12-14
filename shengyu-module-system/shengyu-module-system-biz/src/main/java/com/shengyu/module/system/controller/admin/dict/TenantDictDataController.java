@@ -4,8 +4,11 @@ import static com.shengyu.framework.common.pojo.CommonResult.success;
 
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.common.util.object.BeanUtils;
+import com.shengyu.module.platform.api.dict.dto.DictDataRespDTO;
 import com.shengyu.module.platform.api.dict.dto.DictDataSimpleRespDTO;
+import com.shengyu.module.platform.api.dict.dto.DictTypeSimpleRespDTO;
 import com.shengyu.module.system.controller.admin.dict.vo.data.DictDataSimpleRespVO;
+import com.shengyu.module.system.controller.admin.dict.vo.data.DictTypeSimpleRespVO;
 import com.shengyu.module.system.service.dict.DictDataApiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -14,6 +17,7 @@ import javax.annotation.Resource;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "管理后台 - 字典数据")
@@ -30,6 +34,20 @@ public class TenantDictDataController {
     // 无需添加权限认证，因为前端全局都需要
     public CommonResult<List<DictDataSimpleRespVO>> getSimpleDictDataList() {
         List<DictDataSimpleRespDTO> list = dictDataApiService.getDictDataList();
+        return success(BeanUtils.toBean(list, DictDataSimpleRespVO.class));
+    }
+
+    @GetMapping("/type-simple-list")
+    @Operation(summary = "获得全部字典类型精简列表")
+    public CommonResult<List<DictTypeSimpleRespVO>> getSimpleDictTypeList() {
+        List<DictTypeSimpleRespDTO> list = dictDataApiService.getDictTypeList();
+        return success(BeanUtils.toBean(list, DictTypeSimpleRespVO.class));
+    }
+
+    @GetMapping("/type")
+    @Operation(summary = "根据字典类型获得启用的字典数据列表")
+    public CommonResult<List<DictDataSimpleRespVO>> getDictDataListByType(@RequestParam("type") String type) {
+        List<DictDataRespDTO> list = dictDataApiService.getEnabledDictDataListByType(type);
         return success(BeanUtils.toBean(list, DictDataSimpleRespVO.class));
     }
 

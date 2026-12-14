@@ -35,28 +35,34 @@ const bpmRouter: AppRouteRecordRaw[] = [
         meta: { title: '发起申请', icon: 'ep:promotion' }
       },
       {
+        path: 'center',
+        component: () => import('@/views/bpm/approve/center/index.vue'),
+        name: 'BpmCenter',
+        meta: { title: '流程中心', icon: 'ep:tickets' }
+      },
+      {
         path: 'pending-approval',
         component: () => import('@/views/bpm/approve/pendingApproval/index.vue'),
         name: 'BpmPendingApproval',
-        meta: { title: '待我审批', icon: 'ep:bell' }
+        meta: { title: '待我审批', icon: 'ep:bell', hidden: true }
       },
       {
         path: 'approved',
         component: () => import('@/views/bpm/approve/approved/index.vue'),
         name: 'BpmApproved',
-        meta: { title: '我已审批', icon: 'ep:finished' }
+        meta: { title: '我已审批', icon: 'ep:finished', hidden: true }
       },
       {
         path: 'my-application',
         component: () => import('@/views/bpm/approve/myApplication/index.vue'),
         name: 'BpmMyApplication',
-        meta: { title: '我发起的', icon: 'ep:tickets' }
+        meta: { title: '我发起的', icon: 'ep:tickets', hidden: true }
       },
       {
         path: 'my-received',
         component: () => import('@/views/bpm/approve/myReceived/index.vue'),
         name: 'BpmMyReceived',
-        meta: { title: '抄送我的', icon: 'ep:message' }
+        meta: { title: '抄送我的', icon: 'ep:message', hidden: true }
       },
       {
         path: 'monitor',

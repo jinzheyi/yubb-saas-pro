@@ -2,19 +2,31 @@
   <el-drawer
     :close-on-click-modal="false"
     class="le-drawer local-launch_drawer-wrap"
-    :title="record.processName"
     :model-value="modelValue"
-    size="760px"
+    :size="isFullscreen ? '100%' : '80%'"
+    append-to-body
     @update:model-value="updateModelValue"
   >
-    <div v-if="validateForm.loading" v-loading="true" class="local_loading"></div>
-    <div class="info-wrap">
-      <el-divider content-position="left">{{ record.processName }}表单</el-divider>
-      <div class="self-Everright-formEditor">
-        <er-form-preview ref="EReditorRef" :is-show-complete-button="false" :file-upload-u-r-i="uploadFileApi" />
+    <template #header>
+      <div class="flex items-center justify-between pr-2">
+        <div class="flex items-center gap-2">
+          <span class="text-base font-semibold text-slate-800">{{ record.processName }}</span>
+          <el-tag size="small" type="primary" effect="light">发起审批</el-tag>
+        </div>
+        <WindowZoomToggle v-model="isFullscreen" />
       </div>
-      <el-divider content-position="left">审批流程</el-divider>
-      <el-timeline class="timeline-wrap">
+    </template>
+    <div v-if="validateForm.loading" v-loading="true" class="local_loading"></div>
+    <div class="info-wrap grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="lg:col-span-7">
+        <el-divider content-position="left">{{ record.processName }}表单</el-divider>
+        <div class="self-Everright-formEditor">
+          <er-form-preview ref="EReditorRef" :is-show-complete-button="false" :file-upload-u-r-i="uploadFileApi" />
+        </div>
+      </div>
+      <div class="lg:col-span-5">
+        <el-divider content-position="left">审批流程</el-divider>
+        <el-timeline class="timeline-wrap">
         <el-timeline-item v-for="(v, index) in processTimelineList" :key="index">
           <template v-if="v.conditionNodes">
             <el-radio-group v-model="processChecked[v.nodeKey]" size="small">
@@ -31,7 +43,7 @@
                     <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
                   </el-button>
                 </el-tooltip>
-                <FlowNodeAvatar v-for="(item, index) in assigneeMap[v.nodeKey].assignees" :key="index" :name="item.name" style="margin-top: 5px" />
+                <FlowNodeAvatar v-for="(item, idx) in assigneeMap[v.nodeKey].assignees" :key="idx" :id="item.id" :name="item.name" :avatar="item.avatar || ''" style="margin-top: 5px" />
               </template>
               <template v-else>
                 <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" content="添加角色" placement="left">
@@ -53,7 +65,7 @@
           </template>
         </el-timeline-item>
       </el-timeline>
-      <el-divider/>
+      </div>
     </div>
 
     <template #footer>
@@ -74,8 +86,10 @@
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import { setTypeOptions_config } from '@/components/flowComponents/scWorkflow/nodes/config';
   import type { ModelContentConfig } from '@/views/bpm/approve/components/config.ts';
-  const { VITE_APP_BASE_API } = import.meta.env;
-  const uploadFileApi = ref(`${VITE_APP_BASE_API}/admin-api/infra/file/upload`);
+  import { getUploadUrl } from '@/utils/upload';
+  import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
+  const isFullscreen = ref(false);
+  const uploadFileApi = ref(getUploadUrl());
   const EReditorRef = ref();
   type Props = {
     modelValue: boolean;
@@ -164,7 +178,8 @@
             saveAsDraft,
           })
           .then((res) => {
-            ElMessage.success('提交成功');
+            ElMessage.success(saveAsDraft ? '已暂存至草稿箱' : '提交成功');
+            emit('update', res);
             updateModelValue(false);
           })
           .finally(() => {
@@ -318,13 +333,10 @@
   // watchEffect(() => {
   // 	console.error(processTimelineList.value, 'processTimelineList')
   // })
-  validateForm.value.loading = true;
-  Promise.all([
-    /*model.processListNodeMapApi(props.record.processId).then((res: any) => {
-		console.error('旧 processListNodeMapApi  modelContent_config', res)
-		// localProcessData.value = res
-	}),*/
-    model.processDetailApi(props.record.processId).then((res: any) => {
+  if (props.record?.processId) {
+    validateForm.value.loading = true;
+    Promise.all([
+      model.processDetailApi(props.record.processId).then((res: any) => {
       let modelContent_config = {};
       try {
         console.log(JSON.parse(res.modelContent), 'modelContent');
@@ -377,10 +389,11 @@
       validateForm.value.rule = newFields;
       // validateForm.value.rule = JSON.parse(cur_processForm_str)
     }),
-  ]).finally(() => {
-    validateForm.value.loading = false;
-    validateForm.value.rule = [];
-  });
+    ]).finally(() => {
+      validateForm.value.loading = false;
+      validateForm.value.rule = [];
+    });
+  }
 </script>
 <style lang="scss">
   .local-launch_drawer-wrap {

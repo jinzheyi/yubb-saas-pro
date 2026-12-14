@@ -180,6 +180,32 @@ public interface BpmHisInstanceExtMapper extends BpmHisInstanceMapper {
         );
     }
 
+    default List<BpmInstanceSimpleVO> selectSubInstancesByParentId(Long parentInstanceId) {
+        if (parentInstanceId == null) {
+            return CollUtil.newArrayList();
+        }
+        return selectJoinList(BpmInstanceSimpleVO.class,
+          new MPJLambdaWrapper<BpmHisInstance>()
+            .select(BpmHisInstance::getId,
+              BpmHisInstance::getProcessId,
+              BpmHisInstance::getCurrentNodeName,
+              BpmHisInstance::getExpireTime,
+              BpmHisInstance::getInstanceState,
+              BpmHisInstance::getEndTime,
+              BpmHisInstance::getDuration,
+              BpmHisInstance::getCreateTime,
+              BpmHisInstance::getBusinessKey
+            )
+            .selectAs(BpmHisInstance::getCreator, BpmInstanceSimpleVO::getCreateId)
+            .selectAs(BpmHisInstance::getCreatorName, BpmInstanceSimpleVO::getCreateBy)
+            .selectAs(BpmHisInstance::getId, BpmInstanceSimpleVO::getInstanceId)
+            .select(BpmExtInstance::getProcessName, BpmExtInstance::getProcessType)
+            .innerJoin(BpmExtInstance.class, BpmExtInstance::getId, BpmHisInstance::getId)
+            .eq(BpmHisInstance::getParentInstanceId, parentInstanceId)
+            .orderByDesc(BpmHisInstance::getCreateTime)
+        );
+    }
+
     /**
      * 流程实例列表
      */

@@ -22,14 +22,17 @@
       </div>
     </div>
     <add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
-    <el-drawer v-model="drawer" title="发起人" destroy-on-close append-to-body :size="500" class="aDrawer">
+    <el-drawer v-model="drawer" title="发起人" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
       <template #header>
-        <div class="node-wrap-drawer__title">
+        <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
           <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
+          <div class="ml-auto">
+            <WindowZoomToggle v-model="isFullscreen" />
+          </div>
         </div>
       </template>
       <el-container>
@@ -72,12 +75,14 @@
 
 <script>
   import addNode from './addNode.vue';
+  import WindowZoomToggle from '../components/WindowZoomToggle.vue';
   import { ElMessage } from 'element-plus';
   import { mapState } from 'pinia';
   import useFlowStore from '@/store/modules/flow';
   export default {
     components: {
       addNode,
+      WindowZoomToggle,
     },
     inject: ['select', 'getProcessForm'],
     props: {
@@ -89,6 +94,7 @@
     },
     data() {
       return {
+        isFullscreen: false,
         nodeConfig: {},
         drawer: false,
         isEditTitle: false,
@@ -124,7 +130,8 @@
                 opera = i.opera;
               }
             });
-            return { label: item.label, id: item.id, opera: opera };
+            return {
+        isFullscreen: false, label: item.label, id: item.id, opera: opera };
           });
           this.form.extendConfig = { formConfig: operateTable };
         }

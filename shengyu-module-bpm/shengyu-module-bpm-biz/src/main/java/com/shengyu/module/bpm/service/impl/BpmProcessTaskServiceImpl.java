@@ -600,6 +600,15 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         // 渲染节点列表
         Map<String, Object> formArgs = FlowForm.convertArgs(vo.getFormContent());
         processApprovals(dto, vo, processModel, instanceId, hisInstance, formArgs);
+        // 填充父子流程穿透关联信息
+        if (hisInstance.getParentInstanceId() != null) {
+            vo.setParentInstanceId(hisInstance.getParentInstanceId());
+            BpmExtInstance parentExt = flowLongEngine.queryService().getExtInstance(hisInstance.getParentInstanceId());
+            if (parentExt != null) {
+                vo.setParentProcessName(parentExt.getProcessName());
+            }
+        }
+        vo.setSubInstances(bpmHisInstanceExtMapper.selectSubInstancesByParentId(instanceId));
         //当前是否在发起人节点，如果是在发起人节点则给发起人操作得任务id
         if (vo.getSponsor()) {
             List<BpmTask> flwTaskList = bpmTaskExtMapper.selectByInstanceIdAndNodeKeyList(
@@ -745,7 +754,7 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 fpa.setTaskKey(flwTask.getTaskKey());
                 fpa.setType(-1);
                 Integer performType = flwTask.getPerformType();
-                if (!(PerformType.timer.eq(performType) && PerformType.trigger.eq(performType))) {
+                if (!PerformType.timer.eq(performType) && !PerformType.trigger.eq(performType)) {
                     // 排除 定时& 触发
                     ApprovalContent content = new ApprovalContent();
                     if (PerformType.countersign.eq(performType)) {
@@ -1198,6 +1207,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         ApprovalContent approvalContent = new ApprovalContent();
         approvalContent.setOpinion(dto.getContent());
         approvalContent.setFileArgs(dto.getFileArgs());
+        if (CharSequenceUtil.isNotBlank(dto.getNodeSubFormData())) {
+            approvalContent.setSubFormSnapshot(dto.getNodeSubFormData());
+        }
         FlowHelper.setProcessApprovalOpinion(approvalContent);
         BpmAssert.isTrue(!flwProcessFormService.saveForm(flwTask.getInstanceId(), dto.getProcessForm()), "保存表单内容失败");
         FlowForm.argsTransfer(dto.getProcessForm());
@@ -1215,9 +1227,60 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 flwHisTaskActorMapper.updateById(t);
             });
         }
-        // 普通审批
-        //扩展字段
-        return flowLongEngine.executeTask(dto.getTaskId(), Objects.nonNull(dto.getFlowCreator())? dto.getFlowCreator() : FlowHelper.getBpmCreator(), isMonitor);
+        // 普通审批：若节点子表单配置了回写映射，将子表单字段值合并传入流程实例变量
+        Map<String, Object> writeBackArgs = extractSubFormWriteBackArgs(flwTask, dto.getNodeSubFormData());
+        BpmCreator flowCreator = Objects.nonNull(dto.getFlowCreator()) ? dto.getFlowCreator() : FlowHelper.getBpmCreator();
+        if (CollUtil.isNotEmpty(writeBackArgs)) {
+            return flowLongEngine.executeTask(dto.getTaskId(), flowCreator, writeBackArgs, isMonitor);
+        }
+        return flowLongEngine.executeTask(dto.getTaskId(), flowCreator, isMonitor);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> extractSubFormWriteBackArgs(BpmTask flwTask, String nodeSubFormData) {
+        if (flwTask == null || CharSequenceUtil.isBlank(nodeSubFormData)) {
+            return Collections.emptyMap();
+        }
+        try {
+            BpmExtInstance extInstance = flowLongEngine.queryService().getExtInstance(flwTask.getInstanceId());
+            if (extInstance == null) {
+                return Collections.emptyMap();
+            }
+            NodeModel nodeModel = extInstance.model().getNode(flwTask.getTaskKey());
+            if (nodeModel == null || nodeModel.getExtendConfig() == null) {
+                return Collections.emptyMap();
+            }
+            Object subCfgObj = nodeModel.getExtendConfig().get("subFormConfig");
+            if (!(subCfgObj instanceof Map)) {
+                return Collections.emptyMap();
+            }
+            Object mappingsObj = ((Map<String, Object>) subCfgObj).get("writeBackMappings");
+            if (!(mappingsObj instanceof List)) {
+                return Collections.emptyMap();
+            }
+            Map<String, Object> snapshotMap = com.shengyu.framework.common.util.json.JsonUtils.parseObject(nodeSubFormData, Map.class);
+            Object rawFormData = snapshotMap != null ? snapshotMap.get("formData") : null;
+            if (!(rawFormData instanceof Map)) {
+                return Collections.emptyMap();
+            }
+            Map<String, Object> subFormValues = (Map<String, Object>) rawFormData;
+            Map<String, Object> writeBackArgs = new HashMap<>();
+            for (Object rowObj : (List<?>) mappingsObj) {
+                if (!(rowObj instanceof Map)) {
+                    continue;
+                }
+                Map<String, Object> row = (Map<String, Object>) rowObj;
+                Object subKey = row.get("subFieldKey");
+                Object targetKey = row.get("targetVarKey");
+                if (subKey != null && targetKey != null && subFormValues.containsKey(String.valueOf(subKey))) {
+                    writeBackArgs.put(String.valueOf(targetKey), subFormValues.get(String.valueOf(subKey)));
+                }
+            }
+            return writeBackArgs;
+        } catch (Exception e) {
+            log.warn("[extractSubFormWriteBackArgs] 解析节点子表单回写失败, taskId={}", flwTask.getId(), e);
+            return Collections.emptyMap();
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)

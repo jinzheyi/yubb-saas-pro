@@ -117,6 +117,7 @@
 <style lang="scss">
   $bg_color: #f8fafc;
   .sc-workflow-design {
+    position: relative;
     height: 100%;
     background: $bg_color;
     //width: 100%;
@@ -125,16 +126,25 @@
     }
 
     .zoom-scale {
-      z-index: 999;
-      position: fixed;
-      top: 178px;
-      right: 40px;
+      z-index: 20;
+      position: sticky;
+      top: 12px;
+      margin-left: auto;
+      margin-right: 16px;
+      width: fit-content;
+      display: flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 
       span {
-        margin: 0 10px;
-        font-size: 15px;
-        color: #7a7a7a;
-        width: 50px;
+        margin: 0 8px;
+        font-size: 14px;
+        color: #475569;
+        width: 44px;
+        text-align: center;
       }
     }
   }
@@ -679,18 +689,25 @@
     margin-top: 5px;
   }
   .node-wrap-drawer__title {
-    padding-right: 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding-right: 16px;
   }
   .node-wrap-drawer__title label {
     cursor: pointer;
-    font-size: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ai-text-strong, var(--el-text-color-primary));
+    white-space: nowrap;
   }
   .node-wrap-drawer__title label:hover {
     border-bottom: 1px dashed var(--el-color-primary);
   }
   .node-wrap-drawer__title .node-wrap-drawer__title-edit {
     color: var(--el-color-primary);
-    margin-left: 10px;
+    margin-left: 6px;
     vertical-align: middle;
   }
 
@@ -737,22 +754,31 @@
       align-items: center;
       box-sizing: border-box;
       width: 100%;
-      height: 48px;
-      padding: 0 16px;
-      margin-bottom: 0px;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-      color: var(--el-overlay-color);
+      min-height: 56px;
+      padding: 12px 20px;
+      margin-bottom: 0;
+      border-bottom: 1px solid var(--ai-border, var(--el-border-color-lighter));
+      color: var(--ai-text-strong, var(--el-text-color-primary));
     }
     .el-drawer__body {
       box-sizing: border-box;
       height: 100%;
-      padding: 12px 16px;
+      padding: 16px 20px;
       overflow: auto;
+      .el-container {
+        height: 100%;
+      }
       .el-main {
         padding: 0;
       }
       .el-footer {
-        padding: 10px 0 0 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: auto !important;
+        padding: 14px 0 0;
+        margin-top: 16px;
+        border-top: 1px solid var(--ai-border, var(--el-border-color-lighter));
       }
     }
   }

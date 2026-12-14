@@ -66,7 +66,7 @@ const initialState = () => {
       allowDelegate: true, // 允许代他人提交
       allowBatchOperate: true, // 允许审批人批量处理
       secondOperatePrompt: true, // 开启秒批提示
-      repeatOperateSkip: true, // 重复审批跳过
+      repeatOperateSkip: 3, // 重复审批跳过（3-不自动同意）
       appId: '',
       oaAppId: '',
       oaSysCode: '',

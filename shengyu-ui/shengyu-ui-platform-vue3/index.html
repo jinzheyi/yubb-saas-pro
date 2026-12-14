@@ -53,8 +53,11 @@
         }
 
         .app-loading .app-loading-logo {
-          width: 100px;
-          margin: 0 auto 15px auto;
+          display: block;
+          width: 88px;
+          height: 88px;
+          margin: 0 auto 12px auto;
+          object-fit: contain;
         }
 
         .app-loading .app-loading-item {
@@ -159,7 +162,7 @@
       <div class="app-loading">
         <div class="app-loading-wrap">
           <div class="app-loading-title">
-            <img src="/logo.gif" class="app-loading-logo" alt="Logo" />
+            <img src="/logo.png" class="app-loading-logo" alt="Logo" />
             <div class="app-loading-title">%VITE_APP_TITLE%</div>
           </div>
           <div class="app-loading-item">

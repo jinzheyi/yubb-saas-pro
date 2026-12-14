@@ -12,7 +12,7 @@ export const columnsList: BasicColumn[] = [
     align: 'center',
     dataIndex: 'instanceId',
     resizable: true,
-    width: 180,
+    width: 150,
   },
   {
     title: '流程名称',
@@ -25,28 +25,26 @@ export const columnsList: BasicColumn[] = [
     align: 'center',
     dataIndex: 'currentNodeName',
     resizable: true,
-    width: 150,
   },
   {
     title: '实例状态',
     align: 'center',
     dataIndex: 'instanceState',
     resizable: true,
-    width: 120,
+    width: 95,
   },
   {
     title: '申请人',
     align: 'center',
     dataIndex: 'createBy',
     resizable: true,
-    width: 120,
+    width: 95,
   },
   {
     title: '未操作者',
     align: 'center',
     dataIndex: 'taskActorList',
     resizable: true,
-    width: 180,
   },
 
 ];

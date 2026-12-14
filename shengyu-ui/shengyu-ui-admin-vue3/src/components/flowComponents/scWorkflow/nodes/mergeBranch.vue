@@ -65,14 +65,11 @@
 			</div>
 			<add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
 		</div>
-		<el-drawer v-model="drawer" title="条件设置" destroy-on-close append-to-body :size="600">
+		<el-drawer v-model="drawer" title="条件设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760">
 			<template #header>
-				<div class="node-wrap-drawer__title">
+				<div class="node-wrap-drawer__title flex items-center">
 					<label v-if="!isEditTitle" @click="editTitle">
 						{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><Edit /></el-icon>
-						<!--						<div @click="rmConditionGroup(conditionGroup)">-->
-						<!--							-->
-						<!--						</div>-->
 					</label>
 					<el-input
 						v-if="isEditTitle"
@@ -84,6 +81,9 @@
 						@keyup.enter="saveTitle"
 					/>
 					<el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
+					<div class="ml-auto">
+						<WindowZoomToggle v-model="isFullscreen" />
+					</div>
 				</div>
 			</template>
 			<el-container>
@@ -116,21 +116,12 @@
 									</div>
 									<div class="condition-content">
 										<div class="condition-content-box">
-											<el-input
-												v-if="condition.type === 'custom'"
-												v-model="condition.label"
-												placeholder="自定义条件字段"
-												@input="getCurrentItemField(conditionGroupIdx, idx)"
-											/>
-											<el-select
-												v-if="condition.type === 'form'"
+											<FlowFieldSelect
 												v-model="condition.field"
-												filterable
-												placeholder="表单条件字段"
-												@change="getCurrentItemLabel(conditionGroupIdx, idx)"
-											>
-												<el-option v-for="{ id, label, key } in expressionFormList" :key="id" :label="label" :value="key" />
-											</el-select>
+												:form-structure="local_formStructure"
+												placeholder="选择表单字段或输入自定义变量"
+												@select-meta="(meta) => { condition.label = meta?.label || condition.field; }"
+											/>
 											<el-select v-model="condition.operator" placeholder="请选择表达式">
 												<el-option v-for="{ value, label } in operatorType" :key="label" :label="label" :value="value"/>
 											</el-select>
@@ -140,17 +131,7 @@
 								</div>
 							</div>
 							<div class="sub-content">
-								<el-button link type="primary" icon="Plus" @click="addConditionList(conditionGroup, 'custom')"> 添加自定义条件 </el-button>
-								<el-button
-									v-if="expressionFormList.length"
-									link
-									type="primary"
-									icon="Plus"
-									style="margin-left: 8px"
-									@click="addConditionList(conditionGroup, 'form')"
-								>
-									添加表单条件
-								</el-button>
+								<el-button link type="primary" icon="Plus" @click="addConditionList(conditionGroup, 'form')">添加条件</el-button>
 							</div>
 						</div>
 					</template>
@@ -167,6 +148,8 @@
 
 <script>
 import addNode from './addNode.vue'
+import FlowFieldSelect from '../components/FlowFieldSelect.vue'
+import WindowZoomToggle from '../components/WindowZoomToggle.vue'
 import { operatorType } from './config'
 import { Delete, Plus, ArrowLeft, Close, ArrowRight, Edit } from '@element-plus/icons-vue'
 import { mapState } from 'pinia'
@@ -176,7 +159,9 @@ import { $log } from '@/utils'
 
 export default {
 	components: {
-		addNode
+		addNode,
+		FlowFieldSelect,
+		WindowZoomToggle
 	},
 	inject: ['getProcessForm'],
 	props: {
@@ -195,7 +180,8 @@ export default {
 			index: 0,
 			form: {},
 			expressionFormList: [],
-			local_formStructure: {}
+			local_formStructure: {},
+			isFullscreen: false
 		}
 	},
 	watch: {

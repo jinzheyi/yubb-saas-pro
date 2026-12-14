@@ -3,7 +3,7 @@
   import { ElMessage } from 'element-plus';
   import hooks from '@/components/flowComponents/packages/hooks';
   import _ from 'lodash-es';
-  import { getToken } from '@/utils/auth';
+  import { getUploadHeaders, parseUploadResponse } from '@/utils/upload';
   export default {
     name: 'ErUploadfile',
     inheritAttrs: false,
@@ -12,33 +12,24 @@
 </script>
 <script setup>
   import { ref } from 'vue';
-  const { VITE_APP_BASE_API } = import.meta.env;
-  const downloadFileApi = ref(`${VITE_APP_BASE_API}/v1/oss/download?objectName=`);
   const { t } = hooks.useI18n();
   const props = defineProps(['data', 'params']);
   const fileList = ref(_.cloneDeep(props.data.options.defaultValue));
   const dialogImageUrl = ref(0);
   const dialogVisible = ref(false);
   const element = ref();
-  const headers = reactive({
-    'X-Access-Token': getToken(),
-  });
+  const headers = reactive(getUploadHeaders());
   watch(
     fileList,
-    (arr) => {
+    () => {
       const list = unref(fileList).map((e) => {
-        let result = {};
-        if (e.response && e.response.result) {
-          console.log(e.response);
-
-          const { url, fileName } = e.response.result;
-          result = { name: fileName, url: url };
-        } else {
-          result = _.pick(e, ['name', 'url']);
+        const parsed = parseUploadResponse(e.response, e.name);
+        if (parsed) {
+          return parsed;
         }
-        return result;
+        return _.pick(e, ['name', 'url']);
       });
-      if (!_.isEqual(list, arr) || !list.length) {
+      if (!_.isEqual(list, props.data.options.defaultValue) || !list.length) {
         props.data.options.defaultValue = _.cloneDeep(list);
       }
     },
@@ -51,10 +42,12 @@
     () => props.data.options.defaultValue,
     (arr) => {
       nextTick(() => {
-        if (arr.length === props.data.options.limit) {
-          element.value.$el.querySelector('.el-upload--picture-card').style.display = 'none';
+        const uploadTrigger = element.value?.$el?.querySelector?.('.el-upload--picture-card');
+        if (!uploadTrigger) return;
+        if (Array.isArray(arr) && arr.length === props.data.options.limit) {
+          uploadTrigger.style.display = 'none';
         } else {
-          element.value.$el.querySelector('.el-upload--picture-card').style.display = 'inline-flex';
+          uploadTrigger.style.display = 'inline-flex';
         }
       });
     },
@@ -64,9 +57,8 @@
     }
   );
   const handlePictureCardPreview = (uploadFile) => {
-    // const url = uploadFile.response ? uploadFile.response.data[0].url : uploadFile.url
-    console.log(uploadFile.response);
-    const url = uploadFile.response && uploadFile.response.result ? uploadFile.response.result.url : uploadFile.url;
+    const parsed = parseUploadResponse(uploadFile.response, uploadFile.name);
+    const url = parsed ? parsed.url : uploadFile.url;
     dialogImageUrl.value = props.data.options.defaultValue.map((e) => e.url).indexOf(url);
     dialogVisible.value = true;
   };

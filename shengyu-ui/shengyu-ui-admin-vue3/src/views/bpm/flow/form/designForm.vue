@@ -17,10 +17,10 @@
   import { erFormEditor } from '@/components/flowComponents/packages/formEditor';
   import { ElMessage } from 'element-plus';
   import formtemplate from '@/api/bpm/formtemplate';
-  const { VITE_APP_BASE_API } = import.meta.env;
+  import { getUploadUrl } from '@/utils/upload';
   const EReditorRef = ref();
   const formOptions = ref({});
-  const uploadFileApi = ref(`${VITE_APP_BASE_API}/admin-api/infra/file/upload`);
+  const uploadFileApi = ref(getUploadUrl());
 
   // 同步值
   const $myEmit = defineEmits(['update:modelValue', 'successFn']);

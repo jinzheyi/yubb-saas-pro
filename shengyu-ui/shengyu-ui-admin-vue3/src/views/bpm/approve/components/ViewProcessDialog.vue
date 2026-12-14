@@ -1,6 +1,12 @@
 <template>
   <!-- 查看流程表单 查看 -->
-  <el-dialog v-model="localVisible" class="le-dialog view-process-dialog local-view-process-dialog" :title="`${processInfo.name}`" width="800">
+  <el-dialog v-model="localVisible" :fullscreen="isFullscreen" class="le-dialog view-process-dialog local-view-process-dialog" width="80%">
+    <template #header>
+      <div class="flex items-center justify-between pr-6">
+        <span class="text-base font-medium">{{ processInfo.name }}</span>
+        <WindowZoomToggle v-model="isFullscreen" />
+      </div>
+    </template>
     <div class="flow-detail-content">
       <el-tabs v-model="tabName">
         <el-tab-pane v-for="v of tabList" :key="v.value" :label="v.label" :name="v.value" />
@@ -93,6 +99,8 @@
   import { ElMessage } from 'element-plus';
   import { formatTimestamp } from '@/utils/datetime.ts';
   import { package_modelContentConfig } from './config.ts';
+  import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
+  const isFullscreen = ref(false);
 
   const props = defineProps({
     modelValue: {

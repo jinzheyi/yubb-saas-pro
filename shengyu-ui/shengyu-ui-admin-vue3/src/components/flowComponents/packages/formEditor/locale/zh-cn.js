@@ -33,7 +33,12 @@ export default {
 			field: '基础字段',
 			defaultField: '预设字段',
 			subform: '子表单',
-			iframe: '网页Iframe'
+			iframe: '网页Iframe',
+			formula: '公式计算',
+			moneyCapital: '金额大写',
+			systemField: '系统字段',
+			serialNo: '流水号',
+			relateProcess: '关联审批单'
 		},
 		layout: {
 			tabsCol: '标签面板',

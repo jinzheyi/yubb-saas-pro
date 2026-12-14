@@ -77,6 +77,91 @@ export default defineComponent({
     if (ExtraParams.inSubformDefaultValueComponent) {
       ExtraParams.handle.handleAdd = handleAdd
     }
+    const fileInputRef = ref(null)
+    const extractSubformColumns = () => {
+      const templateRow = props.data.list?.[0] || addData || []
+      const cols = []
+      templateRow.forEach(rowBlock => {
+        if (Array.isArray(rowBlock?.columns)) {
+          rowBlock.columns.forEach(col => {
+            if (col?.key) cols.push(col)
+          })
+        } else if (rowBlock?.key) {
+          cols.push(rowBlock)
+        }
+      })
+      return cols
+    }
+    const computeSummary = () => {
+      if (unref(isEditModel) || !Array.isArray(props.data.list) || !props.data.list.length) {
+        return []
+      }
+      const cols = extractSubformColumns().filter(c => c.type === 'number' || c.type === 'formula')
+      if (!cols.length) return []
+      return cols.map(col => {
+        let sum = 0
+        props.data.list.forEach(row => {
+          row.forEach(block => {
+            const targets = Array.isArray(block?.columns) ? block.columns : [block]
+            targets.forEach(cell => {
+              if (cell?.key === col.key) {
+                const n = Number(cell?.options?.defaultValue)
+                if (!Number.isNaN(n)) sum += n
+              }
+            })
+          })
+        })
+        return { key: col.key, label: col.label || col.key, sum: Number(sum.toFixed(2)) }
+      })
+    }
+    const handleExportCsv = () => {
+      const cols = extractSubformColumns()
+      if (!cols.length) return
+      const header = cols.map(c => `"${String(c.label || c.key).replace(/"/g, '""')}"`).join(',')
+      const rows = (props.data.list || []).map(row => {
+        const valMap = {}
+        row.forEach(block => {
+          const targets = Array.isArray(block?.columns) ? block.columns : [block]
+          targets.forEach(cell => {
+            if (cell?.key) valMap[cell.key] = cell?.options?.defaultValue ?? ''
+          })
+        })
+        return cols.map(c => `"${String(valMap[c.key] ?? '').replace(/"/g, '""')}"`).join(',')
+      })
+      const csv = '\uFEFF' + [header, ...rows].join('\n')
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${props.data.label || '明细表'}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+    }
+    const handleImportCsv = (evt) => {
+      const file = evt.target?.files?.[0]
+      if (!file) return
+      const reader = new FileReader()
+      reader.onload = () => {
+        const text = String(reader.result || '').replace(/^\uFEFF/, '')
+        const lines = text.split(/\r?\n/).filter(l => l.trim())
+        if (lines.length < 2) return
+        const cols = extractSubformColumns()
+        const dataLines = lines.slice(1)
+        const parsedRows = dataLines.map(line => {
+          const cells = line.split(',').map(s => s.replace(/^"|"$/g, '').replace(/""/g, '"'))
+          const obj = {}
+          cols.forEach((c, idx) => {
+            if (cells[idx] !== undefined) {
+              obj[c.key] = c.type === 'number' ? Number(cells[idx]) || 0 : cells[idx]
+            }
+          })
+          return obj
+        })
+        setList(parsedRows.length, parsedRows)
+      }
+      reader.readAsText(file, 'utf-8')
+      evt.target.value = ''
+    }
     const params = {
       hasCopy: true,
       hasDel: true,
@@ -139,9 +224,22 @@ export default defineComponent({
                     ))
                 }
                 {
+                  (!unref(isEditModel) && computeSummary().length > 0)
+                    ? (
+                      <div style="margin-top: 8px; padding: 6px 12px; background: #f8fafc; border-radius: 6px; font-size: 12px; color: #475569; display: flex; flex-wrap: wrap; gap: 16px;">
+                        <span style="font-weight: 600; color: #334155;">列合计：</span>
+                        {computeSummary().map(item => (
+                          <span>{item.label}: <strong style="color: #4f46e5;">{item.sum}</strong></span>
+                        ))}
+                      </div>
+                    )
+                    : ''
+                }
+                {
                   (!typeProps.value.disabled && !ExtraParams.inSubformDefaultValueComponent && addData.length)
                     ? (<div
                   class={[ns.e('addButton')]}
+                  style="display: flex; align-items: center; gap: 12px; margin-top: 6px;"
                   {...utils.addTestId('SubformLayout:addButton')}
                 >
                   <el-button
@@ -149,8 +247,19 @@ export default defineComponent({
                     type="primary"
                     onClick={!unref(isEditModel) && handleAdd}
                   >
-                    Add new
+                    + 添加明细行
                   </el-button>
+                  {
+                    !unref(isEditModel)
+                      ? (
+                        <>
+                          <el-button link type="info" onClick={handleExportCsv}>导出 CSV</el-button>
+                          <el-button link type="info" onClick={() => fileInputRef.value?.click()}>导入 CSV</el-button>
+                          <input ref={fileInputRef} type="file" accept=".csv" style="display: none" onChange={handleImportCsv} />
+                        </>
+                      )
+                      : ''
+                  }
                 </div>)
                     : ''
                 }

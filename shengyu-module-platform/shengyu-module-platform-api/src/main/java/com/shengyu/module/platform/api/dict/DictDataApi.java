@@ -2,6 +2,7 @@ package com.shengyu.module.platform.api.dict;
 
 import com.shengyu.module.platform.api.dict.dto.DictDataRespDTO;
 import com.shengyu.module.platform.api.dict.dto.DictDataSimpleRespDTO;
+import com.shengyu.module.platform.api.dict.dto.DictTypeSimpleRespDTO;
 
 import java.util.Collection;
 import java.util.List;
@@ -63,5 +64,12 @@ public interface DictDataApi {
      * @return 字典数据列表
      */
     List<DictDataRespDTO> getEnabledDictDataListByType(String dictType);
+
+    /**
+     * 获得字典类型列表
+     *
+     * @return 字典类型精简列表
+     */
+    List<DictTypeSimpleRespDTO> getDictTypeList();
 
 }

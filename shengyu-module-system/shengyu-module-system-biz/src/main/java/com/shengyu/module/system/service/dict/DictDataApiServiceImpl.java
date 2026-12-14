@@ -3,6 +3,7 @@ package com.shengyu.module.system.service.dict;
 import com.shengyu.module.platform.api.dict.DictDataApi;
 import com.shengyu.module.platform.api.dict.dto.DictDataRespDTO;
 import com.shengyu.module.platform.api.dict.dto.DictDataSimpleRespDTO;
+import com.shengyu.module.platform.api.dict.dto.DictTypeSimpleRespDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +30,11 @@ public class DictDataApiServiceImpl implements DictDataApiService {
     @Override
     public List<DictDataRespDTO> getEnabledDictDataListByType(String dictType) {
         return dictDataApi.getEnabledDictDataListByType(dictType);
+    }
+
+    @Override
+    public List<DictTypeSimpleRespDTO> getDictTypeList() {
+        return dictDataApi.getDictTypeList();
     }
 
 }

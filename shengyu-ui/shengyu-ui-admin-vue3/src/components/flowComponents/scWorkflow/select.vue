@@ -542,10 +542,10 @@
         const maxSelected = this.type === 5 ? 1 : this.maxSelected;
         const selected_l = this.selected.length;
         if (selected_l < minSelected) {
-          return this.$message.warning(`选中的数据个数不能小于${minSelected}条`);
+          return ElMessage.warning(`选中的数据个数不能小于${minSelected}条`);
         }
         if (selected_l > maxSelected) {
-          return this.$message.warning(`选中的数据个数不能大于${maxSelected}条`);
+          return ElMessage.warning(`选中的数据个数不能大于${maxSelected}条`);
         }
         this.$emit('update:selected', this.value);
         this.dialogVisible = false;

@@ -24,9 +24,9 @@
       </div>
     </div>
     <add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
-    <el-drawer v-model="drawer" title="审批人设置" destroy-on-close append-to-body :size="600" class="aDrawer">
+    <el-drawer v-model="drawer" title="审批人设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760" class="aDrawer">
       <template #header>
-        <div class="node-wrap-drawer__title">
+        <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
@@ -40,6 +40,9 @@
             @keyup.enter="saveNodeTitle"
           />
           <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
+          <div class="ml-auto">
+            <WindowZoomToggle v-model="isFullscreen" />
+          </div>
         </div>
       </template>
       <el-container>
@@ -182,8 +185,8 @@
               </el-form-item>
               <el-divider/>
               <el-form-item label="审批人与提交人为同一人时">
-                <el-radio-group v-model="form.approveSelf">
-                  <el-radio v-for="v of approveSelfOptions" :key="v.value" style="width: 50%" :label="v.value">{{ v.label }}</el-radio>
+                <el-radio-group v-model="form.approveSelf" class="flex flex-wrap gap-y-2">
+                  <el-radio v-for="v of approveSelfOptions" :key="v.value" style="width: auto; margin-right: 24px" :label="v.value">{{ v.label }}</el-radio>
                 </el-radio-group>
               </el-form-item>
             </el-form>
@@ -191,9 +194,14 @@
             <!-- 表单设置 -->
             <div v-show="radio1 === '2'">
               <el-form label-position="top" class="aForm">
-                <el-form-item label="添加子表单">
-                  <div class="flex flex-align-center">
+                <el-form-item>
+                  <template #label>
+                    <span>添加子表单</span>
+                    <FieldHelpTip content="审批人办理当前节点时，除主表单外额外填写的补充表单（单选，每个节点最多挂载 1 个；若需多组信息请在模板内用分组/明细表组织）。" />
+                  </template>
+                  <div class="flex flex-wrap items-center gap-2">
                     <el-button type="primary" icon="plus" round @click="selectHandle(5, form.actionUrl)">选择子表单</el-button>
+                    <span class="text-xs text-slate-400">（单选，每个节点最多挂载 1 个附加子表单）</span>
                     <div class="tags-list inline">
                       <el-tag v-for="(user, index) in form.actionUrl" :key="user.id" closable @close="delFormTemplate(index)">{{ user.name }}</el-tag>
                     </div>
@@ -202,6 +210,32 @@
                         表单预览<el-icon class="el-icon--right"><View /></el-icon>
                       </el-link>
                     </div>
+                  </div>
+                </el-form-item>
+                <el-form-item v-if="form.actionUrl && form.actionUrl.length">
+                  <template #label>
+                    <span>子表单字段回写至流程变量</span>
+                    <FieldHelpTip content="审批通过后，将附加子表单中的字段值自动回写到主流程变量，供后续条件分支/路由分支做流转判断。" />
+                  </template>
+                  <div class="w-full space-y-2">
+                    <div v-for="(wb, wIdx) in subFormWriteBacks" :key="wIdx" class="flex items-center gap-2">
+                      <FlowFieldSelect
+                        v-model="wb.subFieldKey"
+                        :form-structure="subFormStructure"
+                        :include-system-vars="false"
+                        placeholder="选择子表单字段或输入 Key"
+                        class="flex-1"
+                      />
+                      <span class="text-xs text-gray-400 shrink-0">→</span>
+                      <FlowFieldSelect
+                        v-model="wb.targetVarKey"
+                        :form-structure="parentFormStructure"
+                        placeholder="选择主流程变量或自定义输入"
+                        class="flex-1"
+                      />
+                      <el-button link type="danger" icon="Delete" @click="subFormWriteBacks.splice(wIdx, 1)" />
+                    </div>
+                    <el-button link type="primary" icon="Plus" @click="subFormWriteBacks.push({ subFieldKey: '', targetVarKey: '' })">添加回写规则</el-button>
                   </div>
                 </el-form-item>
                 <el-form-item label="表单权限">
@@ -270,6 +304,10 @@
 <script>
   import FormDetail from './formDetail.vue';
   import addNode from './addNode.vue';
+  import FlowFieldSelect from '../components/FlowFieldSelect.vue';
+  import FieldHelpTip from '../components/FieldHelpTip.vue';
+  import WindowZoomToggle from '../components/WindowZoomToggle.vue';
+  import formTemplateApi from '@/api/bpm/formtemplate';
   // import { Plus } from '@element-plus/icons-vue'
   import { mapState } from 'pinia'; //引入映射函数
   import {
@@ -291,6 +329,9 @@
     components: {
       addNode,
       FormDetail,
+      FlowFieldSelect,
+      FieldHelpTip,
+      WindowZoomToggle,
     },
     inject: ['select', 'getProcessForm', 'getBusinessForm'],
     props: {
@@ -316,6 +357,10 @@
         approveSelfOptions,
         visibleFormDetail: false,
         templateId: '',
+        subFormWriteBacks: [],
+        parentFormStructure: {},
+        subFormStructure: {},
+        isFullscreen: false,
         rejectStrategy_options,
         rejectStart_options,
       };
@@ -324,6 +369,20 @@
     watch: {
       modelValue() {
         this.nodeConfig = this.modelValue;
+      },
+      'form.actionUrl': {
+        deep: true,
+        handler(val) {
+          if (!Array.isArray(val) || val.length === 0) {
+            this.subFormStructure = {};
+            return;
+          }
+          if (val.length > 1) {
+            val.splice(0, val.length - 1);
+            ElMessage.info('每个审批节点最多挂载 1 个附加子表单，已保留最新选择');
+          }
+          this.loadSubFormStructure(val[0]?.id);
+        },
       },
     },
     mounted() {
@@ -351,15 +410,32 @@
         console.log(this.getBusinessForm());
 
         const formConfig = this.form.extendConfig?.formConfig || [];
+        this.parentFormStructure = formStructure || {};
+        this.loadSubFormStructure(this.form.actionUrl?.[0]?.id);
+        const savedSubFormCfg = this.form.extendConfig?.subFormConfig || {};
+        this.subFormWriteBacks = Array.isArray(savedSubFormCfg.writeBackMappings)
+          ? JSON.parse(JSON.stringify(savedSubFormCfg.writeBackMappings))
+          : [];
 
-        const operateTable = (formStructure?.fields || []).map((item) => {
-          let opera = '1';
-          formConfig.map((i) => {
-            if (item.id === i.id) {
-              opera = i.opera;
-            }
-          });
-          return { label: item.label, id: item.id, opera: opera };
+        const operateTable = [];
+        (formStructure?.fields || []).forEach((item) => {
+          const matched = formConfig.find((i) => i.id === item.id);
+          operateTable.push({ label: item.label, id: item.id, opera: matched ? matched.opera : '1' });
+          if (item.type === 'subform' && Array.isArray(item.list?.[0])) {
+            item.list[0].forEach((block) => {
+              const cols = Array.isArray(block?.columns) ? block.columns : [block];
+              cols.forEach((colField) => {
+                if (colField?.id) {
+                  const colMatched = formConfig.find((i) => i.id === colField.id);
+                  operateTable.push({
+                    label: `${item.label} / ${colField.label || colField.key}`,
+                    id: colField.id,
+                    opera: colMatched ? colMatched.opera : '1',
+                  });
+                }
+              });
+            });
+          }
         });
         this.form.extendConfig = { formConfig: operateTable };
 
@@ -445,26 +521,20 @@
         switch (_form.setType) {
           case 1: {
             // 选择成员
-            if (!_form.nodeAssigneeList || !_form.nodeAssigneeList.length) return this.$message.warning('请选择成员');
+            if (!_form.nodeAssigneeList || !_form.nodeAssigneeList.length) return ElMessage.warning('请先选择指定成员');
             break;
           }
           case 3: {
             // 选择角色
-            if (!_form.nodeAssigneeList || !_form.nodeAssigneeList.length) return this.$message.warning('请选择角色');
+            if (!_form.nodeAssigneeList || !_form.nodeAssigneeList.length) return ElMessage.warning('请先选择审批角色');
             break;
           }
           case 4: {
             // 发起人自选
-            const config = selectModeOptions_config[this.form.selectMode] || {}; // limit: {minSelected, maxSelected}
+            const config = selectModeOptions_config[this.form.selectMode] || {};
             const assignees = _form.nodeCandidate.assignees;
-            if (assignees && assignees.length) {
-              // // 自选一个人
-              // if (_form.selectMode === 1) {
-              // 	if (assignees.length && assignees.length > 1) return this.$message.warning('自选一个人,只能选一个')
-              // } else {
-              // 自选多人/自选角色 需要2人以上
-              if (assignees.length && assignees.length < 2) return this.$message.warning(`${config.label},只能选两个以上`);
-              // }
+            if (assignees && assignees.length && assignees.length < 2) {
+              return ElMessage.warning(`${config.label}至少需要选择 2 个候选人`);
             }
           }
         }
@@ -472,8 +542,19 @@
           // _form.actionUrl = _form.actionUrl[0]
           const { id, name } = _form.actionUrl[0];
           _form.actionUrl = `${id}:${name}`;
+          _form.extendConfig = {
+            ...(_form.extendConfig || {}),
+            subFormConfig: {
+              templateId: id,
+              templateName: name,
+              writeBackMappings: (this.subFormWriteBacks || []).filter((w) => w.subFieldKey && w.targetVarKey),
+            },
+          };
         } else {
           _form.actionUrl = undefined;
+          if (_form.extendConfig) {
+            delete _form.extendConfig.subFormConfig;
+          }
         }
         this.emit(_form);
         this.drawer = false;
@@ -492,6 +573,7 @@
       },
       delFormTemplate(index) {
         this.form.actionUrl.splice(index, 1);
+        this.subFormStructure = {};
       },
       selectHandle(type, assignees) {
         // type: 1人员, 3角色 5子表单
@@ -577,6 +659,19 @@
         this.templateId = this.form.actionUrl[0].id;
         this.visibleFormDetail = !this.visibleFormDetail;
       },
+      async loadSubFormStructure(templateId) {
+        if (!templateId) {
+          this.subFormStructure = {};
+          return;
+        }
+        try {
+          const detail = await formTemplateApi.formTemplateDetailApi(templateId);
+          const parsed = typeof detail?.content === 'string' ? JSON.parse(detail.content || '{}') : detail?.content || {};
+          this.subFormStructure = parsed?.formStructure || parsed || {};
+        } catch {
+          this.subFormStructure = {};
+        }
+      },
       handleInput() {
         let value = Number(this.form.term);
         // 如果输入的是非数字字符，重置 form.term 为空字符串
@@ -608,42 +703,59 @@
 <style lang="scss">
   // 审批类型
   .self-radio-group {
-    margin-bottom: 8px;
+    margin-bottom: 16px;
     .el-radio-group {
-      //padding: 1.5px;
+      display: flex;
+      padding: 4px;
       width: 100%;
-      line-height: 30px;
-      background-color: var(--el-fill-color-darker);
-      border-radius: var(--el-border-radius-small);
+      background-color: var(--ai-canvas, var(--el-fill-color-light));
+      border: 1px solid var(--ai-border, var(--el-border-color-lighter));
+      border-radius: var(--ai-radius, 10px);
       .el-radio-button {
         flex: 1;
       }
       .el-radio-button__inner {
         width: 100%;
+        border: 0 !important;
+        border-radius: calc(var(--ai-radius, 10px) - 2px) !important;
+        background: transparent !important;
+        color: var(--ai-text, var(--el-text-color-regular)) !important;
+        font-weight: 500;
+        box-shadow: none !important;
+        transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+      }
+      .el-radio-button__original-radio:checked + .el-radio-button__inner {
+        background: var(--ai-surface, #fff) !important;
+        color: var(--ai-primary, var(--el-color-primary)) !important;
+        font-weight: 600;
+        box-shadow: 0 1px 3px rgb(15 23 42 / 8%), 0 1px 2px rgb(15 23 42 / 4%) !important;
       }
     }
   }
 
   // 审批人员类型
   .approver-wrapper {
-    border: 1px solid #e4e5e7;
-    border-radius: 6px;
+    border: 1px solid var(--ai-border, #e6e9f0);
+    border-radius: var(--ai-radius, 10px);
+    background: var(--ai-surface, #fff);
     overflow: hidden;
     .header {
       padding: 0 16px;
-      background: #f5f6f7;
-      height: 36px;
-      line-height: 36px;
+      background: var(--el-fill-color-light, #f8f9fc);
+      border-bottom: 1px solid var(--ai-border, #e6e9f0);
+      height: 38px;
+      line-height: 38px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       span {
-        color: #1f2329;
+        color: var(--ai-text-strong, #172033);
+        font-size: 13px;
         font-weight: 600;
       }
     }
     .main-content-radio {
-      padding: 10px 16px;
+      padding: 12px 16px;
       width: 100%;
 
       &.el-radio-group {
@@ -651,6 +763,7 @@
         flex-wrap: wrap;
         .el-radio {
           width: 33.33%;
+          height: 34px;
           margin-right: 0px;
         }
       }
@@ -662,7 +775,7 @@
     &.el-form {
       .el-form-item {
         .el-form-item__label {
-          color: #1f2329;
+          color: var(--ai-text-strong, #172033);
           font-weight: 600;
         }
       }

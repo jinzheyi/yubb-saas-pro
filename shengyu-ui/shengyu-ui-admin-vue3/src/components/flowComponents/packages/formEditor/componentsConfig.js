@@ -202,6 +202,90 @@ export const fieldsConfig = [
 					// renderType: 2,
 					props: { value: 'id', label: 'name' }
 				}
+			},
+			{
+				type: 'formula',
+				label: '公式计算',
+				icon: 'numbers',
+				key: '',
+				id: '',
+				options: {
+					expression: '',
+					precision: 2,
+					unit: '',
+					defaultValue: '',
+					placeholder: '自动计算',
+					labelWidth: 100,
+					isShowLabel: true,
+					required: false,
+					disabled: true
+				}
+			},
+			{
+				type: 'moneyCapital',
+				label: '金额大写',
+				icon: 'input',
+				key: '',
+				id: '',
+				options: {
+					sourceField: '',
+					defaultValue: '',
+					placeholder: '自动转换大写金额',
+					labelWidth: 100,
+					isShowLabel: true,
+					required: false,
+					disabled: true
+				}
+			},
+			{
+				type: 'systemField',
+				label: '系统信息',
+				icon: 'employee',
+				key: '',
+				id: '',
+				options: {
+					sysType: 'userName',
+					defaultValue: '',
+					placeholder: '提交时自动填充',
+					labelWidth: 100,
+					isShowLabel: true,
+					required: false,
+					disabled: true
+				}
+			},
+			{
+				type: 'serialNo',
+				label: '流水号',
+				icon: 'ID',
+				key: '',
+				id: '',
+				options: {
+					prefix: 'SP-',
+					digits: 4,
+					defaultValue: '',
+					placeholder: '自动生成流水号',
+					labelWidth: 100,
+					isShowLabel: true,
+					required: false,
+					disabled: true
+				}
+			},
+			{
+				type: 'relateProcess',
+				label: '关联审批单',
+				icon: 'git-merge',
+				key: '',
+				id: '',
+				options: {
+					relateScope: 'myApplication',
+					onlyPassed: true,
+					multiple: true,
+					defaultValue: [],
+					labelWidth: 100,
+					isShowLabel: true,
+					required: false,
+					disabled: false
+				}
 			}
 		]
 	},

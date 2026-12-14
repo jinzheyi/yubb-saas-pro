@@ -51,16 +51,13 @@
  * 全部统一到 Semi 视觉体系。
  * ========================================================================== */
 body.semi {
-  /* ---- Semi 主色 RGB 分量覆盖（让 Semi 色板跟随 #2563EB 扁平化清新主题）----
-   * 原值: semi-blue-5=0,100,250 (#0064FA Semi 主色)
-   * 新值: semi-blue-5=37,99,235 (#2563EB 品牌深蓝)
-   * 衍生色参考 Tailwind blue 色板生成，覆盖后 --semi-color-primary 系列自动跟随 */
-  --semi-blue-0: 239, 246, 255 !important; /* #EFF6FF light-default 背景 */
-  --semi-blue-1: 219, 234, 254 !important; /* #DBEAFE light-hover */
-  --semi-blue-2: 191, 219, 254 !important; /* #BFDBFE light-active */
-  --semi-blue-5: 37, 99, 235 !important;   /* #2563EB primary 主色 */
-  --semi-blue-6: 29, 78, 216 !important;   /* #1D4ED8 primary-hover */
-  --semi-blue-7: 30, 64, 175 !important;   /* #1E40AF primary-active */
+  /* ---- Semi 主色 RGB 分量覆盖（统一到 Astra Console #4F46E5 品牌靛蓝体系）---- */
+  --semi-blue-0: 238, 242, 255 !important; /* #EEF2FF light-default 背景 */
+  --semi-blue-1: 224, 231, 255 !important; /* #E0E7FF light-hover */
+  --semi-blue-2: 199, 210, 254 !important; /* #C7D2FE light-active */
+  --semi-blue-5: 79, 70, 229 !important;   /* #4F46E5 primary 主色 */
+  --semi-blue-6: 67, 56, 202 !important;   /* #4338CA primary-hover */
+  --semi-blue-7: 55, 48, 163 !important;   /* #3730A3 primary-active */
 
   /* ---- 主色 ---- */
   --el-color-primary: var(--semi-color-primary) !important;
@@ -117,7 +114,7 @@ body.semi {
 
   /* ---- rgb 变量：供 rgba(var(--el-color-xxx-rgb), alpha) 透明叠加场景使用 ----
    * 硬编码 Semi 色值的 rgb 分量，避免 app store 从 <html> 读到 Element 原色值。 */
-  --el-color-primary-rgb: 37, 99, 235 !important;
+  --el-color-primary-rgb: 79, 70, 229 !important;
   --el-color-success-rgb: 34, 197, 94 !important;
   --el-color-warning-rgb: 245, 158, 11 !important;
   --el-color-danger-rgb: 239, 68, 68 !important;
@@ -141,10 +138,10 @@ body.semi {
   --el-border-radius-round: var(--antd-border-radius-base) !important;
   --el-border-radius-circle: var(--antd-border-radius-base) !important;
 
-  --el-box-shadow: var(--antd-shadow-card) !important;
-  --el-box-shadow-light: var(--antd-shadow-card) !important;
-  --el-box-shadow-lighter: var(--antd-shadow-card) !important;
-  --el-box-shadow-dark: var(--antd-shadow-modal) !important;
+  --el-box-shadow: var(--ai-shadow-card) !important;
+  --el-box-shadow-light: 0 1px 3px rgb(15 23 42 / 4%), 0 4px 12px rgb(15 23 42 / 4%) !important;
+  --el-box-shadow-lighter: 0 1px 2px rgb(15 23 42 / 3%) !important;
+  --el-box-shadow-dark: var(--ai-shadow-float) !important;
 
   --el-transition-duration: var(--antd-transition-duration) !important;
   --el-transition-duration-fast: var(--antd-transition-fast) !important;

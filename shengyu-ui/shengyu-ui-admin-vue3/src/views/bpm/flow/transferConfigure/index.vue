@@ -63,8 +63,8 @@
         fieldMapToNumber: [],
       },
       actionColumn: {
-        width: 180,
-        fixed: 'right',
+        width: 140,
+        fixed: false,
       },
       rowSelection: {
         type: 'checkbox',
@@ -174,9 +174,7 @@
   }
 
   onMounted(async () => {
-    if (restoreCache()) {
-      setTimeout(() => reload(), 50);
-    }
+    restoreCache();
   });
 </script>
 

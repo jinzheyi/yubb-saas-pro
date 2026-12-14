@@ -5,7 +5,7 @@
 -->
 <template>
   <div class="flex-column-page-wrap approval-index-wrap pageWrap">
-    <ApprovedItem :current-task-type="currentTaskType" v-show="detail" />
+    <ApprovedItem :current-task-type="currentTaskType" :hide-quick-launch="hideQuickLaunch" :external-process-name="externalProcessName" v-show="detail" />
 
     <ApprovedContent :current-task-type="currentTaskType" />
   </div>
@@ -38,6 +38,14 @@
      * approved 已审批
      */
     currentTaskType: {
+      type: String,
+      default: '',
+    },
+    hideQuickLaunch: {
+      type: Boolean,
+      default: false,
+    },
+    externalProcessName: {
       type: String,
       default: '',
     },

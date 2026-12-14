@@ -44,9 +44,9 @@
 			</div>
 			<add-node v-model="nodeConfig.childNode"/>
 		</div>
-		<el-drawer v-model="drawer" title="条件设置" destroy-on-close append-to-body :size="600">
+		<el-drawer v-model="drawer" title="条件设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760">
 			<template #header>
-				<div class="node-wrap-drawer__title">
+				<div class="node-wrap-drawer__title flex items-center">
 					<label v-if="!isEditTitle" @click="editTitle">
 						{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><Edit /></el-icon>
 					</label>
@@ -60,6 +60,9 @@
 						@keyup.enter="saveTitle"
 					/>
 					<el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
+					<div class="ml-auto">
+						<WindowZoomToggle v-model="isFullscreen" />
+					</div>
 				</div>
 			</template>
 		</el-drawer>
@@ -68,19 +71,22 @@
 
 <script>
 import addNode from './addNode.vue'
+import WindowZoomToggle from '../components/WindowZoomToggle.vue'
 import { Delete, Plus, ArrowLeft, Close, ArrowRight, Edit } from '@element-plus/icons-vue'
 import { getNodeKey } from '@/utils/workflow'
 import _ from 'lodash-es'
 import { ElMessage } from 'element-plus'
 export default {
 	components: {
-		addNode
+		addNode,
+		WindowZoomToggle
 	},
 	props: {
 		modelValue: { type: Object, default: () => {} }
 	},
 	data() {
 		return {
+			isFullscreen: false,
 			nodeConfig: {},
 			drawer: false,
 			isEditTitle: false,

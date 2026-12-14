@@ -14,7 +14,7 @@
   });
   const route = useRoute();
   const flowInfo = useFlowStore();
-  const visiblePopover = ref(false);
+  const iconPopoverRef = ref();
   const selectVisible = ref(false);
   const useSelectRef = ref(null);
   const nodeRoleList = ref([]);
@@ -141,7 +141,7 @@
   // icon图标点击保存
   const chooseIconEv = (item) => {
     flowInfo.processIcon = item;
-    visiblePopover.value = !visiblePopover.value;
+    iconPopoverRef.value?.hide?.();
   };
 
   onMounted(() => {
@@ -164,16 +164,22 @@
         <el-form-item label="图标" prop="flowInfo.processIcon">
           <LeIcon class="icon-shower" :icon-class="`${flowIconPrefix}${flowInfo.processIcon}`" style="margin-right: 8px" />
 
-          <el-popover v-model:visible="visiblePopover" placement="right-end" :width="420" trigger="focus" class="base-popover">
+          <el-popover ref="iconPopoverRef" placement="bottom-start" :width="420" trigger="click" class="base-popover">
             <div class="icon-selector__dialog__content">
               <div class="icon-selector-list">
-                <div v-for="item in imgArr" :key="item" class="icon-selector-item" @click="chooseIconEv(item)">
+                <div
+                  v-for="item in imgArr"
+                  :key="item"
+                  class="icon-selector-item"
+                  :class="{ 'is-active': flowInfo.processIcon === item }"
+                  @click="chooseIconEv(item)"
+                >
                   <LeIcon class="icon" :icon-class="`${flowIconPrefix}${item}`" />
                 </div>
               </div>
             </div>
             <template #reference>
-              <el-link :underline="false" @click="visiblePopover = !visiblePopover">修改</el-link>
+              <el-link :underline="false" type="primary">修改</el-link>
             </template>
           </el-popover>
         </el-form-item>
@@ -246,25 +252,25 @@
   }
 
   .base-info {
-    margin: 0 auto;
-    padding: 12px;
+    box-sizing: border-box;
+    padding: 20px 24px;
     height: 100%;
-    text-align: center;
     overflow-y: auto;
-    background-color: var(--el-color-info-light-9);
+    background-color: var(--ai-canvas, var(--el-bg-color-page));
     position: relative;
     &-panel {
-      //display: inline-block;
-      //width: 1128px;
-      //padding: 24px 288px;
-      //max-width: 1128px;
-      padding: 24px;
-      background-color: var(--el-bg-color);
+      width: 100%;
+      box-sizing: border-box;
+      padding: 32px 36px;
+      background-color: var(--ai-surface, var(--el-bg-color));
+      border: 1px solid var(--ai-border, var(--el-border-color-lighter));
+      border-radius: 14px;
+      box-shadow: var(--ai-shadow-card);
       text-align: left;
     }
     &-form {
       width: 100%;
-      max-width: 560px;
+      max-width: 580px;
       margin-left: auto;
       margin-right: auto;
     }

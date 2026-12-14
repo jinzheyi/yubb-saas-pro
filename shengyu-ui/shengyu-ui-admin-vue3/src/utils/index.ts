@@ -537,7 +537,7 @@ export const subString = (str: string, start: number, end: number) => {
 }
 
 // BPM & flowComponents compatibility helpers
-export const flowIconPrefix = (icon?: string) => (icon ? icon : 'ep:document')
+export const flowIconPrefix = 'icon-flow-'
 
 export const $log = (...args: any[]) => {
   if (import.meta.env.DEV) {

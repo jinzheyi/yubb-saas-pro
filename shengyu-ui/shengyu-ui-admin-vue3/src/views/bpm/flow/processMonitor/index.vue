@@ -97,8 +97,8 @@
         fieldMapToNumber: [],
       },
       actionColumn: {
-        width: 220,
-        fixed: 'right',
+        width: 140,
+        fixed: false,
       },
     },
   });
@@ -236,9 +236,7 @@
   }
 
   onMounted(async () => {
-    if (restoreCache()) {
-      setTimeout(() => reload(), 50);
-    }
+    restoreCache();
   })
 
 

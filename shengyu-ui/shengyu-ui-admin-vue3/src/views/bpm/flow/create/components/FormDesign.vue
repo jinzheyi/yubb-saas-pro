@@ -3,11 +3,11 @@
   import { erFormEditor } from '@/components/flowComponents/packages/formEditor';
   import useFlowStore from '@/store/modules/flow';
   import { storeToRefs } from 'pinia';
+  import { getUploadUrl } from '@/utils/upload';
   const flowStore = useFlowStore();
   const { processForm } = storeToRefs(flowStore);
-  const { VITE_APP_BASE_API } = import.meta.env;
   const EReditorRef = ref();
-  const uploadFileApi = ref(`${VITE_APP_BASE_API}/admin-api/infra/file/upload`);
+  const uploadFileApi = ref(getUploadUrl());
 
   const handleListener = (obj) => {};
 

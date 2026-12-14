@@ -10,6 +10,7 @@
         <div class="create-approval-header-name">
           <LeIcon class="icon-shower" :icon-class="`${flowIconPrefix}${processIcon}`" style="margin-right: 8px" />
           <le-text :value="processName"/>
+          <el-tag :type="processTypeMeta.tagType" size="small" effect="light" round style="margin-left: 8px; flex-shrink: 0">{{ processTypeMeta.label }}</el-tag>
         </div>
         <div v-if="false" class="create-approval-header-time">最近保存：6 分钟前</div>
       </div>
@@ -32,7 +33,7 @@
       </div>
     </div>
     <div v-loading="loading" class="create-approval-main">
-      <component :is="item.component" v-for="(item, idx) in componentsArr" v-show="item.value === activeTab" ref="compRefs" :key="idx" />
+      <component :is="item.component" v-for="item in componentsArr" v-show="item.value === activeTab" ref="compRefs" :key="`${currentProcessType}-${item.value}`" :from="currentProcessType" />
     </div>
   </div>
 </template>
@@ -55,52 +56,52 @@
   const route = useRoute();
   const flowStore = useFlowStore();
   const loading = ref(false);
-  const { categoryId, processId, processIcon, processKey, processName, remark, modelContent, processForm, processSetting, processPermissionList, oaFlowTodo, oaTodoMessage, oaRejectMessage, oaArchiveMessage, oaCcMessage, oaTransferMessage } =
+  const { categoryId, processId, processIcon, processKey, processName, processType, formId, businessForm, remark, modelContent, processForm, processSetting, processPermissionList, oaFlowTodo, oaTodoMessage, oaRejectMessage, oaArchiveMessage, oaCcMessage, oaTransferMessage } =
     storeToRefs(flowStore);
   const compRefs = ref(); // 实例化子组件
   const cache_components = ref({});
-  const componentsArr = [
-    {
-      component: BasicInfoTab,
-      label: '基础信息',
-      value: '基础信息',
-      // ref: 'basicInfoRef'
-    },
-    {
-      component: FormDesignTab,
-      label: '表单设计',
-      value: '表单设计',
-      // ref: 'formDesignRef'
-    },
-    {
-      component: FlowDesignTab,
-      label: '流程设计',
-      value: '流程设计',
-      // ref: 'flowDesignRef'
-    },
-    {
-      component: ExtendSetTab,
-      label: '扩展设置',
-      value: '扩展设置',
-      // ref: 'extendSetRef'
-    },
-  ];
+  const normalizeProcessType = (raw) => {
+    if (raw === 'business' || raw === 'child') return raw;
+    return 'main';
+  };
+  const currentProcessType = computed(() => normalizeProcessType(processType.value || route.query.type));
+  const processTypeMeta = computed(() => {
+    const map = {
+      main: { label: '自主审批', tagType: 'primary' },
+      business: { label: '业务流程', tagType: 'success' },
+      child: { label: '公共子流程', tagType: 'warning' },
+    };
+    return map[currentProcessType.value] || map.main;
+  });
+  const componentsArr = computed(() => {
+    const basic = { component: BasicInfoTab, label: '基础信息', value: '基础信息' };
+    const form = { component: FormDesignTab, label: '表单设计', value: '表单设计' };
+    const flow = { component: FlowDesignTab, label: '流程设计', value: '流程设计' };
+    const extend = { component: ExtendSetTab, label: '扩展设置', value: '扩展设置' };
+    if (currentProcessType.value === 'business') return [basic, flow, extend];
+    if (currentProcessType.value === 'child') return [basic, form, flow];
+    return [basic, form, flow, extend];
+  });
   const activeTab = ref('基础信息');
   const removeCurTab = () => {
     console.log('tagsView1111===>',tagsView);
     
     cache_components.value = {};
     const _view = tagsView.visitedViews.find((v) => v.path === route.path);
-    if (_view)
-      tagsView.delView(_view).then((res) => {
-        const latestView = res.visitedViews.slice(-1)[0];
+    if (_view) {
+      Promise.resolve(tagsView.delView(_view)).then(() => {
+        const latestView = tagsView.visitedViews.slice(-1)[0];
         if (latestView && latestView.fullPath) {
           router.push(latestView.fullPath);
         } else {
-          router.push('/');
+          router.push('/bpm/group');
         }
         flowStore.$reset();
       });
+    } else {
+      router.push('/bpm/group');
+      flowStore.$reset();
+    }
   };
   const submitHandler = async () => {
     // 基础信息
@@ -118,7 +119,9 @@
     const params = {
       categoryId: categoryId.value,
       processIcon: processIcon.value,
-      processType: 'main',
+      processType: currentProcessType.value,
+      formId: currentProcessType.value === 'business' ? (formId.value || businessForm.value?.formId) : undefined,
+      businessForm: currentProcessType.value === 'business' ? JSON.stringify(businessForm.value || {}) : undefined,
       processKey: processKey.value,
       processName: processName.value,
       remark: remark.value,
@@ -169,7 +172,7 @@
           return Promise.resolve();
         };
       await _validate().catch((e) => {
-        activeTab.value = componentsArr[i].label;
+        activeTab.value = componentsArr.value[i].label;
         if (activeTab.value === '表单设计') {
           ElMessage.error('请为流程设计表单内容');
         }
@@ -181,10 +184,13 @@
   };
 
   const activeComponent = (index) => {
-    const cur = componentsArr[index];
+    const cur = componentsArr.value[index];
     if (activeTab.value !== cur.value) {
       if (activeTab.value === '表单设计') {
-        compRefs.value[1]?.exportJsonEv();
+        const formTabIdx = componentsArr.value.findIndex((t) => t.value === '表单设计');
+        if (formTabIdx !== -1) {
+          compRefs.value[formTabIdx]?.exportJsonEv?.();
+        }
       }
       // 当前缓存
       if (!cache_components.value[index]) {
@@ -207,14 +213,14 @@
     return queryObj.value?.view === '1';
   });
 
-  const lastId = ref();
+  const lastId = ref(Symbol('init'));
   const getCurrentProcessDetailEv = async () => {
     let _id = queryObj.value.id;
     if (lastId.value !== _id) {
       activeTab.value = '基础信息';
       lastId.value = _id;
       flowStore.$reset();
-      flowStore.setProcessType('main');
+      flowStore.setProcessType(normalizeProcessType(queryObj.value.type));
       if (_id) {
         loading.value = true;
         cache_components.value = {};
@@ -227,11 +233,22 @@
             processKey.value = res.processKey;
             processName.value = res.processName;
             remark.value = res.remark;
+            flowStore.setProcessType(normalizeProcessType(res.processType || queryObj.value.type));
+            if (res.formId) {
+              formId.value = res.formId;
+            }
+            if (res.businessForm) {
+              try {
+                businessForm.value = typeof res.businessForm === 'string' ? JSON.parse(res.businessForm) : res.businessForm;
+              } catch (e) {
+                businessForm.value = {};
+              }
+            }
             let nodeConfig = JSON.parse(res.modelContent).nodeConfig;
             modelContent.value = JSON.stringify(nodeConfig);
             processForm.value = res.processForm;
             flowStore.setProcessSetting(res.processSetting);
-            flowStore.setMessage(res.processSetting.oaMessageFlow)
+            flowStore.setMessage(res.processSetting?.oaMessageFlow)
             processPermissionList.value = (res.processPermissionList || []).map((i) => ({
               ...i,
               id: i.userId,
@@ -282,9 +299,15 @@
     .scrollbar {
       margin: 0 12px;
       flex: 1;
+      :deep(.el-scrollbar__wrap) {
+        overflow-y: hidden;
+      }
       :deep(.el-scrollbar__bar) {
         &.is-horizontal {
           height: 2px;
+        }
+        &.is-vertical {
+          display: none !important;
         }
       }
     }

@@ -185,5 +185,20 @@ export default {
   progressBusinessApi,
   carbonCopyProcessApi,
   getTemplateParam,
-  monitorCarbonCopy
+  monitorCarbonCopy,
+  getTriggerActionsApi,
+  getTriggerLogsApi,
+  retryTriggerLogApi
 };
+
+export function getTriggerActionsApi() {
+  return defHttp.get({ url: '/bpm/trigger/actions' });
+}
+
+export function getTriggerLogsApi(instanceId: string | number) {
+  return defHttp.get({ url: '/bpm/trigger/log/list', params: { instanceId } });
+}
+
+export function retryTriggerLogApi(id: string | number) {
+  return defHttp.post({ url: `/bpm/trigger/log/${id}/retry` });
+}

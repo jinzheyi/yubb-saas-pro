@@ -533,9 +533,64 @@
       :label="t('er.config.propsPanel.dictCode')"
       prop="dictCode"
     >
-      <el-select v-model="target.options.dictCode" style="width: 100%" v-bind="utils.addTestId('configPanel:dictCode')">
-        <el-option v-for="item in ER.dictParentList.value" :label="item.label" :value="item.value" />
+      <el-select v-model="target.options.dictCode" filterable clearable placeholder="请选择字典（支持搜索）" style="width: 100%" v-bind="utils.addTestId('configPanel:dictCode')">
+        <el-option v-for="item in ER.dictParentList.value" :key="item.value" :label="item.label" :value="item.value" />
       </el-select>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- formula 公式计算配置 -->
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'formula'" :layout-type="0" label="计算公式">
+      <el-input
+        v-model="target.options.expression"
+        type="textarea"
+        :rows="3"
+        placeholder="支持 {字段key} 四则运算及 SUM(子表单key.字段key)"
+      />
+    </PanelsConfigComponentsTypeComponent>
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'formula'" :layout-type="0" label="小数位数与单位">
+      <div class="flex w-full gap-2">
+        <el-input-number v-model="target.options.precision" :min="0" :max="6" controls-position="right" style="width: 110px" />
+        <el-input v-model="target.options.unit" placeholder="单位(如 元)" class="flex-1" />
+      </div>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- moneyCapital 金额大写配置 -->
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'moneyCapital'" :layout-type="0" label="关联数字/公式字段">
+      <el-select v-model="target.options.sourceField" filterable clearable placeholder="请选择金额来源字段" style="width: 100%">
+        <el-option
+          v-for="f in (ER.state.fields || []).filter((i) => ['number', 'formula', 'input'].includes(i.type) && i.id !== target.id)"
+          :key="f.id"
+          :label="f.label"
+          :value="f.key || f.id"
+        />
+      </el-select>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- systemField 系统信息类型 -->
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'systemField'" :layout-type="0" label="系统字段类型">
+      <el-select v-model="target.options.sysType" style="width: 100%">
+        <el-option label="发起人姓名" value="userName" />
+        <el-option label="发起人部门" value="deptName" />
+        <el-option label="当前日期" value="currentDate" />
+        <el-option label="当前日期时间" value="currentDateTime" />
+      </el-select>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- serialNo 流水号配置 -->
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'serialNo'" :layout-type="0" label="前缀与随机位数">
+      <div class="flex w-full gap-2">
+        <el-input v-model="target.options.prefix" placeholder="前缀如 SP-" class="flex-1" />
+        <el-input-number v-model="target.options.digits" :min="2" :max="8" controls-position="right" style="width: 110px" />
+      </div>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- relateProcess 关联审批单配置 -->
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'relateProcess'" :layout-type="0" label="关联范围">
+      <div class="flex w-full flex-col gap-2">
+        <el-select v-model="target.options.relateScope" style="width: 100%">
+          <el-option label="我发起的审批" value="myApplication" />
+          <el-option label="我已审批的单据" value="approved" />
+        </el-select>
+        <div class="flex items-center gap-3">
+          <el-checkbox v-model="target.options.onlyPassed" label="仅限已通过" />
+          <el-checkbox v-model="target.options.multiple" label="允许多选" />
+        </div>
+      </div>
     </PanelsConfigComponentsTypeComponent>
     <!-- signature 签名配置 笔画颜色  -->
     <PanelsConfigComponentsTypeComponent

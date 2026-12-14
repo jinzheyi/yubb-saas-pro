@@ -64,6 +64,11 @@
                             <div v-if="active.local_content" class="comment">
                             <div class="comment-content">{{ active.local_content }}</div>
                         </div>
+                        <div v-if="active?.content?.subFormSnapshot" class="mt-1.5">
+                          <el-link type="primary" :underline="false" @click="openSubFormSnapshot(active.content.subFormSnapshot)">
+                            查看节点子表单快照
+                          </el-link>
+                        </div>
                     </div>
                     <span class="timeline-box-date">{{ formatTimestamp(active.finishTime) }}</span>
                     </div>
@@ -82,9 +87,13 @@
             </el-timeline-item>
         </el-timeline>
     </el-drawer>
+    <el-dialog v-model="snapshotVisible" :title="`节点子表单快照：${snapshotTitle}`" width="680px" append-to-body destroy-on-close>
+      <er-form-preview ref="snapshotPreviewRef" :is-show-complete-button="false" />
+    </el-dialog>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, nextTick } from 'vue';
+import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
 import { formatTimestamp } from '@/utils/datetime';
 import { storeToRefs } from 'pinia';
 import useTaskProcessStore from '@/store/modules/taskProcess';
@@ -106,6 +115,23 @@ const lookOaSubProcess = (oaFromUrl) => {
   };
 
 const open = ref(false)
+const snapshotVisible = ref(false);
+const snapshotTitle = ref('');
+const snapshotPreviewRef = ref();
+const openSubFormSnapshot = (raw: any) => {
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    snapshotTitle.value = parsed.templateName || '补充表单';
+    snapshotVisible.value = true;
+    nextTick(() => {
+      if (parsed.formStructure) {
+        snapshotPreviewRef.value?.setData?.(parsed.formStructure, parsed.formData || {});
+      }
+    });
+  } catch (e) {
+    console.error('[SubFormSnapshot] parse failed:', e);
+  }
+};
 const onClose = () => {
     open.value = false
 }

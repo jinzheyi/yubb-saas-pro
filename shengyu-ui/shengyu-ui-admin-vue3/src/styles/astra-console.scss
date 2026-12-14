@@ -15,8 +15,10 @@
   --ai-radius-sm: 6px;
   --ai-radius: 10px;
   --ai-radius-lg: 14px;
-  --ai-shadow-card: 0 1px 2px rgb(15 23 42 / 3%), 0 8px 24px rgb(15 23 42 / 5%);
-  --ai-shadow-float: 0 20px 48px rgb(15 23 42 / 14%);
+  --ai-shadow-card: 0 1px 2px rgb(15 23 42 / 3%), 0 4px 16px rgb(15 23 42 / 4%);
+  --ai-shadow-float: 0 1px 2px rgb(15 23 42 / 4%), 0 12px 32px -4px rgb(15 23 42 / 10%), 0 24px 60px -12px rgb(15 23 42 / 12%);
+  --ai-shadow-drawer: -12px 0 36px -8px rgb(15 23 42 / 10%), -2px 0 8px rgb(15 23 42 / 4%);
+  --ai-shadow-popper: 0 2px 6px rgb(15 23 42 / 4%), 0 10px 28px -4px rgb(15 23 42 / 10%);
   --ai-ease: cubic-bezier(.2, .8, .2, 1);
   --ai-duration: 200ms;
   --app-content-bg-color: var(--ai-canvas);
@@ -44,6 +46,10 @@
   --ai-border: #27364d;
   --ai-border-strong: #34445e;
   --ai-primary-soft: rgb(99 102 241 / 18%);
+  --ai-shadow-card: 0 1px 2px rgb(2 6 23 / 28%), 0 4px 16px rgb(2 6 23 / 22%);
+  --ai-shadow-float: 0 2px 6px rgb(2 6 23 / 36%), 0 16px 40px -6px rgb(2 6 23 / 48%);
+  --ai-shadow-drawer: -12px 0 36px -6px rgb(2 6 23 / 44%), -2px 0 8px rgb(2 6 23 / 24%);
+  --ai-shadow-popper: 0 4px 12px rgb(2 6 23 / 32%), 0 12px 28px -4px rgb(2 6 23 / 42%);
   --left-menu-bg-light-color: #1b2940;
   --top-header-bg-color: rgb(22 32 51 / 88%);
 }
@@ -86,8 +92,12 @@ body.semi {
   .el-button--primary:not(.is-link):not(.is-text) {
     border-color: var(--ai-primary) !important;
     background: linear-gradient(135deg, var(--ai-primary), #6366f1) !important;
-    box-shadow: 0 5px 12px rgb(79 70 229 / 18%) !important;
+    box-shadow: 0 2px 8px rgb(79 70 229 / 18%) !important;
     color: #fff !important;
+  }
+
+  .el-button--primary:not(.is-link):not(.is-text):not(.is-disabled):hover {
+    box-shadow: 0 4px 14px rgb(79 70 229 / 24%) !important;
   }
 
   .el-button--primary:not(.is-link):not(.is-text) > span,
@@ -160,9 +170,183 @@ body.semi {
   .el-table th.el-table__cell { color: var(--ai-text) !important; font-weight: 600 !important; }
   .el-table td.el-table__cell, .el-table th.el-table__cell { border-bottom-color: var(--ai-border) !important; }
 
-  .el-dialog { border-radius: var(--ai-radius-lg) !important; box-shadow: var(--ai-shadow-float) !important; }
-  .el-drawer { box-shadow: var(--ai-shadow-float) !important; }
-  .el-overlay { backdrop-filter: blur(3px); }
+  .el-dialog {
+    overflow: hidden;
+    border: 1px solid var(--ai-border) !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ai-shadow-float) !important;
+  }
+
+  .el-dialog:not(.com-dialog) {
+    .el-dialog__header {
+      padding: 18px 24px 14px !important;
+      margin-right: 0 !important;
+      border-bottom: 1px solid var(--ai-border) !important;
+    }
+
+    .el-dialog__title {
+      font-size: 16px !important;
+      font-weight: 600 !important;
+      color: var(--ai-text-strong) !important;
+    }
+
+    .el-dialog__headerbtn {
+      top: 14px !important;
+      right: 16px !important;
+      width: 32px !important;
+      height: 32px !important;
+      border-radius: 8px;
+      transition: background-color var(--ai-duration) var(--ai-ease), color var(--ai-duration) var(--ai-ease);
+
+      &:hover {
+        background: var(--ai-primary-soft);
+        .el-dialog__close { color: var(--ai-primary) !important; }
+      }
+    }
+
+    .el-dialog__body {
+      padding: 20px 24px !important;
+    }
+
+    .el-dialog__footer {
+      padding: 14px 24px 18px !important;
+      border-top: 1px solid var(--ai-border) !important;
+    }
+  }
+
+  .el-drawer {
+    border-left: 1px solid var(--ai-border);
+    box-shadow: var(--ai-shadow-drawer) !important;
+
+    &.rtl {
+      border-radius: 16px 0 0 16px !important;
+    }
+
+    &.ltr {
+      border-right: 1px solid var(--ai-border);
+      border-left: 0;
+      border-radius: 0 16px 16px 0 !important;
+      box-shadow: 12px 0 36px -8px rgb(15 23 42 / 10%), 2px 0 8px rgb(15 23 42 / 4%) !important;
+    }
+
+    .el-drawer__header {
+      padding: 16px 20px !important;
+      margin-bottom: 0 !important;
+      border-bottom: 1px solid var(--ai-border) !important;
+      color: var(--ai-text-strong) !important;
+    }
+
+    .el-drawer__title {
+      font-size: 16px !important;
+      font-weight: 600 !important;
+      color: var(--ai-text-strong) !important;
+    }
+
+    .el-drawer__close-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      color: var(--ai-text-muted);
+      transition: background-color var(--ai-duration) var(--ai-ease), color var(--ai-duration) var(--ai-ease);
+
+      &:hover {
+        background: var(--ai-primary-soft);
+        color: var(--ai-primary);
+      }
+    }
+
+    .el-drawer__body {
+      padding: 20px !important;
+    }
+
+    .el-drawer__footer {
+      padding: 14px 20px !important;
+      border-top: 1px solid var(--ai-border) !important;
+      background: var(--ai-surface) !important;
+    }
+  }
+
+  .el-overlay {
+    background-color: rgb(15 23 42 / 36%) !important;
+    backdrop-filter: blur(4px);
+  }
+
+  /* Flatten nested elevations inside dialogs and drawers so shadows feel natural and layered. */
+  .el-dialog,
+  .el-drawer {
+    .el-card,
+    .v-data-table,
+    .el-collapse,
+    .el-tabs--border-card,
+    .approver-wrapper {
+      border: 1px solid var(--ai-border) !important;
+      border-radius: var(--ai-radius) !important;
+      box-shadow: none !important;
+    }
+
+    .el-card.is-hover-shadow:hover {
+      transform: none !important;
+      box-shadow: 0 2px 8px rgb(15 23 42 / 5%) !important;
+    }
+
+    .el-card__header {
+      padding: 12px 16px !important;
+      background: var(--el-fill-color-light);
+    }
+
+    .el-card__body {
+      padding: 16px !important;
+    }
+
+    .el-button--primary:not(.is-link):not(.is-text) {
+      box-shadow: 0 2px 6px rgb(79 70 229 / 16%) !important;
+    }
+
+    .el-input__wrapper.is-focus,
+    .el-select__wrapper.is-focused,
+    .el-textarea__inner:focus {
+      box-shadow: 0 0 0 3px rgb(79 70 229 / 10%) !important;
+    }
+  }
+
+  /* Crisp, consistent form selection controls across all pages and modals. */
+  .el-checkbox__inner,
+  .el-radio__inner {
+    border: 1.5px solid var(--ai-border-strong) !important;
+    background-color: var(--ai-surface);
+    transition: border-color var(--ai-duration) var(--ai-ease), background-color var(--ai-duration) var(--ai-ease), box-shadow var(--ai-duration) var(--ai-ease);
+  }
+
+  .el-checkbox__inner {
+    border-radius: 5px !important;
+  }
+
+  .el-checkbox:hover .el-checkbox__inner,
+  .el-radio:hover .el-radio__inner {
+    border-color: var(--ai-primary) !important;
+  }
+
+  .el-checkbox__input.is-checked .el-checkbox__inner,
+  .el-checkbox__input.is-indeterminate .el-checkbox__inner,
+  .el-radio__input.is-checked .el-radio__inner {
+    border-color: var(--ai-primary) !important;
+    background-color: var(--ai-primary) !important;
+  }
+
+  .el-radio-button__original-radio:checked + .el-radio-button__inner {
+    border-color: var(--ai-primary) !important;
+    background-color: var(--ai-primary) !important;
+    box-shadow: none !important;
+    color: #fff !important;
+  }
+
+  .el-switch.is-checked .el-switch__core {
+    border-color: var(--ai-primary) !important;
+    background-color: var(--ai-primary) !important;
+  }
 
   .el-tabs__nav-wrap::after {
     height: 1px !important;
@@ -279,10 +463,26 @@ body.semi {
   .el-button:not(.is-disabled):not(.is-loading):active { transform: translateY(0) scale(.98); }
   .el-button.is-plain:hover { box-shadow: 0 4px 12px rgb(15 23 42 / 7%); }
 
-  .el-dropdown-menu, .el-picker__popper, .el-select__popper, .el-message-box, .el-notification {
+  .el-dropdown-menu, .el-picker__popper, .el-select__popper, .el-popover.el-popper {
     border-color: var(--ai-border) !important;
+    border-radius: var(--ai-radius) !important;
+    box-shadow: var(--ai-shadow-popper) !important;
+  }
+
+  .el-message-box, .el-notification {
+    border: 1px solid var(--ai-border) !important;
     border-radius: var(--ai-radius-lg) !important;
     box-shadow: var(--ai-shadow-float) !important;
+  }
+
+  .el-descriptions__body .el-descriptions__table.is-bordered .el-descriptions__cell {
+    border-color: var(--ai-border) !important;
+  }
+
+  .el-descriptions__label.el-descriptions__cell.is-bordered-label {
+    background: var(--el-fill-color-light) !important;
+    color: var(--ai-text) !important;
+    font-weight: 500;
   }
 
   .el-skeleton { overflow: hidden; border-radius: var(--ai-radius); }

@@ -3,8 +3,11 @@ package com.shengyu.module.platform.api.dict;
 import com.shengyu.framework.common.util.object.BeanUtils;
 import com.shengyu.module.platform.api.dict.dto.DictDataRespDTO;
 import com.shengyu.module.platform.api.dict.dto.DictDataSimpleRespDTO;
+import com.shengyu.module.platform.api.dict.dto.DictTypeSimpleRespDTO;
 import com.shengyu.module.platform.dal.dataobject.dict.DictDataDO;
+import com.shengyu.module.platform.dal.dataobject.dict.DictTypeDO;
 import com.shengyu.module.platform.service.dict.DictDataService;
+import com.shengyu.module.platform.service.dict.DictTypeService;
 import java.util.Collection;
 import java.util.List;
 import javax.annotation.Resource;
@@ -20,6 +23,8 @@ public class DictDataApiImpl implements DictDataApi {
 
     @Resource
     private DictDataService dictDataService;
+    @Resource
+    private DictTypeService dictTypeService;
 
     @Override
     public void validateDictDataList(String dictType, Collection<String> values) {
@@ -54,6 +59,12 @@ public class DictDataApiImpl implements DictDataApi {
     public List<DictDataRespDTO> getEnabledDictDataListByType(String dictType) {
         List<DictDataDO> dictDataDOList = dictDataService.getEnabledDictDataListByType(dictType);
         return BeanUtils.toBean(dictDataDOList, DictDataRespDTO.class);
+    }
+
+    @Override
+    public List<DictTypeSimpleRespDTO> getDictTypeList() {
+        List<DictTypeDO> list = dictTypeService.getDictTypeList();
+        return BeanUtils.toBean(list, DictTypeSimpleRespDTO.class);
     }
 
 }

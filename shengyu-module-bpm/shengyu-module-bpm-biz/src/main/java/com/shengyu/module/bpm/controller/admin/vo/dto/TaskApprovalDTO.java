@@ -59,5 +59,8 @@ public class TaskApprovalDTO {
     @Schema(description = "操作人员自定义驳回策略配置值。当 rejectStart=3 时，前端传递此参数：1-继续往下执行，2-回到上一个节点")
     private Integer customRejectStart;
 
+    @Schema(description = "节点附加子表单填报数据 JSON（包含结构与值快照）")
+    private String nodeSubFormData;
+
 }
 

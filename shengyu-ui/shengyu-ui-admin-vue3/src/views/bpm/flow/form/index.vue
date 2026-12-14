@@ -78,22 +78,28 @@
         </template>
 
         <template #actionSlot="scope">
-          <div v-if="scope?.row" class="flex flex-pack-end">
+          <div v-if="scope?.row" class="flex items-center justify-end gap-2">
             <template v-if="scope.row.type === 0">
+              <el-tooltip effect="dark" content="预览表单" placement="top">
+                <el-icon class="shrink-0 text-lg text-icon-color cursor-pointer" @click="previewTemplateEv(scope.row)"><View /></el-icon>
+              </el-tooltip>
               <el-tooltip effect="dark" content="设计表单" placement="top">
-                <LeIcon class="text-lg text-icon-color" icon-class="icon-processInfo-material-design" @click="designTemplateEv(scope.row)" />
+                <LeIcon class="shrink-0 text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-material-design" @click="designTemplateEv(scope.row)" />
+              </el-tooltip>
+              <el-tooltip effect="dark" content="复制模板" placement="top">
+                <el-icon class="shrink-0 text-lg text-icon-color cursor-pointer" @click="cloneTemplateEv(scope.row)"><CopyDocument /></el-icon>
               </el-tooltip>
             </template>
 
             <LeIcon
-              class="text-lg ml-2 text-icon-color cursor-pointer icon-mage--edit"
+              class="shrink-0 text-lg text-icon-color cursor-pointer icon-mage--edit"
               icon-class="icon-processInfo-mage--edit"
               @click="tableTemplateEdit(scope.row)"
             />
 
             <LeIcon
               v-if="scope.row.status !== 3"
-              class="text-lg ml-2 text-rose-700 cursor-pointer"
+              class="shrink-0 text-lg text-rose-700 cursor-pointer"
               icon-class="icon-processInfo-iconoir--trash"
               @click="table_del1(scope.row)"
             />
@@ -126,6 +132,9 @@
 
     <!-- 表单设计Dialog -->
     <design-form ref="designForm" v-model="visibleDesignForm" :record="recordObject" @success-fn="queryList"/>
+
+    <!-- 表单预览Dialog -->
+    <form-detail v-if="visiblePreview" v-model="visiblePreview" :template-id="String(previewTemplateId)" />
   </div>
 </template>
 <script lang="tsx" setup>
@@ -133,10 +142,11 @@
   import formtemplate from '@/api/bpm/formtemplate';
   import { computed, nextTick, ref, watch } from 'vue';
   import { ElMessage, ElTree, ElMessageBox } from 'element-plus';
-  import { Plus, Delete, Refresh, Edit } from '@element-plus/icons-vue';
+  import { Plus, Delete, Refresh, Edit, View, CopyDocument } from '@element-plus/icons-vue';
   import { useTablePage } from '@/hooks/useTablePage';
 
   import DesignForm from './designForm.vue';
+  import FormDetail from '@/components/flowComponents/scWorkflow/nodes/formDetail.vue';
   import { statusOptions, templateForms, typeOptions, typeOptions_config } from './data.tsx';
 
   const treeParentName = '所有';
@@ -144,6 +154,25 @@
   const visible = ref(false); // 弹窗显示隐藏
   const visibleTemplate = ref(false); // 弹窗显示隐藏
   const visibleDesignForm = ref(false); // 弹窗显示隐藏
+  const visiblePreview = ref(false);
+  const previewTemplateId = ref('');
+  const previewTemplateEv = (row: any) => {
+    previewTemplateId.value = row.id;
+    visiblePreview.value = true;
+  };
+  const cloneTemplateEv = async (row: any) => {
+    await formtemplate.formTemplateAddOrEditSaveApi({
+      formCategoryId: row.formCategoryId ?? row.categoryId ?? searchData.value.formCategoryId,
+      name: `${row.name}_副本`,
+      type: row.type,
+      remark: row.remark,
+      content: row.content,
+      sort: row.sort ?? 0,
+      status: 1,
+    });
+    ElMessage.success('已复制表单模板');
+    queryList();
+  };
   const isCreate = ref(true);
   const activeData = ref({});
   const recordObject = ref({});
@@ -323,12 +352,12 @@
     {
       prop: 'code',
       label: '编码',
-      minWidth: 180,
+      minWidth: 200,
     },
     {
       prop: 'type',
       label: '类型',
-      minWidth: 100,
+      minWidth: 90,
       formatter: (row, column, cellValue) => {
         return typeOptions_config[cellValue] || '-';
       },
@@ -349,14 +378,13 @@
     {
       prop: 'sort',
       label: '排序',
-      minWidth: 80,
+      minWidth: 70,
     },
     {
       prop: 'action',
       label: '操作',
-      width: 110,
+      width: 170,
       align: 'right',
-      fixed: 'right',
       slots: {
         default: 'actionSlot',
       },

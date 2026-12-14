@@ -31,14 +31,17 @@
     <!-- 添加节点 end -->
 
     <!-- 打开侧边弹窗 start -->
-    <el-drawer v-model="drawer" title="延时处理设置" destroy-on-close append-to-body :size="500" class="aDrawer">
+    <el-drawer v-model="drawer" title="延时处理设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
       <template #header>
-        <div class="node-wrap-drawer__title">
+        <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
           <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
+          <div class="ml-auto">
+            <WindowZoomToggle v-model="isFullscreen" />
+          </div>
         </div>
       </template>
       <el-container>
@@ -78,6 +81,7 @@
 
 <script>
   import addNode from './addNode.vue';
+  import WindowZoomToggle from '../components/WindowZoomToggle.vue';
   import { delayProcessSelfOptions } from './config';
   import { ElMessage } from 'element-plus';
   const mapTip = {
@@ -88,6 +92,7 @@
   export default {
     components: {
       addNode,
+      WindowZoomToggle,
     },
     inject: ['select'],
     props: {
@@ -99,6 +104,7 @@
     },
     data() {
       return {
+        isFullscreen: false,
         nodeConfig: {},
         drawer: false,
         isEditTitle: false,
@@ -127,14 +133,14 @@
     },
     mounted() {
       this.nodeConfig = this.modelValue;
-      const extendConfig = this.nodeConfig.extendConfig.time.split(':');
-      if (this.nodeConfig.delayType === '1') {
-        this.fixedDuration = extendConfig[0];
-        this.fixedDurationType = extendConfig[1];
+      const timeStr = this.nodeConfig?.extendConfig?.time;
+      if (this.nodeConfig?.delayType === '1' && typeof timeStr === 'string' && timeStr.includes(':')) {
+        const extendConfig = timeStr.split(':');
+        this.fixedDuration = extendConfig[0] || 1;
+        this.fixedDurationType = extendConfig[1] || 'm';
       }
-
-      if (this.form.delayType === '2') {
-        this.automaticComputed = this.nodeConfig.extendConfig.time;
+      if (this.nodeConfig?.delayType === '2' && timeStr) {
+        this.automaticComputed = timeStr;
       }
     },
     methods: {

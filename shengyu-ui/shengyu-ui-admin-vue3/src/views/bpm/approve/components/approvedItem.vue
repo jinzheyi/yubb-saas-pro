@@ -15,6 +15,11 @@
             </template>
           </el-input>
         </div>
+        <div v-if="!hideQuickLaunch" class="search-segment">
+          <el-tooltip effect="dark" content="发起审批" placement="top">
+            <el-button type="primary" icon="Plus" @click.stop="quickLaunchVisible = true" />
+          </el-tooltip>
+        </div>
         <div class="search-segment">
           <el-tooltip effect="dark" content="重置" placement="top">
             <el-button icon="Refresh" @click.stop="resetSearch('external')" />
@@ -126,6 +131,7 @@
       </div>
     </div>
   </div>
+  <QuickLaunchModal v-if="!hideQuickLaunch" v-model="quickLaunchVisible" @launched="initList" />
 </template>
 
 <script setup>
@@ -135,6 +141,8 @@
   // import { Search, Filter, Refresh } from '@element-plus/icons-vue'
   import EditPopover from '@/components/flowComponents/EditPopover.vue';
   import { computed, onMounted, reactive, ref, watch } from 'vue';
+  import QuickLaunchModal from '@/views/bpm/approve/launch/QuickLaunchModal.vue';
+  const quickLaunchVisible = ref(false);
   // import { millisecondsToMinutesAndSeconds } from '@/utils';
   import LeText from '@/components/flowComponents/Text.vue';
   import {
@@ -156,6 +164,14 @@
      * approved 已审批
      */
     currentTaskType: {
+      type: String,
+      default: '',
+    },
+    hideQuickLaunch: {
+      type: Boolean,
+      default: false,
+    },
+    externalProcessName: {
       type: String,
       default: '',
     },
@@ -235,7 +251,18 @@
     // 结束时间
     endTime: undefined,
   };
-  const searchParams = reactive({ ..._searchInit });
+  const searchParams = reactive({
+    ..._searchInit,
+    processName: props.externalProcessName || undefined,
+  });
+  watch(
+    () => props.externalProcessName,
+    (val) => {
+      searchParams.processName = val || undefined;
+      condition.page = 1;
+      getPagedSatellites(true);
+    }
+  );
   const listData = ref({
     list: [],
     total: 0,

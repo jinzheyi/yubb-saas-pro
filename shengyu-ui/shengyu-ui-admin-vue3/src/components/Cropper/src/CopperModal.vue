@@ -2,10 +2,10 @@
   <div @click.stop>
     <Dialog
       v-model="dialogVisible"
-      :canFullscreen="false"
+      :fullscreen="false"
       :title="t('cropper.modalTitle')"
-      maxHeight="380px"
-      width="800px"
+      append-to-body
+      width="820px"
     >
       <div :class="prefixCls">
         <div :class="`${prefixCls}-left`">
@@ -21,13 +21,13 @@
           </div>
 
           <div :class="`${prefixCls}-toolbar`">
-            <el-upload :beforeUpload="handleBeforeUpload" :fileList="[]" accept="image/*">
-              <el-tooltip :content="t('cropper.selectImage')" placement="bottom">
+            <el-upload :beforeUpload="handleBeforeUpload" :fileList="[]" :show-file-list="false" accept="image/*">
+              <el-tooltip :content="t('cropper.selectImage')" placement="bottom" :show-after="250">
                 <XButton preIcon="ant-design:upload-outlined" type="primary" />
               </el-tooltip>
             </el-upload>
-            <el-space>
-              <el-tooltip :content="t('cropper.btn_reset')" placement="bottom">
+            <el-space wrap>
+              <el-tooltip :content="t('cropper.btn_reset')" placement="bottom" :show-after="250">
                 <XButton
                   :disabled="!src"
                   preIcon="ant-design:reload-outlined"
@@ -190,37 +190,39 @@ defineExpose({ openModal, closeModal })
 $prefix-cls: #{$namespace}-cropper-am;
 
 .#{$prefix-cls} {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(240px, 1fr);
+  gap: 24px;
+  align-items: start;
+  padding: 4px 0;
 
   &-left,
   &-right {
-    height: 340px;
-  }
-
-  &-left {
-    width: 55%;
-  }
-
-  &-right {
-    width: 45%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
 
   &-cropper {
+    width: 100%;
     height: 300px;
-    background: #eee;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--el-border-color-lighter);
+    background: #f1f5f9;
     background-image: linear-gradient(
         45deg,
-        rgb(0 0 0 / 25%) 25%,
+        rgb(0 0 0 / 12%) 25%,
         transparent 0,
         transparent 75%,
-        rgb(0 0 0 / 25%) 0
+        rgb(0 0 0 / 12%) 0
       ),
       linear-gradient(
         45deg,
-        rgb(0 0 0 / 25%) 25%,
+        rgb(0 0 0 / 12%) 25%,
         transparent 0,
         transparent 75%,
-        rgb(0 0 0 / 25%) 0
+        rgb(0 0 0 / 12%) 0
       );
     background-position:
       0 0,
@@ -230,31 +232,37 @@ $prefix-cls: #{$namespace}-cropper-am;
 
   &-toolbar {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    margin-top: 10px;
+    gap: 8px;
+    margin-top: 12px;
   }
 
   &-preview {
-    width: 220px;
-    height: 220px;
-    margin: 0 auto;
+    width: 210px;
+    height: 210px;
+    margin: 8px auto 0;
     overflow: hidden;
-    border: 1px solid;
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 50%;
+    background: #f8fafc;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 
     img {
       width: 100%;
       height: 100%;
+      object-fit: cover;
     }
   }
 
   &-group {
     display: flex;
-    padding-top: 8px;
-    margin-top: 8px;
-    border-top: 1px solid;
-    justify-content: space-around;
+    padding-top: 14px;
+    margin-top: 16px;
+    border-top: 1px solid var(--el-border-color-lighter);
+    justify-content: center;
+    gap: 16px;
     align-items: center;
   }
 }

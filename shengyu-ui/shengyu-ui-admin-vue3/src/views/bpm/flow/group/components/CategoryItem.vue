@@ -90,6 +90,12 @@
                         </el-tooltip>
                       </div>
 
+                      <div class="ml-2" @click="exportModelJson(element)">
+                        <el-tooltip content="导出模型JSON" placement="top" effect="dark">
+                          <el-icon class="text-lg text-icon-color cursor-pointer"><Download /></el-icon>
+                        </el-tooltip>
+                      </div>
+
                       <div v-if="element.processState === 1" class="ml-2" @click="$emit('enabled', element, 0)">
                         <el-tooltip effect="dark" content="禁用" placement="top">
                           <LeIcon class="text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-solar--forbidden-circle-broken" />
@@ -157,7 +163,9 @@
 <script lang="tsx" setup>
   import Draggable from 'vuedraggable';
   import { ref, h, computed } from 'vue';
-  import { Plus as PlusSquareOutlined } from '@element-plus/icons-vue';
+  import { Plus as PlusSquareOutlined, Download } from '@element-plus/icons-vue';
+import processApi from '@/api/bpm/process';
+import { ElMessage } from 'element-plus';
 
   defineOptions({
     name: 'CategoryItem',
@@ -190,6 +198,22 @@
   ]);
 
   const drag = ref(false);
+
+const exportModelJson = async (element: any) => {
+  try {
+    const detail = await processApi.processDetailApi(element.processId);
+    const blob = new Blob([JSON.stringify(detail, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${element.processName || element.processKey || 'bpm-model'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    ElMessage.success('模型 JSON 已导出');
+  } catch (e) {
+    console.error(e);
+  }
+};
 
   // 计算显示名称：下级显示 "上级名称-下级名称"
   const displayName = computed(() => {

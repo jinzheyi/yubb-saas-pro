@@ -2,6 +2,8 @@
 import { defineComponent, computed } from 'vue'
 import { Message } from '@/layout/components//Message'
 import { PlugApp } from '@/layout/components//PlugApp'
+import QuickLaunchModal from '@/views/bpm/approve/launch/QuickLaunchModal.vue'
+import { Plus } from '@element-plus/icons-vue'
 import { MyTenant } from '@/layout/components//MyTenant'
 import { MyEnableDept } from '@/layout/components//MyEnableDept'
 import { Collapse } from '@/layout/components/Collapse'
@@ -52,6 +54,7 @@ const myTenant = computed(() => appStore.getMyTenant)
 
 // 我的启用部门图标
 const myEnableDept = computed(() => appStore.getMyEnableDept)
+const quickLaunchVisible = ref(false)
 
 export default defineComponent({
   name: 'ToolHeader',
@@ -74,6 +77,16 @@ export default defineComponent({
           </div>
         ) : undefined}
         <div class="h-full flex items-center">
+          <el-tooltip content="快速发起审批" placement="bottom">
+            <div
+              class="custom-hover flex h-full cursor-pointer items-center px-[10px]"
+              onClick={() => (quickLaunchVisible.value = true)}
+            >
+              <ElIcon size={18} color="var(--top-header-text-color)">
+                <Plus />
+              </ElIcon>
+            </div>
+          </el-tooltip>
           {screenfull.value ? (
             <Screenfull class="custom-hover" color="var(--top-header-text-color)"></Screenfull>
           ) : undefined}
@@ -101,6 +114,7 @@ export default defineComponent({
           ) : undefined}
           <UserInfo></UserInfo>
         </div>
+        <QuickLaunchModal v-model={quickLaunchVisible.value} />
       </div>
     )
   }

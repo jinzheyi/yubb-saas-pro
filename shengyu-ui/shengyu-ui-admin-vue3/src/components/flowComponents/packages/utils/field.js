@@ -216,7 +216,14 @@ const transferLabelPath = node => {
 	}
 	return `er.fields.${defaultFields}`
 }
-const fieldLabel = (t, node) => t(transferLabelPath(node))
+const fieldLabel = (t, node) => {
+	const path = transferLabelPath(node)
+	const translated = t(path)
+	if (!translated || translated === path) {
+		return node?.label || ''
+	}
+	return translated
+}
 const transferData = (lang, path, locale, options = {}) => {
 	let result = ''
 	if (_.isEmpty(options)) {

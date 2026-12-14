@@ -12,7 +12,7 @@
   const props = defineProps(['data', 'params']);
   const ns = hooks.useNamespace('FormTypesSelectDict_mobile');
   // type Option = { title: string; content: string }
-  const optionKey = { label: 'title', value: 'content' };
+  const optionKey = { label: 'label', value: 'value' };
   const loadOptions = ref({ list: [], loading: false });
   const queryDictOptions = (dictCode) => {
     // {title, content}[]

@@ -154,8 +154,8 @@
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
 
   const modules = import.meta.glob('@/views/**/*.vue');
-  const { VITE_APP_BASE_API } = import.meta.env;
-  const uploadFileApi = ref(`${VITE_APP_BASE_API}/admin-api/infra/file/upload`);
+  import { getUploadUrl } from '@/utils/upload';
+  const uploadFileApi = ref(getUploadUrl());
   import { package_modelContentConfig } from '../components/config.ts';
   import { useRoute } from 'vue-router';
   const route = useRoute();

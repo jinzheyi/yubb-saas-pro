@@ -122,5 +122,14 @@ public class TaskApprovalVO {
 
     @Schema(description = "流程类型")
     private String processType;
+
+    @Schema(description = "父流程实例ID（当前为子流程时有值）")
+    private Long parentInstanceId;
+
+    @Schema(description = "父流程名称")
+    private String parentProcessName;
+
+    @Schema(description = "关联子流程实例列表（当前为主流程时有值）")
+    private List<BpmInstanceSimpleVO> subInstances;
 }
 

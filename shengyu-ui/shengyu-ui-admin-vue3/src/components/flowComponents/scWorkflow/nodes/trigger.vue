@@ -31,14 +31,17 @@
     <!-- 添加节点 end -->
 
     <!-- 打开侧边弹窗 start -->
-    <el-drawer v-model="drawer" title="触发器设置" destroy-on-close append-to-body :size="600" class="aDrawer">
+    <el-drawer v-model="drawer" title="触发器设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760" class="aDrawer">
       <template #header>
-        <div class="node-wrap-drawer__title">
+        <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
           <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
+          <div class="ml-auto">
+            <WindowZoomToggle v-model="isFullscreen" />
+          </div>
         </div>
       </template>
       <el-container>
@@ -70,17 +73,71 @@
                 <span>后进入下一步</span>
               </el-form-item>
             </template>
-            <el-form-item label="">
-              <el-input v-model="form.extendConfig.args" :rows="5" type="textarea" placeholder="请输入执行参数(json格式)" />
+            <el-form-item label="触发动作">
+              <el-select v-model="triggerConfig.actionCode" placeholder="请选择触发器动作" style="width: 100%">
+                <el-option v-for="act in triggerActions" :key="act.actionCode" :label="act.actionName" :value="act.actionCode">
+                  <div class="flex items-center justify-between">
+                    <span>{{ act.actionName }}</span>
+                    <span class="text-xs text-gray-400">{{ act.actionCode }}</span>
+                  </div>
+                </el-option>
+              </el-select>
             </el-form-item>
 
-            <el-form-item label="">
-              <el-input
-                v-model="form.extendConfig.trigger"
-                placeholder="必填项，接口 TaskTrigger 实现
- class 如果不配置，调用全局实现子类"
-              />
+            <template v-if="triggerConfig.actionCode === 'http_webhook'">
+              <el-form-item label="请求方式与回调地址">
+                <div class="flex w-full gap-2">
+                  <el-select v-model="triggerConfig.method" style="width: 100px">
+                    <el-option label="POST" value="POST" />
+                    <el-option label="GET" value="GET" />
+                  </el-select>
+                  <el-input v-model="triggerConfig.url" placeholder="请输入回调接口 URL（如 https://...）" clearable class="flex-1" />
+                </div>
+              </el-form-item>
+            </template>
+
+            <el-form-item>
+              <template #label>
+                <span>参数映射（将表单/系统变量传递给动作）</span>
+                <FieldHelpTip content="将主表单字段、明细表字段或系统变量（实例ID/发起人）映射为触发器动作的入参字段。" />
+              </template>
+              <div class="w-full space-y-2">
+                <div v-for="(row, idx) in triggerConfig.paramMappings" :key="idx" class="flex items-center gap-2">
+                  <el-input v-model="row.targetKey" placeholder="目标参数名" style="width: 130px" />
+                  <el-select v-model="row.sourceType" style="width: 115px" @change="row.sourceValue = ''">
+                    <el-option label="表单字段" value="formField" />
+                    <el-option label="系统变量" value="systemVar" />
+                    <el-option label="固定值" value="fixed" />
+                  </el-select>
+                  <FlowFieldSelect
+                    v-if="row.sourceType === 'formField'"
+                    v-model="row.sourceValue"
+                    :form-structure="local_formStructure"
+                    placeholder="选择表单字段或输入自定义变量"
+                    class="flex-1"
+                  />
+                  <el-select v-else-if="row.sourceType === 'systemVar'" v-model="row.sourceValue" placeholder="选择系统变量" class="flex-1">
+                    <el-option label="流程实例ID" value="instanceId" />
+                    <el-option label="发起人ID" value="startUserId" />
+                    <el-option label="发起人姓名" value="startUserName" />
+                  </el-select>
+                  <el-input v-else v-model="row.sourceValue" placeholder="固定值" class="flex-1" />
+                  <el-button link type="danger" icon="Delete" @click="triggerConfig.paramMappings.splice(idx, 1)" />
+                </div>
+                <el-button link type="primary" icon="Plus" @click="addParamMapping">添加参数映射</el-button>
+              </div>
             </el-form-item>
+
+            <el-collapse class="mt-2">
+              <el-collapse-item title="高级 / 开发者兼容模式（可选）" name="advanced">
+                <el-form-item label="自定义 TaskTrigger 实现类（留空走动作注册中心）">
+                  <el-input v-model="form.extendConfig.trigger" placeholder="可选，自定义 TaskTrigger 实现类全限定名" clearable />
+                </el-form-item>
+                <el-form-item label="兼容 JSON 参数（可选）">
+                  <el-input v-model="form.extendConfig.args" :rows="3" type="textarea" placeholder="可选，旧版执行参数(json格式)" />
+                </el-form-item>
+              </el-collapse-item>
+            </el-collapse>
           </el-form>
         </el-main>
         <el-footer>
@@ -95,8 +152,12 @@
 
 <script>
   import addNode from './addNode.vue';
+  import FlowFieldSelect from '../components/FlowFieldSelect.vue';
+  import FieldHelpTip from '../components/FieldHelpTip.vue';
+  import WindowZoomToggle from '../components/WindowZoomToggle.vue';
   import { delayProcessSelfOptions } from './config';
   import { ElMessage } from 'element-plus';
+  import processApi from '@/api/bpm/process';
   const mapTip = {
     d: '天',
     h: '小时',
@@ -105,6 +166,12 @@
   export default {
     components: {
       addNode,
+      FlowFieldSelect,
+      FieldHelpTip,
+      WindowZoomToggle,
+    },
+    inject: {
+      getProcessForm: { default: () => () => ({ formStructure: { fields: [] } }) },
     },
     props: {
       modelValue: { type: Object, default: () => {} },
@@ -134,6 +201,19 @@
         automaticComputed: '',
         // 自动计算 end
         delayProcessSelfOptions,
+        triggerActions: [
+          { actionCode: 'http_webhook', actionName: 'HTTP Webhook 接口回调' },
+          { actionCode: 'system_log', actionName: '流程节点审计日志记录' },
+        ],
+        triggerConfig: {
+          actionCode: 'http_webhook',
+          method: 'POST',
+          url: '',
+          paramMappings: [],
+        },
+        formFields: [],
+        local_formStructure: {},
+        isFullscreen: false,
       };
     },
     watch: {
@@ -155,22 +235,46 @@
         return;
       }
       if (triggerType === '1') return;
-      console.log('22222');
-      console.log(this.nodeConfig);
-      const extendConfig = this.nodeConfig?.extendConfig?.time?.split(':');
-      if (delayType === '1') {
-        this.fixedDuration = extendConfig[0];
-        this.fixedDurationType = extendConfig[1];
+      const timeStr = this.nodeConfig?.extendConfig?.time;
+      if (delayType === '1' && typeof timeStr === 'string' && timeStr.includes(':')) {
+        const extendConfig = timeStr.split(':');
+        this.fixedDuration = extendConfig[0] || 1;
+        this.fixedDurationType = extendConfig[1] || 'm';
       }
-      if (delayType === '2') {
-        this.automaticComputed = this.nodeConfig.extendConfig.time;
+      if (delayType === '2' && timeStr) {
+        this.automaticComputed = timeStr;
       }
     },
     methods: {
       show() {
         if (this.disabled) return;
         this.form = JSON.parse(JSON.stringify(this.nodeConfig));
+        if (!this.form.extendConfig) {
+          this.form.extendConfig = { time: '', args: '', trigger: '' };
+        }
+        const savedCfg = this.form.extendConfig.triggerConfig;
+        this.triggerConfig = {
+          actionCode: savedCfg?.actionCode || 'http_webhook',
+          method: savedCfg?.method || 'POST',
+          url: savedCfg?.url || '',
+          paramMappings: Array.isArray(savedCfg?.paramMappings) ? JSON.parse(JSON.stringify(savedCfg.paramMappings)) : [],
+        };
+        const { formStructure } = this.getProcessForm?.() || {};
+        this.formFields = formStructure?.fields || [];
+        this.local_formStructure = formStructure || {};
+        processApi.getTriggerActionsApi?.().then((res) => {
+          if (Array.isArray(res) && res.length) {
+            this.triggerActions = res;
+          }
+        }).catch(() => {});
         this.drawer = true;
+      },
+      addParamMapping() {
+        this.triggerConfig.paramMappings.push({
+          targetKey: '',
+          sourceType: 'formField',
+          sourceValue: '',
+        });
       },
       editTitle(refName) {
         if (this.disabled) return;
@@ -194,8 +298,12 @@
         if (this.form.triggerType === '2' && this.form.delayType === '1' && !Number(this.fixedDuration)) {
           return ElMessage.warning('等待时间数值最小为1');
         }
+        if (this.triggerConfig.actionCode === 'http_webhook' && !this.triggerConfig.url?.trim() && !this.form.extendConfig?.args) {
+          return ElMessage.warning('请输入 Webhook 回调接口 URL');
+        }
         this.form.extendConfig.time =
           this.form.triggerType === '2' ? (this.form.delayType === '1' ? `${this.fixedDuration}:${this.fixedDurationType}` : `${this.automaticComputed}`) : '';
+        this.form.extendConfig.triggerConfig = JSON.parse(JSON.stringify(this.triggerConfig));
         this.$emit('update:modelValue', this.form);
         this.drawer = false;
       },

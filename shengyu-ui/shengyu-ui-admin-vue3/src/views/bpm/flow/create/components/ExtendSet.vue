@@ -25,21 +25,27 @@
           </template>
         </div>
       </div>
-      <div class="other-settings-setting-item" style="margin-top: 15px">
+      <div class="other-settings-setting-item">
         <div class="_1zQ9x381ImhBju8yBmxOez">审批人权限</div>
-        <el-checkbox v-model="flowInfo.processSetting.allowRevocationNextNode" label="审批之后在下一个节点未处理前是否允许撤销当前审批（配置前已发起的审批不生效）" />
+        <div class="_2j8sMpwI4XNYcuEeV6f56-">
+          <el-checkbox v-model="flowInfo.processSetting.allowRevocationNextNode" label="审批之后在下一个节点未处理前是否允许撤销当前审批（配置前已发起的审批不生效）" />
+        </div>
       </div>
-      <div class="other-settings-setting-item" style="margin-top: 15px">
+      <div class="other-settings-setting-item">
         <div class="_1zQ9x381ImhBju8yBmxOez">参与者权限</div>
-        <el-checkbox v-model="flowInfo.processSetting.allowCcAfterEnd" label="流程结束后，是否允许流程参与者进行手动抄送（配置前已发起的审批不生效）" />
+        <div class="_2j8sMpwI4XNYcuEeV6f56-">
+          <el-checkbox v-model="flowInfo.processSetting.allowCcAfterEnd" label="流程结束后，是否允许流程参与者进行手动抄送（配置前已发起的审批不生效）" />
+        </div>
       </div>
-      <div class="other-settings-setting-item" style="margin-top: 15px">
+      <div class="other-settings-setting-item">
         <div class="_1zQ9x381ImhBju8yBmxOez">连续审批节点设置</div>
-        <el-radio-group v-model="flowInfo.processSetting.repeatOperateSkip">
-          <el-radio :label="3">不自动同意，每个节点都需要审批</el-radio>
-          <el-radio :label="1">仅审批一次，后续重复的审批节点均自动同意</el-radio>
-          <el-radio :label="2">仅针对连续审批的节点自动同意</el-radio>
-        </el-radio-group>
+        <div class="_2j8sMpwI4XNYcuEeV6f56-">
+          <el-radio-group v-model="flowInfo.processSetting.repeatOperateSkip" class="other-settings-radio-group">
+            <el-radio :label="3">不自动同意，每个节点都需要审批</el-radio>
+            <el-radio :label="1">仅审批一次，后续重复的审批节点均自动同意</el-radio>
+            <el-radio :label="2">仅针对连续审批的节点自动同意</el-radio>
+          </el-radio-group>
+        </div>
       </div>
       
       <div v-if="false" class="other-settings-setting-item">
@@ -183,39 +189,77 @@ const vParameterInput = {
 </script>
 <style scoped lang="scss">
   .other-settings-wrapper {
-    margin: 0 auto;
-    padding: 12px;
-    text-align: center;
+    box-sizing: border-box;
+    padding: 20px 24px;
     overflow-y: auto;
     height: 100%;
-    background-color: var(--el-color-info-light-9);
+    background-color: var(--ai-canvas, var(--el-bg-color-page));
   }
 
   .other-settings-panel {
-    //width: 1128px;
-    //max-width: 1128px;
-    background-color: var(--el-bg-color);
-    padding: 24px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 32px;
+    background-color: var(--ai-surface, var(--el-bg-color));
+    border: 1px solid var(--ai-border, var(--el-border-color-lighter));
+    border-radius: 14px;
+    box-shadow: var(--ai-shadow-card);
     text-align: left;
   }
 
-  .other-settings-setting-item ._2j8sMpwI4XNYcuEeV6f56- {
-    width: calc(100% - 110px);
-    flex-shrink: 0;
-    flex-grow: 0;
-    margin-left: 16px;
-  }
   .other-settings-setting-item {
     display: flex;
-    //width: 823px;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--ai-border, var(--el-border-color-lighter));
+
+    &:last-child {
+      border-bottom: none;
+    }
+
     ._1zQ9x381ImhBju8yBmxOez {
-      width: 94px;
-      //color: rgb(31, 35, 41);
+      width: 140px;
+      padding-top: 2px;
+      color: var(--ai-text-strong, var(--el-text-color-primary));
       font-size: 14px;
-      font-weight: 550;
+      font-weight: 500;
       line-height: 22px;
+      white-space: nowrap;
       flex-shrink: 0;
       flex-grow: 0;
+    }
+
+    ._2j8sMpwI4XNYcuEeV6f56- {
+      flex: 1;
+      min-width: 0;
+    }
+
+    :deep(.el-checkbox) {
+      height: auto;
+      align-items: flex-start;
+      white-space: normal;
+
+      .el-checkbox__input {
+        margin-top: 3px;
+      }
+
+      .el-checkbox__label {
+        line-height: 22px;
+        white-space: normal;
+        color: var(--ai-text, var(--el-text-color-regular));
+      }
+    }
+
+    .other-settings-radio-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 28px;
+
+      :deep(.el-radio) {
+        margin-right: 0;
+        height: 26px;
+      }
     }
   }
   .other-settings-wrapper,

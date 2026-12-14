@@ -62,7 +62,7 @@
   display: flex;
   height: calc(100vh - 110px);
   min-height: 520px;
-  padding: 12px;
+  padding: 16px 20px;
   box-sizing: border-box;
 
   &.bgc {
@@ -161,5 +161,83 @@
 .menu-tree-box {
   .el-tree-node__content {
     height: 36px !important;
+  }
+}
+
+/* ==========================================================================
+ * 流程引擎全局排版规范（Apple 式对齐、留白与克制层次）
+ * ========================================================================== */
+.create-approval {
+  background-color: var(--ai-canvas, var(--el-bg-color-page));
+
+  .create-approval-header {
+    padding: 0 24px !important;
+    border-bottom: 1px solid var(--ai-border, var(--el-border-color-lighter)) !important;
+  }
+}
+
+.pageWrap,
+.create-approval,
+.aDrawer {
+  .el-form--label-left,
+  .el-form--label-right {
+    .el-form-item {
+      align-items: flex-start;
+      margin-bottom: 20px;
+    }
+
+    .el-form-item__label {
+      padding-right: 20px !important;
+      line-height: 32px;
+      color: var(--ai-text-strong, var(--el-text-color-primary));
+      font-weight: 500;
+    }
+
+    .el-form-item__content {
+      min-width: 0;
+      line-height: 32px;
+    }
+  }
+
+  .el-radio-group,
+  .el-checkbox-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    align-items: center;
+
+    .el-radio,
+    .el-checkbox {
+      margin-right: 0 !important;
+    }
+  }
+
+  .el-card__body,
+  .le-table-warp {
+    padding: 20px 24px;
+  }
+}
+
+// 流程节点抽屉（append-to-body 挂载在 body 下）统一优化单选/复选间距，避免文字与圆圈紧贴
+.el-drawer__body {
+  .el-radio-group:not(.is-button-group) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    align-items: center;
+  }
+
+  .el-radio {
+    margin-right: 24px !important;
+    margin-bottom: 4px;
+    height: auto;
+    line-height: 1.5;
+  }
+
+  .el-checkbox {
+    margin-right: 20px !important;
+    margin-bottom: 4px;
+    height: auto;
+    line-height: 1.5;
   }
 }

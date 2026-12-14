@@ -13,28 +13,24 @@ export const columnsList: BasicColumn[] = [
     align: 'center',
     dataIndex: 'userName',
     resizable: true,
-    width: 150,
   },
   {
     title: '代理人',
     align: 'center',
     dataIndex: 'transferName',
     resizable: true,
-    width: 150,
   },
   {
     title: '转办开始时间',
     align: 'center',
     dataIndex: 'beginTime',
     resizable: true,
-    width: 180,
   },
   {
     title: '转办结束时间',
     align: 'center',
     dataIndex: 'endTime',
     resizable: true,
-    width: 180,
   },
   {
     title: '状态',
