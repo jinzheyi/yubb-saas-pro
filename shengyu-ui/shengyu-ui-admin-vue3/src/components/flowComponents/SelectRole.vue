@@ -229,6 +229,9 @@
         font-size: 12px;
       }
       ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
         height: 300px;
         overflow: auto;
       }

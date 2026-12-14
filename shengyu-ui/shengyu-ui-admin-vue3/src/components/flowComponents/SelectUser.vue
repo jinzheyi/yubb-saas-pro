@@ -341,6 +341,9 @@
         font-size: 12px;
       }
       ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
         height: 300px;
         overflow: auto;
       }
@@ -354,7 +357,9 @@
           display: flex;
           align-items: center;
           .el-avatar {
-            background: var(--el-color-primary);
+            background: #eef2ff;
+            color: #4f46e5;
+            font-weight: 600;
             margin-right: 6px;
           }
           label {

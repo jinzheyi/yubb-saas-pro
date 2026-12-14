@@ -1,34 +1,66 @@
 <!-- eslint-disable vue/no-mutating-props -->
 <template>
-  <div class="category-item" :class="{ 'is-child': level > 0 }">
+  <div v-if="shouldRenderCategory" class="category-item" :class="{ 'is-child': level > 0 }">
     <div class="category-content">
       <div class="group_list">
-        <div class="group_header flex flex-pack-justify items-center px-4">
-          <div class="group_header_title">
+        <div class="group_header flex items-center justify-between px-4">
+          <div class="group_header_title" @click="!item.editor && (collapsed = !collapsed)">
+            <span class="group_drag_handle" title="按住拖拽排序" @click.stop>
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+                <circle cx="5" cy="3.5" r="1.2" />
+                <circle cx="11" cy="3.5" r="1.2" />
+                <circle cx="5" cy="8" r="1.2" />
+                <circle cx="11" cy="8" r="1.2" />
+                <circle cx="5" cy="12.5" r="1.2" />
+                <circle cx="11" cy="12.5" r="1.2" />
+              </svg>
+            </span>
+            <el-icon class="group_collapse_icon" :class="{ 'is-collapsed': collapsed }">
+              <ArrowDown />
+            </el-icon>
             <span class="category-name">
               <template v-if="!item.editor">
-                <!-- 下级显示：上级名称-下级名称 -->
                 {{ displayName }}
               </template>
               <template v-else>
-                <el-input v-model="item.categoryName" v-autoFocus placeholder="请输入流程组名称" @blur="$emit('edit-save', item)" />
+                <el-input
+                  v-model="item.categoryName"
+                  v-autoFocus
+                  size="small"
+                  placeholder="请输入流程组名称"
+                  @click.stop
+                  @blur="$emit('edit-save', item)"
+                  @keyup.enter="$emit('edit-save', item)"
+                />
               </template>
             </span>
+            <span class="group_count_pill">{{ visibleProcessList.length }} 个流程</span>
           </div>
+
           <div class="group_header_nameOperate">
             <el-tooltip effect="dark" content="添加子分类" placement="top">
-              <el-button link @click="$emit('add-classify', item)" :icon="PlusSquareOutlined"/>
+              <button type="button" class="header-op-btn" @click.stop="$emit('add-classify', item)">
+                <el-icon><Plus /></el-icon>
+              </button>
             </el-tooltip>
-            <LeIcon class="text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-mage--edit" @click="$emit('edit-start', item)" />
-            <el-tooltip effect="dark" content="删除" placement="top">
-              <LeIcon class="text-lg ml-2 text-rose-700 cursor-pointer" icon-class="icon-processInfo-iconoir--trash" @click="$emit('delete', item)" />
+            <el-tooltip effect="dark" content="重命名分组" placement="top">
+              <button type="button" class="header-op-btn" @click.stop="$emit('edit-start', item)">
+                <LeIcon class="text-base" icon-class="icon-processInfo-mage--edit" />
+              </button>
+            </el-tooltip>
+            <el-tooltip effect="dark" content="删除分组" placement="top">
+              <button type="button" class="header-op-btn is-danger" @click.stop="$emit('delete', item)">
+                <LeIcon class="text-base" icon-class="icon-processInfo-iconoir--trash" />
+              </button>
             </el-tooltip>
           </div>
         </div>
-        <div class="group_body">
+
+        <div v-show="!collapsed" class="group_body">
           <draggable
+            v-if="visibleProcessList.length > 0"
             v-model="item.processList"
-            v-bind="dragOptions"
+            v-bind="effectiveDragOptions"
             group="categoryId"
             tag="ul"
             class="group_list_ul"
@@ -42,93 +74,126 @@
             @end="drag = false"
           >
             <template #item="{ element }">
-              <li class="group_item">
-                <el-row :gutter="8">
-                  <el-col :span="5" :xs="7">
-                    <div class="flex items-center h-[36px]">
-                      <LeIcon class="group_itemIcon text-[1.6rem]" :icon-class="`${flowIconPrefix}${element.processIcon}`" />
-                      <div class="truncate pr-2">
-                        <div class="group_itemNameWrapper flex items-center">
-                          <div class="group_itemName">
-                            <span :title="element.processName">{{ element.processName }}</span>
-                          </div>
-                        </div>
-                        <div class="group_itemIntro" :title="element.title">
-                          {{ element.title }}
-                        </div>
+              <li
+                v-show="matchesFilter(element)"
+                class="group_item"
+                :class="{ 'group_item-disabled': element.processState === 0 }"
+              >
+                <div class="process-row">
+                  <!-- 左侧：图标 + 名称 + 说明 -->
+                  <div class="process-row__main">
+                    <div class="process-icon-box" :class="getTypeClass(element)">
+                      <LeIcon class="process-icon-glyph" :icon-class="`${flowIconPrefix}${element.processIcon}`" />
+                    </div>
+                    <div class="process-info">
+                      <div class="process-name" :title="element.processName">
+                        {{ element.processName }}
+                      </div>
+                      <div class="process-intro" :title="element.title || '暂无流程说明'">
+                        {{ element.title || '暂无流程说明' }}
                       </div>
                     </div>
-                  </el-col>
-                  <el-col :span="15" :xs="9">
-                    <div class="flex items-center" style="height: 36px">
-                      <div class="flex-1">
-                        <el-tag size="small" round>V{{ element.processVersion }}</el-tag>
-                        <el-tag v-if="element.processType === 'child'" type="warning" round class="ml-1" size="small">子流程</el-tag>
-                        <el-tag v-if="element.processType === 'business'" type="success" round class="ml-1" size="small">业务流程</el-tag>
-                        <el-tag v-if="element.processState === 0" type="danger" round class="ml-1" size="small">已停用</el-tag>
-                      </div>
-                      <div class="flex-1 mobile:hidden group_processKey">{{ element.processKey }}</div>
+                  </div>
+
+                  <!-- 中左：类型 + 版本 + 启用状态 -->
+                  <div class="process-row__meta">
+                    <span class="type-pill" :class="getTypeClass(element)">
+                      {{ getTypeLabel(element.processType) }}
+                    </span>
+                    <span class="version-pill">V{{ element.processVersion }}</span>
+                    <span class="status-pill" :class="element.processState === 0 ? 'is-off' : 'is-on'">
+                      <span class="status-dot"></span>
+                      {{ element.processState === 0 ? '已停用' : '启用中' }}
+                    </span>
+                  </div>
+
+                  <!-- 中右：流程 Key（点击复制） -->
+                  <div class="process-row__key">
+                    <el-tooltip effect="dark" content="点击复制流程 Key" placement="top">
+                      <button type="button" class="key-pill" @click="copyProcessKey(element.processKey)">
+                        <span class="key-text">{{ element.processKey }}</span>
+                        <el-icon class="key-copy-icon"><DocumentCopy /></el-icon>
+                      </button>
+                    </el-tooltip>
+                  </div>
+
+                  <!-- 右侧：设计流程主按钮 + 辅助操作 -->
+                  <div class="process-row__ops">
+                    <el-button
+                      type="primary"
+                      plain
+                      size="small"
+                      class="design-btn"
+                      @click="$emit('update', element)"
+                    >
+                      设计流程
+                    </el-button>
+
+                    <div class="ops-icon-group">
+                      <el-tooltip v-if="element.processVersion > 1" effect="dark" content="版本控制" placement="top">
+                        <button type="button" class="op-icon-btn" @click="$emit('history', element)">
+                          <LeIcon icon-class="icon-processInfo-hugeicons--git-merge" />
+                        </button>
+                      </el-tooltip>
+
+                      <el-tooltip effect="dark" content="复制流程" placement="top">
+                        <button type="button" class="op-icon-btn" @click="$emit('copy', element)">
+                          <LeIcon icon-class="icon-processInfo-lucide--copy" />
+                        </button>
+                      </el-tooltip>
+
+                      <el-tooltip effect="dark" content="导出模型 JSON" placement="top">
+                        <button type="button" class="op-icon-btn" @click="exportModelJson(element)">
+                          <el-icon><Download /></el-icon>
+                        </button>
+                      </el-tooltip>
+
+                      <el-tooltip
+                        v-if="element.processState === 1"
+                        effect="dark"
+                        content="停用流程"
+                        placement="top"
+                      >
+                        <button type="button" class="op-icon-btn" @click="$emit('enabled', element, 0)">
+                          <LeIcon icon-class="icon-processInfo-solar--forbidden-circle-broken" />
+                        </button>
+                      </el-tooltip>
+
+                      <el-tooltip
+                        v-if="element.processState === 0"
+                        effect="dark"
+                        content="启用流程"
+                        placement="top"
+                      >
+                        <button type="button" class="op-icon-btn is-success" @click="$emit('enabled', element, 1)">
+                          <LeIcon icon-class="icon-processInfo-heroicons--lock-open" />
+                        </button>
+                      </el-tooltip>
+
+                      <el-tooltip effect="dark" content="删除流程" placement="top">
+                        <button type="button" class="op-icon-btn is-danger" @click="$emit('stop', element)">
+                          <LeIcon icon-class="icon-processInfo-iconoir--trash" />
+                        </button>
+                      </el-tooltip>
                     </div>
-                  </el-col>
-                  <el-col :span="4" :xs="8">
-                    <div class="group_itemOperations flex flex-pack-end items-center pr-1" style="height: 36px">
-                      <div class="ml-2" @click="$emit('history', element)" v-if="element.processVersion > 1">
-                        <el-tooltip effect="dark" content="版本控制" placement="top">
-                          <LeIcon class="text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-hugeicons--git-merge" />
-                        </el-tooltip>
-                      </div>
-
-                      <div class="ml-2" @click="$emit('update', element)">
-                        <el-tooltip effect="dark" content="编辑" placement="top">
-                          <LeIcon class="text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-mage--edit" />
-                        </el-tooltip>
-                      </div>
-
-                      <div class="ml-2" @click="$emit('copy', element)">
-                        <el-tooltip content="复制" placement="top" effect="dark">
-                          <LeIcon class="text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-lucide--copy" />
-                        </el-tooltip>
-                      </div>
-
-                      <div class="ml-2" @click="exportModelJson(element)">
-                        <el-tooltip content="导出模型JSON" placement="top" effect="dark">
-                          <el-icon class="text-lg text-icon-color cursor-pointer"><Download /></el-icon>
-                        </el-tooltip>
-                      </div>
-
-                      <div v-if="element.processState === 1" class="ml-2" @click="$emit('enabled', element, 0)">
-                        <el-tooltip effect="dark" content="禁用" placement="top">
-                          <LeIcon class="text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-solar--forbidden-circle-broken" />
-                        </el-tooltip>
-                      </div>
-
-                      <div v-if="element.processState === 0" class="ml-2" @click="$emit('enabled', element, 1)">
-                        <el-tooltip effect="dark" content="启用" placement="top">
-                          <LeIcon class="text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-heroicons--lock-open" />
-                        </el-tooltip>
-                      </div>
-
-                      <div class="ml-2" @click="$emit('stop', element)">
-                        <el-tooltip content="删除" placement="top" effect="dark">
-                          <LeIcon class="text-lg text-rose-700 cursor-pointer" icon-class="icon-processInfo-iconoir--trash" />
-                        </el-tooltip>
-                      </div>
-                    </div>
-                  </el-col>
-                </el-row>
+                  </div>
+                </div>
               </li>
             </template>
           </draggable>
+          <div v-else class="group-empty-hint">
+            该分组下暂无流程模型，点击右上角「创建流程」即可添加
+          </div>
         </div>
       </div>
 
       <!-- 递归渲染子分类 -->
       <draggable
-        v-if="item.children && item.children.length > 0"
+        v-if="!collapsed && item.children && item.children.length > 0"
         v-model="item.children"
         :animation="200"
         :group="`children-${item.categoryId}`"
-        :disabled="false"
+        :disabled="isFiltered"
         ghost-class="ghost"
         handle=".group_header"
         item-key="categoryId"
@@ -143,6 +208,8 @@
             :parent-name="displayName"
             :drag-options="dragOptions"
             :flow-icon-prefix="flowIconPrefix"
+            :filter-type="filterType"
+            :filter-state="filterState"
             @add-classify="(data) => $emit('add-classify', data)"
             @edit-start="(data) => $emit('edit-start', data)"
             @edit-save="(data) => $emit('edit-save', data)"
@@ -162,10 +229,10 @@
 
 <script lang="tsx" setup>
   import Draggable from 'vuedraggable';
-  import { ref, h, computed } from 'vue';
-  import { Plus as PlusSquareOutlined, Download } from '@element-plus/icons-vue';
-import processApi from '@/api/bpm/process';
-import { ElMessage } from 'element-plus';
+  import { ref, computed } from 'vue';
+  import { ArrowDown, DocumentCopy, Download, Plus } from '@element-plus/icons-vue';
+  import processApi from '@/api/bpm/process';
+  import { ElMessage } from 'element-plus';
 
   defineOptions({
     name: 'CategoryItem',
@@ -178,10 +245,14 @@ import { ElMessage } from 'element-plus';
     parentName?: string;
     dragOptions: any;
     flowIconPrefix: string;
+    filterType?: string;
+    filterState?: string;
   }>(), {
     level: 0,
     isLast: false,
     parentName: '',
+    filterType: 'all',
+    filterState: 'all',
   });
 
   defineEmits([
@@ -198,22 +269,90 @@ import { ElMessage } from 'element-plus';
   ]);
 
   const drag = ref(false);
+  const collapsed = ref(false);
 
-const exportModelJson = async (element: any) => {
-  try {
-    const detail = await processApi.processDetailApi(element.processId);
-    const blob = new Blob([JSON.stringify(detail, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${element.processName || element.processKey || 'bpm-model'}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    ElMessage.success('模型 JSON 已导出');
-  } catch (e) {
-    console.error(e);
-  }
-};
+  const isFiltered = computed(() => props.filterType !== 'all' || props.filterState !== 'all');
+
+  const effectiveDragOptions = computed(() => ({
+    ...props.dragOptions,
+    disabled: Boolean(props.dragOptions?.disabled || isFiltered.value),
+  }));
+
+  const normalizeType = (type?: string) => {
+    if (type === 'child') return 'child';
+    if (type === 'business') return 'business';
+    return 'main';
+  };
+
+  const matchesFilter = (element: any) => {
+    if (props.filterType !== 'all' && normalizeType(element.processType) !== props.filterType) {
+      return false;
+    }
+    if (props.filterState !== 'all') {
+      const targetState = props.filterState === 'enabled' ? 1 : 0;
+      const actualState = element.processState === 0 ? 0 : 1;
+      if (actualState !== targetState) return false;
+    }
+    return true;
+  };
+
+  const visibleProcessList = computed(() => {
+    const list = props.item?.processList || [];
+    return list.filter(matchesFilter);
+  });
+
+  const hasMatchingChildren = (node: any): boolean => {
+    const list = node?.processList || [];
+    if (list.some(matchesFilter)) return true;
+    const children = node?.children || [];
+    return children.some((c: any) => hasMatchingChildren(c));
+  };
+
+  const shouldRenderCategory = computed(() => {
+    if (!isFiltered.value) return true;
+    return hasMatchingChildren(props.item);
+  });
+
+  const getTypeLabel = (type?: string) => {
+    const normalized = normalizeType(type);
+    if (normalized === 'child') return '公共子流程';
+    if (normalized === 'business') return '业务流程';
+    return '自主审批';
+  };
+
+  const getTypeClass = (element: any) => {
+    if (element.processState === 0) return 'is-disabled';
+    const normalized = normalizeType(element.processType);
+    if (normalized === 'child') return 'is-child';
+    if (normalized === 'business') return 'is-business';
+    return 'is-main';
+  };
+
+  const copyProcessKey = async (key: string) => {
+    if (!key) return;
+    try {
+      await navigator.clipboard.writeText(key);
+      ElMessage.success(`已复制流程 Key：${key}`);
+    } catch {
+      ElMessage.info(`流程 Key：${key}`);
+    }
+  };
+
+  const exportModelJson = async (element: any) => {
+    try {
+      const detail = await processApi.processDetailApi(element.processId);
+      const blob = new Blob([JSON.stringify(detail, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${element.processName || element.processKey || 'bpm-model'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      ElMessage.success('模型 JSON 已导出');
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   // 计算显示名称：下级显示 "上级名称-下级名称"
   const displayName = computed(() => {
@@ -227,34 +366,30 @@ const exportModelJson = async (element: any) => {
 <style scoped lang="scss">
   .ghost {
     opacity: 0.5;
-    background: #c8ebfb;
+    background: #eef2ff;
   }
 
   .category-item {
     position: relative;
 
     &.is-child {
-      margin-left: 32px;
+      margin-left: 28px;
 
-      // 横向连接线：从竖线延伸到卡片左边缘
       &::before {
         content: '';
         position: absolute;
-        left: -32px;
-        top: 27px; // group_header 高度 54px 的垂直中心
-        width: 32px;
+        left: -28px;
+        top: 25px;
+        width: 28px;
         height: 0;
-        border-top: 1px dashed #bcc8d8;
+        border-top: 1px dashed #cbd5e1;
       }
 
-      // 子分类卡片：蓝色左条 + 浅蓝 header + 小阴影
       & > .category-content > .group_list {
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-
         .group_header {
-          background-color: var(--el-color-primary-light-9);
+          background: linear-gradient(90deg, rgb(79 70 229 / 6%) 0%, rgb(248 250 252 / 90%) 100%);
           border-left: 3px solid var(--el-color-primary);
-          padding-left: calc(1rem - 3px);
+          padding-left: calc(16px - 3px);
         }
       }
 
@@ -269,99 +404,384 @@ const exportModelJson = async (element: any) => {
     min-width: 0;
   }
 
-  // 用 border-left 代替 ::before，天然连续无断裂
   .children-container {
     position: relative;
     margin-top: 8px;
-    border-left: 1px dashed #bcc8d8;
+    border-left: 1px dashed #cbd5e1;
   }
 
   .category-name {
-    font-weight: 500;
+    font-weight: 600;
     font-size: 15px;
+    color: #0f172a;
   }
 
   .group_list {
-    border-radius: 4px;
-    margin-bottom: 12px;
-    box-shadow: var(--el-box-shadow-lighter);
+    border-radius: 12px;
+    margin-bottom: 14px;
+    border: 1px solid #e8ecf4;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
     background-color: var(--el-bg-color);
+    overflow: hidden;
 
     .group_header {
-      height: 54px;
-      font-size: 16px;
-      line-height: 24px;
-      background-color: var(--el-fill-color-light);
+      height: 50px;
+      padding: 0 18px;
+      background-color: #f8fafc;
+      border-bottom: 1px solid #eef1f6;
+      user-select: none;
 
       &_title {
-        position: relative;
-        font-family: PingFangSC-Medium;
         display: flex;
         align-items: center;
-        &.disabled {
-          color: var(--el-text-color-disabled);
-        }
-      }
-      &_nameOperate {
+        gap: 8px;
         cursor: pointer;
+        min-width: 0;
+      }
+
+      &_nameOperate {
         display: flex;
         align-items: center;
+        gap: 4px;
       }
     }
 
-    .group_body,
-    .group_list_ul {
-      box-sizing: border-box;
+    .group_drag_handle {
+      display: inline-flex;
+      align-items: center;
+      color: #94a3b8;
+      cursor: grab;
+      padding: 2px;
+
+      &:hover {
+        color: #475569;
+      }
+    }
+
+    .group_collapse_icon {
+      font-size: 13px;
+      color: #64748b;
+      transition: transform 180ms ease;
+
+      &.is-collapsed {
+        transform: rotate(-90deg);
+      }
+    }
+
+    .group_count_pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #64748b;
+      background-color: #eef2f7;
+    }
+
+    .header-op-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: #64748b;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+
+      &:hover {
+        background-color: #e2e8f0;
+        color: #0f172a;
+      }
+
+      &.is-danger:hover {
+        background-color: #fee2e2;
+        color: #dc2626;
+      }
+    }
+
+    .group_body {
       padding: 0;
     }
+
+    .group_list_ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
     .group_item {
-      padding: 0 12px;
-      border-bottom: 1px solid var(--el-border-color-lighter);
+      list-style: none;
+      margin: 0;
+      padding: 13px 18px;
+      border-bottom: 1px solid #f1f4f9;
+      transition: background-color 150ms ease;
+
       &:last-child {
         border-bottom: none;
       }
-      &:not(.group_item-disabled):hover {
-        background-color: var(--el-fill-color-lighter);
+
+      &:hover {
+        background-color: #f8faff;
       }
-      .group_itemIcon {
-        flex-shrink: 0;
-        margin-right: 8px;
-        border-radius: 50%;
-        overflow: hidden;
+
+      &.group_item-disabled {
+        opacity: 0.72;
       }
-      .group_itemLeft {
-        padding-right: 8px;
+    }
+  }
+
+  .process-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.8fr) minmax(210px, 1.3fr) minmax(130px, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+
+    &__main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    &__meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    &__key {
+      display: flex;
+      align-items: center;
+    }
+
+    &__ops {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+  }
+
+  .process-icon-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    flex-shrink: 0;
+
+    .process-icon-glyph {
+      font-size: 20px;
+    }
+
+    &.is-main {
+      background: #eef2ff;
+      color: #4f46e5;
+    }
+
+    &.is-business {
+      background: #ecfdf5;
+      color: #059669;
+    }
+
+    &.is-child {
+      background: #fffbeb;
+      color: #d97706;
+    }
+
+    &.is-disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+    }
+  }
+
+  .process-info {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .process-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .process-intro {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 17px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .type-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+
+    &.is-main {
+      background: #eef2ff;
+      color: #4338ca;
+    }
+
+    &.is-business {
+      background: #ecfdf5;
+      color: #047857;
+    }
+
+    &.is-child {
+      background: #fffbeb;
+      color: #b45309;
+    }
+
+    &.is-disabled {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+  }
+
+  .version-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 500;
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    &.is-on {
+      color: #059669;
+
+      .status-dot {
+        background: #10b981;
       }
-      .group_itemOperations {
-        .le-icon {
-          flex-shrink: 0;
-        }
+    }
+
+    &.is-off {
+      color: #dc2626;
+
+      .status-dot {
+        background: #ef4444;
       }
-      .group_itemIntro {
-        font-size: 12px;
-        color: var(--el-text-color-secondary);
-        text-overflow: ellipsis;
-        overflow: hidden;
-        white-space: nowrap;
-        line-height: 16px;
-        font-family: PingFangSC-Regular;
+    }
+  }
+
+  .key-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+
+    .key-copy-icon {
+      font-size: 12px;
+      opacity: 0.55;
+    }
+
+    &:hover {
+      border-color: #c7d2fe;
+      background: #eef2ff;
+      color: #4338ca;
+
+      .key-copy-icon {
+        opacity: 1;
       }
-      .group_itemNameWrapper {
+    }
+  }
+
+  .design-btn {
+    font-weight: 500;
+    border-radius: 7px;
+  }
+
+  .ops-icon-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .op-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #64748b;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+
+    &:hover {
+      background: #eef2f7;
+      color: #0f172a;
+    }
+
+    &.is-success:hover {
+      background: #dcfce7;
+      color: #16a34a;
+    }
+
+    &.is-danger:hover {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+  }
+
+  .group-empty-hint {
+    padding: 20px 18px;
+    font-size: 12.5px;
+    color: #94a3b8;
+    text-align: center;
+  }
+
+  @media (max-width: 960px) {
+    .process-row {
+      grid-template-columns: 1fr;
+      gap: 10px;
+
+      &__ops {
         justify-content: flex-start;
-      }
-      .group_itemName {
-        max-width: 418px;
-        font-size: 13px;
-        text-overflow: ellipsis;
-        overflow: hidden;
-        white-space: nowrap;
-        line-height: 18px;
-        font-weight: 500;
-        font-family: PingFangSC-Medium;
-      }
-      .group_processKey {
-        font-size: 12px;
-        color: var(--el-text-color-secondary);
       }
     }
   }

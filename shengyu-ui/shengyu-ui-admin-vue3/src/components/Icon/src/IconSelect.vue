@@ -157,7 +157,7 @@ watch(
             >
               <ElDivider border-style="dashed" class="tab-divider" />
               <ElScrollbar height="220px">
-                <ul class="ml-2 flex flex-wrap">
+                <ul class="ml-2 flex flex-wrap list-none p-0 m-0">
                   <li
                     v-for="(item, key) in pageList"
                     :key="key"

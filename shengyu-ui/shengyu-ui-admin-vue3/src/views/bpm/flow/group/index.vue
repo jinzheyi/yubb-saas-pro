@@ -1,27 +1,57 @@
 <template>
   <el-container class="flex-column-page-wrap group-container">
     <div class="ApprovalList">
-      <!-- 工具栏 -->
-      <div class="toolbar">
-        <el-input
-          v-model="keyword"
-          class="toolbar__search"
-          placeholder="搜索流程或分组"
-          clearable
-          :prefix-icon="Search"
-          @blur="searchProcess"
-          @clear="searchProcess"
-          @keyup.enter="searchProcess"
-        />
-        <div class="toolbar__actions">
-          <template v-if="!sortFlag">
-            <el-button @click="addNewGroupEv">新建分组</el-button>
-            <el-button @click="changeComponent">分组排序</el-button>
-          </template>
-          <template v-else>
-            <el-button type="primary" plain :icon="CircleCheck" @click="changeComponent('sort')">完 成</el-button>
-          </template>
-          <el-button type="primary" :icon="Plus" @click="guideVisible = true">创建流程</el-button>
+      <!-- 工具栏与企业级筛选 -->
+      <div class="toolbar-panel">
+        <div class="toolbar">
+          <div class="toolbar__title-block">
+            <div class="toolbar__title">流程模型管理</div>
+            <div class="toolbar__subtitle">按业务分组与流程类型统一治理审批模板，支持拖拽排序与多版本控制</div>
+          </div>
+          <div class="toolbar__actions">
+            <template v-if="!sortFlag">
+              <el-button @click="addNewGroupEv">新建分组</el-button>
+              <el-button @click="changeComponent">分组排序</el-button>
+            </template>
+            <template v-else>
+              <el-button type="primary" plain :icon="CircleCheck" @click="changeComponent('sort')">完 成</el-button>
+            </template>
+            <el-button type="primary" :icon="Plus" @click="guideVisible = true">创建流程</el-button>
+          </div>
+        </div>
+
+        <div v-if="!sortFlag" class="filter-bar">
+          <div class="type-tabs">
+            <button
+              v-for="tab in typeTabs"
+              :key="tab.value"
+              type="button"
+              class="type-tab"
+              :class="{ 'is-active': filterType === tab.value }"
+              @click="filterType = tab.value"
+            >
+              <span>{{ tab.label }}</span>
+              <span class="type-tab__count">{{ modelCounts[tab.value] ?? 0 }}</span>
+            </button>
+          </div>
+
+          <div class="filter-bar__right">
+            <el-select v-model="filterState" class="filter-state-select" placeholder="状态筛选">
+              <el-option label="全部状态" value="all" />
+              <el-option label="启用中" value="enabled" />
+              <el-option label="已停用" value="disabled" />
+            </el-select>
+            <el-input
+              v-model="keyword"
+              class="toolbar__search"
+              placeholder="搜索流程名称、Key 或分组"
+              clearable
+              :prefix-icon="Search"
+              @blur="searchProcess"
+              @clear="searchProcess"
+              @keyup.enter="searchProcess"
+            />
+          </div>
         </div>
       </div>
 
@@ -38,7 +68,14 @@
 
       <!-- 内容区 -->
       <div class="content-area">
-        <component :is="typeComponentMap[pageType]" ref="dyncComponent"/>
+        <component
+          :is="typeComponentMap[pageType]"
+          ref="dyncComponent"
+          :filter-type="filterType"
+          :filter-state="filterState"
+          @counts-change="handleCountsChange"
+          @reset-filter="resetFilters"
+        />
       </div>
     </div>
 
@@ -129,6 +166,34 @@
   };
   const pageType = ref(1);
   const keyword = ref('');
+  const filterType = ref<'all' | 'main' | 'business' | 'child'>('all');
+  const filterState = ref<'all' | 'enabled' | 'disabled'>('all');
+  const modelCounts = ref<Record<string, number>>({
+    all: 0,
+    main: 0,
+    business: 0,
+    child: 0,
+  });
+
+  const typeTabs = [
+    { label: '全部模型', value: 'all' },
+    { label: '自主审批', value: 'main' },
+    { label: '业务流程', value: 'business' },
+    { label: '公共子流程', value: 'child' },
+  ] as const;
+
+  const handleCountsChange = (counts: Record<string, number>) => {
+    modelCounts.value = counts;
+  };
+
+  const resetFilters = () => {
+    filterType.value = 'all';
+    filterState.value = 'all';
+    if (keyword.value) {
+      keyword.value = '';
+      searchProcess();
+    }
+  };
 
   const changeComponent: (sort) => void = async (sort) => {
     sortFlag.value = !sortFlag.value;
@@ -182,19 +247,42 @@
     padding: 20px 24px;
   }
 
-  // 工具栏：白色卡片，搜索左、按钮右
+  // 工具栏卡片：标题区 + 分段筛选条
+  .toolbar-panel {
+    background-color: var(--el-bg-color);
+    border: 1px solid #e8ecf4;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
+    padding: 16px 20px;
+    margin-bottom: 16px;
+  }
+
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 14px 20px;
-    background-color: var(--el-bg-color);
-    border-radius: 8px;
-    box-shadow: var(--el-box-shadow-lighter);
-    margin-bottom: 16px;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+
+    &__title-block {
+      min-width: 0;
+    }
+
+    &__title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #0f172a;
+      line-height: 22px;
+    }
+
+    &__subtitle {
+      margin-top: 2px;
+      font-size: 12.5px;
+      color: #64748b;
+    }
 
     &__search {
-      width: 260px;
+      width: 240px;
       flex-shrink: 0;
     }
 
@@ -209,6 +297,80 @@
         margin-left: 0;
       }
     }
+  }
+
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #f1f4f9;
+
+    &__right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+  }
+
+  .type-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    background: #f1f5f9;
+    border-radius: 9px;
+  }
+
+  .type-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+
+    &__count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgb(15 23 42 / 6%);
+      color: #64748b;
+    }
+
+    &:hover:not(.is-active) {
+      color: #0f172a;
+    }
+
+    &.is-active {
+      background: #fff;
+      color: var(--el-color-primary);
+      box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+
+      .type-tab__count {
+        background: rgb(79 70 229 / 12%);
+        color: var(--el-color-primary);
+      }
+    }
+  }
+
+  .filter-state-select {
+    width: 116px;
   }
 
   // 提示条收窄，降低视觉权重

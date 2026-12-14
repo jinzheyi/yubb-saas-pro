@@ -1,36 +1,112 @@
 <template>
-  <div>
-    <el-button type="primary" icon="plus" round @click="selectProcessForm">选择流程表单</el-button>
-    <el-tag v-if="modelValue?.formId" class="ml-2" size="small" closable @close="delProcessForm">{{ selected_label || '-' }}</el-tag>
-    <!-- 查看流程表单 查看 -->
-    <el-dialog v-model="visible" class="le-dialog local-select-process-form-dialog" title="选择流程表单" width="272">
-      <le-select
-        v-model="localValue"
-        class="w-[240px]"
-        :height="600"
-        :is-popover="false"
-        :options="optionsRef.list"
-        value-key="id"
-        label-key="name"
-        :loading="optionsRef.loading"
-        @update:selected_label="update_selected_label"
-      >
-        <template #default="{ item }">
-          <div class="item">
-            {{ item.name }} <el-tag class="ml-2" size="small">{{ typeOptions_config[item.type] || '-' }}</el-tag>
+  <div class="select-process-form">
+    <div class="select-process-form__trigger">
+      <el-button type="primary" :icon="Plus" plain @click="selectProcessForm">
+        {{ modelValue?.formId ? '更换流程表单' : '选择流程表单' }}
+      </el-button>
+      <div v-if="modelValue?.formId" class="selected-form-chip">
+        <el-icon class="chip-icon"><Document /></el-icon>
+        <span class="chip-name">{{ selected_label || modelValue?.formName || '-' }}</span>
+        <el-tag v-if="selected?.type !== undefined" size="small" effect="light" round>
+          {{ typeOptions_config[selected.type] || '-' }}
+        </el-tag>
+        <button type="button" class="chip-close" title="移除表单" @click="delProcessForm">
+          <el-icon><Close /></el-icon>
+        </button>
+      </div>
+    </div>
+
+    <el-dialog
+      v-model="visible"
+      class="le-dialog local-select-process-form-dialog"
+      title="选择流程表单"
+      width="640px"
+      append-to-body
+      destroy-on-close
+    >
+      <div class="form-picker">
+        <div class="form-picker__toolbar">
+          <el-input
+            v-model="searchKeyword"
+            placeholder="搜索表单名称..."
+            clearable
+            :prefix-icon="Search"
+            class="form-picker__search"
+          />
+          <div class="form-picker__tabs">
+            <button
+              v-for="tab in typeFilterTabs"
+              :key="tab.value"
+              type="button"
+              class="picker-tab"
+              :class="{ 'is-active': filterFormType === tab.value }"
+              @click="filterFormType = tab.value"
+            >
+              {{ tab.label }}
+            </button>
           </div>
-        </template>
-      </le-select>
+        </div>
+
+        <div v-loading="optionsRef.loading" class="form-picker__list">
+          <div
+            v-for="item in filteredList"
+            :key="item.id"
+            class="form-option-card"
+            :class="{ 'is-selected': localValue === item.id }"
+            @click="localValue = item.id"
+            @dblclick="handleDoubleClick(item)"
+          >
+            <div class="form-option-card__radio">
+              <span class="radio-dot"></span>
+            </div>
+            <div class="form-option-card__icon">
+              <el-icon><Document /></el-icon>
+            </div>
+            <div class="form-option-card__body">
+              <div class="form-option-card__title">{{ item.name }}</div>
+              <div v-if="item.remark" class="form-option-card__desc">{{ item.remark }}</div>
+            </div>
+            <div class="form-option-card__meta">
+              <el-tag
+                :type="item.type === 0 || item.type === '0' ? 'primary' : 'success'"
+                size="small"
+                effect="light"
+                round
+              >
+                {{ typeOptions_config[item.type] || '表单' }}
+              </el-tag>
+            </div>
+          </div>
+
+          <el-empty
+            v-if="!optionsRef.loading && filteredList.length === 0"
+            description="暂无匹配的流程表单"
+            :image-size="72"
+          />
+        </div>
+      </div>
+
       <template #footer>
-        <el-button @click="closeDialog">关 闭</el-button>
-        <el-button type="primary" @click="submit">确 定</el-button>
+        <div class="dialog-footer">
+          <span class="dialog-footer__hint">
+            <template v-if="pendingSelected">
+              已选择：<strong>{{ pendingSelected.name }}</strong>
+            </template>
+            <template v-else>请选择一个流程表单（支持双击确认）</template>
+          </span>
+          <div class="dialog-footer__btns">
+            <el-button @click="closeDialog">取 消</el-button>
+            <el-button type="primary" :disabled="!localValue" @click="submit">确 定</el-button>
+          </div>
+        </div>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, type PropType, reactive, ref, watch } from 'vue';
+  import { computed, onMounted, type PropType, ref, watch } from 'vue';
+  import { Close, Document, Plus, Search } from '@element-plus/icons-vue';
   import formtemplate from '@/api/bpm/formtemplate.ts';
   import { typeOptions_config } from '@/views/bpm/flow/form/data';
 
@@ -41,81 +117,334 @@
       default: () => ({ formId: undefined, formName: undefined }),
     },
   });
-  const emits = defineEmits(['update:modelValue' /*, 'update:value'*/]);
+  const emits = defineEmits(['update:modelValue']);
+
   const localValue = ref<any>(undefined);
+  const searchKeyword = ref('');
+  const filterFormType = ref<string>('all');
+
   watch(
     () => props.modelValue,
     (val) => {
       localValue.value = val?.formId;
     }
   );
-  const optionsRef = ref({ list: [], loading: false });
-  formtemplate.formTemplatePageApi({ page: 1, pageSize: 9999 }).then((res: any) => {
-    optionsRef.value = {
-      loading: false,
-      list: res.records,
-    };
+
+  const optionsRef = ref<{ list: any[]; loading: boolean }>({ list: [], loading: false });
+
+  const loadFormTemplates = async () => {
+    optionsRef.value.loading = true;
+    try {
+      const res: any = await formtemplate.formTemplatePageApi({ page: 1, pageSize: 9999 });
+      optionsRef.value = {
+        loading: false,
+        list: res?.records || [],
+      };
+    } catch {
+      optionsRef.value.loading = false;
+    }
+  };
+
+  onMounted(loadFormTemplates);
+
+  const typeFilterTabs = computed(() => {
+    const tabs = [{ label: '全部', value: 'all' }];
+    Object.entries(typeOptions_config || {}).forEach(([key, label]) => {
+      tabs.push({ label: String(label), value: String(key) });
+    });
+    return tabs;
   });
+
+  const filteredList = computed(() => {
+    const kw = searchKeyword.value.trim().toLowerCase();
+    return (optionsRef.value.list || []).filter((item: any) => {
+      if (filterFormType.value !== 'all' && String(item.type) !== filterFormType.value) {
+        return false;
+      }
+      if (kw && !String(item.name || '').toLowerCase().includes(kw)) {
+        return false;
+      }
+      return true;
+    });
+  });
+
   const selected = computed(() => {
-    const formId = props.modelValue.formId;
+    const formId = props.modelValue?.formId;
     return optionsRef.value.list.find((v) => v.id === formId);
   });
-  const selected_label = computed(() => {
-    return selected.value?.name;
-  });
-  const local_selected_label = ref();
-  const update_selected_label = (label: string) => {
-    // console.log(label, 'label')
-    local_selected_label.value = label;
-  };
+
+  const selected_label = computed(() => selected.value?.name);
+
+  const pendingSelected = computed(() =>
+    optionsRef.value.list.find((v) => v.id === localValue.value)
+  );
+
   const visible = ref(false);
+
   const selectProcessForm = () => {
-    console.log('selectProcessForm');
     visible.value = true;
     localValue.value = props.modelValue?.formId;
+    searchKeyword.value = '';
+    filterFormType.value = 'all';
+    if (!optionsRef.value.list.length) {
+      loadFormTemplates();
+    }
   };
+
   const delProcessForm = () => {
-    console.log('delProcessForm');
     emits('update:modelValue', {});
   };
 
-  const queryDetail = () => {};
-  onMounted(queryDetail);
   const closeDialog = () => {
-    // emits('update:modelValue', false)
     visible.value = false;
   };
-  const submit = () => {
-    emits('update:modelValue', { formId: localValue.value, formName: local_selected_label.value });
-    closeDialog();
+
+  const handleDoubleClick = (item: any) => {
+    localValue.value = item.id;
+    submit();
   };
 
-  /*const visible = computed({
-	get() {
-		return props.modelValue
-	},
-	set(val) {
-		$myEmit('update:modelValue', val)
-	}
-})*/
+  const submit = () => {
+    const chosen = pendingSelected.value;
+    emits('update:modelValue', { formId: localValue.value, formName: chosen?.name });
+    closeDialog();
+  };
 </script>
 
 <style scoped lang="scss">
-  .flow-detail-content {
-  }
-  .item {
+  .select-process-form__trigger {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .selected-form-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 13px;
+
+    .chip-icon {
+      font-size: 14px;
+      color: #4f46e5;
+    }
+
+    .chip-name {
+      font-weight: 500;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chip-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: #6366f1;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+
+      &:hover {
+        background: #c7d2fe;
+        color: #312e81;
+      }
+    }
+  }
+
+  .form-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    &__toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    &__search {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    &__tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 8px;
+      background: #f1f5f9;
+    }
+
+    &__list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      min-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+  }
+
+  .picker-tab {
+    padding: 5px 12px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+
+    &.is-active {
+      background: #fff;
+      color: var(--el-color-primary);
+      box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+    }
+  }
+
+  .form-option-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+
+    &:hover {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+
+    &.is-selected {
+      border-color: var(--el-color-primary);
+      background: #f5f7ff;
+      box-shadow: 0 0 0 2px rgb(79 70 229 / 10%);
+
+      .form-option-card__radio {
+        border-color: var(--el-color-primary);
+        background: var(--el-color-primary);
+
+        .radio-dot {
+          transform: scale(1);
+        }
+      }
+
+      .form-option-card__icon {
+        background: #e0e7ff;
+        color: #4338ca;
+      }
+    }
+
+    &__radio {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: border-color 150ms ease, background-color 150ms ease;
+
+      .radio-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #fff;
+        transform: scale(0);
+        transition: transform 150ms ease;
+      }
+    }
+
+    &__icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #64748b;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    &__body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &__title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #0f172a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__desc {
+      margin-top: 2px;
+      font-size: 12px;
+      color: #64748b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__meta {
+      flex-shrink: 0;
+    }
+  }
+
+  .dialog-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+
+    &__hint {
+      font-size: 12.5px;
+      color: #64748b;
+
+      strong {
+        color: #0f172a;
+      }
+    }
+
+    &__btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
   }
 </style>
 <style lang="scss">
-  // 全局样式
   .local-select-process-form-dialog {
     .el-dialog__body {
-      //height: calc(100vh - 160px);
-      //height: calc(100vh - 200px);
-      //max-height: calc(100vh - 200px);
-      padding: 12px 16px;
+      padding: 16px 20px;
     }
   }
 </style>

@@ -18,6 +18,8 @@
           :parent-name="''"
           :drag-options="dragOptions"
           :flow-icon-prefix="flowIconPrefix"
+          :filter-type="filterType"
+          :filter-state="filterState"
           @add-classify="onAddClassify"
           @edit-start="(data) => editFlowGroup('edit', data, findCategoryIndex(data.categoryId))"
           @edit-save="(data) => editFlowGroup('save', data, findCategoryIndex(data.categoryId))"
@@ -31,6 +33,12 @@
         />
       </template>
     </draggable>
+
+    <div v-if="hasNoFilteredResults" class="empty-filter-box">
+      <el-empty description="暂无符合筛选条件的流程模型" :image-size="88">
+        <el-button type="primary" plain size="small" @click="$emit('reset-filter')">重置筛选条件</el-button>
+      </el-empty>
+    </div>
 
     <el-dialog v-model="classifyVisible" title="添加流程分类" width="460px">
       <div style="width: 90%;display: block;margin: 16px auto;">
@@ -56,7 +64,7 @@
 
 <script lang="tsx" setup>
   import Draggable from 'vuedraggable';
-  import { ref, onActivated, nextTick, onMounted, h } from 'vue';
+  import { ref, computed, watch, onActivated, nextTick, onMounted, h } from 'vue';
   import { Plus as PlusSquareOutlined } from '@element-plus/icons-vue';
   import flowGroup from '@/api/bpm/group';
   import flowDefinition from '@/api/bpm/definition';
@@ -68,6 +76,16 @@
   import CategoryItem from './CategoryItem.vue';
   import { useTagsViewStore } from '@/store/modules/tagsView';
   const tagsView = useTagsViewStore();
+
+  const props = withDefaults(defineProps<{
+    filterType?: string;
+    filterState?: string;
+  }>(), {
+    filterType: 'all',
+    filterState: 'all',
+  });
+
+  const emit = defineEmits(['counts-change', 'reset-filter']);
 
   const categoryList = ref<any[]>([]);
   const hideAddInput = ref(true);
@@ -166,11 +184,58 @@
     try {
       const data: any = await flowDefinition.flowDefinitionListCategoryApi(item);
       categoryList.value = data || [];
-      console.log(data);
     } catch (e) {
       console.log(e);
     }
   };
+
+  const collectCounts = (categories: any[]) => {
+    const counts = { all: 0, main: 0, business: 0, child: 0 };
+    const walk = (nodes: any[]) => {
+      for (const node of nodes || []) {
+        for (const p of node.processList || []) {
+          counts.all += 1;
+          if (p.processType === 'child') counts.child += 1;
+          else if (p.processType === 'business') counts.business += 1;
+          else counts.main += 1;
+        }
+        if (node.children?.length) walk(node.children);
+      }
+    };
+    walk(categories);
+    return counts;
+  };
+
+  watch(categoryList, (list) => {
+    emit('counts-change', collectCounts(list));
+  }, { deep: true, immediate: true });
+
+  const hasMatchingInTree = (nodes: any[]): boolean => {
+    const isFiltered = props.filterType !== 'all' || props.filterState !== 'all';
+    if (!isFiltered) return nodes.length > 0;
+    const matches = (p: any) => {
+      if (props.filterType !== 'all') {
+        const t = p.processType === 'child' ? 'child' : p.processType === 'business' ? 'business' : 'main';
+        if (t !== props.filterType) return false;
+      }
+      if (props.filterState !== 'all') {
+        const target = props.filterState === 'enabled' ? 1 : 0;
+        const actual = p.processState === 0 ? 0 : 1;
+        if (actual !== target) return false;
+      }
+      return true;
+    };
+    for (const node of nodes || []) {
+      if ((node.processList || []).some(matches)) return true;
+      if (node.children?.length && hasMatchingInTree(node.children)) return true;
+    }
+    return false;
+  };
+
+  const hasNoFilteredResults = computed(() => {
+    if (!categoryList.value.length) return false;
+    return !hasMatchingInTree(categoryList.value);
+  });
 
   //添加分类
   const onAddClassify = (item: any) => {
