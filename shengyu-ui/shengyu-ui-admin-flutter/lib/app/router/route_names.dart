@@ -23,6 +23,7 @@ abstract final class RouteNames {
   static const globalChatSearch = 'globalChatSearch';
   static const browser = 'browser';
   static const joinGroup = 'joinGroup';
+  static const qrLoginConfirm = 'qrLoginConfirm';
   static const initiateGroup = 'initiateGroup';
   static const chat = 'chat';
   static const chatSelectLocation = 'chatSelectLocation';

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shengyu_ui_admin_im/core/auth/auth_remote_data_source.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contact_selection_providers.dart';
@@ -160,6 +161,14 @@ class SessionCleanupService {
   Future<void> clearAndRedirectToLogin({
     required void Function() onCleared,
   }) async {
+    if (_ref.read(authSessionProvider).isAuthenticated) {
+      try {
+        await _ref.read(authRemoteDataSourceProvider).logout();
+      } catch (_) {
+        // 服务端登出超时或令牌已失效时，仍继续清理本地会话
+      }
+    }
+
     await _ref.read(authSessionProvider.notifier).clearSession();
 
     _clearAllUserScopes();

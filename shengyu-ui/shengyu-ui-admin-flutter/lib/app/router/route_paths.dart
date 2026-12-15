@@ -23,6 +23,7 @@ abstract final class RoutePaths {
   static const globalChatSearch = '/search/chat-history';
   static const browser = '/browser';
   static const joinGroup = '/conversation/join-group';
+  static const qrLoginConfirm = '/auth/qr-confirm';
   static const initiateGroup = '/conversation/initiate-group';
   static const chat = '/chat';
   static const chatSelectLocation = '/chat/select-location';

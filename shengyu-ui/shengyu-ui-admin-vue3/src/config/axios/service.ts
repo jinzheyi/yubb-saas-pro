@@ -159,7 +159,7 @@ service.interceptors.response.use(
         try {
           const refreshTokenRes = await refreshToken()
           // 2.1 刷新成功，则回放队列的请求 + 当前请求
-          setToken((await refreshTokenRes).data.data)
+          setToken(refreshTokenRes.data.data)
           config.headers!.Authorization = 'Bearer ' + getAccessToken()
           requestList.forEach((cb: any) => {
             cb()
@@ -209,11 +209,7 @@ service.interceptors.response.use(
       })
       return Promise.reject(new Error(msg))
     } else if (code !== 200) {
-      if (code === 401) {
-        return handleAuthorized()
-      } else {
-        ElNotification.error({ title: msg })
-      }
+      ElNotification.error({ title: msg })
       return Promise.reject('error')
     } else {
       return data

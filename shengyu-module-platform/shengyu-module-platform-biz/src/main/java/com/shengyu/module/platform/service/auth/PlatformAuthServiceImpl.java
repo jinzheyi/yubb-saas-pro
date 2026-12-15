@@ -3,6 +3,7 @@ package com.shengyu.module.platform.service.auth;
 import cn.hutool.core.util.ObjectUtil;
 import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.common.enums.UserTypeEnum;
+import com.shengyu.framework.common.enums.sms.SmsSceneEnum;
 import com.shengyu.framework.common.util.monitor.TracerUtils;
 import com.shengyu.framework.common.util.object.BeanUtils;
 import com.shengyu.framework.common.util.servlet.ServletUtils;
@@ -19,6 +20,8 @@ import com.shengyu.module.platform.service.logger.PlatformLoginLogService;
 import com.shengyu.module.platform.service.oauth2.PlatformOAuth2TokenService;
 import com.shengyu.module.platform.service.user.PlatformUserService;
 import com.shengyu.module.platform.api.sms.SmsCodeApi;
+import com.shengyu.module.platform.api.sms.dto.code.SmsCodeSendReqDTO;
+import com.shengyu.module.platform.api.sms.dto.code.SmsCodeUseReqDTO;
 import com.xingyuv.captcha.model.common.ResponseModel;
 import com.xingyuv.captcha.model.vo.CaptchaVO;
 import com.xingyuv.captcha.service.CaptchaService;
@@ -103,20 +106,32 @@ public class PlatformAuthServiceImpl implements PlatformAuthService {
             throw exception(AUTH_MOBILE_NOT_EXISTS);
         }
         // 发送验证码
-        //todo
-        //smsCodeApi.sendSmsCode(AuthConvert.INSTANCE.convert(reqVO).setCreateIp(getClientIP()));
+        SmsCodeSendReqDTO sendReqDTO = new SmsCodeSendReqDTO()
+                .setMobile(reqVO.getMobile())
+                .setScene(reqVO.getScene())
+                .setCreateIp(getClientIP());
+        smsCodeApi.sendSmsCode(sendReqDTO);
     }
 
     @Override
     public AuthLoginRespVO smsLogin(AuthSmsLoginReqVO reqVO) {
         // 校验验证码
-        //todo
-        //smsCodeApi.useSmsCode(AuthConvert.INSTANCE.convert(reqVO, SmsSceneEnum.ADMIN_MEMBER_LOGIN.getScene(), getClientIP()));
+        SmsCodeUseReqDTO useReqDTO = new SmsCodeUseReqDTO()
+                .setMobile(reqVO.getMobile())
+                .setScene(SmsSceneEnum.ADMIN_MEMBER_LOGIN.getScene())
+                .setCode(reqVO.getCode())
+                .setUsedIp(getClientIP());
+        smsCodeApi.useSmsCode(useReqDTO);
 
         // 获得用户信息
         PlatformUserDO user = platformUserService.getUserByMobile(reqVO.getMobile());
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
+        }
+        // 校验是否禁用
+        if (ObjectUtil.notEqual(user.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+            createLoginLog(user.getId(), reqVO.getMobile(), LoginLogTypeEnum.LOGIN_MOBILE, LoginResultEnum.USER_DISABLED);
+            throw exception(AUTH_LOGIN_USER_DISABLED);
         }
 
         // 创建 Token 令牌，记录登录日志

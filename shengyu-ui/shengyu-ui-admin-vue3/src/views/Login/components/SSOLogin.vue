@@ -83,9 +83,9 @@ const formLoading = ref(false) // 表单是否提交中
 const init = async () => {
   // 防止在没有登录的情况下循环弹窗
   if (typeof route.query.client_id === 'undefined') return
+  formData.scopes = []
+  queryParams.scopes = []
   // 解析参数
-  // 例如说【自动授权不通过】：client_id=default&redirect_uri=https%3A%2F%2Fwww.iocoder.cn&response_type=code&scope=user.read%20user.write
-  // 例如说【自动授权通过】：client_id=default&redirect_uri=https%3A%2F%2Fwww.iocoder.cn&response_type=code&scope=user.read
   queryParams.responseType = route.query.response_type as string
   queryParams.clientId = route.query.client_id as string
   queryParams.redirectUri = route.query.redirect_uri as string
@@ -94,35 +94,29 @@ const init = async () => {
     queryParams.scopes = (route.query.scope as string).split(' ')
   }
 
-  // 如果有 scope 参数，先执行一次自动授权，看看是否之前都授权过了。
-  if (queryParams.scopes.length > 0) {
-    const data = await doAuthorize(true, queryParams.scopes, [])
-    if (data) {
-      location.href = data
-      return
-    }
-  }
-
   // 获取授权页的基本信息
   const data = await OAuth2Api.getAuthorize(queryParams.clientId)
   client.value = data.client
   // 解析 scope
   let scopes
-  // 1.1 如果 params.scope 非空，则过滤下返回的 scopes
   if (queryParams.scopes.length > 0) {
-    scopes = []
-    for (const scope of data.scopes) {
-      if (queryParams.scopes.indexOf(scope.key) >= 0) {
-        scopes.push(scope)
-      }
-    }
-    // 1.2 如果 params.scope 为空，则使用返回的 scopes 设置它
+    scopes = data.scopes.filter((scope) => queryParams.scopes.indexOf(scope.key) >= 0)
   } else {
     scopes = data.scopes
     for (const scope of scopes) {
       queryParams.scopes.push(scope.key)
     }
   }
+
+  // 尝试执行一次自动授权，看看是否之前都授权过或属于 autoApproveScopes
+  if (queryParams.scopes.length > 0) {
+    const autoRedirect = await doAuthorize(true, queryParams.scopes, [])
+    if (autoRedirect) {
+      location.href = autoRedirect
+      return
+    }
+  }
+
   // 生成已选中的 checkedScopes
   for (const scope of scopes) {
     if (scope.value) {

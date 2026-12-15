@@ -215,11 +215,6 @@ shengyu:
       - /platform-api/infra/file/** # 租户端也需要操作图片，不需要登录
       - /app-api/system/im/sticker/categories # 斗图分类列表
       - /app-api/system/im/sticker/search # 斗图搜索接口
-    permit-all_urls:
-      - /admin-api/mp/open/** # 微信公众号开放平台，微信回调接口，不需要登录
-      - /platform-api/infra/file/** # 租户端也需要操作图片，不需要登录
-      - /app-api/system/im/sticker/categories # 斗图分类列表
-      - /app-api/system/im/sticker/search # 斗图搜索接口
   api-encrypt:
     enable: true # 是否开启 API 加密
     algorithm: AES # 加密算法，支持 AES、RSA 等
@@ -297,10 +292,20 @@ shengyu:
       - /admin-api/system/captcha/get # 获取图片验证码，和租户无关
       - /admin-api/system/captcha/check # 校验图片验证码，和租户无关
       - /admin-api/system/auth/login # 登录，和租户无关
+      - /admin-api/system/auth/logout # 退出登录（Token 过期或未传租户头时也应允许退出）
+      - /admin-api/system/auth/refresh-token # 刷新令牌，按 refreshToken 归属租户恢复上下文
       - /admin-api/system/auth/social-auth-redirect # 社交登录，和租户无关
       - /admin-api/system/auth/social-login # 社交登录，和租户无关
       - /admin-api/system/auth/sms-login # 短信登录，和租户无关
       - /admin-api/system/auth/send-sms-code
+      - /admin-api/system/auth/login-config # 获取租户登录方式动态配置，和租户无关
+      - /admin-api/system/auth/send-reset-email-code # 发送忘记密码邮箱验证码，和租户无关
+      - /admin-api/system/auth/reset-password # 忘记密码重置，和租户无关
+      - /admin-api/system/auth/qr/generate # 扫码登录生成二维码，和租户无关
+      - /admin-api/system/auth/qr/poll # 扫码登录轮询状态，和租户无关
+      - /admin-api/system/auth/qr/exchange # 扫码登录换取令牌，按授权用户租户恢复上下文
+      - /admin-api/system/oauth2/token # OAuth2 联合登录换取/刷新/撤销令牌（Basic Auth）
+      - /admin-api/system/oauth2/check-token # OAuth2 联合登录校验令牌（Basic Auth）
       # 租户移动端
       - /app-api/system/tenant/get-id-by-name # 基于名字获取租户，不许带租户编号
       - /app-api/system/tenant/get-by-website # 基于域名获取租户，不许带租户编号
@@ -308,10 +313,15 @@ shengyu:
       - /app-api/system/captcha/check # 校验图片验证码，和租户无关
       - /app-api/system/im/call/livekit/webhook # LiveKit 使用签名鉴权，不携带业务租户请求头
       - /app-api/system/auth/login # 登录，和租户无关
+      - /app-api/system/auth/logout # 退出登录，和租户无关
+      - /app-api/system/auth/refresh-token # 刷新令牌，按 refreshToken 归属租户恢复上下文
       - /app-api/system/auth/social-auth-redirect # 社交登录，和租户无关
       - /app-api/system/auth/social-login # 社交登录，和租户无关
       - /app-api/system/auth/sms-login # 短信登录，和租户无关
       - /app-api/system/auth/send-sms-code
+      - /app-api/system/auth/login-config # 获取租户登录方式动态配置，和租户无关
+      - /app-api/system/auth/send-reset-email-code # 发送忘记密码邮箱验证码，和租户无关
+      - /app-api/system/auth/reset-password # 忘记密码重置，和租户无关
       - /app-api/system/register/trial-tenant # App 邮箱注册试用企业，注册前没有租户上下文
       - /app-api/system/register/demo-tenant # App 邮箱注册演示企业，注册前没有租户上下文
       - /app-api/system/register/tenant # App 邮箱注册企业，注册前没有租户上下文
@@ -344,8 +354,8 @@ shengyu:
     expire-times: 10m
     send-frequency: 1m
     send-maximum-quantity-per-day: 10
-    begin-code: 9999 # 这里配置 9999 的原因是，测试方便。
-    end-code: 9999 # 这里配置 9999 的原因是，测试方便。
+    begin-code: ${SHENGYU_SMS_BEGIN_CODE:100000} # 生产默认 6 位随机码；本地/测试可通过环境变量或 profile 覆盖
+    end-code: ${SHENGYU_SMS_END_CODE:999999}
   trade:
     order:
       pay-expire-time: 2h # 支付的过期时间

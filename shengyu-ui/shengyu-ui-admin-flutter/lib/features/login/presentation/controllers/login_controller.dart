@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shengyu_ui_admin_im/core/auth/auth_remote_data_source.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/auth/session_cleanup_service.dart';
 import 'package:shengyu_ui_admin_im/core/error/app_error_mapper.dart';
@@ -18,6 +19,27 @@ class LoginController extends StateNotifier<LoginPageState> {
   final LoginUseCase _loginUseCase;
   final AuthSessionController _authSessionController;
   final Ref _ref;
+  Timer? _smsTimer;
+
+  void switchLoginMode(bool isPhoneLogin) {
+    if (state.isPhoneLogin == isPhoneLogin) return;
+    state = state.copyWith(isPhoneLogin: isPhoneLogin, error: null);
+  }
+
+  Future<void> loadLoginConfig() async {
+    try {
+      final config = await _ref.read(authRemoteDataSourceProvider).getLoginConfig();
+      final enableSms = config['enableSmsLogin'] == true;
+      final primaryMode = (config['primaryLoginMode'] ?? 'email').toString();
+      state = state.copyWith(
+        enableSmsLogin: enableSms,
+        isPhoneLogin: enableSms && primaryMode == 'mobile',
+        error: state.error,
+      );
+    } catch (_) {
+      // 获取失败保持默认邮箱为主策略
+    }
+  }
 
   void updateUsername(String value) {
     state = state.copyWith(username: value, error: null);
@@ -25,6 +47,52 @@ class LoginController extends StateNotifier<LoginPageState> {
 
   void updatePassword(String value) {
     state = state.copyWith(password: value, error: null);
+  }
+
+  void updateMobile(String value) {
+    state = state.copyWith(mobile: value, error: null);
+  }
+
+  void updateSmsCode(String value) {
+    state = state.copyWith(smsCode: value, error: null);
+  }
+
+  Future<bool> sendSmsCode() async {
+    final mobile = state.mobile.trim();
+    if (mobile.isEmpty || state.isSendingSms || state.smsCountdown > 0) {
+      return false;
+    }
+    state = state.copyWith(isSendingSms: true, error: null);
+    try {
+      await _loginUseCase.sendSmsCode(mobile: mobile);
+      _startSmsCountdown();
+      state = state.copyWith(isSendingSms: false, error: null);
+      return true;
+    } catch (error, stackTrace) {
+      state = state.copyWith(
+        isSendingSms: false,
+        error: AppErrorMapper.map(error, stackTrace),
+      );
+      return false;
+    }
+  }
+
+  void _startSmsCountdown() {
+    _smsTimer?.cancel();
+    state = state.copyWith(smsCountdown: 60);
+    _smsTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final next = state.smsCountdown - 1;
+      if (next <= 0) {
+        timer.cancel();
+        state = state.copyWith(smsCountdown: 0);
+      } else {
+        state = state.copyWith(smsCountdown: next);
+      }
+    });
   }
 
   Future<void> submit({required String locale}) async {
@@ -42,11 +110,17 @@ class LoginController extends StateNotifier<LoginPageState> {
         _ref.read(sessionCleanupServiceProvider).forceClearAllUserScopes();
       }
 
-      final session = await _loginUseCase(
-        username: state.username.trim(),
-        password: state.password,
-        locale: locale,
-      );
+      final session = state.isPhoneLogin
+          ? await _loginUseCase.loginBySms(
+              mobile: state.mobile.trim(),
+              code: state.smsCode.trim(),
+              locale: locale,
+            )
+          : await _loginUseCase(
+              username: state.username.trim(),
+              password: state.password,
+              locale: locale,
+            );
       await _authSessionController.saveSession(session);
       debugPrint('[Fcm] login completed; scheduling device registration');
       unawaited(
@@ -71,5 +145,11 @@ class LoginController extends StateNotifier<LoginPageState> {
         error: AppErrorMapper.map(error, stackTrace),
       );
     }
+  }
+
+  @override
+  void dispose() {
+    _smsTimer?.cancel();
+    super.dispose();
   }
 }

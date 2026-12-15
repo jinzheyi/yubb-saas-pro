@@ -8,6 +8,7 @@ import com.shengyu.framework.common.exception.util.ServiceExceptionUtil;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.common.util.date.DateUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.platform.api.oauth2.PlatformOAuth2ClientApi;
 import com.shengyu.module.platform.api.oauth2.dto.client.OAuth2ClientRespDTO;
 import com.shengyu.module.system.controller.admin.oauth2.vo.token.OAuth2AccessTokenPageReqVO;
@@ -77,6 +78,17 @@ public class OAuth2TokenServiceImpl implements OAuth2TokenService {
                 ServiceExceptionUtil.getOrDefault("oauth.refresh_token.client_mismatch", "Refresh token client ID is invalid"));
         }
 
+        // 恢复 refreshToken 归属租户上下文，避免免 tenant-id 请求头刷新时写入 tenant_id = null
+        if (refreshTokenDO.getTenantId() != null) {
+            return TenantUtils.execute(refreshTokenDO.getTenantId(), () ->
+                    replaceAccessTokenForRefresh(refreshToken, refreshTokenDO, clientRespDTO));
+        }
+        return replaceAccessTokenForRefresh(refreshToken, refreshTokenDO, clientRespDTO);
+    }
+
+    private OAuth2AccessTokenDO replaceAccessTokenForRefresh(String refreshToken,
+                                                             OAuth2RefreshTokenDO refreshTokenDO,
+                                                             OAuth2ClientRespDTO clientRespDTO) {
         // 移除相关的访问令牌
         List<OAuth2AccessTokenDO> accessTokenDOs = oauth2AccessTokenMapper.selectListByRefreshToken(refreshToken);
         if (CollUtil.isNotEmpty(accessTokenDOs)) {

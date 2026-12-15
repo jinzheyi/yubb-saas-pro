@@ -31,7 +31,7 @@
           <h2>审批与流程工作台</h2>
         </div>
         <button v-if="hasBpmCenterAccess" type="button" class="text-action" @click="go('/bpm/center')">
-          进入流程中心 <Icon icon="ep:arrow-right" />
+          进入流程办理 <Icon icon="ep:arrow-right" />
         </button>
       </header>
       <div class="bpm-grid">
@@ -59,10 +59,10 @@
           </span>
           <strong class="bpm-card__count">{{ bpmStats.draftCount }}</strong>
         </button>
-        <button v-if="hasBpmLaunchAccess" type="button" class="bpm-card bpm-card--mint" @click="go('/bpm/launch')">
+        <button v-if="hasBpmLaunchAccess" type="button" class="bpm-card bpm-card--mint" @click="go('/bpm/center?tab=launch')">
           <span class="bpm-card__icon"><Icon icon="ep:promotion" /></span>
           <span class="bpm-card__body">
-            <span class="bpm-card__title">发起申请</span>
+            <span class="bpm-card__title">发起流程</span>
             <span class="bpm-card__sub">可用审批流程</span>
           </span>
           <strong class="bpm-card__count">{{ bpmStats.launchableCount }}</strong>
@@ -121,8 +121,8 @@ const hasRoutePath = (routes: any[], targetPath: string): boolean => {
 }
 
 const can = (permission: string) => userStore.getPermissions.has('*:*:*') || userStore.getPermissions.has(permission)
-const hasBpmLaunchAccess = computed(() => userStore.getPermissions.has('*:*:*') || hasRoutePath(permissionStore.getRouters, '/bpm/launch'))
 const hasBpmCenterAccess = computed(() => userStore.getPermissions.has('*:*:*') || hasRoutePath(permissionStore.getRouters, '/bpm/center'))
+const hasBpmLaunchAccess = computed(() => hasBpmCenterAccess.value || hasRoutePath(permissionStore.getRouters, '/bpm/launch'))
 const hasBpmAccess = computed(() => hasBpmLaunchAccess.value || hasBpmCenterAccess.value)
 const hasUserAccess = computed(() => can('system:user:query'))
 const hasNoticeAccess = computed(() => can('system:notice:query'))

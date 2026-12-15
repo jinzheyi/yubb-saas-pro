@@ -27,7 +27,11 @@ export const useRenderMenuItem = () =>
                 index={onlyOneChild ? pathResolve(fullPath, onlyOneChild.path) : fullPath}
               >
                 {{
-                  default: () => renderMenuTitle(onlyOneChild ? onlyOneChild?.meta : meta)
+                  default: () =>
+                    renderMenuTitle(
+                      onlyOneChild ? onlyOneChild?.meta : meta,
+                      onlyOneChild ? pathResolve(fullPath, onlyOneChild.path) : fullPath
+                    )
                 }}
               </ElMenuItem>
             )
@@ -35,7 +39,7 @@ export const useRenderMenuItem = () =>
             return (
               <ElSubMenu index={fullPath}>
                 {{
-                  title: () => renderMenuTitle(meta),
+                  title: () => renderMenuTitle(meta, fullPath),
                   default: () => renderMenuItem(v.children!, fullPath)
                 }}
               </ElSubMenu>

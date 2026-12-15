@@ -199,6 +199,99 @@ class AuthRemoteDataSource {
     return result.requireData();
   }
 
+  /// 获取平台端动态配置的租户登录方式
+  Future<Map<String, dynamic>> getLoginConfig() async {
+    final response = await _dio.get('/system/auth/login-config');
+    final result = ApiResult.fromJson<Map<String, dynamic>>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) => Map<String, dynamic>.from(raw as Map? ?? const {}),
+    );
+    return result.requireData();
+  }
+
+  /// 发送短信登录验证码
+  Future<void> sendSmsCode({
+    required String mobile,
+    int scene = 21,
+  }) async {
+    final response = await _dio.post(
+      '/system/auth/send-sms-code',
+      data: {'mobile': mobile, 'scene': scene},
+    );
+    ApiResult.fromJson<bool>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) => raw == true,
+    ).requireData();
+  }
+
+  /// 短信验证码登录
+  Future<AuthTokenDto> smsLogin({
+    required String mobile,
+    required String code,
+  }) async {
+    final response = await _dio.post(
+      '/system/auth/sms-login',
+      data: {'mobile': mobile, 'code': code},
+    );
+    final result = ApiResult.fromJson<AuthTokenDto>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) {
+        return AuthTokenDto.fromJson(raw as Map<String, dynamic>? ?? const {});
+      },
+    );
+    return result.requireData();
+  }
+
+  /// 扫码登录：App 端扫描 Web 二维码并标记为已扫码
+  Future<Map<String, dynamic>> scanQrCode({required String qrId}) async {
+    final response = await _dio.post(
+      '/system/auth/qr/scan',
+      data: {'qrId': qrId},
+    );
+    final result = ApiResult.fromJson<Map<String, dynamic>>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) => Map<String, dynamic>.from(raw as Map? ?? const {}),
+    );
+    return result.requireData();
+  }
+
+  /// 扫码登录：App 端确认登录
+  Future<void> confirmQrLogin({
+    required String qrId,
+    int? tenantId,
+  }) async {
+    final response = await _dio.post(
+      '/system/auth/qr/confirm',
+      data: {
+        'qrId': qrId,
+        if (tenantId != null) 'tenantId': tenantId,
+      },
+    );
+    ApiResult.fromJson<bool>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) => raw == true,
+    ).requireData();
+  }
+
+  /// 扫码登录：App 端取消登录
+  Future<void> cancelQrLogin({required String qrId}) async {
+    await _dio.post(
+      '/system/auth/qr/cancel',
+      data: {'qrId': qrId},
+    );
+  }
+
+  /// 退出登录（吊销当前访问令牌）
+  Future<void> logout() async {
+    await _dio.post(
+      '/system/auth/logout',
+      options: Options(
+        sendTimeout: const Duration(seconds: 2),
+        receiveTimeout: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   /// 切换租户
   Future<AuthTokenDto> toTenant({required String tenantId}) async {
     final response = await _dio.post(

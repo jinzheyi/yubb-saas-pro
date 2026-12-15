@@ -68,4 +68,12 @@ public interface SaasUserService {
      */
     SaasUserDO registerOrGetVerifiedEmailUser(String username, String generatedPassword, String mobile);
 
+    /**
+     * 更新 SaaS 用户密码
+     *
+     * @param id       SaaS 用户编号
+     * @param password 明文新密码
+     */
+    void updateUserPassword(Long id, String password);
+
 }

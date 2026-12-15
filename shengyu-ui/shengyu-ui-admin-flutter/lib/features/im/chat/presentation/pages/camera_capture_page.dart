@@ -184,10 +184,20 @@ class _CameraCapturePageState extends State<CameraCapturePage>
     await _safeStopScanner();
     if (!mounted) return;
 
+    // 优先拦截扫码登录协议：sylogin://qr?id=xxx
+    final uri = Uri.tryParse(rawValue);
+    final qrId = (uri != null &&
+            uri.scheme == 'sylogin' &&
+            uri.host == 'qr')
+        ? uri.queryParameters['id']?.trim()
+        : null;
+
     // 判断是否是URL（http:// 或 https://）
     final isUrl = rawValue.startsWith('http://') || rawValue.startsWith('https://');
 
-    if (isUrl) {
+    if (qrId != null && qrId.isNotEmpty) {
+      await context.pushNamed(RouteNames.qrLoginConfirm, extra: qrId);
+    } else if (isUrl) {
       // 外部URL，跳转到浏览器页面
       await context.pushNamed(
         RouteNames.browser,

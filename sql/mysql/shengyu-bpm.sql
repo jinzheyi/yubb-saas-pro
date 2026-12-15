@@ -470,14 +470,10 @@ INSERT INTO `tenant_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 (506910000000002, '表单管理', 'bpm:form:query', 2, 1, 506910000000001, 'form', 'ep:document', 'bpm/flow/form/index', 'BpmForm', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
 (506910000000003, '流程模型', 'bpm:model:query', 2, 2, 506910000000001, 'group', 'ep:share', 'bpm/flow/group/index', 'BpmGroup', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
 (506910000000004, '流程设计', 'bpm:model:update', 2, 3, 506910000000001, 'create', 'ep:edit', 'bpm/flow/create/index', 'BpmCreate', 0, b'0', b'0', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
-(506910000000005, '发起申请', 'bpm:process:launch', 2, 4, 506910000000001, 'launch', 'ep:promotion', 'bpm/approve/launch/index', 'BpmLaunch', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
-(506910000000006, '待我审批', 'bpm:task:pending', 2, 5, 506910000000001, 'pending-approval', 'ep:bell', 'bpm/approve/pendingApproval/index', 'BpmPendingApproval', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
-(506910000000007, '我已审批', 'bpm:task:approved', 2, 6, 506910000000001, 'approved', 'ep:finished', 'bpm/approve/approved/index', 'BpmApproved', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
-(506910000000008, '我发起的', 'bpm:task:my-application', 2, 7, 506910000000001, 'my-application', 'ep:tickets', 'bpm/approve/myApplication/index', 'BpmMyApplication', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
-(506910000000009, '抄送我的', 'bpm:task:cc', 2, 8, 506910000000001, 'my-received', 'ep:message', 'bpm/approve/myReceived/index', 'BpmMyReceived', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
+(506910000000012, '流程办理', '', 2, 4, 506910000000001, 'center', 'ep:tickets', 'bpm/approve/center/index', 'BpmCenter', 0, b'1', b'1', b'1', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
 (506910000000010, '流程监控', 'bpm:monitor:query', 2, 9, 506910000000001, 'monitor', 'ep:monitor', 'bpm/flow/processMonitor/index', 'BpmMonitor', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0'),
 (506910000000011, '转办配置', 'bpm:transfer:config', 2, 10, 506910000000001, 'transfer-configure', 'ep:switch', 'bpm/flow/transferConfigure/index', 'BpmTransferConfigure', 0, b'1', b'1', b'0', 0, NULL, '1', NOW(), '1', NOW(), b'0');
 
 UPDATE `tenant_package`
-SET `menu_ids` = JSON_MERGE_PRESERVE(`menu_ids`, '[506910000000001,506910000000002,506910000000003,506910000000004,506910000000005,506910000000006,506910000000007,506910000000008,506910000000009,506910000000010,506910000000011]')
+SET `menu_ids` = JSON_MERGE_PRESERVE(`menu_ids`, '[506910000000001,506910000000002,506910000000003,506910000000004,506910000000012,506910000000010,506910000000011]')
 WHERE NOT JSON_CONTAINS(`menu_ids`, '506910000000001');

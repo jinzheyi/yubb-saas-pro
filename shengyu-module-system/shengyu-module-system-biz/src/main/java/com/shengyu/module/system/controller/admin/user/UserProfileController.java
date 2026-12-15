@@ -73,7 +73,7 @@ public class UserProfileController {
         // 获得岗位信息
         List<PostDO> posts = CollUtil.isNotEmpty(user.getPostIds()) ? postService.getPostList(user.getPostIds()) : null;
         // 根据SaaS体系用户获得社交用户信息，之前存入的是SaaS体系用户id，不能使用租户用户id
-        List<SocialUserRespDTO> socialUsers = socialUserApi.getSocialUserList(user.getId(), UserTypeEnum.ADMIN.getValue());
+        List<SocialUserRespDTO> socialUsers = socialUserApi.getSocialUserList(user.getSaasUserId(), UserTypeEnum.ADMIN.getValue());
         return success(UserConvert.INSTANCE.convert(user, userRoles, dept, posts, socialUsers));
     }
 

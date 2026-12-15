@@ -206,7 +206,15 @@ public class SocialClientServiceImpl implements SocialClientService {
             if (client.getAgentId() != null) { // 如果有 agentId 则修改 agentId
                 newAuthConfig.setAgentId(client.getAgentId());
             }
-            // 2.3 设置会 request 里，进行后续使用
+            // 2.3 优先创建独立 AuthRequest 实例，避免并发修改工厂共享实例的 config 引发竞态
+            Object authStateCache = ReflectUtil.getFieldValue(request, "authStateCache");
+            if (authStateCache != null) {
+                try {
+                    return (AuthRequest) ReflectUtil.newInstance(request.getClass(), newAuthConfig, authStateCache);
+                } catch (Exception ignored) {
+                    // 部分自定义 AuthRequest 可能无 (AuthConfig, AuthStateCache) 构造器，降级处理
+                }
+            }
             ReflectUtil.setFieldValue(request, "config", newAuthConfig);
         }
         return request;

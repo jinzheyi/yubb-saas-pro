@@ -131,4 +131,12 @@ public class SaasUserServiceImpl implements SaasUserService{
         user.setUpdater(userId);
     }
 
+    @Override
+    public void updateUserPassword(Long id, String password) {
+        SaasUserDO updateObj = new SaasUserDO();
+        updateObj.setId(id);
+        updateObj.setPassword(passwordEncoder.encode(password));
+        saasUserMapper.updateById(updateObj);
+    }
+
 }

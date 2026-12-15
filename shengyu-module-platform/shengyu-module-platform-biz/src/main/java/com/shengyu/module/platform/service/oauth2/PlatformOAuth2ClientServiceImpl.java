@@ -24,6 +24,7 @@ import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformOAuth2ClientDO;
 import com.shengyu.module.platform.dal.mysql.oauth2.OAuth2ClientMapper;
 import com.shengyu.module.platform.dal.redis.RedisKeyConstants;
 import com.google.common.annotations.VisibleForTesting;
+import java.net.URI;
 import java.util.Collection;
 import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -142,12 +143,46 @@ public class PlatformOAuth2ClientServiceImpl implements PlatformOAuth2ClientServ
         if (CollUtil.isNotEmpty(scopes) && !CollUtil.containsAll(client.getScopes(), scopes)) {
             throw exception(OAUTH2_CLIENT_SCOPE_OVER);
         }
-        // 校验回调地址
-        if (StrUtil.isNotEmpty(redirectUri) && !StrUtils.startWithAny(redirectUri,
-            client.getRedirectUris())) {
+        // 校验回调地址（精确比对协议、主机、端口与路径前缀，防止 https://example.com.evil.com 类开放重定向绕过）
+        if (StrUtil.isNotEmpty(redirectUri) && !isRedirectUriMatched(redirectUri, client.getRedirectUris())) {
             throw exception(OAUTH2_CLIENT_REDIRECT_URI_NOT_MATCH, redirectUri);
         }
         return client;
+    }
+
+    private boolean isRedirectUriMatched(String redirectUri, Collection<String> allowedUris) {
+        if (CollUtil.isEmpty(allowedUris)) {
+            return false;
+        }
+        URI target;
+        try {
+            target = URI.create(redirectUri);
+        } catch (Exception e) {
+            return false;
+        }
+        for (String allowed : allowedUris) {
+            if (StrUtil.equals(redirectUri, allowed)) {
+                return true;
+            }
+            try {
+                URI base = URI.create(allowed);
+                if (!StrUtil.equalsIgnoreCase(target.getScheme(), base.getScheme())
+                        || !StrUtil.equalsIgnoreCase(target.getHost(), base.getHost())
+                        || target.getPort() != base.getPort()) {
+                    continue;
+                }
+                String basePath = StrUtil.nullToDefault(base.getPath(), "");
+                String targetPath = StrUtil.nullToDefault(target.getPath(), "");
+                if (StrUtil.isEmpty(basePath) || "/".equals(basePath)
+                        || targetPath.equals(basePath)
+                        || targetPath.startsWith(basePath.endsWith("/") ? basePath : basePath + "/")) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+                // ignore malformed base URI
+            }
+        }
+        return false;
     }
 
     /**

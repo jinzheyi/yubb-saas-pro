@@ -21,7 +21,18 @@
           </el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="用户类型" prop="userType">
+      <el-form-item prop="userType">
+        <template #label>
+          <span>
+            用户类型
+            <el-tooltip
+              content="区分该社交应用用于「租户管理端/App（ADMIN=2）」还是「平台运营端（PLATFORM）」，同一平台+用户类型全局唯一"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-radio-group v-model="formData.userType">
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.USER_TYPE)"
@@ -32,17 +43,50 @@
           </el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="客户端编号" prop="clientId">
-        <el-input v-model="formData.clientId" placeholder="请输入客户端编号,对应各平台的appKey" />
+      <el-form-item prop="clientId">
+        <template #label>
+          <span>
+            客户端编号
+            <el-tooltip
+              content="对应第三方开放平台应用标识：钉钉为 AppKey，企业微信为 CorpId（企业 ID），微信为 AppID"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
+        <el-input v-model="formData.clientId" placeholder="示例：dingxxxxxxxx 或 wwxxxxxxxx" />
       </el-form-item>
-      <el-form-item label="客户端密钥" prop="clientSecret">
+      <el-form-item prop="clientSecret">
+        <template #label>
+          <span>
+            客户端密钥
+            <el-tooltip
+              content="对应第三方开放平台的应用密钥（AppSecret / Secret），请妥善保管"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-input
           v-model="formData.clientSecret"
-          placeholder="请输入客户端密钥,对应各平台的appSecret"
+          placeholder="请输入对应平台的 AppSecret / Secret"
         />
       </el-form-item>
-      <el-form-item label="agentId" prop="agentId" v-if="formData!.socialType === 30">
-        <el-input v-model="formData.agentId" placeholder="授权方的网页应用 ID，有则填" />
+      <el-form-item prop="agentId" v-if="formData!.socialType === 30">
+        <template #label>
+          <span>
+            agentId
+            <el-tooltip
+              content="企业微信（socialType=30）专属：在企业微信后台「应用管理 -> 自建应用」中查看 AgentId，示例：1000002"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
+        <el-input v-model="formData.agentId" placeholder="企业微信网页应用 AgentId，示例：1000002" />
       </el-form-item>
       <el-form-item label="状态" prop="status">
         <el-radio-group v-model="formData.status">

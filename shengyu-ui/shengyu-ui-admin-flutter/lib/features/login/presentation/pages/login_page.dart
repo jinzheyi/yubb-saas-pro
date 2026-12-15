@@ -20,18 +20,27 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginPageState extends ConsumerState<LoginPage> {
   late final TextEditingController _usernameController;
   late final TextEditingController _passwordController;
+  late final TextEditingController _mobileController;
+  late final TextEditingController _smsCodeController;
 
   @override
   void initState() {
     super.initState();
     _usernameController = TextEditingController();
     _passwordController = TextEditingController();
+    _mobileController = TextEditingController();
+    _smsCodeController = TextEditingController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(loginControllerProvider.notifier).loadLoginConfig();
+    });
   }
 
   @override
   void dispose() {
     _usernameController.dispose();
     _passwordController.dispose();
+    _mobileController.dispose();
+    _smsCodeController.dispose();
     super.dispose();
   }
 
@@ -157,80 +166,169 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     Row(
                                       children: [
                                         Expanded(
-                                          child: Center(
-                                            child: Text(
-                                              strings.usernamePasswordLogin,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium
-                                                  ?.copyWith(
-                                                    color: const Color(
-                                                      0xFF246BFD,
-                                                    ),
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
+                                          child: InkWell(
+                                            onTap: () => ref
+                                                .read(loginControllerProvider.notifier)
+                                                .switchLoginMode(false),
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(vertical: 6),
+                                              child: Center(
+                                                child: Text(
+                                                  strings.usernamePasswordLogin,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleMedium
+                                                      ?.copyWith(
+                                                        color: !state.isPhoneLogin
+                                                            ? const Color(0xFF246BFD)
+                                                            : Theme.of(context)
+                                                                .colorScheme
+                                                                .onSurfaceVariant,
+                                                        fontWeight: !state.isPhoneLogin
+                                                            ? FontWeight.w700
+                                                            : FontWeight.w600,
+                                                      ),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
-                                        Expanded(
-                                          child: Center(
-                                            child: Text(
-                                              strings.phoneLogin,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium
-                                                  ?.copyWith(
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                                    fontWeight: FontWeight.w600,
+                                        if (state.enableSmsLogin)
+                                          Expanded(
+                                            child: InkWell(
+                                              onTap: () => ref
+                                                  .read(loginControllerProvider.notifier)
+                                                  .switchLoginMode(true),
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                                child: Center(
+                                                  child: Text(
+                                                    strings.phoneLogin,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .titleMedium
+                                                        ?.copyWith(
+                                                          color: state.isPhoneLogin
+                                                              ? const Color(0xFF246BFD)
+                                                              : Theme.of(context)
+                                                                  .colorScheme
+                                                                  .onSurfaceVariant,
+                                                          fontWeight: state.isPhoneLogin
+                                                              ? FontWeight.w700
+                                                              : FontWeight.w600,
+                                                        ),
                                                   ),
+                                                ),
+                                              ),
                                             ),
                                           ),
-                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 18),
-                                    TextField(
-                                      controller: _usernameController,
-                                      onChanged: ref
-                                          .read(
-                                            loginControllerProvider.notifier,
-                                          )
-                                          .updateUsername,
-                                      decoration: InputDecoration(
-                                        labelText: strings.usernameLabel,
-                                        prefixIcon: const Padding(
-                                          padding: EdgeInsets.all(12),
-                                          child: AppIcon(
-                                            AppIconKind.personOutline,
+                                    if (!state.isPhoneLogin) ...[
+                                      TextField(
+                                        controller: _usernameController,
+                                        onChanged: ref
+                                            .read(
+                                              loginControllerProvider.notifier,
+                                            )
+                                            .updateUsername,
+                                        decoration: InputDecoration(
+                                          labelText: strings.usernameLabel,
+                                          prefixIcon: const Padding(
+                                            padding: EdgeInsets.all(12),
+                                            child: AppIcon(
+                                              AppIconKind.personOutline,
+                                              size: 18,
+                                              color: Color(0xFF98A1B2),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      TextField(
+                                        controller: _passwordController,
+                                        obscureText: true,
+                                        onChanged: ref
+                                            .read(
+                                              loginControllerProvider.notifier,
+                                            )
+                                            .updatePassword,
+                                        decoration: InputDecoration(
+                                          labelText: strings.passwordLabel,
+                                          prefixIcon: const Padding(
+                                            padding: EdgeInsets.all(12),
+                                            child: AppIcon(
+                                              AppIconKind.folder,
+                                              size: 18,
+                                              color: Color(0xFF98A1B2),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ] else ...[
+                                      TextField(
+                                        controller: _mobileController,
+                                        keyboardType: TextInputType.phone,
+                                        onChanged: ref
+                                            .read(
+                                              loginControllerProvider.notifier,
+                                            )
+                                            .updateMobile,
+                                        decoration: const InputDecoration(
+                                          labelText: '手机号',
+                                          prefixIcon: Icon(
+                                            Icons.phone_iphone_outlined,
                                             size: 18,
                                             color: Color(0xFF98A1B2),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    TextField(
-                                      controller: _passwordController,
-                                      obscureText: true,
-                                      onChanged: ref
-                                          .read(
-                                            loginControllerProvider.notifier,
-                                          )
-                                          .updatePassword,
-                                      decoration: InputDecoration(
-                                        labelText: strings.passwordLabel,
-                                        prefixIcon: const Padding(
-                                          padding: EdgeInsets.all(12),
-                                          child: AppIcon(
-                                            AppIconKind.folder,
-                                            size: 18,
-                                            color: Color(0xFF98A1B2),
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: TextField(
+                                              controller: _smsCodeController,
+                                              keyboardType: TextInputType.number,
+                                              onChanged: ref
+                                                  .read(
+                                                    loginControllerProvider.notifier,
+                                                  )
+                                                  .updateSmsCode,
+                                              decoration: const InputDecoration(
+                                                labelText: '短信验证码',
+                                                prefixIcon: Icon(
+                                                  Icons.sms_outlined,
+                                                  size: 18,
+                                                  color: Color(0xFF98A1B2),
+                                                ),
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                          const SizedBox(width: 10),
+                                          SizedBox(
+                                            height: 48,
+                                            child: OutlinedButton(
+                                              onPressed: (state.mobile.trim().isEmpty ||
+                                                      state.isSendingSms ||
+                                                      state.smsCountdown > 0)
+                                                  ? null
+                                                  : () => ref
+                                                      .read(loginControllerProvider.notifier)
+                                                      .sendSmsCode(),
+                                              child: Text(
+                                                state.smsCountdown > 0
+                                                    ? '${state.smsCountdown}s'
+                                                    : (state.isSendingSms
+                                                        ? '发送中...'
+                                                        : '获取验证码'),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ),
+                                    ],
                                     if (state.error != null) ...[
                                       const SizedBox(height: 12),
                                       AppErrorView(

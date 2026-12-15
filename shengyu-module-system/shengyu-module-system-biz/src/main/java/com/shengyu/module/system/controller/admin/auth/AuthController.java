@@ -158,6 +158,61 @@ public class AuthController {
         return success(true);
     }
 
+    @GetMapping("/login-config")
+    @PermitAll
+    @com.shengyu.framework.tenant.core.aop.TenantIgnore
+    @Operation(summary = "获取租户登录方式动态配置")
+    public CommonResult<com.shengyu.module.system.controller.admin.auth.vo.TenantLoginConfigRespVO> getLoginConfig() {
+        return success(adminAuthService.getTenantLoginConfig());
+    }
+
+    @PostMapping("/send-reset-email-code")
+    @PermitAll
+    @com.shengyu.framework.tenant.core.aop.TenantIgnore
+    @Operation(summary = "发送忘记密码邮箱验证码")
+    @OperateLog(enable = false)
+    public CommonResult<Boolean> sendResetEmailCode(@RequestBody @Valid AuthResetEmailSendReqVO reqVO) {
+        adminAuthService.sendResetEmailCode(reqVO.getEmail());
+        return success(true);
+    }
+
+    @PostMapping("/reset-password")
+    @PermitAll
+    @com.shengyu.framework.tenant.core.aop.TenantIgnore
+    @Operation(summary = "忘记密码重置（支持邮箱验证码或手机短信验证码）")
+    @OperateLog(enable = false)
+    public CommonResult<Boolean> resetPassword(@RequestBody @Valid AuthResetPasswordReqVO reqVO) {
+        if (StrUtil.isNotBlank(reqVO.getEmail())) {
+            adminAuthService.resetPasswordByEmail(reqVO.getEmail(), reqVO.getCode(), reqVO.getPassword());
+        } else if (StrUtil.isNotBlank(reqVO.getMobile())) {
+            adminAuthService.resetPassword(reqVO.getMobile(), reqVO.getCode(), reqVO.getPassword());
+        } else {
+            throw com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception0(
+                    com.shengyu.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST.getCode(),
+                    "邮箱或手机号不能为空");
+        }
+        return success(true);
+    }
+
+    @lombok.Data
+    public static class AuthResetEmailSendReqVO {
+        @javax.validation.constraints.NotEmpty(message = "邮箱不能为空")
+        @javax.validation.constraints.Email(message = "邮箱格式不正确")
+        private String email;
+    }
+
+    @lombok.Data
+    public static class AuthResetPasswordReqVO {
+        @javax.validation.constraints.Email(message = "邮箱格式不正确")
+        private String email;
+        private String mobile;
+        @javax.validation.constraints.NotEmpty(message = "验证码不能为空")
+        private String code;
+        @javax.validation.constraints.NotEmpty(message = "新密码不能为空")
+        @org.hibernate.validator.constraints.Length(min = 4, max = 32, message = "密码长度需在 4-32 位之间")
+        private String password;
+    }
+
     // ========== 社交登录相关 ==========
 
     @GetMapping("/social-auth-redirect")

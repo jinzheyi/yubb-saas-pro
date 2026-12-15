@@ -103,7 +103,7 @@ public class PlatformAuthController {
         // 获得用户信息
         PlatformUserDO user = platformUserService.getUser(getPlatformLoginUserId());
         if (user == null) {
-            return null;
+            return success(null);
         }
         List<PlatformRoleDO> roles = Collections.emptyList();
         Set<Long> menuIds;

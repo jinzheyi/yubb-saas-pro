@@ -2757,4 +2757,62 @@ INSERT INTO `tenant` (`id`, `name`, `contact_user_id`, `owner_saas_user_id`, `co
 INSERT INTO `system_saas_user` (`id`, `username`, `password`, `open_id`, `default_tenant`, `mobile`, `sex`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (2038793695647879169,'demo@shengyukj.top','$2a$04$LjMy/ZQjcFeGocK0aiemL.9OemQhLsmGURLrN.vAjigrRCcYDfeda','20260101000000sy2038793695647879169sy0001',2038793695253614593,'15800000001',0,'1','2026-01-01 00:00:00',NULL,'2026-01-01 00:00:00',b'0'),(2038794790835179521,'user1@shengyukj.top','$2a$04$LjMy/ZQjcFeGocK0aiemL.9OemQhLsmGURLrN.vAjigrRCcYDfeda','20260101000000sy2038794790835179521sy0002',2038793695253614593,'15800000002',0,'2038793697430458369','2026-01-01 00:00:00',NULL,'2026-01-01 00:00:00',b'0');
 INSERT INTO `system_users` (`id`, `saas_user_id`, `nickname`, `remark`, `dept_id`, `avatar`, `status`, `login_ip`, `open_account`, `login_date`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`) VALUES (2038793697430458369,2038793695647879169,'演示管理员',NULL,NULL,'',0,'127.0.0.1','20260101000000sy2038793697430458369sy0001','2026-01-01 00:00:00','1','2026-01-01 00:00:00',NULL,'2026-01-01 00:00:00',b'0',2038793695253614593),(2038794790898094082,2038794790835179521,'测试成员A','',NULL,'',0,'127.0.0.1','20260101000000sy2038794790898094082sy0002','2026-01-01 00:00:00','2038793697430458369','2026-01-01 00:00:00',NULL,'2026-01-01 00:00:00',b'0',2038793695253614593);
 INSERT INTO `system_user_dept` (`id`, `user_id`, `dept_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`) VALUES (1,2038793697430458369,100,'1','2026-01-01 00:00:00','1','2026-01-01 00:00:00',b'0',2038793695253614593),(2,2038794790898094082,100,'1','2026-01-01 00:00:00','1','2026-01-01 00:00:00',b'0',2038793695253614593);
+-- BPM 触发器执行审计日志表
+CREATE TABLE IF NOT EXISTS `sy_bpm_trigger_log` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `instance_id` bigint DEFAULT NULL COMMENT '流程实例ID',
+  `task_id` bigint DEFAULT NULL COMMENT '触发器任务ID',
+  `node_key` varchar(128) DEFAULT NULL COMMENT '节点Key',
+  `node_name` varchar(255) DEFAULT NULL COMMENT '节点名称',
+  `action_code` varchar(128) DEFAULT NULL COMMENT '动作编码',
+  `request_url` varchar(1024) DEFAULT NULL COMMENT '请求地址',
+  `request_body` text COMMENT '请求参数JSON',
+  `response_status` varchar(64) DEFAULT NULL COMMENT '响应状态',
+  `response_body` text COMMENT '响应内容',
+  `exec_status` tinyint NOT NULL DEFAULT 0 COMMENT '执行状态: 0-执行中 1-成功 2-失败待重试 3-彻底失败',
+  `retry_count` int NOT NULL DEFAULT 0 COMMENT '已重试次数',
+  `next_retry_time` datetime DEFAULT NULL COMMENT '下次自动重试时间',
+  `error_msg` text COMMENT '异常信息摘要',
+  `duration_ms` int DEFAULT NULL COMMENT '执行耗时(毫秒)',
+  `trigger_config_json` text COMMENT '触发器节点配置快照(用于重试)',
+  `resolved_params_json` text COMMENT '解析后的入参快照(用于重试)',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_bpm_trigger_log_instance` (`instance_id`),
+  KEY `idx_bpm_trigger_log_retry` (`exec_status`, `next_retry_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 触发器执行审计日志表';
+
+-- 同步 BPM 菜单（统一「流程办理」，清理分散子菜单）
+DELETE FROM `tenant_menu` WHERE `id` IN (506910000000005, 506910000000006, 506910000000007, 506910000000008, 506910000000009);
+INSERT INTO `tenant_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES
+(506910000000001, '工作流中心', '', 1, 50, 0, '/bpm', 'ep:connection', NULL, 'Bpm', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+(506910000000002, '表单管理', 'bpm:form:query', 2, 1, 506910000000001, 'form', 'ep:document', 'bpm/flow/form/index', 'BpmForm', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0'),
+(506910000000003, '流程模型', 'bpm:model:query', 2, 2, 506910000000001, 'group', 'ep:share', 'bpm/flow/group/index', 'BpmGroup', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0'),
+(506910000000004, '流程设计', 'bpm:model:update', 2, 3, 506910000000001, 'create', 'ep:edit', 'bpm/flow/create/index', 'BpmCreate', 0, b'0', b'0', b'0', '1', NOW(), '1', NOW(), b'0'),
+(506910000000012, '流程办理', '', 2, 4, 506910000000001, 'center', 'ep:tickets', 'bpm/approve/center/index', 'BpmCenter', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+(506910000000010, '流程监控', 'bpm:monitor:query', 2, 9, 506910000000001, 'monitor', 'ep:monitor', 'bpm/flow/processMonitor/index', 'BpmMonitor', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0'),
+(506910000000011, '转办配置', 'bpm:transfer:config', 2, 10, 506910000000001, 'transfer-configure', 'ep:switch', 'bpm/flow/transferConfigure/index', 'BpmTransferConfigure', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0')
+ON DUPLICATE KEY UPDATE
+  `name` = VALUES(`name`),
+  `sort` = VALUES(`sort`),
+  `path` = VALUES(`path`),
+  `component` = VALUES(`component`),
+  `component_name` = VALUES(`component_name`),
+  `visible` = VALUES(`visible`),
+  `status` = 0,
+  `deleted` = b'0';
+
+UPDATE `tenant_package`
+SET `menu_ids` = JSON_ARRAY_APPEND(`menu_ids`, '$', 506910000000012)
+WHERE `deleted` = 0
+  AND JSON_CONTAINS(`menu_ids`, '506910000000001')
+  AND NOT JSON_CONTAINS(`menu_ids`, '506910000000012');
+
 SET FOREIGN_KEY_CHECKS = 1;

@@ -74,6 +74,14 @@
         >
           <Icon icon="ep:download" class="mr-5px" /> 导出
         </el-button>
+        <el-button
+          type="warning"
+          plain
+          @click="loginConfigDialogVisible = true"
+          v-hasPermi="['infra:config:update']"
+        >
+          <Icon icon="ep:setting" class="mr-5px" /> 租户登录方式配置
+        </el-button>
       </el-form-item>
     </el-form>
   </ContentWrap>
@@ -136,6 +144,11 @@
 
   <!-- 表单弹窗：添加/修改 -->
   <ConfigForm ref="formRef" @success="getList" />
+
+  <!-- 租户登录方式动态配置弹窗 -->
+  <Dialog v-model="loginConfigDialogVisible" title="租户端登录方式动态配置" width="760px">
+    <PlatformTenantLoginConfig v-if="loginConfigDialogVisible" />
+  </Dialog>
 </template>
 <script lang="ts" setup>
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -143,8 +156,11 @@ import { dateFormatter } from '@/utils/formatTime'
 import download from '@/utils/download'
 import * as ConfigApi from '@/api/infra/config'
 import ConfigForm from './ConfigForm.vue'
+import PlatformTenantLoginConfig from '@/views/system/tenantLoginConfig/index.vue'
 
 defineOptions({ name: 'InfraConfig' })
+
+const loginConfigDialogVisible = ref(false)
 
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化

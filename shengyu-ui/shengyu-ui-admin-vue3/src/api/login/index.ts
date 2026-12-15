@@ -78,6 +78,26 @@ export const smsLogin = (data: SmsLoginVO) => {
   return request.post({ url: '/system/auth/sms-login', data })
 }
 
+// 获取租户登录方式动态配置
+export const getLoginConfig = () => {
+  return request.get({ url: '/system/auth/login-config' })
+}
+
+// 发送忘记密码邮箱验证码
+export const sendResetEmailCode = (email: string) => {
+  return request.post({ url: '/system/auth/send-reset-email-code', data: { email } })
+}
+
+// 忘记密码重置（支持邮箱或手机验证码）
+export const resetPassword = (data: {
+  email?: string
+  mobile?: string
+  code: string
+  password: string
+}) => {
+  return request.post({ url: '/system/auth/reset-password', data })
+}
+
 // 社交快捷登录，使用 code 授权码
 export function socialLogin(type: string, code: string, state: string) {
   return request.post({
@@ -95,6 +115,24 @@ export const socialAuthRedirect = (type: number, redirectUri: string) => {
   return request.get({
     url: '/system/auth/social-auth-redirect?type=' + type + '&redirectUri=' + redirectUri
   })
+}
+
+// 扫码登录：生成二维码
+export const generateQrCode = () => {
+  return request.post({ url: '/system/auth/qr/generate' })
+}
+
+// 扫码登录：轮询二维码状态
+export const pollQrCode = (qrId: string, qrSecret: string) => {
+  return request.get({
+    url: '/system/auth/qr/poll',
+    params: { qrId, qrSecret }
+  })
+}
+
+// 扫码登录：凭一次性 ticket 换取登录令牌
+export const exchangeQrLogin = (data: { qrId: string; qrSecret: string; ticket: string }) => {
+  return request.post({ url: '/system/auth/qr/exchange', data })
 }
 // 获取验证图片以及 token
 export const getCode = (data) => {

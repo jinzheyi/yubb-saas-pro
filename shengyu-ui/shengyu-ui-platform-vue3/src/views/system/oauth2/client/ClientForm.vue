@@ -7,11 +7,33 @@
       :rules="formRules"
       label-width="160px"
     >
-      <el-form-item label="客户端编号" prop="secret">
-        <el-input v-model="formData.clientId" placeholder="请输入客户端编号" />
+      <el-form-item prop="clientId">
+        <template #label>
+          <span>
+            客户端编号
+            <el-tooltip
+              content="第三方系统对接的唯一应用标识（类似 AppKey），例如：erp-portal-prod"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
+        <el-input v-model="formData.clientId" placeholder="请输入客户端编号，示例：erp-portal-prod" />
       </el-form-item>
-      <el-form-item label="客户端密钥" prop="secret">
-        <el-input v-model="formData.secret" placeholder="请输入客户端密钥" />
+      <el-form-item prop="secret">
+        <template #label>
+          <span>
+            客户端密钥
+            <el-tooltip
+              content="用于后端 /oauth2/token 与 /check-token 的 Basic Auth 鉴权密钥，请妥善保管"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
+        <el-input v-model="formData.secret" placeholder="请输入客户端密钥，示例：a1b2c3d4e5f67890" />
       </el-form-item>
       <el-form-item label="应用名" prop="name">
         <el-input v-model="formData.name" placeholder="请输入应用名" />
@@ -33,18 +55,51 @@
           </el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="访问令牌的有效期" prop="accessTokenValiditySeconds">
-        <el-input-number v-model="formData.accessTokenValiditySeconds" placeholder="单位：秒" />
+      <el-form-item prop="accessTokenValiditySeconds">
+        <template #label>
+          <span>
+            访问令牌有效期
+            <el-tooltip
+              content="access_token 有效时长（单位：秒）。默认 1800 秒（30 分钟），过期后需用 refresh_token 刷新"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
+        <el-input-number v-model="formData.accessTokenValiditySeconds" placeholder="单位：秒，示例：1800" />
       </el-form-item>
-      <el-form-item label="刷新令牌的有效期" prop="refreshTokenValiditySeconds">
-        <el-input-number v-model="formData.refreshTokenValiditySeconds" placeholder="单位：秒" />
+      <el-form-item prop="refreshTokenValiditySeconds">
+        <template #label>
+          <span>
+            刷新令牌有效期
+            <el-tooltip
+              content="refresh_token 有效时长（单位：秒）。建议 2592000 秒（30 天），用于免密续期访问令牌"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
+        <el-input-number v-model="formData.refreshTokenValiditySeconds" placeholder="单位：秒，示例：2592000" />
       </el-form-item>
-      <el-form-item label="授权类型" prop="authorizedGrantTypes">
+      <el-form-item prop="authorizedGrantTypes">
+        <template #label>
+          <span>
+            授权类型
+            <el-tooltip
+              content="允许的 OAuth2 授权模式。三方 Web 联合登录常用 authorization_code + refresh_token（注：client_credentials 后端暂未支持）"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-select
           v-model="formData.authorizedGrantTypes"
           filterable
           multiple
-          placeholder="请输入授权类型"
+          placeholder="请选择授权类型，示例：authorization_code、refresh_token"
           style="width: 500px"
         >
           <el-option
@@ -55,36 +110,69 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="授权范围" prop="scopes">
+      <el-form-item prop="scopes">
+        <template #label>
+          <span>
+            授权范围
+            <el-tooltip
+              content="第三方可申请的权限范围，对应后端 @ss.hasScope 校验。常用内置值：user.read（读用户信息）、user.write（改用户信息），输入后按回车添加"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-select
           v-model="formData.scopes"
           filterable
           multiple
           allow-create
-          placeholder="请输入授权范围"
+          placeholder="请输入授权范围并回车，示例：user.read、user.write"
           style="width: 500px"
         >
           <el-option v-for="scope in formData.scopes" :key="scope" :label="scope" :value="scope" />
         </el-select>
       </el-form-item>
-      <el-form-item label="自动授权范围" prop="autoApproveScopes">
+      <el-form-item prop="autoApproveScopes">
+        <template #label>
+          <span>
+            自动授权范围
+            <el-tooltip
+              content="勾选范围内的权限在用户登录后将自动静默授权并回跳，无需手动点击同意确认页；例如：user.read"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-select
           v-model="formData.autoApproveScopes"
           filterable
           multiple
-          placeholder="请输入授权范围"
+          placeholder="请选择自动授权范围，示例：user.read"
           style="width: 500px"
         >
           <el-option v-for="scope in formData.scopes" :key="scope" :label="scope" :value="scope" />
         </el-select>
       </el-form-item>
-      <el-form-item label="可重定向的 URI 地址" prop="redirectUris">
+      <el-form-item prop="redirectUris">
+        <template #label>
+          <span>
+            可重定向 URI 地址
+            <el-tooltip
+              content="授权成功后允许回跳的第三方回调地址白名单，需包含完整协议与路径（输入后按回车添加），示例：https://erp.example.com/sso/callback"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-select
           v-model="formData.redirectUris"
           allow-create
           filterable
           multiple
-          placeholder="请输入可重定向的 URI 地址"
+          placeholder="请输入回调地址并回车，示例：https://erp.example.com/sso/callback"
           style="width: 500px"
         >
           <el-option
@@ -95,13 +183,24 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="权限" prop="authorities">
+      <el-form-item prop="authorities">
+        <template #label>
+          <span>
+            权限
+            <el-tooltip
+              content="预留的客户端级 Spring Security 权限标识（如 ROLE_CLIENT），普通联合登录场景可留空"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-select
           v-model="formData.authorities"
           allow-create
           filterable
           multiple
-          placeholder="请输入权限"
+          placeholder="可留空；如需配置示例：ROLE_CLIENT"
           style="width: 500px"
         >
           <el-option
@@ -112,13 +211,24 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="资源" prop="resourceIds">
+      <el-form-item prop="resourceIds">
+        <template #label>
+          <span>
+            资源
+            <el-tooltip
+              content="预留的资源服务器 ID（如 system-api），用于多微服务资源隔离，当前默认可留空"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-select
           v-model="formData.resourceIds"
           allow-create
           filterable
           multiple
-          placeholder="请输入资源"
+          placeholder="可留空；如需配置示例：system-api"
           style="width: 500px"
         >
           <el-option
@@ -129,10 +239,21 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="附加信息" prop="additionalInformation">
+      <el-form-item prop="additionalInformation">
+        <template #label>
+          <span>
+            附加信息
+            <el-tooltip
+              content='扩展 JSON 元数据（可选），需为合法 JSON 字符串，示例：{"systemCode":"ERP"}'
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" />
+            </el-tooltip>
+          </span>
+        </template>
         <el-input
           v-model="formData.additionalInformation"
-          placeholder="请输入附加信息，JSON 格式数据"
+          placeholder='请输入 JSON 格式附加信息，示例：{"systemCode":"ERP"}'
           type="textarea"
         />
       </el-form-item>
@@ -166,7 +287,7 @@ const formData = ref({
   description: undefined,
   status: CommonStatusEnum.ENABLE,
   accessTokenValiditySeconds: 30 * 60,
-  refreshTokenValiditySeconds: 30 * 24 * 60,
+  refreshTokenValiditySeconds: 30 * 24 * 60 * 60,
   redirectUris: [],
   authorizedGrantTypes: [],
   scopes: [],
@@ -247,7 +368,7 @@ const resetForm = () => {
     description: undefined,
     status: CommonStatusEnum.ENABLE,
     accessTokenValiditySeconds: 30 * 60,
-    refreshTokenValiditySeconds: 30 * 24 * 60,
+    refreshTokenValiditySeconds: 30 * 24 * 60 * 60,
     redirectUris: [],
     authorizedGrantTypes: [],
     scopes: [],

@@ -9,8 +9,7 @@ const RefreshTokenKey = 'REFRESH_TOKEN'
 
 // 获取token
 export const getAccessToken = () => {
-  // 此处与TokenKey相同，此写法解决初始化时Cookies中不存在TokenKey报错
-  return wsCache.get(AccessTokenKey) ? wsCache.get(AccessTokenKey) : wsCache.get('ACCESS_TOKEN')
+  return wsCache.get(AccessTokenKey)
 }
 
 // 刷新token
@@ -53,8 +52,11 @@ export const getLoginForm = () => {
 }
 
 export const setLoginForm = (loginForm: LoginFormType) => {
-  loginForm.password = encrypt(loginForm.password) as string
-  wsCache.set(LoginFormKey, loginForm, { exp: 30 * 24 * 60 * 60 })
+  const payload: LoginFormType = {
+    ...loginForm,
+    password: encrypt(loginForm.password) as string
+  }
+  wsCache.set(LoginFormKey, payload, { exp: 30 * 24 * 60 * 60 })
 }
 
 export const removeLoginForm = () => {

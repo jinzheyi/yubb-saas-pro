@@ -245,17 +245,20 @@ function getUrlValue(key: string): string {
 
 // 尝试登录: 当账号已经绑定，socialLogin会直接获得token
 const tryLogin = async () => {
+  const type = getUrlValue('type')
+  const redirect = getUrlValue('redirect')
+  const code = route?.query?.code as string
+  const state = route?.query?.state as string
+  if (!type || !code) {
+    return
+  }
   try {
-    const type = getUrlValue('type')
-    const redirect = getUrlValue('redirect')
-    const code = route?.query?.code as string
-    const state = route?.query?.state as string
-
     const res = await LoginApi.socialLogin(type, code, state)
     authUtil.setToken(res)
-
     router.push({ path: redirect || '/' })
-  } catch (err) {}
+  } catch (err) {
+    // 未绑定第三方账号时停留在当前页展示账密绑定表单
+  }
 }
 
 // 登录
@@ -309,7 +312,7 @@ const handleLogin = async (params) => {
     }
   } finally {
     loginLoading.value = false
-    loading.value.close()
+    loading.value?.close()
   }
 }
 

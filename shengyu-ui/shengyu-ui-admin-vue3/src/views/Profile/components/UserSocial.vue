@@ -63,9 +63,11 @@ const bindSocial = () => {
   if (!code) {
     return
   }
-  socialBind(type, code, state).then(() => {
+  socialBind(type, code, state).then(async () => {
     message.success('绑定成功')
     emit('update:activeName', 'userSocial')
+    await initSocial()
+    router.replace({ path: route.path })
   })
 }
 
@@ -95,8 +97,9 @@ onMounted(async () => {
   await initSocial()
 })
 
+const router = useRouter()
 watch(
-  () => route,
+  () => route.query,
   () => {
     bindSocial()
   },

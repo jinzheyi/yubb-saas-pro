@@ -30,35 +30,53 @@ public class AppEmailVerificationServiceImpl implements AppEmailVerificationServ
 
     @Override
     public void sendCode(String email) {
+        sendCode(email, SCENE_REGISTER);
+    }
+
+    @Override
+    public void sendCode(String email, String scene) {
         String normalizedEmail = normalize(email);
+        String keySuffix = buildKeySuffix(scene, normalizedEmail);
         Boolean sent = stringRedisTemplate.opsForValue().setIfAbsent(
-                SEND_LOCK_KEY_PREFIX + normalizedEmail, "1", SEND_INTERVAL_SECONDS, TimeUnit.SECONDS);
+                SEND_LOCK_KEY_PREFIX + keySuffix, "1", SEND_INTERVAL_SECONDS, TimeUnit.SECONDS);
         if (!Boolean.TRUE.equals(sent)) {
             throw exception(USER_EMAIL_CODE_FREQUENT);
         }
         String code = RandomUtil.randomNumbers(6);
-        stringRedisTemplate.opsForValue().set(CODE_KEY_PREFIX + normalizedEmail, code, CODE_TTL_MINUTES, TimeUnit.MINUTES);
+        stringRedisTemplate.opsForValue().set(CODE_KEY_PREFIX + keySuffix, code, CODE_TTL_MINUTES, TimeUnit.MINUTES);
         Map<String, Object> params = new HashMap<>();
         params.put("code", code);
         params.put("expireMinutes", CODE_TTL_MINUTES);
         try {
             mailSendApi.sendSingleMail(normalizedEmail, null, UserTypeEnum.ADMIN.getValue(), "app-register-code", params);
         } catch (RuntimeException ex) {
-            stringRedisTemplate.delete(CODE_KEY_PREFIX + normalizedEmail);
-            stringRedisTemplate.delete(SEND_LOCK_KEY_PREFIX + normalizedEmail);
+            stringRedisTemplate.delete(CODE_KEY_PREFIX + keySuffix);
+            stringRedisTemplate.delete(SEND_LOCK_KEY_PREFIX + keySuffix);
             throw ex;
         }
     }
 
     @Override
     public void verifyCode(String email, String code) {
+        verifyCode(email, code, SCENE_REGISTER);
+    }
+
+    @Override
+    public void verifyCode(String email, String code, String scene) {
         String normalizedEmail = normalize(email);
-        String key = CODE_KEY_PREFIX + normalizedEmail;
+        String key = CODE_KEY_PREFIX + buildKeySuffix(scene, normalizedEmail);
         String expected = stringRedisTemplate.opsForValue().get(key);
         if (StrUtil.isBlank(expected) || !StrUtil.equals(expected, StrUtil.trim(code))) {
             throw exception(USER_EMAIL_CODE_INVALID);
         }
         stringRedisTemplate.delete(key);
+    }
+
+    private String buildKeySuffix(String scene, String normalizedEmail) {
+        if (StrUtil.isBlank(scene) || SCENE_REGISTER.equalsIgnoreCase(scene)) {
+            return normalizedEmail;
+        }
+        return scene.toUpperCase() + ":" + normalizedEmail;
     }
 
     private String normalize(String email) {

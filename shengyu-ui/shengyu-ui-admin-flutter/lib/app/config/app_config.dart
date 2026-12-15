@@ -401,7 +401,11 @@ abstract final class AppConfig {
   static const List<String> authorizationHeaderWhiteList = <String>[
     '/system/captcha/',
     '/system/auth/login',
+    '/system/auth/login-config',
     '/system/auth/sms-login',
+    '/system/auth/send-sms-code',
+    '/system/auth/send-reset-email-code',
+    '/system/auth/reset-password',
     '/system/auth/refresh-token',
     '/system/tenant/get-id-by-name',
     '/system/register/',
@@ -413,7 +417,13 @@ abstract final class AppConfig {
   static const List<String> tenantHeaderWhiteList = <String>[
     '/system/captcha/',
     '/system/auth/login',
+    '/system/auth/login-config',
+    '/system/auth/logout',
     '/system/auth/sms-login',
+    '/system/auth/send-sms-code',
+    '/system/auth/send-reset-email-code',
+    '/system/auth/reset-password',
+    '/system/auth/refresh-token',
     '/system/tenant/get-id-by-name',
     '/system/register/',
   ];

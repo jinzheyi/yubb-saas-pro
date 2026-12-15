@@ -54,6 +54,7 @@ public class PlatformOAuth2TokenServiceImpl implements PlatformOAuth2TokenServic
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public PlatformOAuth2AccessTokenDO refreshAccessToken(String refreshToken, String clientId) {
         // 查询访问令牌
         PlatformOAuth2RefreshTokenDO refreshTokenDO = oauth2RefreshTokenMapperPlatform.selectByRefreshToken(refreshToken);

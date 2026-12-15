@@ -5,9 +5,11 @@ import com.shengyu.module.system.controller.admin.auth.vo.AuthLoginRespVO;
 import com.shengyu.module.system.controller.admin.auth.vo.AuthSmsLoginReqVO;
 import com.shengyu.module.system.controller.admin.auth.vo.AuthSmsSendReqVO;
 import com.shengyu.module.system.controller.admin.auth.vo.AuthSocialLoginReqVO;
+import com.shengyu.module.system.controller.admin.auth.vo.TenantLoginConfigRespVO;
 import com.shengyu.module.system.controller.admin.auth.vo.ToDeptReqVO;
 import com.shengyu.module.system.controller.admin.auth.vo.ToTenantReqVO;
 import com.shengyu.module.system.dal.dataobject.user.AdminUserDO;
+import com.shengyu.framework.common.enums.logger.LoginLogTypeEnum;
 import javax.validation.Valid;
 
 /**
@@ -47,6 +49,16 @@ public interface AdminAuthService {
     AuthLoginRespVO appLogin(@Valid AuthLoginReqVO reqVO);
 
     /**
+     * 基于 SaaS 用户编号签发指定租户（或默认租户）的登录令牌（用于扫码登录等受信任流程）
+     *
+     * @param saasUserId     SaaS 全局用户编号
+     * @param targetTenantId 目标租户编号，可为 null（使用默认/首个可用租户）
+     * @param logType        登录日志类型
+     * @return 登录结果
+     */
+    AuthLoginRespVO loginBySaasUserId(Long saasUserId, Long targetTenantId, LoginLogTypeEnum logType);
+
+    /**
      * 基于 token 退出登录
      *
      * @param token token
@@ -68,6 +80,38 @@ public interface AdminAuthService {
      * @return 登录结果
      */
     AuthLoginRespVO smsLogin(AuthSmsLoginReqVO reqVO) ;
+
+    /**
+     * 忘记密码重置（基于手机验证码）
+     *
+     * @param mobile   手机号
+     * @param code     短信验证码
+     * @param password 新密码
+     */
+    void resetPassword(String mobile, String code, String password);
+
+    /**
+     * 发送忘记密码邮箱验证码
+     *
+     * @param email 邮箱账号
+     */
+    void sendResetEmailCode(String email);
+
+    /**
+     * 忘记密码重置（基于邮箱验证码）
+     *
+     * @param email    邮箱账号
+     * @param code     邮箱验证码
+     * @param password 新密码
+     */
+    void resetPasswordByEmail(String email, String code, String password);
+
+    /**
+     * 获取平台端动态配置的租户登录方式
+     *
+     * @return 登录方式配置
+     */
+    TenantLoginConfigRespVO getTenantLoginConfig();
 
     /**
      * 社交快捷登录，使用 code 授权码

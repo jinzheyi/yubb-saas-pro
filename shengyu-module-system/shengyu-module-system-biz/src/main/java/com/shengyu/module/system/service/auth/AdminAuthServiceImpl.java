@@ -18,7 +18,11 @@ import com.shengyu.framework.common.enums.logger.LoginResultEnum;
 import com.shengyu.framework.common.enums.oauth2.OAuth2ClientConstants;
 import com.shengyu.framework.common.enums.sms.SmsSceneEnum;
 import com.shengyu.framework.common.util.date.DateUtils;
+import com.shengyu.framework.common.util.json.JsonUtils;
 import com.shengyu.framework.common.util.monitor.TracerUtils;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import com.shengyu.framework.common.util.object.BeanUtils;
 import com.shengyu.framework.common.util.servlet.ServletUtils;
 import com.shengyu.framework.common.util.validation.ValidationUtils;
@@ -27,7 +31,10 @@ import com.shengyu.framework.datapermission.core.aop.DataPermissionContextHolder
 import com.shengyu.framework.datapermission.core.util.DataPermissionUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
+import com.shengyu.module.infra.api.config.ConfigApi;
 import com.shengyu.module.platform.api.sms.SmsCodeApi;
+import com.shengyu.module.system.controller.admin.auth.vo.TenantLoginConfigRespVO;
+import com.shengyu.module.system.service.register.AppEmailVerificationService;
 import com.shengyu.module.platform.api.social.TenantSocialUserApi;
 import com.shengyu.module.platform.api.social.dto.SocialUserBindReqDTO;
 import com.shengyu.module.platform.api.social.dto.SocialUserRespDTO;
@@ -112,6 +119,18 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     @Resource
     private DeptService deptService;
 
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    @Resource
+    private ConfigApi configApi;
+
+    @Resource
+    private AppEmailVerificationService appEmailVerificationService;
+
+    private static final String TOKEN_DEVICE_REDIS_PREFIX = "auth:token:device:";
+    private static final String TENANT_LOGIN_CONFIG_KEY = "tenant.login.config";
+
     /**
      * 验证码的开关，默认为 true
      */
@@ -159,6 +178,32 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     }
 
     @Override
+    public AuthLoginRespVO loginBySaasUserId(Long saasUserId, Long targetTenantId, LoginLogTypeEnum logType) {
+        SaasUserDO saasUserDO = saasUserService.getUser(saasUserId);
+        if (saasUserDO == null) {
+            throw exception(USER_NOT_EXISTS);
+        }
+        AdminUserDO adminUser;
+        if (targetTenantId != null) {
+            TenantRespDTO tenantRespDTO = Optional.ofNullable(tenantService.getTenantById(targetTenantId))
+                    .orElseThrow(() -> exception(TENANT_NOT_EXISTS));
+            if (CommonStatusEnum.DISABLE.getStatus().equals(tenantRespDTO.getStatus())) {
+                throw exception(TENANT_DISABLE, tenantRespDTO.getName());
+            }
+            if (DateUtils.isExpired(tenantRespDTO.getExpireTime())) {
+                throw exception(TENANT_EXPIRE, tenantRespDTO.getName());
+            }
+            adminUser = getToTenantAdminUser(saasUserDO, targetTenantId, null);
+            if (adminUser == null) {
+                throw exception(AUTH_TO_TENANT_EXCEPTION);
+            }
+        } else {
+            adminUser = getLoginAdminUser(saasUserDO, logType);
+        }
+        return createTokenAfterLoginSuccess(adminUser, saasUserDO.getUsername(), logType);
+    }
+
+    @Override
     public void sendSmsCode(AuthSmsSendReqVO reqVO) {
         // 登录场景，验证是否存在
         if (saasUserService.getUserByMobile(reqVO.getMobile()) == null) {
@@ -181,6 +226,51 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         AdminUserDO adminUser = getLoginAdminUser(saasUserDO, null);
         // 创建 Token 令牌，记录登录日志
         return createTokenAfterLoginSuccess(adminUser, reqVO.getMobile(), LoginLogTypeEnum.LOGIN_MOBILE);
+    }
+
+    @Override
+    public void resetPassword(String mobile, String code, String password) {
+        // 校验短信验证码
+        AuthSmsLoginReqVO smsReqVO = new AuthSmsLoginReqVO();
+        smsReqVO.setMobile(mobile);
+        smsReqVO.setCode(code);
+        smsCodeApi.useSmsCode(AuthConvert.INSTANCE.convert(smsReqVO, SmsSceneEnum.ADMIN_MEMBER_LOGIN.getScene(), getClientIP()));
+
+        SaasUserDO saasUserDO = saasUserService.getUserByMobile(mobile);
+        if (saasUserDO == null) {
+            throw exception(USER_NOT_EXISTS);
+        }
+        saasUserService.updateUserPassword(saasUserDO.getId(), password);
+    }
+
+    @Override
+    public void sendResetEmailCode(String email) {
+        String normalizedEmail = StrUtil.trim(email).toLowerCase();
+        if (saasUserService.getUserByUsername(normalizedEmail) == null) {
+            throw exception(USER_NOT_EXISTS);
+        }
+        appEmailVerificationService.sendCode(normalizedEmail, AppEmailVerificationService.SCENE_RESET_PASSWORD);
+    }
+
+    @Override
+    public void resetPasswordByEmail(String email, String code, String password) {
+        String normalizedEmail = StrUtil.trim(email).toLowerCase();
+        appEmailVerificationService.verifyCode(normalizedEmail, code, AppEmailVerificationService.SCENE_RESET_PASSWORD);
+        SaasUserDO saasUserDO = saasUserService.getUserByUsername(normalizedEmail);
+        if (saasUserDO == null) {
+            throw exception(USER_NOT_EXISTS);
+        }
+        saasUserService.updateUserPassword(saasUserDO.getId(), password);
+    }
+
+    @Override
+    public TenantLoginConfigRespVO getTenantLoginConfig() {
+        String raw = configApi.getConfigValueByKey(TENANT_LOGIN_CONFIG_KEY);
+        if (StrUtil.isBlank(raw)) {
+            return new TenantLoginConfigRespVO();
+        }
+        TenantLoginConfigRespVO parsed = JsonUtils.parseObject(raw, TenantLoginConfigRespVO.class);
+        return parsed != null ? parsed : new TenantLoginConfigRespVO();
     }
 
     private void createLoginLog(Long userId, String username,
@@ -246,6 +336,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         // 创建访问令牌
         OAuth2AccessTokenDO accessTokenDO = oauth2TokenService.createAccessToken(user.getId(), getUserType().getValue(),
                 resolveOAuth2ClientIdForCurrentRequest(), null);
+        cacheTokenDeviceMetadata(accessTokenDO);
         // 构建返回结果
         AuthLoginRespVO loginRespVO = BeanUtils.toBean(accessTokenDO, AuthLoginRespVO.class);
         loginRespVO.setDeptId(user.getDeptId());
@@ -349,8 +440,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         // 删除成功，则记录登出日志
         createLogoutLog(accessTokenDO.getUserId(), accessTokenDO.getUserType(), logType);
 
-        // 通知 IM 网关撤销会话，立即断开连接
-        // TODO: 增加按 deviceType/deviceId 维度的精确撤销（当前按 userId 全量撤销）
+        // 通知 IM 网关撤销会话，携带精确的 deviceType/deviceId 维度
         ImSessionRevokeMessage revokeMessage = new ImSessionRevokeMessage()
             .setUserId(accessTokenDO.getUserId())
             .setUserType(accessTokenDO.getUserType())
@@ -359,7 +449,64 @@ public class AdminAuthServiceImpl implements AdminAuthService {
             .setAccessToken(token)
             .setAction("LOGOUT")
             .setReason("用户登出");
+        TokenDeviceMetadata deviceMeta = consumeTokenDeviceMetadata(token);
+        if (deviceMeta != null) {
+            revokeMessage.setDeviceType(deviceMeta.getDeviceType());
+            revokeMessage.setDeviceId(deviceMeta.getDeviceId());
+        }
         imSessionRevokeProducer.send(revokeMessage);
+    }
+
+    private void cacheTokenDeviceMetadata(OAuth2AccessTokenDO accessTokenDO) {
+        try {
+            ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attrs == null || attrs.getRequest() == null || accessTokenDO == null) {
+                return;
+            }
+            HttpServletRequest request = attrs.getRequest();
+            String deviceId = request.getHeader("device-id");
+            String deviceTypeRaw = request.getHeader("device-type");
+            Integer deviceType = StrUtil.isNumeric(deviceTypeRaw) ? Integer.valueOf(deviceTypeRaw) : null;
+            if (StrUtil.isBlank(deviceId) && deviceType == null) {
+                return;
+            }
+            TokenDeviceMetadata meta = new TokenDeviceMetadata();
+            meta.setDeviceId(deviceId);
+            meta.setDeviceType(deviceType);
+            long ttlSeconds = 1800L;
+            if (accessTokenDO.getExpiresTime() != null) {
+                long diff = Duration.between(LocalDateTime.now(), accessTokenDO.getExpiresTime()).getSeconds();
+                if (diff > 0) {
+                    ttlSeconds = diff;
+                }
+            }
+            stringRedisTemplate.opsForValue().set(
+                    TOKEN_DEVICE_REDIS_PREFIX + accessTokenDO.getAccessToken(),
+                    JsonUtils.toJsonString(meta),
+                    Duration.ofSeconds(ttlSeconds));
+        } catch (Exception ignore) {
+            // 设备元数据缓存失败不影响主登录流程
+        }
+    }
+
+    private TokenDeviceMetadata consumeTokenDeviceMetadata(String token) {
+        try {
+            String key = TOKEN_DEVICE_REDIS_PREFIX + token;
+            String json = stringRedisTemplate.opsForValue().get(key);
+            if (StrUtil.isBlank(json)) {
+                return null;
+            }
+            stringRedisTemplate.delete(key);
+            return JsonUtils.parseObject(json, TokenDeviceMetadata.class);
+        } catch (Exception ignore) {
+            return null;
+        }
+    }
+
+    @lombok.Data
+    private static class TokenDeviceMetadata {
+        private Integer deviceType;
+        private String deviceId;
     }
 
     private void createLogoutLog(Long userId, Integer userType, Integer logType) {

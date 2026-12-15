@@ -135,17 +135,25 @@ const smsVO = reactive({
   }
 })
 const mobileCodeTimer = ref(0)
+let msgTimer: ReturnType<typeof setInterval> | null = null
 const redirect = ref<string>('')
 const getSmsCode = async () => {
+  if (!loginData.loginForm.mobileNumber) {
+    message.warning(t('login.mobilePlaceholder'))
+    return
+  }
+  if (mobileCodeTimer.value > 0) return
   smsVO.smsCode.mobile = loginData.loginForm.mobileNumber
   await sendSmsCode(smsVO.smsCode).then(async () => {
     message.success(t('login.SmsSendMsg'))
     // 设置倒计时
     mobileCodeTimer.value = 60
-    let msgTimer = setInterval(() => {
+    if (msgTimer) clearInterval(msgTimer)
+    msgTimer = setInterval(() => {
       mobileCodeTimer.value = mobileCodeTimer.value - 1
-      if (mobileCodeTimer.value <= 0) {
+      if (mobileCodeTimer.value <= 0 && msgTimer) {
         clearInterval(msgTimer)
+        msgTimer = null
       }
     }, 1000)
   })
@@ -163,7 +171,7 @@ watch(
 const signIn = async () => {
   const data = await validForm()
   if (!data) return
-  ElLoading.service({
+  const loadingInstance = ElLoading.service({
     lock: true,
     text: '正在加载系统中...',
     background: 'rgba(0, 0, 0, 0.7)'
@@ -182,12 +190,13 @@ const signIn = async () => {
     .catch(() => {})
     .finally(() => {
       loginLoading.value = false
-      setTimeout(() => {
-        const loadingInstance = ElLoading.service()
-        loadingInstance.close()
-      }, 400)
+      loadingInstance.close()
     })
 }
+
+onBeforeUnmount(() => {
+  if (msgTimer) clearInterval(msgTimer)
+})
 </script>
 
 <style lang="scss" scoped>

@@ -23,6 +23,7 @@ import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_paths.dart';
 import 'package:shengyu_ui_admin_im/app/shell/app_shell.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
+import 'package:shengyu_ui_admin_im/features/login/presentation/pages/qr_login_confirm_page.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/pages/bpm_center_page.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/pages/bpm_delegation_page.dart';
@@ -211,6 +212,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               return _buildRoutePage(
                 state: state,
                 child: JoinGroupPage(initialPayload: payload),
+              );
+            },
+          ),
+          GoRoute(
+            path: RoutePaths.qrLoginConfirm,
+            name: RouteNames.qrLoginConfirm,
+            pageBuilder: (context, state) {
+              final qrId = state.extra is String ? state.extra! as String : '';
+              return _buildRoutePage(
+                state: state,
+                child: QrLoginConfirmPage(qrId: qrId),
               );
             },
           ),

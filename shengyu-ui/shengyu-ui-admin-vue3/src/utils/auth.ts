@@ -59,8 +59,11 @@ export const getLoginForm = () => {
 }
 
 export const setLoginForm = (loginForm: LoginFormType) => {
-  loginForm.password = encrypt(loginForm.password) as string
-  wsCache.set(CACHE_KEY.LoginForm, loginForm, { exp: 30 * 24 * 60 * 60 })
+  const payload: LoginFormType = {
+    ...loginForm,
+    password: encrypt(loginForm.password) as string
+  }
+  wsCache.set(CACHE_KEY.LoginForm, payload, { exp: 30 * 24 * 60 * 60 })
 }
 
 export const removeLoginForm = () => {

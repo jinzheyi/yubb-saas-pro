@@ -4,6 +4,7 @@ import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.shengyu.framework.common.enums.UserTypeEnum;
+import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.system.dal.dataobject.oauth2.OAuth2AccessTokenDO;
 import com.shengyu.module.system.dal.dataobject.oauth2.OAuth2CodeDO;
 import com.shengyu.module.system.dal.dataobject.user.AdminUserDO;
@@ -58,13 +59,17 @@ public class OAuth2GrantServiceImpl implements OAuth2GrantService {
         if (!StrUtil.equals(redirectUri, codeDO.getRedirectUri())) {
             throw exception(ErrorCodeConstants.OAUTH2_GRANT_REDIRECT_URI_MISMATCH);
         }
-        // 校验 state 是否匹配
-        state = StrUtil.nullToDefault(state, ""); // 数据库 state 为 null 时，会设置为 "" 空串
-        if (!StrUtil.equals(state, codeDO.getState())) {
+        // 校验 state 是否匹配（双方均按空串兜底，避免未传 state 时 "" 与 null 判等失败）
+        if (!StrUtil.equals(StrUtil.nullToDefault(state, ""), StrUtil.nullToDefault(codeDO.getState(), ""))) {
             throw exception(ErrorCodeConstants.OAUTH2_GRANT_STATE_MISMATCH);
         }
 
-        // 创建访问令牌
+        // 创建访问令牌：/oauth2/token 免租户头时需按授权码归属租户恢复 TenantContext，避免落库 tenant_id 为空
+        if (codeDO.getTenantId() != null) {
+            return TenantUtils.execute(codeDO.getTenantId(), () ->
+                    oauth2TokenService.createAccessToken(codeDO.getUserId(), codeDO.getUserType(),
+                            codeDO.getClientId(), codeDO.getScopes()));
+        }
         return oauth2TokenService.createAccessToken(codeDO.getUserId(), codeDO.getUserType(),
                 codeDO.getClientId(), codeDO.getScopes());
     }
