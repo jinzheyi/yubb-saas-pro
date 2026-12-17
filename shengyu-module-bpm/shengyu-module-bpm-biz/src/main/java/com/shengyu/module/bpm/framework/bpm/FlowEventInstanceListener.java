@@ -10,6 +10,7 @@ import com.shengyu.framework.bpm.core.model.NodeModel;
 import com.shengyu.framework.bpm.core.spring.event.FlowEvent;
 import com.shengyu.framework.bpm.core.spring.event.InstanceEvent;
 import com.shengyu.framework.common.util.json.JsonUtils;
+import com.shengyu.framework.tenant.core.util.TenantUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -69,26 +70,32 @@ public class FlowEventInstanceListener implements InstanceListener {
             if (Objects.isNull(hisInstance)) {
                 return;
             }
-            BpmHisInstance latestHis = bpmEngine.queryService().getHistInstance(hisInstance.getId());
-            BpmExtInstance extInstance = bpmEngine.queryService().getExtInstance(hisInstance.getId());
-            InstanceEvent instanceEvent = new InstanceEvent();
-            instanceEvent.setEventType(eventType);
-            instanceEvent.setBpmInstance(latestHis);
-            instanceEvent.setBpmCreator(bpmCreator);
-            log.debug("[FlowEventInstanceListener] 发布实例事件: {}", JsonUtils.toJsonString(instanceEvent));
-            eventPublisher.publishEvent(instanceEvent);
+            Runnable task = () -> {
+                BpmHisInstance latestHis = bpmEngine.queryService().getHistInstance(hisInstance.getId());
+                BpmExtInstance extInstance = bpmEngine.queryService().getExtInstance(hisInstance.getId());
+                InstanceEvent instanceEvent = new InstanceEvent();
+                instanceEvent.setEventType(eventType);
+                instanceEvent.setBpmInstance(latestHis != null ? latestHis : hisInstance);
+                instanceEvent.setBpmCreator(bpmCreator);
+                log.debug("[FlowEventInstanceListener] 发布实例事件: {}", JsonUtils.toJsonString(instanceEvent));
+                eventPublisher.publishEvent(instanceEvent);
 
-            FlowEvent flowEvent = new FlowEvent();
-            if (Objects.nonNull(latestHis)) {
-                flowEvent.setInstanceId(latestHis.getId());
-                flowEvent.setBusinessKey(latestHis.getBusinessKey());
+                FlowEvent flowEvent = new FlowEvent();
+                BpmHisInstance targetHis = latestHis != null ? latestHis : hisInstance;
+                flowEvent.setInstanceId(targetHis.getId());
+                flowEvent.setBusinessKey(targetHis.getBusinessKey());
+                if (Objects.nonNull(extInstance)) {
+                    flowEvent.setBusinessId(extInstance.getBusinessId());
+                    flowEvent.setBusinessAppId(extInstance.getBusinessAppId());
+                }
+                flowEvent.setType(eventType.name());
+                eventPublisher.publishEvent(flowEvent);
+            };
+            if (hisInstance.getTenantId() != null) {
+                TenantUtils.execute(hisInstance.getTenantId(), task);
+            } else {
+                task.run();
             }
-            if (Objects.nonNull(extInstance)) {
-                flowEvent.setBusinessId(extInstance.getBusinessId());
-                flowEvent.setBusinessAppId(extInstance.getBusinessAppId());
-            }
-            flowEvent.setType(eventType.name());
-            eventPublisher.publishEvent(flowEvent);
         } catch (Exception e) {
             log.error("[FlowEventInstanceListener] 发布实例事件异常", e);
         }

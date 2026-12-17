@@ -2,6 +2,7 @@
   import { defineProps, ref, reactive, computed, provide, getCurrentInstance, watch, nextTick, onMounted } from 'vue';
   import CanvesPanel from '@/components/flowComponents/packages/formEditor/components/Panels/Canves';
   import hooks from '@/components/flowComponents/packages/hooks';
+  import { useFormEnhance } from '@/components/flowComponents/packages/hooks/use-form-enhance';
   import utils from '@/components/flowComponents/packages/utils';
   import _ from 'lodash-es';
   import defaultProps from './defaultProps';
@@ -32,11 +33,15 @@
     fields: [],
     logic: {},
     fieldsLogicState: new Map(),
+    logicValidationErrors: [],
     remoteValues: new Map(),
+    dataSources: [],
+    jsEnhance: { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' },
   });
   const CanvesPanelRef = ref();
   const ns = hooks.useNamespace('Main', state.Namespace);
   hooks.useLogic(state);
+  const { runBeforeSubmit } = useFormEnhance(state);
   const getData = () => {
     const result = {};
     state.fields.forEach((e) => {
@@ -83,6 +88,8 @@
     state.config = newData.config;
     state.data = newData.data;
     state.logic = newData.logic;
+    state.dataSources = newData.dataSources || [];
+    state.jsEnhance = newData.jsEnhance || { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' };
     state.store.forEach((e) => {
       utils.addContext(e, state.store, false);
     });
@@ -105,6 +112,8 @@
     state.data = newData.data;
     state.fields = newData.fields;
     state.logic = newData.logic;
+    state.dataSources = newData.dataSources || [];
+    state.jsEnhance = newData.jsEnhance || { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' };
     state.store.forEach((e) => {
       utils.addContext(e, state.store);
     });
@@ -116,7 +125,7 @@
       state.fields.forEach((field) => {
         if (field.type !== 'subform') {
           try {
-            if (!utils.checkIsInSubform(field)) {
+            if (!utils.checkIsInSubform(field) && value[field.key] !== undefined) {
               setValue(field, value[field.key]);
             }
           } catch (e) {}
@@ -131,6 +140,14 @@
     return CanvesPanelRef.value.getFormValidateRef();
   };
 
+  const validateLogic = () => {
+    const messages = Array.isArray(state.logicValidationErrors) ? [...state.logicValidationErrors] : [];
+    return {
+      valid: messages.length === 0,
+      messages,
+    };
+  };
+
   defineExpose({
     switchPlatform(platform) {
       state.platform = platform;
@@ -138,6 +155,8 @@
     setData,
     getData,
     getSelfFormRef,
+    validateLogic,
+    validateEnhance: runBeforeSubmit,
   });
 </script>
 <template>

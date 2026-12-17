@@ -47,6 +47,93 @@
           </el-radio-group>
         </div>
       </div>
+
+      <div class="other-settings-setting-item">
+        <div class="_1zQ9x381ImhBju8yBmxOez">
+          <div class="flex items-center gap-1.5">
+            <span>全局业务联动</span>
+            <el-tag v-if="totalLifecycleHookCount > 0" size="small" type="primary">{{ totalLifecycleHookCount }}</el-tag>
+          </div>
+          <div class="mt-1 text-[12px] font-normal text-slate-400 leading-4 whitespace-normal">用于请假扣减、预算冻结等多情况全流程闭环</div>
+        </div>
+        <div class="_2j8sMpwI4XNYcuEeV6f56- space-y-3">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            title="典型用法：提交前校验余额 → 发起后冻结额度 → 审批通过正式扣减 → 拒绝/撤销自动退还。每条规则均可配置「触发条件」实现按请假类型/金额等多情况分流，所有执行均可追溯与重试。"
+          />
+          <el-collapse>
+            <el-collapse-item name="beforeSubmit">
+              <template #title>
+                <div class="flex items-center gap-2">
+                  <span>① 提交申请前校验（如：检查假期余额或预算是否充足，不通过直接阻止提交）</span>
+                  <el-tag v-if="safeLifecycleHooks.beforeSubmit?.length" size="small" type="primary">
+                    {{ safeLifecycleHooks.beforeSubmit.length }} 条规则
+                  </el-tag>
+                </div>
+              </template>
+              <NodeHandlersPanel
+                v-model="safeLifecycleHooks.beforeSubmit"
+                :form-structure="flowFormStructure"
+                description="同步校验：支持多情况条件分流与字段比对（如 请假天数 <= 剩余年假）；校验失败将阻止用户发起申请"
+                :show-on-error="false"
+              />
+            </el-collapse-item>
+            <el-collapse-item name="onStart">
+              <template #title>
+                <div class="flex items-center gap-2">
+                  <span>② 发起申请后触发（如：预占/冻结假期天数或预算金额）</span>
+                  <el-tag v-if="safeLifecycleHooks.onStart?.length" size="small" type="primary">
+                    {{ safeLifecycleHooks.onStart.length }} 条规则
+                  </el-tag>
+                </div>
+              </template>
+              <NodeHandlersPanel
+                v-model="safeLifecycleHooks.onStart"
+                :form-structure="flowFormStructure"
+                description="流程实例创建成功后触发，支持按表单条件分流执行资源预占或字段赋值"
+                :show-sync-mode="true"
+                :show-on-error="true"
+              />
+            </el-collapse-item>
+            <el-collapse-item name="onApproveEnd">
+              <template #title>
+                <div class="flex items-center gap-2">
+                  <span>③ 审批全部通过后触发（如：正式扣减额度、写入业务台账）</span>
+                  <el-tag v-if="safeLifecycleHooks.onApproveEnd?.length" size="small" type="primary">
+                    {{ safeLifecycleHooks.onApproveEnd.length }} 条规则
+                  </el-tag>
+                </div>
+              </template>
+              <NodeHandlersPanel
+                v-model="safeLifecycleHooks.onApproveEnd"
+                :form-structure="flowFormStructure"
+                description="流程正常审批办结时触发，支持按多情况分流执行最终业务入账"
+                :show-sync-mode="true"
+                :show-on-error="true"
+              />
+            </el-collapse-item>
+            <el-collapse-item name="onTerminate">
+              <template #title>
+                <div class="flex items-center gap-2">
+                  <span>④ 拒绝 / 撤销 / 终止时触发（如：自动退还/解冻已预占额度）</span>
+                  <el-tag v-if="safeLifecycleHooks.onTerminate?.length" size="small" type="primary">
+                    {{ safeLifecycleHooks.onTerminate.length }} 条规则
+                  </el-tag>
+                </div>
+              </template>
+              <NodeHandlersPanel
+                v-model="safeLifecycleHooks.onTerminate"
+                :form-structure="flowFormStructure"
+                description="流程非正常结束时触发，支持按多情况执行逆向补偿释放资源"
+                :show-sync-mode="true"
+                :show-on-error="true"
+              />
+            </el-collapse-item>
+          </el-collapse>
+        </div>
+      </div>
       
       <div v-if="false" class="other-settings-setting-item">
         <div class="_1zQ9x381ImhBju8yBmxOez">审批人设置</div>
@@ -91,14 +178,49 @@
   </div>
 </template>
 <script setup name="ExtendSet">
-  import { onMounted, nextTick, ref, reactive} from 'vue'
+  import { onMounted, nextTick, ref, reactive, computed} from 'vue'
   import useFlowStore from '@/store/modules/flow';
   import process from '@/api/bpm/process';
+  import NodeHandlersPanel from '@/components/flowComponents/scWorkflow/components/NodeHandlersPanel.vue';
   
 
   const paramTags = ref([])
   const flowInfo = useFlowStore();
-  flowInfo.processSetting.repeatOperateSkip = 3;
+  if (!flowInfo.processSetting?.repeatOperateSkip) {
+    flowInfo.processSetting.repeatOperateSkip = 3;
+  }
+  const ensureLifecycleHooks = () => {
+    if (!flowInfo.processSetting) {
+      flowInfo.processSetting = {};
+    }
+    if (!flowInfo.processSetting.lifecycleHooks) {
+      flowInfo.processSetting.lifecycleHooks = {
+        beforeSubmit: [],
+        onStart: [],
+        onApproveEnd: [],
+        onTerminate: [],
+      };
+    }
+    return flowInfo.processSetting.lifecycleHooks;
+  };
+  ensureLifecycleHooks();
+  const safeLifecycleHooks = computed(() => ensureLifecycleHooks());
+  const totalLifecycleHookCount = computed(() => {
+    const h = safeLifecycleHooks.value || {};
+    return (h.beforeSubmit?.length || 0) + (h.onStart?.length || 0) + (h.onApproveEnd?.length || 0) + (h.onTerminate?.length || 0);
+  });
+  const flowFormStructure = computed(() => {
+    const raw = flowInfo.processForm;
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      try {
+        return JSON.parse(raw)?.formStructure || {};
+      } catch {
+        return {};
+      }
+    }
+    return raw?.formStructure || {};
+  });
   const isDataReady = ref(false);
 
   // 当前激活的输入框和光标位置

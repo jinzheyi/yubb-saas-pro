@@ -191,7 +191,7 @@ export default {
 			http: '请输入正确的网址',
 			fileSize: '文件大小不能超过 <%= size %> MB',
 			idUnique: '字段标识重复',
-			chartAndNumber: '字母数字组合',
+			chartAndNumber: '以字母开头，仅支持字母、数字和下划线(_)',
 			placeholder1: '请输入',
 			placeholder2: '请选择'
 		},
@@ -247,7 +247,11 @@ export default {
 				required: '必填',
 				not_required: '不必填',
 				readOnly: '只读',
-				editable: '可编辑'
+				editable: '可编辑',
+				message: '拦截提示',
+				block: '提示文案',
+				clear: '清空字段',
+				assign: '赋值为'
 			},
 			filterLabel: {
 				if: '当满足以下条件时',
@@ -256,7 +260,9 @@ export default {
 			tabs: {
 				visible: '显隐',
 				required: '必填',
-				readOnly: '只读'
+				readOnly: '只读',
+				validation: '校验',
+				setValue: '赋值'
 			},
 			button: '逻辑控制',
 			logicSuggests: '检测到当前字段的属性发生了变动，为了保证逻辑控制的准确性，已自动删除了相应的逻辑规则。'

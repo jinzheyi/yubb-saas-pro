@@ -59,6 +59,9 @@
             <div class="self-radio-group">
               <el-radio-group v-model="radio1">
                 <el-radio-button v-for="v of approveType_1_options" :key="v.value" :label="v.value">{{ v.label }}</el-radio-button>
+                <el-radio-button label="4">
+                  前后置处理器{{ handlerTotalCount > 0 ? ` (${handlerTotalCount})` : '' }}
+                </el-radio-button>
               </el-radio-group>
             </div>
             <!-- 设置审批人 -->
@@ -126,6 +129,13 @@
                   </div>
                 </el-form-item>
               </template>
+              <el-form-item v-if="form.setType === 9" label="审批矩阵">
+                <MatrixConfigPanel
+                  v-model="form.extendConfig.matrixConfig"
+                  :form-fields="mainFormFields"
+                />
+              </el-form-item>
+
               <el-form-item label="">
                 <el-checkbox v-model="form.allowInitiatorSelectedPass" label="允许无人员时自动通过"/>
               </el-form-item>
@@ -287,6 +297,22 @@
                 <div><el-text type="primary">*</el-text>&nbsp;若多人审批方式为依次审批时，允许的加签 / 减签不能生效。</div>
               </el-form-item>
             </el-form>
+
+            <!-- 前后置处理器 -->
+            <div v-show="radio1 === '4'" class="space-y-5 px-1">
+              <NodeHandlersPanel
+                v-model="form.extendConfig.preHandlers"
+                :form-structure="mainFormStructure"
+                description="前置处理器（Pre-Handlers）：节点待办激活时自动执行（支持多情况条件分流、字段赋值与前置校验）"
+              />
+              <NodeHandlersPanel
+                v-model="form.extendConfig.postHandlers"
+                :form-structure="mainFormStructure"
+                description="后置处理器（Post-Handlers）：审批提交（同意/驳回）后执行，同步事务模式失败将回滚当前审批"
+                :show-sync-mode="true"
+                :show-on-action="true"
+              />
+            </div>
           </div>
         </el-main>
         <el-footer>
@@ -307,6 +333,7 @@
   import FlowFieldSelect from '../components/FlowFieldSelect.vue';
   import FieldHelpTip from '../components/FieldHelpTip.vue';
   import WindowZoomToggle from '../components/WindowZoomToggle.vue';
+  import NodeHandlersPanel from '../components/NodeHandlersPanel.vue';
   import formTemplateApi from '@/api/bpm/formtemplate';
   // import { Plus } from '@element-plus/icons-vue'
   import { mapState } from 'pinia'; //引入映射函数
@@ -324,6 +351,8 @@
     setTypeOptions_config,
   } from './config';
   import { ElMessage } from 'element-plus';
+  import MatrixConfigPanel from '../components/MatrixConfigPanel.vue';
+  import { extractFlatFormFields } from '../utils/formFields.js';
 
   export default {
     components: {
@@ -332,6 +361,8 @@
       FlowFieldSelect,
       FieldHelpTip,
       WindowZoomToggle,
+      NodeHandlersPanel,
+      MatrixConfigPanel,
     },
     inject: ['select', 'getProcessForm', 'getBusinessForm'],
     props: {
@@ -365,7 +396,21 @@
         rejectStart_options,
       };
     },
-    computed: {},
+    computed: {
+      mainFormStructure() {
+        const pf = this.getProcessForm ? this.getProcessForm() : null;
+        return pf?.formStructure || {};
+      },
+      mainFormFields() {
+        const pf = this.getProcessForm ? this.getProcessForm() : null;
+        return extractFlatFormFields(pf?.formStructure, false) || [];
+      },
+      handlerTotalCount() {
+        const pre = this.form?.extendConfig?.preHandlers?.length || 0;
+        const post = this.form?.extendConfig?.postHandlers?.length || 0;
+        return pre + post;
+      },
+    },
     watch: {
       modelValue() {
         this.nodeConfig = this.modelValue;
@@ -412,7 +457,16 @@
         const formConfig = this.form.extendConfig?.formConfig || [];
         this.parentFormStructure = formStructure || {};
         this.loadSubFormStructure(this.form.actionUrl?.[0]?.id);
+        const savedPreHandlers = Array.isArray(this.form.extendConfig?.preHandlers)
+          ? JSON.parse(JSON.stringify(this.form.extendConfig.preHandlers))
+          : [];
+        const savedPostHandlers = Array.isArray(this.form.extendConfig?.postHandlers)
+          ? JSON.parse(JSON.stringify(this.form.extendConfig.postHandlers))
+          : [];
         const savedSubFormCfg = this.form.extendConfig?.subFormConfig || {};
+        const savedMatrixConfig = this.form.extendConfig?.matrixConfig
+          ? JSON.parse(JSON.stringify(this.form.extendConfig.matrixConfig))
+          : undefined;
         this.subFormWriteBacks = Array.isArray(savedSubFormCfg.writeBackMappings)
           ? JSON.parse(JSON.stringify(savedSubFormCfg.writeBackMappings))
           : [];
@@ -457,6 +511,12 @@
             });
             this.form.extendConfig = { formConfig: operateTable2 };
           }
+        }
+        this.form.extendConfig.subFormConfig = savedSubFormCfg;
+        this.form.extendConfig.preHandlers = savedPreHandlers;
+        this.form.extendConfig.postHandlers = savedPostHandlers;
+        if (savedMatrixConfig) {
+          this.form.extendConfig.matrixConfig = savedMatrixConfig;
         }
 
         // 将后台给的 actionUrl 重新组装
@@ -644,6 +704,9 @@
           } else {
             return false;
           }
+        } else if (type === 9) {
+          const code = nodeConfig?.extendConfig?.matrixConfig?.matrixCode;
+          return code ? `审批矩阵-${code}` : '审批矩阵';
         } else {
           const label = setTypeOptions_config[type] || '-';
           return label;

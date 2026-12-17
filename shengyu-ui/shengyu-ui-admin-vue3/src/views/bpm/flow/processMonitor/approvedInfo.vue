@@ -16,7 +16,7 @@
           </div>
           <div class="initiator-info">
             <FlowNodeAvatar :name="flowInfo?.createBy" />
-            <div class="begin-time">{{ flowInfo?.createTime }} 提交</div>
+            <div class="begin-time">{{ flowInfo?.createTime ? formatTimestamp(flowInfo.createTime) : '' }} 提交</div>
           </div>
         </div>
         <el-tabs v-model="tabName">
@@ -32,11 +32,23 @@
         <div v-show="tabName === 'ApprovalInfo'" class="scroll-wrap">
           <!-- 系统表单-->
           <component
+            v-if="dyVueComponent"
             :is="dyVueComponent"
             ref="dyVueComponentRef"
             @form-valid="openComment('consentOrRefuseVisible', 'agree')"
           />
-          <el-button type="primary" @click="onSaveFormInfo" :loading="saveLoading" style="float: right">保存表单信息</el-button>
+          <!-- 自主设计表单 -->
+          <div v-else v-loading="validateForm.loading" class="form-wrap self-Everright-formEditor">
+            <erFormPreview
+              v-show="validateForm.rule.length"
+              ref="EReditorRef"
+              :is-show-complete-button="false"
+            />
+            <el-empty v-if="!validateForm.loading && !validateForm.rule.length" description="暂无表单数据" />
+          </div>
+          <div class="mt-4 flex justify-end">
+            <el-button type="primary" @click="onSaveFormInfo" :loading="saveLoading">保存表单信息</el-button>
+          </div>
         </div>
         <!-- 流程图 -->
         <div v-show="tabName === 'FlowChart'" class="scroll-wrap">
@@ -72,7 +84,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref, defineAsyncComponent, provide } from "vue";
+import { computed, ref, defineAsyncComponent, provide, nextTick } from "vue";
 import {
   processTaskApprovalInfo,
 
@@ -83,7 +95,9 @@ import VerticalStep from "@/views/bpm/components/verticalStep.vue";
 import FlowDesignTab from './FlowDesign.vue';
 import ExtendSetTab from './ExtendSet.vue';
 import useFlowStore from '@/store/modules/flowMonitor';
-import { ElMessage as message } from "element-plus";
+import { useRoute } from 'vue-router';
+import { ElMessage as message, ElMessageBox } from "element-plus";
+import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
 
 const flowStore = useFlowStore();
 const modules = import.meta.glob("@/views/**/*.vue");
@@ -91,6 +105,8 @@ const flowInfo = ref<any>({}); //流程详情
 const activeData = ref<any>([]); //审批记录
 const modelContentConfig = ref<any>({});
 const localProcessForm = ref<any>({});
+const EReditorRef = ref<any>();
+const curFormStructure = ref<any>(null);
 
 const dyVueComponent = ref<any>(undefined);
 const dyVueComponentRef = ref();
@@ -201,12 +217,15 @@ const setData = (item) => {
     monitor: true
     // instanceState: item.instanceState,
   })
-    .then((data) => {
+    .then(async (data) => {
       flowInfo.value = data;
+      dyVueComponent.value = undefined;
+      curFormStructure.value = null;
+      validateForm.value.rule = [];
 
       flowStore.clearAllCache();
       
-      const _refs = compRefs.value;
+      const _refs = compRefs.value || [];
       for (let i = 0; i < _refs.length; i++) {
         const updateCompInfo = compRefs.value[i]?.updateCompInfo;
         if (updateCompInfo) {
@@ -215,7 +234,7 @@ const setData = (item) => {
       }
       //用于模块详情跳转过来流程详情，手动添加到store
 
-      const activeList = data.processApprovals;
+      const activeList = data.processApprovals || [];
       activeList.forEach((v) => {
         v.local_timestamp = v.id && formatTimestamp(v.createTime);
         const _content = v.content;
@@ -264,6 +283,17 @@ const setData = (item) => {
         } else {
           formContent = data.formContent;
         }
+        if (formContent) {
+          const processForm = typeof formContent === 'string' ? JSON.parse(formContent) : formContent;
+          const { formStructure, formData } = processForm || {};
+          localProcessForm.value = processForm || {};
+          if (formStructure) {
+            curFormStructure.value = formStructure;
+            validateForm.value.rule = formStructure.fields || [];
+            await nextTick();
+            EReditorRef.value?.setData(formStructure, formData || {});
+          }
+        }
         /* 这里主要是表单设计的逻辑 end */
       } catch (e) {
         console.error("解析 descItems 数据出现问题", e);
@@ -278,32 +308,51 @@ const setData = (item) => {
 
 //保存表单信息
 const onSaveFormInfo = async () => {
-  saveLoading.value = true
   try {
-    let formDataC = await dyVueComponentRef.value.validateForm();
-    const formContent = {formData: formDataC}
-    console.log(111111,formDataC);
- 
-    
+    let formContent: any;
+    if (dyVueComponentRef.value?.validateForm) {
+      const formDataC = await dyVueComponentRef.value.validateForm();
+      formContent = { formData: formDataC };
+    } else if (EReditorRef.value) {
+      const formRef = EReditorRef.value.getSelfFormRef?.();
+      if (formRef?.validate) {
+        await formRef.validate();
+      }
+      const formDataC = EReditorRef.value.getData();
+      formContent = {
+        ...(localProcessForm.value || {}),
+        formStructure: curFormStructure.value || localProcessForm.value?.formStructure,
+        formData: formDataC,
+      };
+    } else {
+      message.warning('当前表单暂不支持保存');
+      return;
+    }
+    const { value: reason } = await ElMessageBox.prompt('请输入本次运维修改表单的原因（将记入审计日志）', '运维干预留痕', {
+      confirmButtonText: '确认保存',
+      cancelButtonText: '取消',
+      inputPlaceholder: '例如：申请人填错报销金额，运维核实后代为修正',
+      inputValidator: (val) => (val && val.trim().length > 0 ? true : '请填写干预原因'),
+    });
+    saveLoading.value = true;
     const params = {
       instanceId: flowInfo.value.instanceId,
-      processForm: JSON.stringify(formContent)
-    }
-    console.log(111111,params);
-    const res = await updateProcessForm(params)
-    if(res) {
-      message.success('操作成功')
+      processForm: JSON.stringify(formContent),
+      reason: reason.trim(),
+    };
+    const res = await updateProcessForm(params);
+    if (res) {
+      message.success('操作成功，已记录干预审计日志');
     } else {
-      message.error('操作失败')
+      message.error('操作失败');
     }
-    
   } catch (error) {
-    console.log(error);
-    
+    if (error !== 'cancel') {
+      console.log(error);
+    }
   } finally {
-    saveLoading.value = false
+    saveLoading.value = false;
   }
-  
 }
 
 //保存表单模型

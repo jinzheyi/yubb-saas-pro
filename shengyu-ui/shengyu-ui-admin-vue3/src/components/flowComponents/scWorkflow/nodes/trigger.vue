@@ -73,6 +73,13 @@
                 <span>后进入下一步</span>
               </el-form-item>
             </template>
+            <el-form-item label="执行模式">
+              <el-radio-group v-model="triggerConfig.execMode">
+                <el-radio label="async">异步通知（不阻塞，失败进台账重试）</el-radio>
+                <el-radio label="sync">同步服务调用（等待响应并回写变量）</el-radio>
+              </el-radio-group>
+            </el-form-item>
+
             <el-form-item label="触发动作">
               <el-select v-model="triggerConfig.actionCode" placeholder="请选择触发器动作" style="width: 100%">
                 <el-option v-for="act in triggerActions" :key="act.actionCode" :label="act.actionName" :value="act.actionCode">
@@ -83,6 +90,23 @@
                 </el-option>
               </el-select>
             </el-form-item>
+
+            <template v-if="triggerConfig.actionCode === 'datasource'">
+              <el-form-item label="绑定数据源">
+                <el-select v-model="triggerConfig.dsCode" filterable placeholder="请选择已注册数据源" style="width: 100%">
+                  <el-option v-for="ds in dataSourceList" :key="ds.dsCode" :label="`${ds.dsName} (${ds.dsCode})`" :value="ds.dsCode" />
+                </el-select>
+              </el-form-item>
+            </template>
+
+            <template v-if="triggerConfig.actionCode === 'spring_bean'">
+              <el-form-item label="Spring Bean 与方法名">
+                <div class="flex w-full gap-2">
+                  <el-input v-model="triggerConfig.beanName" placeholder="beanName" />
+                  <el-input v-model="triggerConfig.methodName" placeholder="methodName" />
+                </div>
+              </el-form-item>
+            </template>
 
             <template v-if="triggerConfig.actionCode === 'http_webhook'">
               <el-form-item label="请求方式与回调地址">
@@ -158,6 +182,7 @@
   import { delayProcessSelfOptions } from './config';
   import { ElMessage } from 'element-plus';
   import processApi from '@/api/bpm/process';
+  import bpmDataSourceApi from '@/api/bpm/datasource';
   const mapTip = {
     d: '天',
     h: '小时',
@@ -206,11 +231,16 @@
           { actionCode: 'system_log', actionName: '流程节点审计日志记录' },
         ],
         triggerConfig: {
+          execMode: 'async',
           actionCode: 'http_webhook',
+          dsCode: '',
+          beanName: '',
+          methodName: '',
           method: 'POST',
           url: '',
           paramMappings: [],
         },
+        dataSourceList: [],
         formFields: [],
         local_formStructure: {},
         isFullscreen: false,
@@ -254,11 +284,18 @@
         }
         const savedCfg = this.form.extendConfig.triggerConfig;
         this.triggerConfig = {
+          execMode: savedCfg?.execMode || 'async',
           actionCode: savedCfg?.actionCode || 'http_webhook',
+          dsCode: savedCfg?.dsCode || '',
+          beanName: savedCfg?.beanName || '',
+          methodName: savedCfg?.methodName || '',
           method: savedCfg?.method || 'POST',
           url: savedCfg?.url || '',
           paramMappings: Array.isArray(savedCfg?.paramMappings) ? JSON.parse(JSON.stringify(savedCfg.paramMappings)) : [],
         };
+        bpmDataSourceApi.simpleList().then((res) => {
+          this.dataSourceList = Array.isArray(res) ? res : [];
+        }).catch(() => {});
         const { formStructure } = this.getProcessForm?.() || {};
         this.formFields = formStructure?.fields || [];
         this.local_formStructure = formStructure || {};

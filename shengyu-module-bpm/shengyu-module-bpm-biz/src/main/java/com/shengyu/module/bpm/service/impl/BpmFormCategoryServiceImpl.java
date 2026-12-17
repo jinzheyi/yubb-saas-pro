@@ -48,7 +48,7 @@ public class BpmFormCategoryServiceImpl extends BaseServiceImpl<BpmFormCategoryM
             return Collections.emptyList();
         }
         return sysDepartmentList.stream().filter(e -> Objects.equals(0L, e.getPid())).map(e -> {
-            BpmFormCategoryTreeVO vo = e.convert(BpmFormCategoryTreeVO.class);
+            BpmFormCategoryTreeVO vo = FlowBeanUtils.toBean(e, BpmFormCategoryTreeVO.class);
             vo.setChildren(this.getChild(vo.getId(), vo.getName(), sysDepartmentList));
             return vo;
         }).collect(Collectors.toList());
@@ -67,7 +67,7 @@ public class BpmFormCategoryServiceImpl extends BaseServiceImpl<BpmFormCategoryM
         }
         // 递归
         return childList.stream().map(e -> {
-            BpmFormCategoryTreeVO vo = e.convert(BpmFormCategoryTreeVO.class);
+            BpmFormCategoryTreeVO vo = FlowBeanUtils.toBean(e, BpmFormCategoryTreeVO.class);
             vo.setParentName(parentName);
             vo.setChildren(this.getChild(vo.getId(), vo.getName(), flwFormCategoryList));
             return vo;

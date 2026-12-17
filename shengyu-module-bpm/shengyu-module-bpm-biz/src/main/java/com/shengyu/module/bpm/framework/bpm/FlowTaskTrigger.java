@@ -9,28 +9,37 @@ import com.shengyu.framework.bpm.core.TaskTrigger;
 import com.shengyu.framework.bpm.core.core.BpmCreator;
 import com.shengyu.framework.bpm.core.core.Execution;
 import com.shengyu.framework.bpm.core.core.FlowBusinessTriggerArgs;
+import com.shengyu.framework.bpm.core.dao.BpmInstanceDao;
+import com.shengyu.framework.bpm.core.entity.BpmInstance;
+import com.shengyu.framework.bpm.core.entity.BpmProcessForm;
 import com.shengyu.framework.bpm.core.entity.BpmTask;
 import com.shengyu.framework.bpm.core.model.NodeModel;
+import com.shengyu.framework.bpm.core.rule.BpmBuiltinActionExecutor;
+import com.shengyu.framework.bpm.core.rule.BpmRuleConditionEvaluator;
+import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.framework.common.util.json.JsonUtils;
 import com.shengyu.framework.security.core.LoginUser;
 import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.bpm.dal.dataobject.BpmTriggerLog;
+import com.shengyu.module.bpm.dal.mysql.BpmProcessFormExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmTaskExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmTriggerLogMapper;
+import com.shengyu.module.bpm.framework.bpm.trigger.BpmAction;
 import com.shengyu.module.bpm.framework.bpm.trigger.BpmTriggerActionHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
+import org.springframework.util.ReflectionUtils;
 
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import javax.annotation.PostConstruct;
+import java.lang.reflect.Method;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -66,11 +75,102 @@ public class FlowTaskTrigger implements TaskTrigger {
     @Autowired(required = false)
     private BpmEngine flowLongEngine;
 
+    @Autowired(required = false)
+    private ApplicationContext applicationContext;
+
+    @Autowired(required = false)
+    private BpmBuiltinActionExecutor bpmBuiltinActionExecutor;
+
+    @Autowired(required = false)
+    private BpmInstanceDao bpmInstanceDao;
+
+    @Autowired(required = false)
+    private BpmProcessFormExtMapper bpmProcessFormExtMapper;
+
+    private final Map<String, BpmActionTarget> dynamicActions = new ConcurrentHashMap<>();
+
+    private static class BpmActionTarget {
+        final Object bean;
+        final Method method;
+        final BpmAction meta;
+        BpmActionTarget(Object bean, Method method, BpmAction meta) {
+            this.bean = bean;
+            this.method = method;
+            this.meta = meta;
+        }
+    }
+
+    @PostConstruct
+    public void scanBpmActions() {
+        if (applicationContext == null) return;
+        for (String beanName : applicationContext.getBeanDefinitionNames()) {
+            try {
+                Object bean = applicationContext.getBean(beanName);
+                Class<?> targetClass = org.springframework.aop.support.AopUtils.getTargetClass(bean);
+                ReflectionUtils.doWithMethods(targetClass, m -> {
+                    BpmAction ann = m.getAnnotation(BpmAction.class);
+                    if (ann != null && CharSequenceUtil.isNotBlank(ann.code())) {
+                        dynamicActions.put(ann.code(), new BpmActionTarget(bean, m, ann));
+                    }
+                });
+            } catch (Exception ignored) {
+                // 忽略延迟或非单例 Bean
+            }
+        }
+    }
+
+    public List<Map<String, Object>> listDynamicActionMetas() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        dynamicActions.forEach((code, target) -> {
+            Map<String, Object> item = new HashMap<>(8);
+            item.put("actionCode", code);
+            item.put("actionName", target.meta.name());
+            item.put("description", target.meta.description());
+            item.put("category", "backend_action");
+            item.put("sourceType", "@BpmAction");
+            item.put("sourceLocation", "Java服务: " + target.bean.getClass().getSimpleName() + "#" + target.method.getName());
+            item.put("inputParams", parseParamSpecs(target.meta.inputParams(), true));
+            item.put("outputParams", parseParamSpecs(target.meta.outputParams(), false));
+            list.add(item);
+        });
+        return list;
+    }
+
+    private List<Map<String, String>> parseParamSpecs(String[] specs, boolean isInput) {
+        if (specs == null || specs.length == 0) {
+            return Collections.emptyList();
+        }
+        List<Map<String, String>> list = new ArrayList<>(specs.length);
+        for (String spec : specs) {
+            if (CharSequenceUtil.isBlank(spec)) continue;
+            String[] parts = spec.split(":", -1);
+            Map<String, String> m = new HashMap<>(4);
+            m.put("key", parts[0].trim());
+            m.put("label", parts.length > 1 ? parts[1].trim() : parts[0].trim());
+            if (isInput) {
+                m.put("defaultSourceType", parts.length > 2 && CharSequenceUtil.isNotBlank(parts[2]) ? parts[2].trim() : "formField");
+                m.put("defaultSourceValue", parts.length > 3 ? parts[3].trim() : parts[0].trim());
+            }
+            list.add(m);
+        }
+        return list;
+    }
+
     @Override
+    @SuppressWarnings("unchecked")
     public boolean execute(NodeModel nodeModel, Execution execution, Function<Execution, Boolean> finish) {
         Long tenantId = TenantContextHolder.getTenantId();
         LoginUser loginUser = SecurityFrameworkUtils.getLoginUser();
-        log.info("[FlowTaskTrigger] 触发节点={}, tenantId={}", nodeModel.getNodeName(), tenantId);
+        Map<String, Object> extendConfig = nodeModel.getExtendConfig();
+        Object rawTriggerConfig = extendConfig != null ? extendConfig.get("triggerConfig") : null;
+        String execMode = rawTriggerConfig instanceof Map && ((Map<String, Object>) rawTriggerConfig).get("execMode") != null
+                ? String.valueOf(((Map<String, Object>) rawTriggerConfig).get("execMode"))
+                : "async";
+        log.info("[FlowTaskTrigger] 触发节点={}, execMode={}, tenantId={}", nodeModel.getNodeName(), execMode, tenantId);
+        if ("sync".equalsIgnoreCase(execMode)) {
+            doInvokeAndFinish(nodeModel, execution, finish);
+            return true;
+        }
         CompletableFuture.runAsync(() -> runWithContext(nodeModel, execution, finish, tenantId, loginUser));
         return true;
     }
@@ -162,6 +262,7 @@ public class FlowTaskTrigger implements TaskTrigger {
                     throw new IllegalStateException("未找到触发器动作处理器 actionCode=" + actionCode);
                 }
                 Map<String, String> audit = matched.executeWithAudit(nodeModel, execution, triggerConfig, resolvedParams);
+                applyOutputMapping(triggerConfig, audit, execution);
                 markLogSuccess(logRecord, audit, startMs);
             } else {
                 // 兼容旧版 args JSON
@@ -325,14 +426,342 @@ public class FlowTaskTrigger implements TaskTrigger {
         return msg.length() > 2000 ? msg.substring(0, 2000) : msg;
     }
 
+    /**
+     * 供流程生命周期钩子与节点前后置处理器统一调用，并记录到 sy_bpm_trigger_log
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> executeHookItem(Long instanceId, Long taskId, String nodeKey, String nodeName,
+                                             Map<String, Object> hookConfig, Map<String, Object> vars, boolean throwOnFailure) {
+        if (hookConfig == null) {
+            return Collections.emptyMap();
+        }
+        // 多情况条件分流评估
+        Object rawConds = hookConfig.get("conditions");
+        if (rawConds instanceof List && !((List<?>) rawConds).isEmpty()) {
+            String logic = hookConfig.get("conditionLogic") != null ? String.valueOf(hookConfig.get("conditionLogic")) : "AND";
+            if (!BpmRuleConditionEvaluator.evaluate((List<?>) rawConds, logic, vars)) {
+                Map<String, Object> skipped = new HashMap<>(4);
+                skipped.put("skipped", true);
+                skipped.put("valid", true);
+                return skipped;
+            }
+        }
+
+        long startMs = System.currentTimeMillis();
+        String actionCode = hookConfig.get("actionCode") != null
+                ? String.valueOf(hookConfig.get("actionCode"))
+                : "datasource";
+        Map<String, Object> resolvedParams = resolveHookParams(hookConfig, vars, instanceId);
+        NodeModel mockNode = new NodeModel();
+        mockNode.setNodeKey(nodeKey);
+        mockNode.setNodeName(nodeName);
+        BpmTriggerLog logRecord = null;
+        if (bpmTriggerLogMapper != null) {
+            logRecord = new BpmTriggerLog();
+            logRecord.setInstanceId(instanceId);
+            logRecord.setTaskId(taskId);
+            logRecord.setNodeKey(nodeKey);
+            logRecord.setNodeName(nodeName);
+            logRecord.setActionCode(actionCode);
+            logRecord.setTriggerConfigJson(JsonUtils.toJsonString(hookConfig));
+            logRecord.setResolvedParamsJson(JsonUtils.toJsonString(resolvedParams));
+            logRecord.setRequestBody(JsonUtils.toJsonString(resolvedParams));
+            logRecord.setExecStatus(0);
+            logRecord.setRetryCount(0);
+            bpmTriggerLogMapper.insert(logRecord);
+        }
+        try {
+            // 优先执行免代码内置动作（表单字段赋值 / 规则校验拦截）
+            if (bpmBuiltinActionExecutor != null && bpmBuiltinActionExecutor.supports(actionCode)) {
+                Map<String, Object> builtinRes = bpmBuiltinActionExecutor.execute(actionCode, hookConfig, vars, instanceId, false);
+                Map<String, String> audit = new HashMap<>(4);
+                audit.put("status", Boolean.FALSE.equals(builtinRes.get("valid")) ? "INVALID" : "OK");
+                audit.put("body", JsonUtils.toJsonString(builtinRes));
+                if (Boolean.FALSE.equals(builtinRes.get("valid"))) {
+                    String errMsg = builtinRes.get("message") != null ? String.valueOf(builtinRes.get("message")) : "规则校验未通过";
+                    if (throwOnFailure) {
+                        throw new ServiceException(400, errMsg);
+                    }
+                }
+                Object updatedObj = builtinRes.get("updatedFields");
+                if (updatedObj instanceof Map && !((Map<?, ?>) updatedObj).isEmpty()) {
+                    syncFormFields(instanceId, (Map<String, Object>) updatedObj);
+                }
+                markLogSuccess(logRecord, audit, startMs);
+                return builtinRes;
+            }
+
+            BpmTriggerActionHandler matched = findHandler(actionCode);
+            if (matched == null) {
+                throw new IllegalStateException("未找到动作处理器 actionCode=" + actionCode);
+            }
+            Map<String, String> audit = matched.executeWithAudit(mockNode, null, hookConfig, resolvedParams);
+            markLogSuccess(logRecord, audit, startMs);
+            String body = audit != null ? audit.get("body") : null;
+            Map<String, Object> respMap = Collections.emptyMap();
+            if (CharSequenceUtil.isNotBlank(body) && body.trim().startsWith("{")) {
+                Map<String, Object> parsed = JsonUtils.parseObject(body, Map.class);
+                if (parsed != null) {
+                    respMap = parsed;
+                }
+            }
+            applyHookOutputMapping(hookConfig, respMap, vars, instanceId);
+            return respMap;
+        } catch (Exception e) {
+            markLogFailure(logRecord, e, startMs, !throwOnFailure);
+            if (throwOnFailure) {
+                throw (e instanceof RuntimeException) ? (RuntimeException) e : new IllegalStateException(e.getMessage(), e);
+            }
+            log.warn("[FlowTaskTrigger] Hook 执行失败(已记入重试台账): nodeKey={}, actionCode={}, err={}", nodeKey, actionCode, e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    /**
+     * 在线沙箱试算单条动作配置（不落库、不写审计台账）
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> testHookItem(Map<String, Object> hookConfig, Map<String, Object> vars, boolean dryRunExecute) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (hookConfig == null) {
+            out.put("conditionMatched", false);
+            out.put("error", "动作配置不能为空");
+            return out;
+        }
+        Map<String, Object> safeVars = vars != null ? new HashMap<>(vars) : new HashMap<>();
+        Object rawConds = hookConfig.get("conditions");
+        boolean condMatched = true;
+        if (rawConds instanceof List && !((List<?>) rawConds).isEmpty()) {
+            String logic = hookConfig.get("conditionLogic") != null ? String.valueOf(hookConfig.get("conditionLogic")) : "AND";
+            condMatched = BpmRuleConditionEvaluator.evaluate((List<?>) rawConds, logic, safeVars);
+        }
+        out.put("conditionMatched", condMatched);
+        Map<String, Object> resolvedParams = resolveHookParams(hookConfig, safeVars, null);
+        out.put("resolvedParams", resolvedParams);
+        if (!condMatched) {
+            out.put("skipped", true);
+            out.put("message", "未命中触发条件，运行时将自动跳过此动作");
+            return out;
+        }
+        String actionCode = hookConfig.get("actionCode") != null ? String.valueOf(hookConfig.get("actionCode")) : "datasource";
+        if (bpmBuiltinActionExecutor != null && bpmBuiltinActionExecutor.supports(actionCode)) {
+            Map<String, Object> builtinRes = bpmBuiltinActionExecutor.execute(actionCode, hookConfig, safeVars, null, true);
+            out.put("executed", true);
+            out.put("result", builtinRes);
+            return out;
+        }
+        if (!dryRunExecute) {
+            out.put("executed", false);
+            out.put("message", "条件已命中且参数映射完成（安全模式下未实际调用外部服务，勾选「真实试跑」可触发真实调用）");
+            return out;
+        }
+        try {
+            BpmTriggerActionHandler matched = findHandler(actionCode);
+            if (matched == null) {
+                out.put("executed", false);
+                out.put("error", "未找到动作处理器: " + actionCode);
+                return out;
+            }
+            NodeModel mockNode = new NodeModel();
+            mockNode.setNodeKey("sandbox_test");
+            mockNode.setNodeName("在线试算");
+            Map<String, String> audit = matched.executeWithAudit(mockNode, null, hookConfig, resolvedParams);
+            out.put("executed", true);
+            out.put("result", audit);
+        } catch (Exception e) {
+            out.put("executed", false);
+            out.put("error", e.getMessage());
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void applyHookOutputMapping(Map<String, Object> hookConfig, Map<String, Object> respMap,
+                                        Map<String, Object> vars, Long instanceId) {
+        if (hookConfig == null || respMap == null || respMap.isEmpty()) {
+            return;
+        }
+        Object rawOut = hookConfig.get("outputMapping");
+        Map<String, Object> updates = new LinkedHashMap<>();
+        if (rawOut instanceof Map) {
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) rawOut).entrySet()) {
+                String srcKey = String.valueOf(entry.getKey());
+                String dstKey = String.valueOf(entry.getValue());
+                if (respMap.containsKey(srcKey) && CharSequenceUtil.isNotBlank(dstKey)) {
+                    updates.put(dstKey, respMap.get(srcKey));
+                }
+            }
+        } else if (rawOut instanceof List) {
+            for (Object itemObj : (List<?>) rawOut) {
+                if (!(itemObj instanceof Map)) continue;
+                Map<String, Object> row = (Map<String, Object>) itemObj;
+                String srcKey = row.get("sourceKey") != null ? String.valueOf(row.get("sourceKey")) : null;
+                String dstKey = row.get("targetField") != null ? String.valueOf(row.get("targetField")) : null;
+                if (CharSequenceUtil.isNotBlank(srcKey) && CharSequenceUtil.isNotBlank(dstKey) && respMap.containsKey(srcKey)) {
+                    updates.put(dstKey, respMap.get(srcKey));
+                }
+            }
+        }
+        if (updates.isEmpty()) {
+            return;
+        }
+        if (vars != null) {
+            vars.putAll(updates);
+        }
+        if (instanceId != null && bpmInstanceDao != null) {
+            BpmInstance instance = bpmInstanceDao.selectById(instanceId);
+            if (instance != null) {
+                instance.putAllVariable(updates);
+                BpmInstance patch = new BpmInstance();
+                patch.setId(instance.getId());
+                patch.setVariable(instance.getVariable());
+                bpmInstanceDao.updateById(patch);
+            }
+        }
+        syncFormFields(instanceId, updates);
+    }
+
+    /**
+     * 将字段赋值/接口出参同步回写到表单实例数据（sy_bpm_process_form.content.formData），保证审批详情页与流程变量一致
+     */
+    @SuppressWarnings("unchecked")
+    private void syncFormFields(Long instanceId, Map<String, Object> updates) {
+        if (instanceId == null || updates == null || updates.isEmpty() || bpmProcessFormExtMapper == null) {
+            return;
+        }
+        try {
+            BpmProcessForm form = bpmProcessFormExtMapper.selectOne(
+                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<BpmProcessForm>()
+                            .eq(BpmProcessForm::getInstanceId, instanceId)
+                            .last("LIMIT 1"));
+            if (form == null || CharSequenceUtil.isBlank(form.getContent())) {
+                return;
+            }
+            Map<String, Object> contentMap = JsonUtils.parseObject(form.getContent(), Map.class);
+            if (contentMap == null || !(contentMap.get("formData") instanceof Map)) {
+                return;
+            }
+            Map<String, Object> formData = (Map<String, Object>) contentMap.get("formData");
+            for (Map.Entry<String, Object> entry : updates.entrySet()) {
+                String k = entry.getKey();
+                Object v = entry.getValue();
+                Object existing = formData.get(k);
+                if (existing instanceof Map && ((Map<?, ?>) existing).containsKey("value")) {
+                    ((Map<String, Object>) existing).put("value", v);
+                } else {
+                    formData.put(k, v);
+                }
+            }
+            BpmProcessForm patch = new BpmProcessForm();
+            patch.setId(form.getId());
+            patch.setContent(JsonUtils.toJsonString(contentMap));
+            bpmProcessFormExtMapper.updateById(patch);
+        } catch (Exception e) {
+            log.warn("[FlowTaskTrigger] 同步回写表单数据失败, instanceId={}", instanceId, e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> resolveHookParams(Map<String, Object> hookConfig, Map<String, Object> vars, Long instanceId) {
+        Map<String, Object> resolved = new HashMap<>();
+        if (vars != null) {
+            resolved.putAll(vars);
+        }
+        if (instanceId != null) {
+            resolved.putIfAbsent("instanceId", instanceId);
+        }
+        if (hookConfig == null) return resolved;
+        Object rawMappings = hookConfig.get("paramMappings");
+        if (rawMappings instanceof List) {
+            for (Object itemObj : (List<?>) rawMappings) {
+                if (!(itemObj instanceof Map)) continue;
+                Map<String, Object> row = (Map<String, Object>) itemObj;
+                String targetKey = row.get("targetKey") != null ? String.valueOf(row.get("targetKey")) : null;
+                if (CharSequenceUtil.isBlank(targetKey)) continue;
+                String sourceType = row.get("sourceType") != null ? String.valueOf(row.get("sourceType")) : "fixed";
+                Object sourceValue = row.get("sourceValue");
+                if ("formField".equals(sourceType) && vars != null && sourceValue != null) {
+                    resolved.put(targetKey, vars.get(String.valueOf(sourceValue)));
+                } else if ("systemVar".equals(sourceType) && vars != null && sourceValue != null) {
+                    resolved.put(targetKey, vars.get(String.valueOf(sourceValue)));
+                } else {
+                    resolved.put(targetKey, sourceValue);
+                }
+            }
+        }
+        return resolved;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void applyOutputMapping(Map<String, Object> triggerConfig, Map<String, String> audit, Execution execution) {
+        if (triggerConfig == null || audit == null || execution == null) return;
+        Object rawOut = triggerConfig.get("outputMapping");
+        String body = audit.get("body");
+        if (!(rawOut instanceof Map) || CharSequenceUtil.isBlank(body) || !body.trim().startsWith("{")) return;
+        Map<String, Object> respMap = JsonUtils.parseObject(body, Map.class);
+        if (respMap == null) return;
+        Map<String, Object> args = execution.getArgs();
+        if (args == null) {
+            args = new HashMap<>();
+            execution.setArgs(args);
+        }
+        for (Map.Entry<?, ?> entry : ((Map<?, ?>) rawOut).entrySet()) {
+            String srcKey = String.valueOf(entry.getKey());
+            String dstKey = String.valueOf(entry.getValue());
+            if (respMap.containsKey(srcKey) && CharSequenceUtil.isNotBlank(dstKey)) {
+                args.put(dstKey, respMap.get(srcKey));
+            }
+        }
+    }
+
     private BpmTriggerActionHandler findHandler(String actionCode) {
-        if (actionHandlers == null || CharSequenceUtil.isBlank(actionCode)) {
+        if (CharSequenceUtil.isBlank(actionCode)) {
             return null;
         }
-        return actionHandlers.stream()
-                .filter(h -> actionCode.equals(h.getActionCode()))
-                .findFirst()
-                .orElse(null);
+        if (actionHandlers != null) {
+            BpmTriggerActionHandler handler = actionHandlers.stream()
+                    .filter(h -> actionCode.equals(h.getActionCode()))
+                    .findFirst()
+                    .orElse(null);
+            if (handler != null) {
+                return handler;
+            }
+        }
+        BpmActionTarget target = dynamicActions.get(actionCode);
+        if (target == null) {
+            return null;
+        }
+        return new BpmTriggerActionHandler() {
+            @Override
+            public String getActionCode() {
+                return actionCode;
+            }
+            @Override
+            public String getActionName() {
+                return target.meta.name();
+            }
+            @Override
+            public String getDescription() {
+                return target.meta.description();
+            }
+            @Override
+            public void execute(NodeModel nodeModel, Execution execution, Map<String, Object> triggerConfig, Map<String, Object> resolvedParams) {
+                executeWithAudit(nodeModel, execution, triggerConfig, resolvedParams);
+            }
+            @Override
+            public Map<String, String> executeWithAudit(NodeModel nodeModel, Execution execution, Map<String, Object> triggerConfig, Map<String, Object> resolvedParams) {
+                Object res;
+                if (target.method.getParameterCount() == 1 && Map.class.isAssignableFrom(target.method.getParameterTypes()[0])) {
+                    res = ReflectionUtils.invokeMethod(target.method, target.bean, resolvedParams);
+                } else {
+                    res = ReflectionUtils.invokeMethod(target.method, target.bean);
+                }
+                Map<String, String> audit = new HashMap<>(4);
+                audit.put("status", "OK");
+                audit.put("body", res != null ? JsonUtils.toJsonString(res) : "");
+                return audit;
+            }
+        };
     }
 
     @SuppressWarnings("unchecked")

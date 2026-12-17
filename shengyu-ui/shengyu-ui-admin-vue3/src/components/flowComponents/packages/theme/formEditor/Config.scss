@@ -1,5 +1,9 @@
 @use '../base' as *;
 @include b(Config) {
+  width: clamp(240px, 24%, 310px) !important;
+  min-width: 240px !important;
+  max-width: 310px !important;
+  flex: 0 0 clamp(240px, 24%, 310px) !important;
   //overflow-y: hidden;
   position: relative;
   z-index: 3;

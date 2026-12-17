@@ -65,6 +65,13 @@
 
       <div class="center-top-header__right">
         <el-button
+          size="small"
+          plain
+          @click="openProxyDrawer"
+        >
+          代理设置
+        </el-button>
+        <el-button
           v-if="activeTab !== 'launch'"
           type="primary"
           size="small"
@@ -148,11 +155,11 @@
       </el-scrollbar>
     </section>
 
-    <!-- 办理列表 Tabs：左侧我发起过的流程 + 右侧全宽业务数据表格 -->
+    <!-- 办理列表 Tabs：左侧对应Tab业务列表 + 右侧全宽业务数据表格 -->
     <div v-else class="center-workspace">
       <aside :class="['process-center-sidebar', { 'is-collapsed': sidebarCollapsed }]">
         <div class="sidebar-header">
-          <span v-if="!sidebarCollapsed" class="sidebar-title">我发起过的流程</span>
+          <span v-if="!sidebarCollapsed" class="sidebar-title">{{ sidebarMeta.title }}</span>
           <el-tooltip :content="sidebarCollapsed ? '展开左侧面板' : '收起左侧面板'" placement="right">
             <el-button link class="collapse-btn" @click="sidebarCollapsed = !sidebarCollapsed">
               <el-icon :size="16">
@@ -165,27 +172,44 @@
 
         <template v-if="!sidebarCollapsed">
           <div class="sidebar-search">
-            <el-input v-model="keyword" placeholder="搜索我发起过的流程业务..." clearable size="small" :prefix-icon="Search" />
+            <el-input v-model="keyword" :placeholder="sidebarMeta.searchPlaceholder" clearable size="small" :prefix-icon="Search" />
           </div>
 
           <el-scrollbar class="sidebar-list">
-            <div v-loading="initiatedLoading" class="space-y-2 px-3 pb-3">
-              <el-empty v-if="!filteredModels.length" description="暂无发起过的流程业务" :image-size="56" />
+            <div v-loading="sidebarLoading" class="px-2 pb-3">
+              <el-empty v-if="!filteredSidebarTree.length" :description="sidebarMeta.emptyText" :image-size="56" />
 
-              <div
-                v-for="item in filteredModels"
-                :key="item.processId || item.processName"
-                :class="['launch-item', { 'is-active': selectedModelName === item.processName }]"
-                @click="toggleInitiatedModel(item.processName)"
+              <el-tree
+                v-else
+                :data="filteredSidebarTree"
+                node-key="nodeKey"
+                default-expand-all
+                :expand-on-click-node="false"
+                class="sidebar-model-tree"
               >
-                <div class="launch-item__icon">
-                  <LeIcon :icon-class="`${flowIconPrefix}${item.processIcon || 'approval'}`" />
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="truncate text-[13px] font-medium text-slate-700">{{ item.processName }}</div>
-                  <div class="truncate text-[11px] text-slate-400">已发起 {{ item.count }} 次</div>
-                </div>
-              </div>
+                <template #default="{ data }">
+                  <!-- 分类层级节点 -->
+                  <div v-if="data.isCategory" class="tree-category-node">
+                    <el-icon class="text-amber-500 shrink-0"><FolderOpened /></el-icon>
+                    <span class="truncate font-medium text-slate-700">{{ data.label }}</span>
+                    <span class="ml-auto text-[11px] text-slate-400 shrink-0">({{ data.totalCount }})</span>
+                  </div>
+                  <!-- 流程模型节点 -->
+                  <div
+                    v-else
+                    :class="['tree-model-node', { 'is-active': selectedModelKey === data.processKey }]"
+                    @click.stop="toggleSidebarModel(data)"
+                  >
+                    <div class="launch-item__icon shrink-0">
+                      <LeIcon :icon-class="`${flowIconPrefix}${data.processIcon || 'approval'}`" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="truncate text-[13px] font-medium text-slate-700" :title="data.label">{{ data.label }}</div>
+                      <div class="truncate text-[11px] text-slate-400">{{ sidebarMeta.countPrefix }} {{ data.count }} {{ sidebarMeta.countUnit }}</div>
+                    </div>
+                  </div>
+                </template>
+              </el-tree>
             </div>
           </el-scrollbar>
 
@@ -220,8 +244,14 @@
               </el-select>
               <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
               <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+              <template v-if="activeTab === 'pendingApproval' && selectedPendingRows.length > 0">
+                <el-divider direction="vertical" />
+                <span class="text-[13px] text-slate-600">已选 {{ selectedPendingRows.length }} 项</span>
+                <el-button type="success" size="small" :loading="batchSubmitting" @click="handleBatchExecute('agree')">批量同意</el-button>
+                <el-button type="danger" plain size="small" :loading="batchSubmitting" @click="handleBatchExecute('reject')">批量拒绝</el-button>
+              </template>
               <el-tag v-if="selectedModelName" closable type="primary" class="ml-auto" @close="clearSelectedModel">
-                当前业务：{{ selectedModelName }}
+                当前模型：{{ selectedModelName }}
               </el-tag>
             </div>
 
@@ -234,13 +264,21 @@
                 height="100%"
                 class="cursor-pointer"
                 @row-click="openDetailModal"
+                @selection-change="handleSelectionChange"
               >
-                <el-table-column prop="processName" label="流程业务名称" min-width="180" show-overflow-tooltip>
+                <el-table-column v-if="activeTab === 'pendingApproval'" type="selection" width="46" />
+                <el-table-column prop="processName" label="流程业务名称" min-width="200" show-overflow-tooltip>
                   <template #default="{ row }">
                     <span class="font-medium text-indigo-600 hover:underline">{{ row.processName }}</span>
                   </template>
                 </el-table-column>
-                <el-table-column prop="instanceId" label="流程编号" min-width="175" show-overflow-tooltip />
+                <el-table-column prop="processModeName" label="流程模型" min-width="170" show-overflow-tooltip>
+                  <template #default="{ row }">
+                    <el-tag v-if="row.processModeName" size="small" effect="plain" type="info">{{ row.processModeName }}</el-tag>
+                    <span v-else class="text-slate-400">-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="instanceId" label="流程编号" min-width="180" show-overflow-tooltip />
                 <el-table-column label="当前节点 / 审批方式" min-width="150" show-overflow-tooltip>
                   <template #default="{ row }">
                     <span>{{ row.currentNodeName === 'complete' ? '已完结' : (row.currentNodeName || row.taskName || '-') }}</span>
@@ -249,7 +287,7 @@
                     <el-tag v-else-if="row.performType === 4" size="small" type="info" class="ml-1">票签</el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="流程状态" width="110" align="center">
+                <el-table-column label="流程状态" width="105" align="center">
                   <template #default="{ row }">
                     <el-tag :type="getStateTagType(row.instanceState)" size="small">
                       {{ getStateLabel(row.instanceState) }}
@@ -259,21 +297,26 @@
                 <el-table-column label="发起人" min-width="120" show-overflow-tooltip>
                   <template #default="{ row }">
                     <div class="flex items-center gap-1.5">
-                      <FlowNodeAvatar v-if="row.createBy" :name="row.createBy" />
+                      <FlowNodeAvatar
+                        v-if="row.createBy || row.launchBy || row.creatorName"
+                        :name="row.createBy || row.launchBy || row.creatorName"
+                      />
                       <span v-else>-</span>
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column prop="createTime" label="发起时间" min-width="165" show-overflow-tooltip />
+                <el-table-column label="发起时间" min-width="165" show-overflow-tooltip>
+                  <template #default="{ row }">{{ row.launchTime || row.createTime || '-' }}</template>
+                </el-table-column>
                 <el-table-column prop="endTime" label="结束时间" min-width="165" show-overflow-tooltip>
                   <template #default="{ row }">{{ row.endTime || '-' }}</template>
                 </el-table-column>
-                <el-table-column label="处理耗时" min-width="120" show-overflow-tooltip>
-                  <template #default="{ row }">{{ row.duration ? formatDuration(row.duration) : '-' }}</template>
+                <el-table-column label="处理耗时" min-width="110" show-overflow-tooltip>
+                  <template #default="{ row }">{{ formatRowDuration(row) }}</template>
                 </el-table-column>
-                <el-table-column label="操作" width="100" align="center">
+                <el-table-column label="操作" width="105" align="center" fixed="right">
                   <template #default="{ row }">
-                    <el-button link type="primary" @click.stop="openDetailModal(row)">查看详情</el-button>
+                    <el-button link type="primary" class="action-link-btn" @click.stop="openDetailModal(row)">查看详情</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -293,20 +336,42 @@
             </div>
           </template>
 
-          <!-- 草稿箱视图 -->
-          <div v-else class="drafts-panel">
-            <el-table v-loading="draftLoading" :data="filteredDraftList" border stripe height="100%" style="width: 100%">
-              <el-table-column prop="processName" label="流程业务名称" min-width="180" />
-              <el-table-column prop="instanceId" label="草稿编号" min-width="180" />
-              <el-table-column prop="createTime" label="暂存时间" min-width="170" />
-              <el-table-column label="操作" width="160" align="center">
-                <template #default="{ row }">
-                  <el-button link type="primary" @click="resumeDraft(row)">继续编辑</el-button>
-                  <el-button link type="danger" @click="removeDraft(row)">删除</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
-          </div>
+          <!-- 草稿箱视图（统一顶部搜索栏与筛选标签） -->
+          <template v-else>
+            <div class="toolbar-row">
+              <el-input
+                v-model="filterForm.processName"
+                placeholder="流程业务名称"
+                clearable
+                style="width: 220px"
+                @keyup.enter="handleSearch"
+              />
+              <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+              <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+              <el-tag v-if="selectedModelName" closable type="primary" class="ml-auto" @close="clearSelectedModel">
+                当前模型：{{ selectedModelName }}
+              </el-tag>
+            </div>
+            <div class="drafts-panel">
+              <el-table v-loading="draftLoading" :data="filteredDraftList" border stripe height="100%" style="width: 100%">
+                <el-table-column prop="processName" label="流程业务名称" min-width="180" />
+                <el-table-column prop="processModeName" label="流程模型" min-width="160" show-overflow-tooltip>
+                  <template #default="{ row }">
+                    <el-tag v-if="row.processModeName" size="small" effect="plain" type="info">{{ row.processModeName }}</el-tag>
+                    <span v-else class="text-slate-400">-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="instanceId" label="草稿编号" min-width="180" />
+                <el-table-column prop="createTime" label="暂存时间" min-width="170" />
+                <el-table-column label="操作" width="150" align="center" fixed="right">
+                  <template #default="{ row }">
+                    <el-button link type="primary" class="action-link-btn" @click="resumeDraft(row)">继续编辑</el-button>
+                    <el-button link type="danger" class="action-link-btn" @click="removeDraft(row)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+          </template>
         </div>
       </main>
     </div>
@@ -338,13 +403,78 @@
 
     <!-- 发起流程 / 草稿箱恢复编辑（默认占比 80%，支持放大缩小） -->
     <ItemDrawer v-if="drawerVisible" v-model="drawerVisible" :record="currentRecord" @update="onDrawerUpdated" />
+
+    <!-- 个人代理设置抽屉 -->
+    <el-drawer v-model="proxyDrawerVisible" title="我的审批代理设置" size="460px" destroy-on-close>
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 16px"
+        title="开启后，在生效时间段内新到达您名下的审批任务将自动转交给指定代理人处理。"
+      />
+      <el-form label-position="top" :model="proxyForm" v-loading="proxyLoading">
+        <el-form-item label="代理人" required>
+          <el-select v-model="proxyForm.transferId" filterable placeholder="请选择代理人" popper-class="proxy-drawer-popper" style="width: 100%">
+            <el-option
+              v-for="u in proxyUserOptions"
+              :key="u.id"
+              :label="u.nickname"
+              :value="String(u.id)"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="代理生效时间段" required>
+          <el-date-picker
+            v-model="proxyForm.timeRange"
+            type="datetimerange"
+            range-separator="至"
+            start-placeholder="开始时间"
+            end-placeholder="结束时间"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            popper-class="proxy-drawer-popper"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="生效流程范围（可选，不选代表全部流程）">
+          <el-select
+            v-model="proxyForm.processScopeList"
+            multiple
+            filterable
+            clearable
+            collapse-tags
+            collapse-tags-tooltip
+            popper-class="proxy-drawer-popper"
+            placeholder="留空默认对所有审批流程生效，或勾选指定流程"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="p in proxyProcessOptions"
+              :key="p.processKey"
+              :label="`${p.processName} (${p.processKey})`"
+              :value="p.processKey"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="启用状态">
+          <el-switch v-model="proxyForm.enable" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用" />
+        </el-form-item>
+        <el-form-item label="同步转交当前名下在途待办">
+          <el-switch v-model="proxyForm.transferExisting" :active-value="1" :inactive-value="0" active-text="是" inactive-text="否" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="proxyDrawerVisible = false">取消</el-button>
+        <el-button type="primary" :loading="proxySaving" @click="saveProxySettings">保存代理配置</el-button>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
   import { computed, onMounted, reactive, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
-  import { ArrowRight, Bell, CircleCheck, DArrowLeft, DArrowRight, Document, Message, Plus, Promotion, Refresh, Search, Tickets } from '@element-plus/icons-vue';
+  import { ArrowRight, Bell, CircleCheck, DArrowLeft, DArrowRight, Document, FolderOpened, Message, Plus, Promotion, Refresh, Search, Tickets } from '@element-plus/icons-vue';
   import { ElMessage, ElMessageBox } from 'element-plus';
   import ApprovalDetailItem from '../components/approvalDetailItem.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
@@ -357,9 +487,151 @@
     processTaskPageMyApplicationApi,
     processTaskPageMyReceivedApi,
     processTaskPageApprovedApi,
+    batchExecuteTaskApi,
   } from '@/api/bpm/processTask';
   import { processInstanceRemoveApi } from '@/api/bpm/processInstance';
+  import { getMyTransfer, saveMyTransfer } from '@/views/bpm/flow/transferConfigure/api';
+  import { getSimpleUserList } from '@/api/system/user';
   import { flowIconPrefix } from '@/utils/index';
+
+  const proxyDrawerVisible = ref(false);
+  const selectedPendingRows = ref<any[]>([]);
+  const batchSubmitting = ref(false);
+
+  const handleSelectionChange = (rows: any[]) => {
+    selectedPendingRows.value = rows || [];
+  };
+
+  const handleBatchExecute = async (action: 'agree' | 'reject') => {
+    const taskIds = selectedPendingRows.value.map((r) => r.taskId).filter(Boolean);
+    if (!taskIds.length) {
+      ElMessage.warning('所选记录缺少有效的任务ID');
+      return;
+    }
+    const label = action === 'agree' ? '批量同意' : '批量拒绝';
+    try {
+      const { value: opinion } = await ElMessageBox.prompt(
+        `已选择 ${taskIds.length} 条待办任务，请输入统一审批意见（含必填子表单的任务将自动跳过）：`,
+        label,
+        {
+          confirmButtonText: `确认${label}`,
+          cancelButtonText: '取消',
+          inputPlaceholder: action === 'agree' ? '同意' : '请填写拒绝原因',
+          inputValue: action === 'agree' ? '同意' : '',
+        }
+      );
+      batchSubmitting.value = true;
+      const res: any = await batchExecuteTaskApi({ taskIds, action, opinion });
+      const successCount = res?.successCount ?? 0;
+      const skippedCount = res?.skippedCount ?? 0;
+      if (skippedCount > 0 && Array.isArray(res?.skippedDetails)) {
+        const detailText = res.skippedDetails
+          .map((d: any) => `• ${d.taskName || d.taskId}：${d.reason}`)
+          .join('\n');
+        await ElMessageBox.alert(
+          `成功处理 ${successCount} 条，跳过 ${skippedCount} 条：\n${detailText}`,
+          '批量审批结果明细',
+          { type: successCount > 0 ? 'warning' : 'info' }
+        );
+      } else {
+        ElMessage.success(`${label}完成：共处理 ${successCount} 条`);
+      }
+      selectedPendingRows.value = [];
+      loadTableData();
+      loadCounts();
+    } catch (e) {
+      if (e !== 'cancel') console.error(e);
+    } finally {
+      batchSubmitting.value = false;
+    }
+  };
+  const proxyLoading = ref(false);
+  const proxySaving = ref(false);
+  const proxyUserOptions = ref<any[]>([]);
+  const proxyProcessOptions = computed(() => {
+    const list: Array<{ processKey: string; processName: string }> = [];
+    const seen = new Set<string>();
+    (launchCategories.value || []).forEach((cat: any) => {
+      (cat.processList || []).forEach((p: any) => {
+        if (p?.processKey && !seen.has(p.processKey)) {
+          seen.add(p.processKey);
+          list.push({ processKey: p.processKey, processName: p.processName || p.processKey });
+        }
+      });
+    });
+    return list;
+  });
+  const proxyForm = reactive<{
+    transferId: string;
+    timeRange: [string, string] | [];
+    processScopeList: string[];
+    enable: number;
+    transferExisting: number;
+  }>({
+    transferId: '',
+    timeRange: [],
+    processScopeList: [],
+    enable: 1,
+    transferExisting: 0,
+  });
+
+  const openProxyDrawer = async () => {
+    proxyDrawerVisible.value = true;
+    proxyLoading.value = true;
+    try {
+      const [users, myCfg] = await Promise.all([
+        proxyUserOptions.value.length > 0 ? Promise.resolve(proxyUserOptions.value) : getSimpleUserList(),
+        getMyTransfer().catch(() => null),
+        launchCategories.value.length > 0 ? Promise.resolve() : loadLaunchList().catch(() => {}),
+      ]);
+      proxyUserOptions.value = users || [];
+      if (myCfg) {
+        proxyForm.transferId = myCfg.transferId ? String(myCfg.transferId) : '';
+        proxyForm.timeRange = myCfg.beginTime && myCfg.endTime ? [myCfg.beginTime, myCfg.endTime] : [];
+        proxyForm.processScopeList = myCfg.processScope
+          ? String(myCfg.processScope).split(',').map((s: string) => s.trim()).filter(Boolean)
+          : [];
+        proxyForm.enable = myCfg.enable ?? 1;
+        proxyForm.transferExisting = myCfg.transferExisting ?? 0;
+      } else {
+        proxyForm.transferId = '';
+        proxyForm.timeRange = [];
+        proxyForm.processScopeList = [];
+        proxyForm.enable = 1;
+        proxyForm.transferExisting = 0;
+      }
+    } finally {
+      proxyLoading.value = false;
+    }
+  };
+
+  const saveProxySettings = async () => {
+    if (!proxyForm.transferId) {
+      ElMessage.warning('请选择代理人');
+      return;
+    }
+    if (!proxyForm.timeRange || proxyForm.timeRange.length !== 2) {
+      ElMessage.warning('请选择代理生效时间段');
+      return;
+    }
+    proxySaving.value = true;
+    try {
+      await saveMyTransfer({
+        transferId: proxyForm.transferId,
+        beginTime: proxyForm.timeRange[0],
+        endTime: proxyForm.timeRange[1],
+        processScope: proxyForm.processScopeList.length > 0 ? proxyForm.processScopeList.join(',') : '',
+        enable: proxyForm.enable,
+        transferExisting: proxyForm.transferExisting,
+      });
+      ElMessage.success('个人代理配置已保存');
+      proxyDrawerVisible.value = false;
+    } catch (e) {
+      console.error(e);
+    } finally {
+      proxySaving.value = false;
+    }
+  };
 
   const VALID_TABS = ['pendingApproval', 'myApplication', 'myReceived', 'approved', 'draft', 'launch'];
 
@@ -379,8 +651,10 @@
   const getStateTagType = (state: number): any => INSTANCE_STATE_OPTIONS.find((x) => x.value === state)?.tagType || 'info';
 
   const formatDuration = (ms: number) => {
-    const totalSec = Math.floor(Number(ms) / 1000);
-    if (!totalSec || totalSec < 0) return '-';
+    const val = Number(ms);
+    if (!Number.isFinite(val) || val < 0) return '-';
+    if (val < 1000) return `${Math.max(1, Math.round(val))}毫秒`;
+    const totalSec = Math.floor(val / 1000);
     const d = Math.floor(totalSec / 86400);
     const h = Math.floor((totalSec % 86400) / 3600);
     const m = Math.floor((totalSec % 3600) / 60);
@@ -391,13 +665,65 @@
     return `${s}秒`;
   };
 
+  const formatRowDuration = (row: any) => {
+    if (row?.duration !== undefined && row?.duration !== null && row?.duration !== '') {
+      return formatDuration(row.duration);
+    }
+    if (row?.createTime && row?.endTime) {
+      const diff = new Date(row.endTime).getTime() - new Date(row.createTime).getTime();
+      if (diff >= 0) return formatDuration(diff);
+    }
+    return '-';
+  };
+
   const route = useRoute();
   const activeTab = ref<string>('launch');
   const sidebarCollapsed = ref(false);
   const keyword = ref('');
+  const selectedModelId = ref('');
+  const selectedModelKey = ref('');
   const selectedModelName = ref('');
-  const initiatedLoading = ref(false);
-  const initiatedModels = ref<any[]>([]);
+  const sidebarLoading = ref(false);
+  const categoryTree = ref<any[]>([]);
+  const tabModelStats = ref<Map<string, { count: number; processId: string; processName: string; processIcon?: string; processKey: string }>>(new Map());
+  const SIDEBAR_META_MAP: Record<string, { title: string; searchPlaceholder: string; emptyText: string; countPrefix: string; countUnit: string }> = {
+    pendingApproval: {
+      title: '待审批的流程模型',
+      searchPlaceholder: '搜索待审批的模型或分类...',
+      emptyText: '暂无待我审批的流程模型',
+      countPrefix: '待审批',
+      countUnit: '项',
+    },
+    myApplication: {
+      title: '我发起的流程模型',
+      searchPlaceholder: '搜索我发起的模型或分类...',
+      emptyText: '暂无发起过的流程模型',
+      countPrefix: '已发起',
+      countUnit: '次',
+    },
+    myReceived: {
+      title: '抄送我的流程模型',
+      searchPlaceholder: '搜索抄送我的模型或分类...',
+      emptyText: '暂无抄送我的流程模型',
+      countPrefix: '收到抄送',
+      countUnit: '条',
+    },
+    approved: {
+      title: '我已审批的流程模型',
+      searchPlaceholder: '搜索我已审批的模型或分类...',
+      emptyText: '暂无我已审批的流程模型',
+      countPrefix: '已审批',
+      countUnit: '次',
+    },
+    draft: {
+      title: '草稿箱流程模型',
+      searchPlaceholder: '搜索草稿箱的模型或分类...',
+      emptyText: '暂无草稿箱流程模型',
+      countPrefix: '草稿',
+      countUnit: '份',
+    },
+  };
+  const sidebarMeta = computed(() => SIDEBAR_META_MAP[activeTab.value] || SIDEBAR_META_MAP.myApplication);
   const pendingCount = ref(0);
   const tabCounts = reactive({
     myApplication: 0,
@@ -495,6 +821,7 @@
         page: pagination.page,
         pageSize: pagination.pageSize,
         data: {
+          processId: selectedModelId.value || undefined,
           processName: filterForm.processName || undefined,
           createBy: activeTab.value !== 'myApplication' ? (filterForm.createBy || undefined) : undefined,
           instanceState: filterForm.instanceState,
@@ -526,6 +853,8 @@
   };
 
   const handleReset = () => {
+    selectedModelId.value = '';
+    selectedModelKey.value = '';
     selectedModelName.value = '';
     filterForm.processName = '';
     filterForm.createBy = '';
@@ -535,8 +864,16 @@
 
   const handleTabChange = (tabName: string) => {
     window.history.replaceState(window.history.state, '', `/bpm/center?tab=${tabName}`);
+    keyword.value = '';
+    selectedModelId.value = '';
+    selectedModelKey.value = '';
+    selectedModelName.value = '';
+    filterForm.processName = '';
+    filterForm.createBy = '';
+    filterForm.instanceState = undefined;
     pagination.page = 1;
     loadTabTable();
+    loadSidebarModels();
   };
 
   const switchToLaunch = () => {
@@ -549,35 +886,62 @@
     drawerVisible.value = true;
   };
 
-  const loadInitiatedModels = async () => {
-    initiatedLoading.value = true;
+  const loadCategoryTree = async () => {
     try {
-      const res = await processTaskPageMyApplicationApi({
-        page: 1,
-        pageSize: 100,
-        data: {},
-      });
+      const res: any = await bpmProcessApi.progressListCategoryApi({});
+      categoryTree.value = Array.isArray(res) ? res : [];
+    } catch {
+      categoryTree.value = [];
+    }
+  };
+
+  const loadSidebarModels = async () => {
+    if (activeTab.value === 'launch') {
+      tabModelStats.value = new Map();
+      return;
+    }
+    sidebarLoading.value = true;
+    try {
+      if (!categoryTree.value.length) {
+        await loadCategoryTree();
+      }
+      const req = { page: 1, pageSize: 100, data: {} as Record<string, any> };
+      let res: any = null;
+      if (activeTab.value === 'pendingApproval') {
+        res = await processTaskPagePendingApprovalApi(req);
+      } else if (activeTab.value === 'myApplication') {
+        res = await processTaskPageMyApplicationApi(req);
+      } else if (activeTab.value === 'myReceived') {
+        res = await processTaskPageMyReceivedApi(req);
+      } else if (activeTab.value === 'approved') {
+        res = await processTaskPageApprovedApi(req);
+      } else if (activeTab.value === 'draft') {
+        res = await processTaskPageMyApplicationApi({ page: 1, pageSize: 100, data: { instanceState: -1 } });
+      }
       const records = res?.records || res?.list || [];
-      const map = new Map<string, any>();
+      const map = new Map<string, { count: number; processId: string; processName: string; processIcon?: string; processKey: string }>();
       records.forEach((r: any) => {
-        const key = r.processId || r.processName;
+        const pid = r.processId ? String(r.processId) : '';
+        const key = pid || r.businessKey || String(r.processModeName || '');
         if (!key) return;
+        const modelName = r.processModeName || r.processName || `模型 #${key}`;
         if (!map.has(key)) {
           map.set(key, {
-            processId: r.processId,
-            processName: r.processName || `流程 #${r.processId}`,
+            processId: pid,
+            processKey: r.businessKey || key,
+            processName: modelName,
             processIcon: r.processIcon,
             count: 1,
           });
         } else {
-          map.get(key).count += 1;
+          map.get(key)!.count += 1;
         }
       });
-      initiatedModels.value = Array.from(map.values());
+      tabModelStats.value = map;
     } catch {
-      initiatedModels.value = [];
+      tabModelStats.value = new Map();
     } finally {
-      initiatedLoading.value = false;
+      sidebarLoading.value = false;
     }
   };
 
@@ -625,33 +989,114 @@
     }
   };
 
-  const filteredModels = computed(() => {
+  const filteredSidebarTree = computed(() => {
     const kw = keyword.value.trim().toLowerCase();
-    return initiatedModels.value.filter((m) => !kw || (m.processName || '').toLowerCase().includes(kw));
+    const stats = tabModelStats.value;
+    const matchedKeys = new Set<string>();
+
+    const buildNode = (cat: any, parentMatched: boolean): any | null => {
+      const catLabel = String(cat.categoryName || '未分类');
+      const catMatches = !kw || parentMatched || catLabel.toLowerCase().includes(kw);
+      const children: any[] = [];
+
+      if (Array.isArray(cat.children)) {
+        cat.children.forEach((sub: any) => {
+          const built = buildNode(sub, catMatches);
+          if (built) children.push(built);
+        });
+      }
+
+      if (Array.isArray(cat.processList)) {
+        cat.processList.forEach((p: any) => {
+          const pid = p.processId ? String(p.processId) : '';
+          const pKey = p.processKey || pid;
+          const stat = (pid && stats.get(pid)) || (pKey && stats.get(pKey));
+          const statMapKey = pid && stats.has(pid) ? pid : pKey;
+          if (!stat || stat.count <= 0) return;
+          const modelName = p.processName || stat.processName;
+          const modelMatches = !kw || catMatches || modelName.toLowerCase().includes(kw) || pKey.toLowerCase().includes(kw);
+          if (!modelMatches) return;
+          matchedKeys.add(statMapKey);
+          children.push({
+            nodeKey: `model_${pid || pKey}`,
+            isCategory: false,
+            label: modelName,
+            processId: pid,
+            processKey: pKey,
+            processIcon: p.processIcon || stat.processIcon,
+            count: stat.count,
+          });
+        });
+      }
+
+      if (!children.length) return null;
+      const totalCount = children.reduce((sum, c) => sum + (c.isCategory ? c.totalCount : c.count), 0);
+      return {
+        nodeKey: `cat_${cat.categoryId || catLabel}`,
+        isCategory: true,
+        label: catLabel,
+        totalCount,
+        children,
+      };
+    };
+
+    const tree: any[] = [];
+    (categoryTree.value || []).forEach((cat: any) => {
+      const built = buildNode(cat, false);
+      if (built) tree.push(built);
+    });
+
+    const orphanChildren: any[] = [];
+    stats.forEach((stat, key) => {
+      if (matchedKeys.has(key) || stat.count <= 0) return;
+      if (!kw || stat.processName.toLowerCase().includes(kw) || key.toLowerCase().includes(kw)) {
+        orphanChildren.push({
+          nodeKey: `model_${key}`,
+          isCategory: false,
+          label: stat.processName,
+          processId: stat.processId,
+          processKey: stat.processKey || key,
+          processIcon: stat.processIcon,
+          count: stat.count,
+        });
+      }
+    });
+    if (orphanChildren.length) {
+      tree.push({
+        nodeKey: 'cat_other',
+        isCategory: true,
+        label: '其他流程模型',
+        totalCount: orphanChildren.reduce((s, c) => s + c.count, 0),
+        children: orphanChildren,
+      });
+    }
+    return tree;
   });
 
   const filteredDraftList = computed(() => {
-    if (!selectedModelName.value) return draftList.value;
-    return draftList.value.filter((d) => d.processName === selectedModelName.value);
+    const kw = filterForm.processName.trim().toLowerCase();
+    return draftList.value.filter((d) => {
+      if (selectedModelId.value && String(d.processId || '') !== selectedModelId.value && d.processModeName !== selectedModelName.value) return false;
+      if (kw && !String(d.processName || '').toLowerCase().includes(kw)) return false;
+      return true;
+    });
   });
 
-  const toggleInitiatedModel = (processName: string) => {
-    if (selectedModelName.value === processName) {
+  const toggleSidebarModel = (modelNode: any) => {
+    if (selectedModelKey.value === modelNode.processKey) {
       clearSelectedModel();
       return;
     }
-    selectedModelName.value = processName;
-    filterForm.processName = processName;
-    if (activeTab.value !== 'myApplication' && activeTab.value !== 'draft') {
-      activeTab.value = 'myApplication';
-      window.history.replaceState(window.history.state, '', '/bpm/center?tab=myApplication');
-    }
+    selectedModelId.value = modelNode.processId || '';
+    selectedModelKey.value = modelNode.processKey || '';
+    selectedModelName.value = modelNode.label || '';
     handleSearch();
   };
 
   const clearSelectedModel = () => {
+    selectedModelId.value = '';
+    selectedModelKey.value = '';
     selectedModelName.value = '';
-    filterForm.processName = '';
     handleSearch();
   };
 
@@ -679,7 +1124,7 @@
   const onDrawerUpdated = () => {
     loadPendingCount();
     loadTabCounts();
-    loadInitiatedModels();
+    loadSidebarModels();
     loadDrafts();
     if (activeTab.value !== 'launch') {
       loadTabTable();
@@ -688,7 +1133,7 @@
 
   onMounted(() => {
     syncTabFromRoute();
-    loadInitiatedModels();
+    loadSidebarModels();
     loadPendingCount();
     loadTabCounts();
     loadDrafts();
@@ -1117,4 +1562,72 @@
     display: flex;
     flex-direction: column;
   }
+
+  .action-link-btn {
+    padding: 0 4px;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  :deep(.el-table td.el-table-fixed-column--right),
+  :deep(.el-table th.el-table-fixed-column--right) {
+    background-color: #ffffff !important;
+    z-index: 3 !important;
+  }
+
+  :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table-fixed-column--right) {
+    background-color: #f8fafc !important;
+    z-index: 3 !important;
+  }
+
+  :deep(.el-table__body tr:hover > td.el-table-fixed-column--right) {
+    background-color: #f1f5f9 !important;
+  }
+
+  .sidebar-model-tree {
+    background: transparent;
+
+    :deep(.el-tree-node__content) {
+      height: auto;
+      padding: 2px 4px;
+      border-radius: 8px;
+      background: transparent !important;
+    }
+  }
+
+  .tree-category-node {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 2px;
+    font-size: 12px;
+  }
+
+  .tree-model-node {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+
+    &.is-active {
+      background: #eef2ff;
+      border-color: #818cf8;
+    }
+  }
+</style>
+<style lang="scss">
+.proxy-drawer-popper {
+  z-index: 9999 !important;
+}
 </style>

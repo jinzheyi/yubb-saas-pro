@@ -1,6 +1,7 @@
 package com.shengyu.module.bpm.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BatchExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ManualCirculateDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.NextNodesDTO;
@@ -16,6 +17,7 @@ import com.shengyu.module.bpm.controller.admin.vo.dto.TaskJumpDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskReclaimDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskRefuseDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferDTO;
+import com.shengyu.module.bpm.controller.admin.vo.vo.BatchExecuteResultVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceSimpleVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.PendingApprovalTaskVO;
@@ -266,6 +268,11 @@ public interface IBpmProcessTaskService {
      * @return 处理
      */
     List<BpmTaskActor> getTaskActorList(BpmTask flwTask);
+
+    /**
+     * 批量审批（自动跳过含附加子表单或需人工选人的任务）
+     */
+    BatchExecuteResultVO batchExecuteTasks(BatchExecuteTaskDTO dto);
 
 }
 

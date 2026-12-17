@@ -451,10 +451,74 @@ CREATE TABLE `sy_bpm_transfer_configure`  (
   `end_time` datetime NOT NULL COMMENT '转办结束时间',
   `transfer_id` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '转办人ID',
   `enable` int NULL DEFAULT 1 COMMENT '是否启用（1=启用 0=禁用）',
+  `process_scope` varchar(1024) DEFAULT NULL COMMENT '生效流程范围(processKey列表JSON,为空表示全部流程)',
+  `transfer_existing` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否同步转交当前名下在途待办(1=是 0=否)',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_transf_user_id`(`user_id` ASC) USING BTREE,
   INDEX `idx_transf_user_time`(`user_id` ASC, `begin_time` ASC, `end_time` ASC) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '流程转办配置' ROW_FORMAT = DYNAMIC;
+
+CREATE TABLE IF NOT EXISTS `sy_bpm_audit_log` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `instance_id` bigint DEFAULT NULL COMMENT '流程实例ID',
+  `task_id` bigint DEFAULT NULL COMMENT '关联任务ID',
+  `action_type` varchar(64) NOT NULL COMMENT '干预动作类型',
+  `operator_id` varchar(64) DEFAULT NULL COMMENT '操作人ID',
+  `operator_name` varchar(128) DEFAULT NULL COMMENT '操作人名称',
+  `reason` varchar(500) DEFAULT NULL COMMENT '操作原因',
+  `before_json` longtext COMMENT '变更前数据快照JSON',
+  `after_json` longtext COMMENT '变更后数据快照JSON',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_bpm_audit_log_instance` (`instance_id`),
+  KEY `idx_bpm_audit_log_action` (`action_type`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 运维干预审计日志表';
+
+CREATE TABLE IF NOT EXISTS `sy_bpm_matrix` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `matrix_code` varchar(128) NOT NULL COMMENT '矩阵唯一编码',
+  `matrix_name` varchar(255) NOT NULL COMMENT '矩阵名称',
+  `dimensions_json` text COMMENT '输入维度定义JSON(如 startDeptId, amount)',
+  `outputs_json` text COMMENT '输出结果列定义JSON(如 [{"key":"deptManager","label":"部门经理","type":"user"}])',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态: 0启用 1停用',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_bpm_matrix_code` (`matrix_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 多维审批矩阵表';
+
+CREATE TABLE IF NOT EXISTS `sy_bpm_matrix_row` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `matrix_id` bigint NOT NULL COMMENT '所属矩阵ID',
+  `condition_json` text COMMENT '维度匹配条件JSON',
+  `actors_json` text COMMENT '命中后审批人ID列表JSON(兼容单结果列)',
+  `outputs_json` text COMMENT '多结果列审批人JSON(如 {"deptManager":["1001"]})',
+  `priority` int NOT NULL DEFAULT 100 COMMENT '匹配优先级(越小越优先)',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_bpm_matrix_row_mid` (`matrix_id`, `priority`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 多维审批矩阵规则行表';
 
 
 

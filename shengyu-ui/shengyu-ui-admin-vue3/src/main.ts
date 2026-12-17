@@ -42,6 +42,7 @@ import '@/plugins/tongji' // 百度统计
 import Logger from '@/utils/Logger'
 
 import VueDOMPurifyHTML from 'vue-dompurify-html' // 解决v-html 的安全隐患
+import { setupDialogFullscreen } from '@/utils/dialogFullscreen'
 
 // 创建实例
 const setupAll = async () => {
@@ -69,6 +70,8 @@ const setupAll = async () => {
   app.use(VueDOMPurifyHTML)
 
   app.mount('#app')
+
+  setupDialogFullscreen()
 
   // 应用挂载后异步加载 form-create，避免阻塞登录页首屏渲染
   import('@/plugins/formCreate').then(({ setupFormCreate }) => {

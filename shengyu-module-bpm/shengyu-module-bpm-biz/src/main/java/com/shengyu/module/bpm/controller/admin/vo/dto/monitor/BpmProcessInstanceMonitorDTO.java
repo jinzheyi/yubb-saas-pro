@@ -15,6 +15,9 @@ public class BpmProcessInstanceMonitorDTO {
     @Schema(description = "流程分类ID")
     protected Long processCategoryId;
 
+    @Schema(description = "流程模型ID")
+    private Long processId;
+
     @Schema(description = "流程定义名称")
     protected String processName;
 

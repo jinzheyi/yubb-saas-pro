@@ -2,16 +2,26 @@ package com.shengyu.module.bpm.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.text.CharSequenceUtil;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.shengyu.framework.common.util.json.JsonUtils;
+import com.shengyu.framework.security.core.LoginUser;
 import com.shengyu.module.bpm.controller.admin.vo.dto.monitor.BpmProcessInstanceMonitorDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceVO;
+import com.shengyu.module.bpm.controller.admin.vo.vo.MonitorMetricsVO;
+import com.shengyu.module.bpm.dal.dataobject.BpmAuditLog;
+import com.shengyu.module.bpm.dal.dataobject.BpmTriggerLog;
+import com.shengyu.module.bpm.dal.mysql.BpmAuditLogMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmHisInstanceExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmQueryMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessConfigureExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmTaskExtMapper;
+import com.shengyu.module.bpm.dal.mysql.BpmTriggerLogMapper;
+import com.shengyu.module.bpm.framework.bpm.UserSession;
 import com.shengyu.module.bpm.service.IBpmProcessCategoryService;
 import com.shengyu.module.bpm.service.IBpmProcessMonitorService;
+import com.shengyu.framework.bpm.core.entity.BpmHisInstance;
 import com.shengyu.framework.bpm.core.entity.BpmProcess;
 import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
 import com.shengyu.framework.bpm.core.entity.BpmTask;
@@ -20,6 +30,7 @@ import com.shengyu.framework.bpm.core.mapper.BpmTaskActorMapper;
 import com.shengyu.module.bpm.dal.dataobject.BpmProcessCategory;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
@@ -51,6 +62,10 @@ public class BpmProcessMonitorServiceImpl implements IBpmProcessMonitorService {
   private BpmTaskExtMapper bpmTaskExtMapper;
   @Resource
   private IBpmProcessCategoryService flwProcessCategoryService;
+  @Resource
+  private BpmAuditLogMapper bpmAuditLogMapper;
+  @Resource
+  private BpmTriggerLogMapper bpmTriggerLogMapper;
 
   @Override
   public Page<BpmInstanceVO> pageInstance(Page<BpmInstanceVO> page,
@@ -177,6 +192,85 @@ public class BpmProcessMonitorServiceImpl implements IBpmProcessMonitorService {
         }
       }
     });
+  }
+
+  @Override
+  public MonitorMetricsVO getMonitorMetrics() {
+    MonitorMetricsVO vo = new MonitorMetricsVO();
+    Date now = new Date();
+    Long runningCount = bpmHisInstanceExtMapper.selectCount(
+        Wrappers.<BpmHisInstance>lambdaQuery().eq(BpmHisInstance::getInstanceState, 0));
+    Long timeoutClosedCount = bpmHisInstanceExtMapper.selectCount(
+        Wrappers.<BpmHisInstance>lambdaQuery().eq(BpmHisInstance::getInstanceState, 4));
+    Long runningOverdueCount = bpmHisInstanceExtMapper.selectCount(
+        Wrappers.<BpmHisInstance>lambdaQuery()
+            .eq(BpmHisInstance::getInstanceState, 0)
+            .isNotNull(BpmHisInstance::getExpireTime)
+            .lt(BpmHisInstance::getExpireTime, now));
+    Long completedCount = bpmHisInstanceExtMapper.selectCount(
+        Wrappers.<BpmHisInstance>lambdaQuery().eq(BpmHisInstance::getInstanceState, 1));
+    Long triggerErrorCount = bpmTriggerLogMapper.selectCount(
+        Wrappers.<BpmTriggerLog>lambdaQuery().in(BpmTriggerLog::getExecStatus, 2, 3));
+
+    vo.setRunningCount(runningCount == null ? 0L : runningCount);
+    vo.setTimeoutCount((timeoutClosedCount == null ? 0L : timeoutClosedCount)
+        + (runningOverdueCount == null ? 0L : runningOverdueCount));
+    vo.setCompletedCount(completedCount == null ? 0L : completedCount);
+    vo.setTriggerErrorCount(triggerErrorCount == null ? 0L : triggerErrorCount);
+
+    List<BpmHisInstance> completedList = bpmHisInstanceExtMapper.selectList(
+        Wrappers.<BpmHisInstance>lambdaQuery()
+            .select(BpmHisInstance::getDuration)
+            .eq(BpmHisInstance::getInstanceState, 1)
+            .isNotNull(BpmHisInstance::getDuration)
+            .orderByDesc(BpmHisInstance::getEndTime)
+            .last("LIMIT 200"));
+    if (CollUtil.isNotEmpty(completedList)) {
+      long totalSeconds = 0L;
+      int valid = 0;
+      for (BpmHisInstance inst : completedList) {
+        if (inst.getDuration() != null && inst.getDuration() > 0) {
+          totalSeconds += inst.getDuration();
+          valid++;
+        }
+      }
+      if (valid > 0) {
+        // BpmHisInstance.duration 单位为秒（若大于10^6则按毫秒兜底）
+        long avg = totalSeconds / valid;
+        vo.setAvgDurationMinutes(avg > 8640000L ? avg / 60000L : Math.max(1L, avg / 60L));
+      }
+    }
+    return vo;
+  }
+
+  @Override
+  public void recordAuditLog(Long instanceId, Long taskId, String actionType, String reason,
+      Object beforeObj, Object afterObj) {
+    BpmAuditLog log = new BpmAuditLog();
+    log.setInstanceId(instanceId);
+    log.setTaskId(taskId);
+    log.setActionType(actionType);
+    log.setReason(CharSequenceUtil.maxLength(reason, 480));
+    LoginUser loginUser = UserSession.getLoginUser();
+    if (loginUser != null) {
+      log.setOperatorId(String.valueOf(loginUser.getId()));
+      log.setOperatorName(loginUser.getNickname());
+    }
+    if (beforeObj != null) {
+      log.setBeforeJson(beforeObj instanceof String ? (String) beforeObj : JsonUtils.toJsonString(beforeObj));
+    }
+    if (afterObj != null) {
+      log.setAfterJson(afterObj instanceof String ? (String) afterObj : JsonUtils.toJsonString(afterObj));
+    }
+    bpmAuditLogMapper.insert(log);
+  }
+
+  @Override
+  public List<BpmAuditLog> listAuditLogs(Long instanceId) {
+    return bpmAuditLogMapper.selectList(
+        Wrappers.<BpmAuditLog>lambdaQuery()
+            .eq(BpmAuditLog::getInstanceId, instanceId)
+            .orderByDesc(BpmAuditLog::getCreateTime));
   }
 
 }

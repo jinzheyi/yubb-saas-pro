@@ -7,8 +7,44 @@
 </script>
 <script setup>
   import { inject, watch, computed } from 'vue';
+  import dayjs from 'dayjs';
   const props = defineProps(['data', 'params']);
   const ER = inject('Everright', null);
+
+  const toDayjs = (val) => {
+    if (val === undefined || val === null || val === '') return null;
+    if (typeof val === 'number' || /^\d{9,13}$/.test(String(val).trim())) {
+      const n = Number(val);
+      return n < 1e12 ? dayjs.unix(n) : dayjs(n);
+    }
+    const d = dayjs(val);
+    return d.isValid() ? d : null;
+  };
+
+  const calcDateDiff = (argsStr, valuesMap, unit) => {
+    const tokens = argsStr.split(',').map((s) => s.trim()).filter(Boolean);
+    const resolveRaw = (token) => {
+      const m = token.match(/^\{([^}]+)\}$/);
+      return m ? valuesMap[m[1].trim()] : valuesMap[token];
+    };
+    let startVal;
+    let endVal;
+    if (tokens.length === 1) {
+      const arr = resolveRaw(tokens[0]);
+      if (Array.isArray(arr) && arr.length >= 2) {
+        [startVal, endVal] = arr;
+      }
+    } else if (tokens.length >= 2) {
+      startVal = resolveRaw(tokens[0]);
+      endVal = resolveRaw(tokens[1]);
+    }
+    const s = toDayjs(startVal);
+    const e = toDayjs(endVal);
+    if (!s || !e) return '0';
+    const diffHours = e.diff(s, 'minute') / 60;
+    const result = unit === 'day' ? diffHours / 24 : diffHours;
+    return String(Math.max(0, result));
+  };
 
   const collectFieldValues = () => {
     const map = {};
@@ -24,8 +60,12 @@
   const evaluateFormula = (expr, valuesMap) => {
     if (!expr || typeof expr !== 'string') return '';
     try {
+      // 支持 DAYS({日期区间}) / DAYS({开始},{结束}) 与 HOURS(...)
+      let normalized = expr.replace(/(DAYS|HOURS)\(([^)]+)\)/gi, (_, fn, args) =>
+        calcDateDiff(args, valuesMap, fn.toUpperCase() === 'DAYS' ? 'day' : 'hour')
+      );
       // 支持 SUM(subformKey.fieldKey) 汇总
-      let normalized = expr.replace(/SUM\(([^)]+)\)/gi, (_, path) => {
+      normalized = normalized.replace(/SUM\(([^)]+)\)/gi, (_, path) => {
         const [subKey, colKey] = path.split('.').map((s) => s.trim());
         const subRows = valuesMap[subKey];
         if (!Array.isArray(subRows)) return '0';

@@ -2757,6 +2757,29 @@ INSERT INTO `tenant` (`id`, `name`, `contact_user_id`, `owner_saas_user_id`, `co
 INSERT INTO `system_saas_user` (`id`, `username`, `password`, `open_id`, `default_tenant`, `mobile`, `sex`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (2038793695647879169,'demo@shengyukj.top','$2a$04$LjMy/ZQjcFeGocK0aiemL.9OemQhLsmGURLrN.vAjigrRCcYDfeda','20260101000000sy2038793695647879169sy0001',2038793695253614593,'15800000001',0,'1','2026-01-01 00:00:00',NULL,'2026-01-01 00:00:00',b'0'),(2038794790835179521,'user1@shengyukj.top','$2a$04$LjMy/ZQjcFeGocK0aiemL.9OemQhLsmGURLrN.vAjigrRCcYDfeda','20260101000000sy2038794790835179521sy0002',2038793695253614593,'15800000002',0,'2038793697430458369','2026-01-01 00:00:00',NULL,'2026-01-01 00:00:00',b'0');
 INSERT INTO `system_users` (`id`, `saas_user_id`, `nickname`, `remark`, `dept_id`, `avatar`, `status`, `login_ip`, `open_account`, `login_date`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`) VALUES (2038793697430458369,2038793695647879169,'演示管理员',NULL,NULL,'',0,'127.0.0.1','20260101000000sy2038793697430458369sy0001','2026-01-01 00:00:00','1','2026-01-01 00:00:00',NULL,'2026-01-01 00:00:00',b'0',2038793695253614593),(2038794790898094082,2038794790835179521,'测试成员A','',NULL,'',0,'127.0.0.1','20260101000000sy2038794790898094082sy0002','2026-01-01 00:00:00','2038793697430458369','2026-01-01 00:00:00',NULL,'2026-01-01 00:00:00',b'0',2038793695253614593);
 INSERT INTO `system_user_dept` (`id`, `user_id`, `dept_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`) VALUES (1,2038793697430458369,100,'1','2026-01-01 00:00:00','1','2026-01-01 00:00:00',b'0',2038793695253614593),(2,2038794790898094082,100,'1','2026-01-01 00:00:00','1','2026-01-01 00:00:00',b'0',2038793695253614593);
+-- BPM 动态数据源注册表
+CREATE TABLE IF NOT EXISTS `sy_bpm_datasource` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `ds_code` varchar(128) NOT NULL COMMENT '数据源唯一编码',
+  `ds_name` varchar(128) NOT NULL COMMENT '数据源名称',
+  `ds_type` varchar(32) NOT NULL COMMENT '类型: SPRING_BEAN / HTTP_API / SQL_QUERY / DICT',
+  `config_json` text COMMENT '连接与执行配置JSON',
+  `param_schema` text COMMENT '入参定义JSON',
+  `result_schema` text COMMENT '出参结构JSON',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态: 0-启用 1-停用',
+  `remark` varchar(512) DEFAULT NULL COMMENT '备注',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_bpm_ds_tenant_code` (`tenant_id`, `ds_code`, `deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 动态数据源注册表';
+
 -- BPM 触发器执行审计日志表
 CREATE TABLE IF NOT EXISTS `sy_bpm_trigger_log` (
   `id` bigint NOT NULL COMMENT '主键',
@@ -2789,6 +2812,80 @@ CREATE TABLE IF NOT EXISTS `sy_bpm_trigger_log` (
   KEY `idx_bpm_trigger_log_retry` (`exec_status`, `next_retry_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 触发器执行审计日志表';
 
+CREATE TABLE IF NOT EXISTS `sy_bpm_audit_log` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `instance_id` bigint DEFAULT NULL COMMENT '流程实例ID',
+  `task_id` bigint DEFAULT NULL COMMENT '关联任务ID',
+  `action_type` varchar(64) NOT NULL COMMENT '干预动作类型',
+  `operator_id` varchar(64) DEFAULT NULL COMMENT '操作人ID',
+  `operator_name` varchar(128) DEFAULT NULL COMMENT '操作人名称',
+  `reason` varchar(500) DEFAULT NULL COMMENT '操作原因',
+  `before_json` longtext COMMENT '变更前数据快照JSON',
+  `after_json` longtext COMMENT '变更后数据快照JSON',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_bpm_audit_log_instance` (`instance_id`),
+  KEY `idx_bpm_audit_log_action` (`action_type`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 运维干预审计日志表';
+
+CREATE TABLE IF NOT EXISTS `sy_bpm_matrix` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `matrix_code` varchar(128) NOT NULL COMMENT '矩阵唯一编码',
+  `matrix_name` varchar(255) NOT NULL COMMENT '矩阵名称',
+  `dimensions_json` text COMMENT '输入维度定义JSON(如 startDeptId, amount)',
+  `outputs_json` text COMMENT '输出结果列定义JSON(如 [{"key":"deptManager","label":"部门经理","type":"user"}])',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态: 0启用 1停用',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_bpm_matrix_code` (`matrix_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 多维审批矩阵表';
+
+CREATE TABLE IF NOT EXISTS `sy_bpm_matrix_row` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `matrix_id` bigint NOT NULL COMMENT '所属矩阵ID',
+  `condition_json` text COMMENT '维度匹配条件JSON',
+  `actors_json` text COMMENT '命中后审批人ID列表JSON(兼容单结果列)',
+  `outputs_json` text COMMENT '多结果列审批人JSON(如 {"deptManager":["1001"]})',
+  `priority` int NOT NULL DEFAULT 100 COMMENT '匹配优先级(越小越优先)',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_bpm_matrix_row_mid` (`matrix_id`, `priority`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 多维审批矩阵规则行表';
+
+ALTER TABLE `sy_bpm_transfer_configure`
+  ADD COLUMN `process_scope` varchar(1024) DEFAULT NULL COMMENT '生效流程范围(processKey列表JSON,为空表示全部流程)',
+  ADD COLUMN `transfer_existing` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否同步转交当前名下在途待办(1=是 0=否)';
+
+INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `updater`, `deleted`, `tenant_id`)
+SELECT '流程催办提醒', 'bpm-task-urge', '工作流中心', '您有一条待办审批「{processName}」被 {urgerName} 催办，当前节点：{nodeName}，请尽快处理。', 2, '["processName","urgerName","nodeName"]', 0, 'BPM任务催办站内信模板', '1', '1', b'0', 0
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'bpm-task-urge' AND `deleted` = b'0');
+
+INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `updater`, `deleted`, `tenant_id`)
+SELECT '流程超时预警提醒', 'bpm-task-timeout-remind', '工作流中心', '您有一条待办审批「{processName}」（节点：{nodeName}）即将超时或已触发超时处理，请及时关注。', 2, '["processName","nodeName"]', 0, 'BPM任务超时预警站内信模板', '1', '1', b'0', 0
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'bpm-task-timeout-remind' AND `deleted` = b'0');
+
 -- 同步 BPM 菜单（统一「流程办理」，清理分散子菜单）
 DELETE FROM `tenant_menu` WHERE `id` IN (506910000000005, 506910000000006, 506910000000007, 506910000000008, 506910000000009);
 INSERT INTO `tenant_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES
@@ -2814,5 +2911,23 @@ SET `menu_ids` = JSON_ARRAY_APPEND(`menu_ids`, '$', 506910000000012)
 WHERE `deleted` = 0
   AND JSON_CONTAINS(`menu_ids`, '506910000000001')
   AND NOT JSON_CONTAINS(`menu_ids`, '506910000000012');
+
+CREATE TABLE IF NOT EXISTS `system_user_leave_balance` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT '0' COMMENT '租户编号',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `leave_year` int NOT NULL DEFAULT '2026' COMMENT '年度',
+  `leave_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '假期类型(annual/compensatory/sick/personal)',
+  `total_days` decimal(8,2) NOT NULL DEFAULT '0.00' COMMENT '总额度(天)',
+  `used_days` decimal(8,2) NOT NULL DEFAULT '0.00' COMMENT '已使用(天)',
+  `frozen_days` decimal(8,2) NOT NULL DEFAULT '0.00' COMMENT '审批冻结中(天)',
+  `creator` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_leave_user_year` (`tenant_id`,`user_id`,`leave_year`,`leave_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户假期余额表';
 
 SET FOREIGN_KEY_CHECKS = 1;

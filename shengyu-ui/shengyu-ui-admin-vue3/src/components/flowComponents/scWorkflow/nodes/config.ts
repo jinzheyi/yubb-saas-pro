@@ -95,6 +95,10 @@ export const setTypeOptions = [
 	{
 		label: '分管领导',
 		value: 6
+	},
+	{
+		label: '审批矩阵',
+		value: 9
 	}
 ]
 export const setTypeOptions_config = setTypeOptions.reduce((res: { [key: string]: any }, { label, value }) => {

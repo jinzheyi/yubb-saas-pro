@@ -53,10 +53,10 @@
     //   value: 'week',
     //   label: 'week'
     // },
-    // {
-    //   value: 'datetimerange',
-    //   label: 'datetimerange'
-    // },
+    {
+      value: 'datetimerange',
+      label: 'datetimerange',
+    },
     {
       value: 'daterange',
       label: 'daterange',
@@ -492,7 +492,7 @@
     <PanelsConfigComponentsTypeComponent
       v-if="
         checkTypeBySelected(['radio', 'checkbox'], 'dataEntry') ||
-        (target.options.renderType === 1 && target.type === 'select') ||
+        (target.type === 'select' && target.options.renderType !== 2) ||
         (target.type === 'cascader' && target.options.renderType === 1)
       "
       :label="t('er.public.Data')"
@@ -533,7 +533,7 @@
       :label="t('er.config.propsPanel.dictCode')"
       prop="dictCode"
     >
-      <el-select v-model="target.options.dictCode" filterable clearable placeholder="请选择字典（支持搜索）" style="width: 100%" v-bind="utils.addTestId('configPanel:dictCode')">
+      <el-select v-model="target.options.dictCode" filterable clearable placeholder="请选择字典（支持中文名或英文code搜索）" style="width: 100%" v-bind="utils.addTestId('configPanel:dictCode')">
         <el-option v-for="item in ER.dictParentList.value" :key="item.value" :label="item.label" :value="item.value" />
       </el-select>
     </PanelsConfigComponentsTypeComponent>
@@ -543,8 +543,20 @@
         v-model="target.options.expression"
         type="textarea"
         :rows="3"
-        placeholder="支持 {字段key} 四则运算及 SUM(子表单key.字段key)"
+        placeholder="支持 {字段key} 四则运算、DAYS({日期区间})、HOURS({日期时间}) 及 SUM(子表单key.字段key)"
       />
+      <div class="mt-2 flex flex-wrap gap-1.5">
+        <el-tag
+          v-for="f in (ER.state.fields || []).filter((i) => ['number', 'formula', 'input', 'date'].includes(i.type) && i.id !== target.id)"
+          :key="f.id"
+          size="small"
+          effect="plain"
+          class="cursor-pointer"
+          @click="target.options.expression = (target.options.expression || '') + (f.type === 'date' ? `DAYS({${f.key || f.id}})` : `{${f.key || f.id}}`)"
+        >
+          + {{ f.label }}{{ f.type === 'date' ? ' (天数)' : '' }}
+        </el-tag>
+      </div>
     </PanelsConfigComponentsTypeComponent>
     <PanelsConfigComponentsTypeComponent v-if="target.type === 'formula'" :layout-type="0" label="小数位数与单位">
       <div class="flex w-full gap-2">
@@ -556,7 +568,7 @@
     <PanelsConfigComponentsTypeComponent v-if="target.type === 'moneyCapital'" :layout-type="0" label="关联数字/公式字段">
       <el-select v-model="target.options.sourceField" filterable clearable placeholder="请选择金额来源字段" style="width: 100%">
         <el-option
-          v-for="f in (ER.state.fields || []).filter((i) => ['number', 'formula', 'input'].includes(i.type) && i.id !== target.id)"
+          v-for="f in (ER.state.fields || []).filter((i) => ['number', 'formula', 'input', 'date'].includes(i.type) && i.id !== target.id)"
           :key="f.id"
           :label="f.label"
           :value="f.key || f.id"

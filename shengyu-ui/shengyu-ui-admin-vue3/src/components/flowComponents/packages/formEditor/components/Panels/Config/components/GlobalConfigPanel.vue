@@ -8,6 +8,7 @@
   import CompleteButton from '@/components/flowComponents/packages/formEditor/components/CompleteButton.vue';
   import PanelsConfigComponentsTypeComponent from './TypeComponent.vue';
   import PanelsConfigComponentsLogicComponent from './LogicComponent.vue';
+  import DataSourceEnhanceModal from './DataSourceEnhanceModal.vue';
   import utils from '@/components/flowComponents/packages/utils';
   export default {
     name: 'GlobalConfigPanel',
@@ -16,6 +17,7 @@
   };
 </script>
 <script setup>
+  const enhanceModalRef = ref();
   const { target, state, isPc } = hooks.useTarget();
   const { t } = hooks.useI18n();
   const ER = inject('Everright');
@@ -202,5 +204,10 @@
       </div>
     </el-form-item>
     <PanelsConfigComponentsLogicComponent />
+    <div class="mt-2.5 flex gap-2">
+      <el-button class="flex-1" plain type="primary" @click="enhanceModalRef?.open('dataSources')">数据联动</el-button>
+      <el-button class="flex-1" plain type="success" @click="enhanceModalRef?.open('jsEnhance')">JS 增强</el-button>
+    </div>
+    <DataSourceEnhanceModal ref="enhanceModalRef" />
   </div>
 </template>

@@ -1,5 +1,9 @@
 @use '../base' as *;
 @include b(Fields) {
+  width: clamp(200px, 20%, 250px) !important;
+  min-width: 200px !important;
+  max-width: 250px !important;
+  flex: 0 0 clamp(200px, 20%, 250px) !important;
   box-shadow: 0px 0px 8px rgba(0, 0, 0, 0.1);
   position: relative;
   z-index: 3;

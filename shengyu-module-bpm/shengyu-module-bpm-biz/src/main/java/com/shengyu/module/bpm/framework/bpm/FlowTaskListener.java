@@ -53,6 +53,8 @@ public class FlowTaskListener implements TaskListener {
     private BpmEngine bpmEngine;
     @Resource
     private IBpmTransferConfigureService bpmTransferConfigureService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private BpmNodeHandlerExecutor bpmNodeHandlerExecutor;
 
     @Override
     public boolean notify(TaskEventType eventType, Supplier<BpmTask> supplier, List<BpmTaskActor> taskActors,
@@ -75,6 +77,9 @@ public class FlowTaskListener implements TaskListener {
 
         if (TaskEventType.create.eq(eventType) || TaskEventType.recreate.eq(eventType)
                 || TaskEventType.reApproveCreate.eq(eventType)) {
+            if (bpmNodeHandlerExecutor != null && bpmTask != null && nodeModel != null) {
+                bpmNodeHandlerExecutor.executePreHandlers(nodeModel, bpmTask);
+            }
             return handleCreateEvent(bpmTask, taskActors, nodeModel, taskCreator, isMonitor);
         }
 

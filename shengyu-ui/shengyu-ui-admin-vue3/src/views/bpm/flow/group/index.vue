@@ -10,6 +10,7 @@
           </div>
           <div class="toolbar__actions">
             <template v-if="!sortFlag">
+              <el-button @click="matrixManagerVisible = true">审批矩阵</el-button>
               <el-button @click="addNewGroupEv">新建分组</el-button>
               <el-button @click="changeComponent">分组排序</el-button>
             </template>
@@ -107,6 +108,7 @@
         </div>
       </div>
     </el-dialog>
+    <MatrixManagerDrawer v-model="matrixManagerVisible" />
   </el-container>
 </template>
 <script lang="tsx" setup name="flow_group">
@@ -117,8 +119,11 @@
   import flowGroup from '@/api/bpm/group';
   import SortGroup from './components/sortGroup.vue';
   import ListGroup from './components/listGroup.vue';
+  import MatrixManagerDrawer from '@/components/flowComponents/scWorkflow/components/MatrixManagerDrawer.vue';
   import { ls } from '@/utils';
   import useFlowStore from '@/store/modules/flow';
+
+  const matrixManagerVisible = ref(false);
   const router = useRouter();
   const flowStore = useFlowStore();
   const guideVisible = ref(false);

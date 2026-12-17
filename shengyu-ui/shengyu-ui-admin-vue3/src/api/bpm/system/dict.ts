@@ -15,18 +15,22 @@ async function getSimpleDictDataList(): Promise<any[]> {
  * 获取全部字典类型（含中文名称与编码）
  */
 async function dictListParentApi() {
-  const list = await getSimpleDictDataList();
+  const res: any = await request.get({ url: '/system/dict-data/type-simple-list' });
+  const list = Array.isArray(res) ? res : [];
   const seen = new Set<string>();
   const parents: any[] = [];
   for (const item of list) {
-    const type = item.dictType || item.type;
+    const type = item.type || item.dictType;
+    const name = item.name || type;
     if (type && !seen.has(type)) {
       seen.add(type);
+      const label = name && name !== type ? `${name}（${type}）` : type;
       parents.push({
-        name: type,
+        id: item.id,
+        name,
         code: type,
         type,
-        label: type,
+        label,
         value: type,
       });
     }

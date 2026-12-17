@@ -7,15 +7,46 @@
     @ok="handleSubmit"
   >
     <BasicForm @register="registerForm" />
+    <el-form label-width="120px" class="px-2">
+      <el-form-item>
+        <template #label>
+          <span class="inline-flex items-center gap-1">
+            <span>生效流程范围</span>
+            <el-tooltip content="不选默认对所有流程生效；勾选后仅对所选业务流程自动转交" placement="top">
+              <el-icon class="cursor-help text-slate-400"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </span>
+        </template>
+        <el-select
+          v-model="processScopeList"
+          multiple
+          filterable
+          clearable
+          collapse-tags
+          collapse-tags-tooltip
+          placeholder="留空代表全部流程，或选择指定流程"
+          style="width: 100%"
+        >
+          <el-option
+            v-for="p in processScopeOptions"
+            :key="p.value"
+            :label="p.label"
+            :value="p.value"
+          />
+        </el-select>
+      </el-form-item>
+    </el-form>
   </BasicModal>
 </template>
 
 <script lang="ts" setup>
-  import { ref, unref } from 'vue';
+  import { ref, unref, nextTick } from 'vue';
+  import { QuestionFilled } from '@element-plus/icons-vue';
   import { BasicModal, useModalInner } from '@/components/Modal';
   import { BasicForm, useForm } from '@/components/BpmForm';
   import { formSchema } from './data';
   import { create, update } from './api';
+  import bpmProcessApi from '@/api/bpm/process';
   import { useMessage } from '@/hooks/web/useMessage';
 
   const { createMessage } = useMessage();
@@ -26,28 +57,51 @@
   const isUpdate = ref(false);
   // 记录ID
   const recordId = ref<number | null>(null);
+  const processScopeList = ref<string[]>([]);
+  const processScopeOptions = ref<Array<{ label: string; value: string }>>([]);
 
   // 注册弹窗
   const [registerModal, { setModalProps, closeModal }] = useModalInner(async (data) => {
     resetFields();
     isUpdate.value = !!data?.isUpdate;
     recordId.value = data?.record?.id || null;
-    
+
+    try {
+      const categories: any = await bpmProcessApi.launchProcessListApi();
+      const options: Array<{ label: string; value: string }> = [];
+      const seen = new Set<string>();
+      (categories || []).forEach((cat: any) => {
+        (cat.processList || []).forEach((p: any) => {
+          if (p?.processKey && !seen.has(p.processKey)) {
+            seen.add(p.processKey);
+            options.push({ label: `${p.processName} (${p.processKey})`, value: p.processKey });
+          }
+        });
+      });
+      processScopeOptions.value = options;
+    } catch {
+      processScopeOptions.value = [];
+    }
+
     if (unref(isUpdate)) {
       title.value = '编辑审批代理配置';
+      processScopeList.value = data?.record?.processScope
+        ? String(data.record.processScope).split(',').map((s: string) => s.trim()).filter(Boolean)
+        : [];
       // 回填数据
       setFieldsValue({
         ...data.record,
       });
     } else {
       title.value = '新增审批代理配置';
+      processScopeList.value = [];
     }
-    
+
     setModalProps({ confirmLoading: false });
   });
 
   // 注册表单
-  const [registerForm, { resetFields, setFieldsValue, validate, getFieldsValue }] = useForm({
+  const [registerForm, { resetFields, setFieldsValue, validate, getFieldsValue, updateSchema }] = useForm({
     labelWidth: 120,
     schemas: formSchema,
     showActionButtonGroup: false,
@@ -60,18 +114,22 @@
       const values = await validate();
       setModalProps({ confirmLoading: true });
       
+      const submitValues = {
+        ...values,
+        processScope: processScopeList.value.length > 0 ? processScopeList.value.join(',') : '',
+      };
       let params: any;
       if (unref(isUpdate)) {
         // 编辑
         params = {
-          ...values,
+          ...submitValues,
           id: recordId.value,
         };
         await update(params);
         createMessage.success('编辑成功');
       } else {
         // 新增
-        params = { ...values };
+        params = { ...submitValues };
         await create(params);
         createMessage.success('新增成功');
       }

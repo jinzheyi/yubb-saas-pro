@@ -11,6 +11,8 @@
   import _ from 'lodash-es';
   import { EverrightFilter } from 'everright-filter';
   import Icon from '@/components/flowComponents/packages/icon';
+  import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
+  import FieldHelpTip from '@/components/flowComponents/scWorkflow/components/FieldHelpTip.vue';
   export default {
     name: 'ConfigLogicComponent',
   };
@@ -36,20 +38,29 @@
       ifRefs: [],
       thenRefs: [],
     },
-    // 暂时放弃，后期来做
-    // {
-    //   label: '校验',
-    //   value: 'validation',
-    //   rules: [],
-    //   ifRefs: [],
-    //   thenRefs: []
-    // }
+    {
+      value: 'validation',
+      rules: [],
+      ifRefs: [],
+      thenRefs: [],
+    },
+    {
+      value: 'setValue',
+      rules: [],
+      ifRefs: [],
+      thenRefs: [],
+    },
   ]);
   const activeTab = ref('visible');
   const ER = inject('Everright');
   const scrollbarRef = ref();
   const ns = hooks.useNamespace('ConfigLogicComponent');
   const dialogVisible = ref(false);
+  const isFullscreen = ref(false);
+  const totalRuleCount = computed(() => {
+    const logic = ER?.state?.logic || {};
+    return Object.values(logic).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
+  });
   const { state } = hooks.useTarget();
   const getIfOptions = (type) => async () => {
     return new Promise((resolve, reject) => {
@@ -188,9 +199,12 @@
       } else {
         if (ruleType === 'then') {
           switch (activeTab.value) {
-            // case 'validation':
-            //   _.last(tab.thenRefs).pushData('message')
-            //   break
+            case 'validation':
+              _.last(tab.thenRefs).pushData('message');
+              break;
+            case 'setValue':
+              _.last(tab.thenRefs).pushData('clear');
+              break;
             case 'visible':
               _.last(tab.thenRefs).pushData('show');
               break;
@@ -207,9 +221,12 @@
   };
   const addRuleHandler = (tab, index) => {
     switch (activeTab.value) {
-      // case 'validation':
-      //   // _.last(tab.thenRefs).pushData('message')
-      //   break
+      case 'validation':
+        tab.thenRefs[index].pushData('message');
+        break;
+      case 'setValue':
+        tab.thenRefs[index].pushData('clear');
+        break;
       case 'visible':
         tab.thenRefs[index].pushData('show');
         break;
@@ -231,15 +248,23 @@
 <template>
   <el-drawer
     destroy-on-close
-    size="60%"
+    :size="isFullscreen ? '100%' : '68%'"
     :modal="false"
     append-to-body
     :close-on-press-escape="false"
-    :with-header="false"
     @closed="handleClosed"
     :class="[ns.b()]"
     v-model="dialogVisible"
   >
+    <template #header>
+      <div class="flex items-center justify-between pr-4">
+        <div class="flex items-center gap-1.5">
+          <span class="text-base font-semibold text-slate-800">表单动态逻辑控制</span>
+          <FieldHelpTip content="可无代码配置：当满足某字段条件时，自动控制其他字段的显隐、必填、只读、校验提示或自动赋值/清空。" />
+        </div>
+        <WindowZoomToggle v-model="isFullscreen" />
+      </div>
+    </template>
     <div>
       <el-tabs v-model="activeTab" class="demo-tabs">
         <el-tab-pane v-for="tab in tabs" :label="t(`er.logic.tabs.${tab.value}`)" :name="tab.value" :key="tab.value">
@@ -261,7 +286,7 @@
                       :getConditions="getIfConditions(tab.value)"
                     />
                   </div>
-                  <div :class="[ns.e('then'), ns.e(`${tab.value}then`)]">
+                  <div :class="[ns.e('then'), ns.e(`${tab.value}then`)]" style="overflow-x: auto">
                     <h3>{{ t('er.logic.filterLabel.then') }}</h3>
                     <EverrightFilter
                       :ref="relationalRef(tab, 'thenRefs', index)"
@@ -295,6 +320,6 @@
     </template>
   </el-drawer>
   <el-button style="width: 100%" type="primary" @click="openDialog">
-    {{ t('er.logic.button') }}
+    {{ t('er.logic.button') }}{{ totalRuleCount > 0 ? `（${totalRuleCount} 条规则）` : '' }}
   </el-button>
 </template>

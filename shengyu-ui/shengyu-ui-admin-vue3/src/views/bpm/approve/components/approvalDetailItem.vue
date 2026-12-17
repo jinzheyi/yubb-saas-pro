@@ -34,7 +34,7 @@
             </div>
             <div class="initiator-info">
               <FlowNodeAvatar :name="currentDataDetail?.createBy" />
-              <div class="begin-time">{{ currentDataDetail?.createTime }} 提交</div>
+              <div class="begin-time">{{ formatBeginTime(currentDataDetail?.createTime) }} 提交</div>
             </div>
           </div>
           <!-- 父子流程关联穿透条 -->
@@ -101,6 +101,17 @@
             </div>
             <ScWorkflow style="overflow-x: auto" :model-value="modelContentConfig" :process-form="localProcessForm" disabled />
           </div>
+          <!-- 审批记录 -->
+          <div v-show="tabName === 'ApprovalRecord'" class="scroll-wrap">
+            <VerticalStep
+              v-if="activeData.length > 0"
+              :busInstId="currentDataDetail.instanceId"
+              :steps="activeData"
+              :title="(currentDataDetail?.processName || '流程') + '审批'"
+              :showGoProcessDetails="false"
+            />
+            <el-empty v-else description="暂无审批记录" style="margin: 40px 0" />
+          </div>
           <!-- 触发器审计日志 -->
           <div v-show="tabName === 'TriggerLogs'" class="scroll-wrap">
             <el-table :data="triggerLogs" border size="small" style="width: 100%">
@@ -150,12 +161,12 @@
             4、我收到的任务显示评论
             -->
         <div class="flow-actions">
-          <!-- <el-button
-            v-if="currentTaskType === 'myApplication' && allowRevocation && (currentTaskType !== 'myReceived' || currentTaskType !== 'approved')"
+          <el-button
+            v-if="Number(currentDataDetail?.instanceState) === 0 && (currentTaskType === 'myApplication' || currentDataDetail?.allowReclaim)"
             :icon="Bell"
             @click="openUrgeModal"
             >催办</el-button
-          > -->
+          >
           <el-button :icon="ChatLineSquare" @click="openComment('reviewVisible', 'review')">评论</el-button>
           <el-button v-if="currentDataDetail.allowRefuse || currentDataDetail.allowRejection" :icon="Check" type="primary" @click="handleFormValid"
             >同意</el-button
@@ -290,7 +301,7 @@
     <ViewProcessDialog v-if="processInfo.visible" v-model="processInfo.visible" :process-info="processInfo" />
 
     <!-- 打印审批流 -->
-    <printer-dialog v-if="printerVisible" v-model="printerVisible" :current-task-row="currentDataDetail" :opts="printOpts"/>
+    <printer-dialog v-if="printerVisible" v-model="printerVisible" :current-task-row="currentDataDetail" :opts="printOpts" :steps="activeData"/>
 
     <!-- 允许抄送 -->
     <make-copy-dialog v-if="makeCopyVisible" :instanceId="currentDataDetail.instanceId" v-model="makeCopyVisible" :task-id="currentDataDetail?.taskId" @success-cb="closeDetailEv"/>
@@ -310,6 +321,7 @@
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import FlowTypeDot from '@/components/flowComponents/Flow/FlowTypeDot.vue';
   import ApprovedRecordDrawer from '@/views/bpm/approve/components/approvedRecordDrawer.vue';
+  import VerticalStep from '@/views/bpm/components/verticalStep.vue';
   import { ChatLineSquare, Check, Close, Switch, DArrowLeft, Plus, Minus, More, Printer, Bell } from '@element-plus/icons-vue';
   import { processTaskApprovalInfo, processClaimTaskApi, progressUrgeApi } from '@/api/bpm/processTask';
   import { processInstanceRemoveApi } from '@/api/bpm/processInstance';
@@ -421,6 +433,10 @@
         label: '流程图',
         value: 'FlowChart',
       },
+      {
+        label: `审批记录 (${activeData.value.length})`,
+        value: 'ApprovalRecord',
+      },
     ];
     if (triggerLogs.value.length > 0) {
       list.push({
@@ -465,17 +481,13 @@
   let cur_formData = {};
 
   // 打印方法
-  const openPrintModal = async () => {
-    try {
-      const formData = JSON.parse(currentDataDetail.value.formContent || '{}').formData || {}
-      const typeKey = JSON.parse(currentDataDetail.value.modelContent || '{}').key || ''
-      const tableData = await generatePrintTableData(formData, typeKey)
-      const tableHTML = createPrintTableHTML(tableData, currentDataDetail.value, activeData.value, typeKey, [])
-      await printWithIframe(tableHTML, currentDataDetail.value?.processName)
-    } catch (error) {
-      console.error("打印失败:", error)
-    }
-  }
+  const openPrintModal = () => {
+    printOpts.value = {
+      formStructure: cur_formStructure || { fields: [], list: [] },
+      formData: cur_formData || {},
+    };
+    printerVisible.value = true;
+  };
 
 
   const EReditorRef = ref();
@@ -823,7 +835,13 @@
           cur_formData = formData;
           localProcessForm.value = processForm;
           // flowStore.setProcessForm(cur_processForm_str)
-          EReditorRef.value.setData(cur_formStructure, formData);
+          nextTick(() => {
+            if (EReditorRef.value?.setData) {
+              EReditorRef.value.setData(cur_formStructure, formData);
+            } else {
+              setTimeout(() => EReditorRef.value?.setData?.(cur_formStructure, formData), 120);
+            }
+          });
           validateForm.value.rule = newFields;
           /* 这里主要是表单设计的逻辑 end */
         } catch (e) {
@@ -904,6 +922,15 @@
       });
   };
 
+  const formatBeginTime = (val: any) => {
+    if (!val) return '-';
+    const num = Number(val);
+    if (!Number.isNaN(num) && String(val).trim().length >= 10) {
+      return formatTimestamp(num);
+    }
+    return formatTimestamp(val) || String(val);
+  };
+
   const openUrgeModal = () => {
     const item = currentDataDetail.value;
     ElMessageBox.confirm(`是否对流程${item.processName} 发起催办？`, '提示', {
@@ -914,6 +941,7 @@
     })
       .then(async () => {
         await progressUrgeApi(currentDataDetail.value?.instanceId);
+        ElMessage.success('催办提醒已发送至当前审批人站内信');
       })
       .catch(() => {
         // Handle the cancel action if needed

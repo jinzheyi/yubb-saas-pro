@@ -34,11 +34,11 @@
     },
     currentTaskRow: {
       type: Object,
-      // type: Object as PropType<{ instanceId: string; createTime: string }>,
-      default: () => ({
-        // instanceId: undefined,
-        // createTime: undefined,
-      }),
+      default: () => ({}),
+    },
+    steps: {
+      type: Array,
+      default: () => [],
     },
   });
 
@@ -60,9 +60,9 @@
       if (bool) {
         if (time) clearInterval(time);
         nextTick(() => {
-          const { formStructure, formData } = props.opts;
+          const { formStructure = { fields: [], list: [] }, formData = {} } = props.opts || {};
           const _formStructure = { ...formStructure };
-          _formStructure.fields = formStructure.fields.map((item1) => {
+          _formStructure.fields = (formStructure.fields || []).map((item1) => {
             return {
               ...item1,
               options: {
@@ -71,7 +71,7 @@
               },
             };
           });
-          PreviewRef.value.setData(_formStructure, formData);
+          PreviewRef.value?.setData?.(_formStructure, formData);
           // console.error(PreviewRef, 'PreviewRef')
           time = setTimeout(() => {
             const textarea_s = [...document.querySelectorAll('.local_print-table .el-textarea__inner')];
@@ -85,6 +85,22 @@
     },
     { immediate: true }
   );
+  const formatPrintTime = (val) => {
+    if (!val) return '-';
+    const num = Number(val);
+    const d = !Number.isNaN(num) && String(val).trim().length >= 10 ? dayjs(num) : dayjs(val);
+    return d.isValid() ? d.format('YYYY-MM-DD HH:mm:ss') : String(val);
+  };
+
+  const verifyCode = computed(() => {
+    const id = String(props.currentTaskRow?.instanceId || '0');
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) {
+      hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+    }
+    return `SY-${id.slice(-6)}-${hash.toString(16).toUpperCase().padStart(6, '0')}`;
+  });
+
   const submitForm = () => {
     printJS({
       printable: 'printJS-form',
@@ -92,11 +108,13 @@
       scanStyles: true, // 是否使用html附带的样式
       targetStyles: ['*'], // 如果上面是true, 这里就得这么写，表示使用全部样式
       style: `
-         @page { margin:0 10mm },     // 打印时去掉眉页眉尾
-         .print-table { margin-top: 50px; },
-         @media print { .page-break { page-break-before: always; } }   // 强制打印分页
+         @page { size: A4; margin: 12mm; }
+         .print-table { margin-top: 24px; width: 100%; border-collapse: collapse; }
+         .print-audit-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+         .print-audit-table th, .print-audit-table td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+         .print-audit-table th { background: #f8fafc; }
+         @media print { .page-break { page-break-before: always; } }
         `,
-      // css: './print.scss'
     });
   };
 
@@ -114,47 +132,53 @@
 </script>
 
 <template>
-  <el-dialog v-model="visibleDialog" class="le-dialog self-position" title="打印预览" width="700" destroy-on-close :close-on-click-modal="false">
-    <div id="printJS-form" class="w-full text-[16px]">
-      <div class="mb-[36px] text-center text-[22px] font-medium">请假审批</div>
+  <el-dialog v-model="visibleDialog" class="le-dialog self-position" title="打印 / 导出 PDF 预览" width="780" destroy-on-close :close-on-click-modal="false">
+    <div id="printJS-form" class="w-full text-[15px] text-slate-800">
+      <div class="mb-[20px] text-center text-[22px] font-semibold">{{ currentTaskRow?.processName || '业务审批单' }}</div>
 
-      <div class="leading-7">
-        审批编号: <span class="pl-[6px]">{{ currentTaskRow.instanceId }}</span>
+      <div class="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-3 text-[13px] text-slate-600">
+        <div>审批编号：<span class="font-medium text-slate-800">{{ currentTaskRow?.instanceId }}</span></div>
+        <div>发起人：<span class="font-medium text-slate-800">{{ currentTaskRow?.createBy || '-' }}</span></div>
+        <div>提交时间：<span class="font-medium text-slate-800">{{ formatPrintTime(currentTaskRow?.createTime) }}</span></div>
       </div>
-      <div class="leading-7">
-        提交时间: <span class="pl-[6px]"> {{ currentTaskRow.createTime }} </span>
-      </div>
 
-      <!-- <div class="text-center flex-col-center absolute top-[20px] right-[24px]">
-        <span class="mb-[3px] text-[#909399] inline-block">扫码查看流程</span>
-
-        <div>
-          <VueQrcode
-            :value="qrUrl"
-            :options="{
-              width: 90,
-              margin: 0,
-            }"
-          ></VueQrcode>
-        </div>
-      </div> -->
-      <div class="local_print-table my-[12px]">
+      <div class="local_print-table my-[14px]">
         <erFormPreview v-show="opts.formStructure?.fields?.length" ref="PreviewRef" :is-show-complete-button="false" />
       </div>
 
-      <div class="flex justify-between">
-        <div class="leading-7">
-          打印人: <span class="pl-[6px]"> {{ userInfo.username || '' }} </span>
-        </div>
-        <div class="leading-7">
-          打印时间: <span class="pl-[6px]"> {{ dayjs().format('YYYY-MM-DD HH:mm:ss') }} </span>
-        </div>
+      <!-- 审批流转与签批记录 -->
+      <div v-if="steps && steps.length" class="mt-4">
+        <div class="mb-2 text-[14px] font-semibold text-slate-700">审批签批记录</div>
+        <table class="print-audit-table w-full border-collapse text-[13px]">
+          <thead>
+            <tr class="bg-slate-50">
+              <th class="border border-slate-300 px-2.5 py-1.5 text-left">审批节点</th>
+              <th class="border border-slate-300 px-2.5 py-1.5 text-left">处理人</th>
+              <th class="border border-slate-300 px-2.5 py-1.5 text-left">审批意见</th>
+              <th class="border border-slate-300 px-2.5 py-1.5 text-left">处理时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(s, idx) in steps" :key="idx">
+              <td class="border border-slate-300 px-2.5 py-1.5">{{ s.taskName || '-' }}</td>
+              <td class="border border-slate-300 px-2.5 py-1.5">{{ s.createBy || '-' }}</td>
+              <td class="border border-slate-300 px-2.5 py-1.5">{{ s.taskName === '发起人' ? '提交申请' : (s.content?.opinion || '-') }}</td>
+              <td class="border border-slate-300 px-2.5 py-1.5">{{ formatPrintTime(s.createTime) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-center justify-between border-t border-slate-200 pt-3 text-[12px] text-slate-500">
+        <div>打印人：{{ userInfo.username || currentTaskRow?.createBy || '' }}</div>
+        <div>打印时间：{{ dayjs().format('YYYY-MM-DD HH:mm:ss') }}</div>
+        <div>防伪验真码：<span class="font-mono font-semibold text-slate-700">{{ verifyCode }}</span></div>
       </div>
     </div>
     <template #footer>
       <span class="dialog-footer">
         <el-button class="dialog-btn" @click="closeDialog">取 消</el-button>
-        <el-button type="primary" class="dialog-btn" @click="submitForm">打 印</el-button>
+        <el-button type="primary" class="dialog-btn" @click="submitForm">打印 / 另存为 PDF</el-button>
       </span>
     </template>
   </el-dialog>

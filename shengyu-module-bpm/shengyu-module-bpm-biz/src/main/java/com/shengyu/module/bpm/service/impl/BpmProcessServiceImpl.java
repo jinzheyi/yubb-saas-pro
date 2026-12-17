@@ -102,6 +102,9 @@ import cn.hutool.core.map.MapUtil;
 import com.shengyu.framework.security.core.LoginUser;
 import org.apache.commons.lang3.StringUtils;
 import com.shengyu.module.bpm.framework.bpm.BpmSystemUserHelper;
+import com.shengyu.module.bpm.framework.bpm.BpmLifecycleHookDispatcher;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -118,6 +121,9 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
 
     @Resource
     private ProcessService processService;
+    @Lazy
+    @Autowired(required = false)
+    private BpmLifecycleHookDispatcher bpmLifecycleHookDispatcher;
     @Resource
     private IBpmProcessCategoryService flwProcessCategoryService;
     @Resource
@@ -419,12 +425,14 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         List<NodeModel> unsetAssigneeNodes = ModelHelper.getUnsetAssigneeNodes(processModel.getNodeConfig());
         if (CollUtil.isNotEmpty(unsetAssigneeNodes)) {
             unsetAssigneeNodes.forEach(t -> {
-                if (NodeSetType.supervisor.eq(t.getSetType()) || NodeSetType.multiLevelSupervisors.eq(t.getSetType())) {
-                    // 领导等信息由 FlowTaskActorProvider 类提供，不认为非法逻辑
+                if (NodeSetType.supervisor.eq(t.getSetType())
+                        || NodeSetType.multiLevelSupervisors.eq(t.getSetType())
+                        || NodeSetType.matrix.eq(t.getSetType())) {
+                    // 领导、矩阵等信息由 FlowTaskActorProvider 类提供，不认为非法逻辑
                     return;
                 }
 
-                final DynamicAssignee dynamicAssignee = assigneeMap.get(t.getNodeKey());
+                final DynamicAssignee dynamicAssignee = assigneeMap != null ? assigneeMap.get(t.getNodeKey()) : null;
                 //没有配置允许当节点实际没有人员时自动通过的判
                 if (BooleanUtil.isFalse(t.getAllowInitiatorSelectedPass())) {
                     if (NodeSetType.specifyMembers.eq(t.getSetType())) {
@@ -447,6 +455,18 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
 
         // 传阅表单参
         FlowForm.argsTransfer(dto.getProcessForm());
+
+        // 发起前同步校验全局生命周期钩子（beforeSubmit），并合并提交前赋值的变量
+        if (!dto.isSaveAsDraft() && bpmLifecycleHookDispatcher != null) {
+            Map<String, Object> preSubmitUpdates = new HashMap<>();
+            bpmLifecycleHookDispatcher.executeBeforeSubmit(dto.getProcessId(), dto.getProcessForm(), preSubmitUpdates);
+            if (!preSubmitUpdates.isEmpty()) {
+                Map<String, Object> existingArgs = com.shengyu.framework.bpm.core.FlowDataTransfer.get("flowFormArgs");
+                Map<String, Object> merged = existingArgs != null ? new HashMap<>(existingArgs) : new HashMap<>();
+                merged.putAll(preSubmitUpdates);
+                com.shengyu.framework.bpm.core.FlowDataTransfer.put("flowFormArgs", merged);
+            }
+        }
 
         // 启动流程
         Optional<BpmInstance> opt = flowLongEngine.startInstanceById(dto.getProcessId(), flowCreator, null, dto.isSaveAsDraft(), () -> {

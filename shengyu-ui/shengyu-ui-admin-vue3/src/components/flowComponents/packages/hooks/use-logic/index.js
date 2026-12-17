@@ -43,9 +43,12 @@ const equal = (logicValue, value, field) => {
     if (/^(date|datetime)$/.test(field.options.type)) {
       return dayjs.unix(value).isSame(dayjs.unix(logicValue.value));
     }
-    if (/^(dates|daterange)$/.test(field.options.type)) {
+    if (/^(dates|daterange|datetimerange)$/.test(field.options.type)) {
       return _.isEqual(_.chain(logicValue.value).clone().flattenDeep().sort().value(), _.chain(value).clone().flattenDeep().sort().value());
     }
+  }
+  if (field.type === 'number' || field.type === 'formula') {
+    return Number(logicValue) === Number(value);
   }
   if (field.type === 'time') {
     return dayjs(value, field.options.valueFormat).isSame(dayjs(logicValue, field.options.valueFormat));
@@ -93,7 +96,7 @@ const gt = (logicValue, value, field) => {
   if (field.type === 'time') {
     return dayjs(value, field.options.valueFormat).isAfter(dayjs(logicValue, field.options.valueFormat));
   }
-  return _.gt(value, logicValue);
+  return _.gt(Number(value), Number(logicValue));
 };
 const gte = (logicValue, value, field) => {
   if (field.type === 'date') {
@@ -102,7 +105,7 @@ const gte = (logicValue, value, field) => {
   if (field.type === 'time') {
     return dayjs(value, field.options.valueFormat).isSameOrAfter(dayjs(logicValue, field.options.valueFormat));
   }
-  return _.gte(value, logicValue);
+  return _.gte(Number(value), Number(logicValue));
 };
 const lt = (logicValue, value, field) => {
   if (field.type === 'date') {
@@ -111,7 +114,7 @@ const lt = (logicValue, value, field) => {
   if (field.type === 'time') {
     return dayjs(value, field.options.valueFormat).isBefore(dayjs(logicValue, field.options.valueFormat));
   }
-  return _.lt(value === undefined ? 0 : value, logicValue);
+  return _.lt(value === undefined ? 0 : Number(value), Number(logicValue));
 };
 const lte = (logicValue, value, field) => {
   if (field.type === 'date') {
@@ -120,7 +123,7 @@ const lte = (logicValue, value, field) => {
   if (field.type === 'time') {
     return dayjs(value, field.options.valueFormat).isSameOrBefore(dayjs(logicValue, field.options.valueFormat));
   }
-  return _.lte(value === undefined ? 0 : value, logicValue);
+  return _.lte(value === undefined ? 0 : Number(value), Number(logicValue));
 };
 const between = (logicValue, value, field) => {
   const [min, max] = field.type === 'date' ? logicValue.value : logicValue;
@@ -302,16 +305,38 @@ const operatingReadOnly = (isValidation, rule, fields, fieldsLogicState) => {
     }
   });
 };
-const operatingValidation = (isValidation, rule, fields, fieldsLogicState) => {
+const operatingValidation = (isValidation, rule, state) => {
+  if (!Array.isArray(state.logicValidationErrors)) {
+    state.logicValidationErrors = [];
+  }
   _.get(rule, 'then.conditions', []).forEach((condition) => {
+    const msg = String(condition.value || '表单逻辑校验未通过').trim();
+    if (!msg) return;
+    const idx = state.logicValidationErrors.indexOf(msg);
     if (isValidation) {
-      fieldsValidation.set(condition, 1);
-    } else {
-      fieldsValidation.delete(condition);
+      if (idx === -1) state.logicValidationErrors.push(msg);
+    } else if (idx !== -1) {
+      state.logicValidationErrors.splice(idx, 1);
+    }
+  });
+};
+const operatingSetValue = (isValidation, rule, fields) => {
+  if (!isValidation) return;
+  _.get(rule, 'then.conditions', []).forEach((condition) => {
+    if (condition.property === 'clear') {
+      findFieldsByid(Array.isArray(condition.value) ? condition.value : [condition.value], fields).forEach((field) => {
+        field.options.defaultValue = Array.isArray(field.options.defaultValue) ? [] : undefined;
+      });
+    } else if (condition.operator === 'assign') {
+      const target = _.find(fields, { id: condition.property });
+      if (target) {
+        target.options.defaultValue = target.type === 'number' ? Number(condition.value) : condition.value;
+      }
     }
   });
 };
 const listenEvent = (state) => {
+  state.logicValidationErrors = [];
   const rules = findValidityRule(state);
   for (const type in rules) {
     rules[type].forEach((rule) => {
@@ -363,9 +388,20 @@ const listenEvent = (state) => {
                 state.fieldsLogicState
               );
               break;
-            // case 'validation':
-            //   operatingValidation(operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))), rule, state.fields, state.fieldsValidation)
-            //   break
+            case 'validation':
+              operatingValidation(
+                operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))),
+                rule,
+                state
+              );
+              break;
+            case 'setValue':
+              operatingSetValue(
+                operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))),
+                rule,
+                state.fields
+              );
+              break;
           }
         },
         {

@@ -13,6 +13,9 @@
       <if test="dto.instanceId != null">
           AND i.id = #{dto.instanceId}
       </if>
+      <if test="dto.processId != null">
+          AND i.process_id = #{dto.processId}
+      </if>
       <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
           AND i.business_key IN
           <foreach collection="dto.businessKeyList" item="businessKey" separator="," open="(" close=")">
@@ -212,7 +215,7 @@
         i.id AS instance_id,
         i.instance_state,
         i.creator,
-        i.creator_name,
+        i.creator_name AS create_by,
         i.create_time,
         i.expire_time,
         i.end_time,
@@ -288,6 +291,9 @@
         <if test="dto.instanceId != null">
           AND fhi.id = #{dto.instanceId}
         </if>
+        <if test="dto.processId != null">
+          AND fhi.process_id = #{dto.processId}
+        </if>
         <if test="dto.instanceState != null">
           AND fhi.instance_state = #{dto.instanceState}
         </if>
@@ -336,6 +342,9 @@
       </if>
       <if test="dto.instanceId != null">
         AND fhi.id = #{dto.instanceId}
+      </if>
+      <if test="dto.processId != null">
+        AND fhi.process_id = #{dto.processId}
       </if>
       <if test="dto.instanceState != null">
         AND fhi.instance_state = #{dto.instanceState}
@@ -393,6 +402,9 @@
       <if test="dto.instanceId != null">
         AND fhi.id = #{dto.instanceId}
       </if>
+      <if test="dto.processId != null">
+        AND fhi.process_id = #{dto.processId}
+      </if>
       <if test="dto.instanceState != null">
         AND fhi.instance_state = #{dto.instanceState}
       </if>
@@ -446,6 +458,9 @@
         </if>
         <if test="dto.instanceId != null">
           AND fhi.id = #{dto.instanceId}
+        </if>
+        <if test="dto.processId != null">
+          AND fhi.process_id = #{dto.processId}
         </if>
         <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
           AND fhi.business_key IN

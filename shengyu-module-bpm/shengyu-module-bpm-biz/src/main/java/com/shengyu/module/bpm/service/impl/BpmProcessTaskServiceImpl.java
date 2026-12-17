@@ -11,6 +11,7 @@ import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.module.bpm.framework.bpm.UserSession;
 import com.shengyu.module.bpm.framework.bpm.FlowForm;
 import com.shengyu.module.bpm.framework.bpm.FlowHelper;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BatchExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ManualCirculateDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.NextNodesDTO;
@@ -27,6 +28,7 @@ import com.shengyu.module.bpm.controller.admin.vo.dto.TaskJumpDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskReclaimDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskRefuseDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferDTO;
+import com.shengyu.module.bpm.controller.admin.vo.vo.BatchExecuteResultVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskActorVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceSimpleVO;
@@ -87,8 +89,14 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.shengyu.framework.security.core.LoginUser;
 import com.shengyu.module.bpm.framework.bpm.BpmSystemUserHelper;
+import com.shengyu.module.bpm.framework.bpm.BpmNodeHandlerExecutor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import com.shengyu.module.system.api.notify.NotifyMessageSendApi;
+import com.shengyu.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import com.shengyu.module.system.api.user.AdminUserApi;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -104,6 +112,10 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
 
     @Resource
     private BpmQueryMapper flowlongMapper;
+    @Autowired(required = false)
+    private NotifyMessageSendApi notifyMessageSendApi;
+    @Autowired(required = false)
+    private StringRedisTemplate stringRedisTemplate;
     @Resource
     private BpmTaskExtMapper bpmTaskExtMapper;
     @Resource
@@ -130,6 +142,10 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     private BpmProcessExtMapper bpmProcessExtMapper;
     @Resource
     private BpmSystemUserHelper bpmSystemUserHelper;
+
+    @Lazy
+    @Autowired(required = false)
+    private BpmNodeHandlerExecutor bpmNodeHandlerExecutor;
     @Resource
     private AdminUserApi adminUserApi;
 
@@ -149,8 +165,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         Page<PendingClaimTaskVO> pendingClaimTaskVOPage = bpmTaskExtMapper.selectPagePendingClaim(page, dto, flwTaskActorIdList);
         
         // 填充processModeName
-        fillProcessModeName(pendingClaimTaskVOPage.getRecords(), 
-            PendingClaimTaskVO::getBusinessKey, 
+        fillProcessModeName(pendingClaimTaskVOPage.getRecords(),
+            PendingClaimTaskVO::getProcessId,
+            PendingClaimTaskVO::getBusinessKey,
             PendingClaimTaskVO::setProcessModeName);
         
         // 填充任务处理者信息
@@ -183,8 +200,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         Page<PendingApprovalTaskVO> pendingApprovalTaskVOPage = flowlongMapper.selectPagePendingApproval(page, dto, flwTaskActorIdList);
         
         // 填充processModeName
-        fillProcessModeName(pendingApprovalTaskVOPage.getRecords(), 
-            PendingApprovalTaskVO::getBusinessKey, 
+        fillProcessModeName(pendingApprovalTaskVOPage.getRecords(),
+            PendingApprovalTaskVO::getProcessId,
+            PendingApprovalTaskVO::getBusinessKey,
             PendingApprovalTaskVO::setProcessModeName);
         
         // 填充任务处理者信息
@@ -216,8 +234,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         Page<PendingApprovalTaskVO> pendingApprovalTaskVOPage = bpmTaskExtMapper.selectPageAllPendingApproval(page, dto);
         
         // 填充processModeName
-        fillProcessModeName(pendingApprovalTaskVOPage.getRecords(), 
-            PendingApprovalTaskVO::getBusinessKey, 
+        fillProcessModeName(pendingApprovalTaskVOPage.getRecords(),
+            PendingApprovalTaskVO::getProcessId,
+            PendingApprovalTaskVO::getBusinessKey,
             PendingApprovalTaskVO::setProcessModeName);
         
         // 填充任务处理者信息
@@ -258,8 +277,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         }
         
         // 填充processModeName
-        fillProcessModeName(processTaskVOPage.getRecords(), 
-            ProcessTaskVO::getBusinessKey, 
+        fillProcessModeName(processTaskVOPage.getRecords(),
+            ProcessTaskVO::getProcessId,
+            ProcessTaskVO::getBusinessKey,
             ProcessTaskVO::setProcessModeName);
         
         List<Long> instanceIdList = processTaskVOPage.getRecords().stream()
@@ -313,8 +333,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         }
         
         // 填充processModeName
-        fillProcessModeName(processTaskVOPage.getRecords(), 
-            ProcessTaskVO::getBusinessKey, 
+        fillProcessModeName(processTaskVOPage.getRecords(),
+            ProcessTaskVO::getProcessId,
+            ProcessTaskVO::getBusinessKey,
             ProcessTaskVO::setProcessModeName);
         
         processTaskVOPage.getRecords().forEach(processTaskVO -> {
@@ -378,8 +399,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         Page<ProcessTaskVO> processTaskVOPage = flowlongMapper.selectPageApproved(pageParam.page(), dto);
         
         // 填充processModeName
-        fillProcessModeName(processTaskVOPage.getRecords(), 
-            ProcessTaskVO::getBusinessKey, 
+        fillProcessModeName(processTaskVOPage.getRecords(),
+            ProcessTaskVO::getProcessId,
+            ProcessTaskVO::getBusinessKey,
             ProcessTaskVO::setProcessModeName);
         
         // 填充任务处理者信息
@@ -413,8 +435,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         Page<PendingApprovalTaskVO> pendingApprovalTaskVOPage = bpmHisTaskExtMapper.selectPageAllApproved(page, dto);
         
         // 填充processModeName
-        fillProcessModeName(pendingApprovalTaskVOPage.getRecords(), 
-            PendingApprovalTaskVO::getBusinessKey, 
+        fillProcessModeName(pendingApprovalTaskVOPage.getRecords(),
+            PendingApprovalTaskVO::getProcessId,
+            PendingApprovalTaskVO::getBusinessKey,
             PendingApprovalTaskVO::setProcessModeName);
         
         // 填充当前任务ID和任务处理者信息
@@ -1015,11 +1038,16 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     @Transactional(rollbackFor = Exception.class)
     @Override
     public boolean execute(ExecuteTaskDTO dto, boolean isMonitor) {
+        BpmTask flwTask = flowLongEngine.queryService().getTask(dto.getTaskId());
         ApprovalContent approvalContent = new ApprovalContent();
         approvalContent.setOpinion(dto.getOpinion());
         approvalContent.setFileArgs(dto.getFileArgs());
         FlowHelper.setProcessApprovalOpinion(approvalContent);
-        return flowLongEngine.executeTask(dto.getTaskId(), FlowHelper.getBpmCreator(), dto.getArgs(), isMonitor);
+        boolean result = flowLongEngine.executeTask(dto.getTaskId(), FlowHelper.getBpmCreator(), dto.getArgs(), isMonitor);
+        if (result && flwTask != null && bpmNodeHandlerExecutor != null) {
+            bpmNodeHandlerExecutor.executePostHandlers(flwTask, "approve");
+        }
+        return result;
     }
 
     @Override
@@ -1044,7 +1072,11 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         approvalContent.setOpinion(dto.getReason());
         approvalContent.setFileArgs(dto.getFileArgs());
         FlowHelper.setProcessApprovalOpinion(approvalContent);
-        return flowLongEngine.executeRejectTask(flwTask, dto.getNodeKey(), FlowHelper.getBpmCreator(), dto.getArgs(), isMonitor).isPresent();
+        boolean result = flowLongEngine.executeRejectTask(flwTask, dto.getNodeKey(), FlowHelper.getBpmCreator(), dto.getArgs(), isMonitor).isPresent();
+        if (result && bpmNodeHandlerExecutor != null) {
+            bpmNodeHandlerExecutor.executePostHandlers(flwTask, "reject");
+        }
+        return result;
     }
 
     private BpmTask checkBpmTaskById(Long taskId) {
@@ -1230,10 +1262,13 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         // 普通审批：若节点子表单配置了回写映射，将子表单字段值合并传入流程实例变量
         Map<String, Object> writeBackArgs = extractSubFormWriteBackArgs(flwTask, dto.getNodeSubFormData());
         BpmCreator flowCreator = Objects.nonNull(dto.getFlowCreator()) ? dto.getFlowCreator() : FlowHelper.getBpmCreator();
-        if (CollUtil.isNotEmpty(writeBackArgs)) {
-            return flowLongEngine.executeTask(dto.getTaskId(), flowCreator, writeBackArgs, isMonitor);
+        boolean result = CollUtil.isNotEmpty(writeBackArgs)
+                ? flowLongEngine.executeTask(dto.getTaskId(), flowCreator, writeBackArgs, isMonitor)
+                : flowLongEngine.executeTask(dto.getTaskId(), flowCreator, isMonitor);
+        if (result && bpmNodeHandlerExecutor != null) {
+            bpmNodeHandlerExecutor.executePostHandlers(flwTask, "approve");
         }
-        return flowLongEngine.executeTask(dto.getTaskId(), flowCreator, isMonitor);
+        return result;
     }
 
     @SuppressWarnings("unchecked")
@@ -1307,7 +1342,11 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
             }
         }
 
-        return flowLongEngine.executeRejectTask(flwTask, dto.getNodeKey(), FlowHelper.getBpmCreator(), dto.getArgs(), dto.isTermination()).isPresent();
+        boolean result = flowLongEngine.executeRejectTask(flwTask, dto.getNodeKey(), FlowHelper.getBpmCreator(), dto.getArgs(), dto.isTermination()).isPresent();
+        if (result && bpmNodeHandlerExecutor != null) {
+            bpmNodeHandlerExecutor.executePostHandlers(flwTask, "reject");
+        }
+        return result;
     }
 
     @Override
@@ -1321,7 +1360,11 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         approvalContent.setOpinion(dto.getContent());
         approvalContent.setFileArgs(dto.getFileArgs());
         FlowHelper.setProcessApprovalOpinion(approvalContent);
-        return flowLongEngine.rejectTerminate(flwTask, FlowHelper.getBpmCreator(), dto.getArgs(), isMonitor).isPresent();
+        boolean result = flowLongEngine.rejectTerminate(flwTask, FlowHelper.getBpmCreator(), dto.getArgs(), isMonitor).isPresent();
+        if (result && bpmNodeHandlerExecutor != null) {
+            bpmNodeHandlerExecutor.executePostHandlers(flwTask, "reject");
+        }
+        return result;
     }
 
     /**
@@ -1387,14 +1430,53 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
 
     @Override
     public boolean urgeByInstanceId(Long instanceId) {
+        BpmAssert.isNull(instanceId, "流程实例ID不能为空");
+        LoginUser userSession = UserSession.getLoginUser();
+        String urgerId = userSession != null ? String.valueOf(userSession.getId()) : "0";
+        String urgerName = userSession != null && StrUtil.isNotBlank(userSession.getNickname())
+                ? userSession.getNickname() : "发起人";
+        String cooldownKey = "bpm:urge:" + instanceId + ":" + urgerId;
+        if (stringRedisTemplate != null && Boolean.TRUE.equals(stringRedisTemplate.hasKey(cooldownKey))) {
+            BpmAssert.isTrue(true, "60分钟内已催办过该流程，请勿重复催办");
+        }
+
+        BpmExtInstance extInstance = extInstanceMapper.selectById(instanceId);
+        String processName = extInstance != null && StrUtil.isNotBlank(extInstance.getProcessName())
+                ? extInstance.getProcessName() : "审批流程#" + instanceId;
+        List<BpmTask> activeTasks = bpmTaskExtMapper.selectByInstanceIds(Collections.singletonList(instanceId));
+        String nodeName = CollUtil.isNotEmpty(activeTasks) && StrUtil.isNotBlank(activeTasks.get(0).getTaskName())
+                ? activeTasks.get(0).getTaskName() : "当前审批节点";
+
         flowLongEngine.queryService().getActiveTaskActorsByInstanceId(instanceId)
                 .ifPresent(taskActors -> {
-                    // 演示催办逻辑，提示当前用户，实际业务可以做一些其他处理，比如通过短信、邮件、站内信等方式提醒用户
-                    LoginUser userSession = UserSession.getLoginUser();
-                    //todo 消息发送，暂时注释，后续重构时再放开
-//                    sseService.sendRemind(String.valueOf(userSession.getId()), "流程催办", "模拟流程催办消息，通知用户 " +
-//                            taskActors.stream().map(BpmTaskActor::getActorName).collect(Collectors.joining(", ")));
+                    Set<Long> notifiedUserIds = new HashSet<>();
+                    for (BpmTaskActor actor : taskActors) {
+                        if (actor.getActorId() == null) {
+                            continue;
+                        }
+                        try {
+                            Long targetUserId = Long.parseLong(actor.getActorId());
+                            if (!notifiedUserIds.add(targetUserId) || notifyMessageSendApi == null) {
+                                continue;
+                            }
+                            NotifySendSingleToUserReqDTO reqDTO = new NotifySendSingleToUserReqDTO();
+                            reqDTO.setUserId(targetUserId);
+                            reqDTO.setTemplateCode("bpm-task-urge");
+                            Map<String, Object> params = new HashMap<>();
+                            params.put("processName", processName);
+                            params.put("urgerName", urgerName);
+                            params.put("nodeName", nodeName);
+                            reqDTO.setTemplateParams(params);
+                            notifyMessageSendApi.sendSingleMessageToAdmin(reqDTO);
+                        } catch (Exception e) {
+                            log.warn("[urgeByInstanceId] 发送催办站内信失败, instanceId={}, actorId={}",
+                                    instanceId, actor.getActorId(), e);
+                        }
+                    }
                 });
+        if (stringRedisTemplate != null) {
+            stringRedisTemplate.opsForValue().set(cooldownKey, "1", 60, java.util.concurrent.TimeUnit.MINUTES);
+        }
         return true;
     }
 
@@ -1503,35 +1585,111 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     }
 
     /**
-     * 填充processModeName字段
-     * 根据businessKey匹配流程模型的processKey，设置processModeName
+     * 填充processModeName字段（优先按 processId 匹配流程模型定义名称，兜底按 businessKey 匹配）
      */
-    private <T> void fillProcessModeName(List<T> records, java.util.function.Function<T, String> businessKeyGetter, 
+    private <T> void fillProcessModeName(List<T> records,
+                                         java.util.function.Function<T, Long> processIdGetter,
+                                         java.util.function.Function<T, String> businessKeyGetter,
                                          java.util.function.BiConsumer<T, String> processModeNameSetter) {
         if (CollUtil.isEmpty(records)) {
             return;
         }
-        
-        // 查询所有流程模型
-        List<BpmProcess> processList = bpmProcessExtMapper.selectBpmProcessListByActive();
+        List<BpmProcess> processList = bpmProcessExtMapper.selectList(
+                Wrappers.<BpmProcess>lambdaQuery()
+                        .select(BpmProcess::getId, BpmProcess::getProcessKey, BpmProcess::getProcessName));
         if (CollUtil.isEmpty(processList)) {
             return;
         }
-        
-        // 构建processKey -> processName的映射
-        Map<String, String> processKeyNameMap = processList.stream()
-            .collect(Collectors.toMap(BpmProcess::getProcessKey, BpmProcess::getProcessName, (v1, v2) -> v1));
-        
-        // 为每条记录设置processModeName
+        Map<Long, String> processIdNameMap = new HashMap<>(processList.size());
+        Map<String, String> processKeyNameMap = new HashMap<>(processList.size());
+        for (BpmProcess p : processList) {
+            if (p.getId() != null && CharSequenceUtil.isNotBlank(p.getProcessName())) {
+                processIdNameMap.putIfAbsent(p.getId(), p.getProcessName());
+            }
+            if (CharSequenceUtil.isNotBlank(p.getProcessKey()) && CharSequenceUtil.isNotBlank(p.getProcessName())) {
+                processKeyNameMap.putIfAbsent(p.getProcessKey(), p.getProcessName());
+            }
+        }
         records.forEach(record -> {
-            String businessKey = businessKeyGetter.apply(record);
-            if (CharSequenceUtil.isNotBlank(businessKey)) {
-                String processModeName = processKeyNameMap.get(businessKey);
-                if (CharSequenceUtil.isNotBlank(processModeName)) {
-                    processModeNameSetter.accept(record, processModeName);
+            String processModeName = null;
+            Long pid = processIdGetter != null ? processIdGetter.apply(record) : null;
+            if (pid != null) {
+                processModeName = processIdNameMap.get(pid);
+            }
+            if (CharSequenceUtil.isBlank(processModeName) && businessKeyGetter != null) {
+                String businessKey = businessKeyGetter.apply(record);
+                if (CharSequenceUtil.isNotBlank(businessKey)) {
+                    processModeName = processKeyNameMap.get(businessKey);
                 }
             }
+            if (CharSequenceUtil.isNotBlank(processModeName)) {
+                processModeNameSetter.accept(record, processModeName);
+            }
         });
+    }
+
+    @Override
+    public BatchExecuteResultVO batchExecuteTasks(BatchExecuteTaskDTO dto) {
+        BatchExecuteResultVO result = new BatchExecuteResultVO();
+        if (dto == null || CollUtil.isEmpty(dto.getTaskIds())) {
+            return result;
+        }
+        boolean isReject = "reject".equalsIgnoreCase(dto.getAction());
+        String opinion = StrUtil.blankToDefault(dto.getOpinion(), isReject ? "批量拒绝" : "批量同意");
+        for (Long taskId : dto.getTaskIds()) {
+            if (taskId == null) {
+                continue;
+            }
+            BpmTask task = bpmTaskExtMapper.selectById(taskId);
+            if (task == null) {
+                Map<String, Object> skip = new HashMap<>();
+                skip.put("taskId", taskId);
+                skip.put("taskName", "未知任务");
+                skip.put("reason", "任务不存在或已被处理");
+                result.getSkippedDetails().add(skip);
+                result.setSkippedCount(result.getSkippedCount() + 1);
+                continue;
+            }
+            try {
+                ProcessModel processModel = flowLongEngine.runtimeService().getProcessModelByInstanceId(task.getInstanceId());
+                NodeModel nodeModel = processModel != null ? processModel.getNode(task.getTaskKey()) : null;
+                boolean hasSubForm = StrUtil.isNotBlank(task.getActionUrl())
+                        || (nodeModel != null && nodeModel.getExtendConfig() != null
+                        && nodeModel.getExtendConfig().get("subFormTemplateId") != null
+                        && StrUtil.isNotBlank(String.valueOf(nodeModel.getExtendConfig().get("subFormTemplateId"))));
+                if (!isReject && hasSubForm) {
+                    Map<String, Object> skip = new HashMap<>();
+                    skip.put("taskId", taskId);
+                    skip.put("instanceId", task.getInstanceId());
+                    skip.put("taskName", task.getTaskName());
+                    skip.put("reason", "该节点挂载了附加子表单，需进入详情填写后提交");
+                    result.getSkippedDetails().add(skip);
+                    result.setSkippedCount(result.getSkippedCount() + 1);
+                    continue;
+                }
+                if (isReject) {
+                    TaskRefuseDTO refuseDTO = new TaskRefuseDTO();
+                    refuseDTO.setTaskId(taskId);
+                    refuseDTO.setContent(opinion);
+                    this.refuse(refuseDTO, false);
+                } else {
+                    ExecuteTaskDTO execDTO = new ExecuteTaskDTO();
+                    execDTO.setTaskId(taskId);
+                    execDTO.setOpinion(opinion);
+                    this.execute(execDTO, false);
+                }
+                result.setSuccessCount(result.getSuccessCount() + 1);
+            } catch (Exception e) {
+                Map<String, Object> skip = new HashMap<>();
+                skip.put("taskId", taskId);
+                skip.put("instanceId", task.getInstanceId());
+                skip.put("taskName", task.getTaskName());
+                skip.put("reason", StrUtil.blankToDefault(e.getMessage(), "执行失败"));
+                result.getSkippedDetails().add(skip);
+                result.setSkippedCount(result.getSkippedCount() + 1);
+            }
+        }
+        return result;
     }
 
 }

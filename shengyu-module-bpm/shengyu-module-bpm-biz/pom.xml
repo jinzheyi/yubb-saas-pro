@@ -65,6 +65,11 @@
             <groupId>io.github.jinzheyi</groupId>
             <artifactId>shengyu-spring-boot-starter-redis</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.github.jinzheyi</groupId>
+            <artifactId>shengyu-spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
 </project>

@@ -10,11 +10,16 @@ import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.module.bpm.framework.bpm.BpmSystemUserHelper;
 import com.shengyu.module.bpm.framework.bpm.UserSession;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
+import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
+import com.shengyu.framework.bpm.core.mapper.BpmTaskActorMapper;
+import com.shengyu.module.bpm.controller.admin.vo.dto.TaskAssigneeDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferConfigureDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferConfigureQueryDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.TaskTransferConfigureVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.TaskTransferVO;
 import com.shengyu.module.bpm.dal.mysql.BpmTransferConfigureMapper;
+import com.shengyu.module.bpm.service.IBpmProcessTaskService;
 import com.shengyu.module.bpm.service.IBpmTransferConfigureService;
 import com.shengyu.framework.bpm.core.assist.DateUtils;
 import com.shengyu.framework.bpm.core.core.BaseServiceImpl;
@@ -22,8 +27,8 @@ import com.shengyu.framework.bpm.common.util.BpmAssert;
 import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
 import com.shengyu.module.bpm.dal.dataobject.BpmTransferConfigure;
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,6 +36,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import javax.annotation.Resource;
 import com.shengyu.framework.security.core.LoginUser;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 /**
@@ -46,12 +52,17 @@ public class BpmTransferConfigureServiceImpl extends
 
     @Resource
     private BpmSystemUserHelper bpmSystemUserHelper;
+    @Resource
+    private BpmTaskActorMapper bpmTaskActorMapper;
+    @Lazy
+    @Resource
+    private IBpmProcessTaskService processTaskService;
 
     @Override
     public TaskTransferConfigureVO getInfoByUserId(String userId) {
         BpmTransferConfigure ftc = this.getByUserId(userId);
         if (null != ftc) {
-            TaskTransferConfigureVO vo = ftc.convert(TaskTransferConfigureVO.class);
+            TaskTransferConfigureVO vo = com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils.toBean(ftc, TaskTransferConfigureVO.class);
             AdminUserRespDTO user = bpmSystemUserHelper.getUser(vo.getTransferId());
             if (user != null) {
                 vo.setTransferName(user.getNickname());
@@ -65,27 +76,39 @@ public class BpmTransferConfigureServiceImpl extends
     public boolean saveInfo(TaskTransferConfigureDTO dto) {
         String userId = dto.getUserId();
         BpmAssert.isEmpty(userId, "指定用户ID不能为空");
-        BpmAssert.isTrue(Objects.equals(userId, dto.getTransferId()), "转办人员不能设置为自己");
         boolean paramsIsNull = null == dto.getBeginTime() || null == dto.getEndTime()
                 || null == dto.getTransferId();
-        BpmTransferConfigure ftc = dto.convert(BpmTransferConfigure.class);
+        BpmTransferConfigure ftc = com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils.toBean(dto, BpmTransferConfigure.class);
+        if (ftc.getEnable() == null) {
+            ftc.setEnable(1);
+        }
         BpmTransferConfigure dbFtc = this.getByUserId(userId);
         if (null != dbFtc) {
             if (paramsIsNull) {
                 // 删除
                 return super.removeById(dbFtc.getId());
             }
+            validateTransferRule(userId, dto.getTransferId(), dto.getBeginTime(), dto.getEndTime());
 
             // 更新
             ftc.setId(dbFtc.getId());
             ftc.setUserId(userId);
-            return super.updateById(ftc);
+            boolean updated = super.updateById(ftc);
+            if (updated) {
+                transferExistingTasksIfNeeded(ftc);
+            }
+            return updated;
         }
 
         // 保存
         BpmAssert.isTrue(paramsIsNull, "转办时间或待办人不能为空");
+        validateTransferRule(userId, dto.getTransferId(), dto.getBeginTime(), dto.getEndTime());
         ftc.setUserId(userId);
-        return super.save(ftc);
+        boolean saved = super.save(ftc);
+        if (saved) {
+            transferExistingTasksIfNeeded(ftc);
+        }
+        return saved;
     }
 
     @Override
@@ -207,15 +230,18 @@ public class BpmTransferConfigureServiceImpl extends
         // 校验userId唯一性
         this.checkUserIdUnique(dto.getUserId(), null);
 
-        // 校验转办人不能是自己
-        BpmAssert.isTrue(Objects.equals(dto.getUserId(), dto.getTransferId()), "转办人员不能设置为自己");
+        validateTransferRule(dto.getUserId(), dto.getTransferId(), dto.getBeginTime(), dto.getEndTime());
 
         BpmTransferConfigure entity = FlowBeanUtils.toBean(dto, BpmTransferConfigure.class);
         // 默认启用
         if (entity.getEnable() == null) {
             entity.setEnable(1);
         }
-        return super.save(entity);
+        boolean saved = super.save(entity);
+        if (saved) {
+            transferExistingTasksIfNeeded(entity);
+        }
+        return saved;
     }
 
     @Override
@@ -226,8 +252,7 @@ public class BpmTransferConfigureServiceImpl extends
         // 校验userId唯一性（排除自己）
         this.checkUserIdUnique(dto.getUserId(), dto.getId());
 
-        // 校验转办人不能是自己
-        BpmAssert.isTrue(Objects.equals(dto.getUserId(), dto.getTransferId()), "转办人员不能设置为自己");
+        validateTransferRule(dto.getUserId(), dto.getTransferId(), dto.getBeginTime(), dto.getEndTime());
 
         BpmTransferConfigure entity = FlowBeanUtils.toBean(dto, BpmTransferConfigure.class);
         entity.setId(existing.getId());
@@ -235,7 +260,71 @@ public class BpmTransferConfigureServiceImpl extends
         if (entity.getEnable() == null) {
             entity.setEnable(1);
         }
-        return super.updateById(entity);
+        boolean updated = super.updateById(entity);
+        if (updated) {
+            transferExistingTasksIfNeeded(entity);
+        }
+        return updated;
+    }
+
+    /**
+     * 校验代理规则合法性：禁止自代理、时间倒挂以及循环代理链（A -> B -> A）
+     */
+    private void validateTransferRule(String userId, String transferId, java.util.Date beginTime, java.util.Date endTime) {
+        BpmAssert.isTrue(Objects.equals(userId, transferId), "转办人员不能设置为自己");
+        if (beginTime != null && endTime != null) {
+            BpmAssert.isTrue(beginTime.after(endTime), "代理开始时间不能晚于结束时间");
+        }
+        Set<String> visited = new HashSet<>();
+        visited.add(userId);
+        String cursor = transferId;
+        for (int hop = 0; hop < 10 && StrUtil.isNotBlank(cursor); hop++) {
+            BpmAssert.isTrue(visited.contains(cursor), "检测到循环代理链路（如 A→B→A），请重新选择代理人");
+            visited.add(cursor);
+            BpmTransferConfigure next = this.getByUserId(cursor);
+            if (next == null || (next.getEnable() != null && next.getEnable() == 0)) {
+                break;
+            }
+            cursor = next.getTransferId();
+        }
+    }
+
+    /**
+     * 若开启「同步转交在途待办」且当前配置启用，将委托人名下当前活动任务转交至代理人
+     */
+    private void transferExistingTasksIfNeeded(BpmTransferConfigure entity) {
+        if (entity == null || !Objects.equals(entity.getEnable(), 1)
+                || !Objects.equals(entity.getTransferExisting(), 1)
+                || StrUtil.isBlank(entity.getUserId())
+                || StrUtil.isBlank(entity.getTransferId())) {
+            return;
+        }
+        List<BpmTaskActor> actors = bpmTaskActorMapper.selectList(
+            Wrappers.<BpmTaskActor>lambdaQuery().eq(BpmTaskActor::getActorId, entity.getUserId()));
+        if (CollUtil.isEmpty(actors)) {
+            return;
+        }
+        AdminUserRespDTO targetUser = bpmSystemUserHelper.getUser(entity.getTransferId());
+        String targetName = targetUser != null ? targetUser.getNickname() : entity.getTransferId();
+        Set<Long> handledTaskIds = new HashSet<>();
+        for (BpmTaskActor actor : actors) {
+            if (actor.getTaskId() == null || !handledTaskIds.add(actor.getTaskId())) {
+                continue;
+            }
+            try {
+                TaskTransferDTO transferDTO = new TaskTransferDTO();
+                transferDTO.setTaskId(actor.getTaskId());
+                transferDTO.setType(0);
+                transferDTO.setContent("代理配置生效自动转交");
+                TaskAssigneeDTO assignee = new TaskAssigneeDTO();
+                assignee.setUserId(entity.getTransferId());
+                assignee.setUsername(targetName);
+                transferDTO.setAssigneeList(Collections.singletonList(assignee));
+                processTaskService.transfer(transferDTO, true);
+            } catch (Exception ignored) {
+                // 个别已办结或无权限任务忽略，避免阻断规则保存
+            }
+        }
     }
 
     @Override

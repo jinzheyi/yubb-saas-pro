@@ -29,4 +29,7 @@ public class ApiUpdateFormDTO {
     @NotBlank(message = "流程表单JSON内容不能为空")
     private String processForm;
 
+    @Schema(description = "运维干预原因说明")
+    private String reason;
+
 }

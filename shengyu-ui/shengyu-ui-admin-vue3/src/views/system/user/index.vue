@@ -177,6 +177,9 @@
                       >
                         <Icon icon="ep:circle-check" />分配角色
                       </el-dropdown-item>
+                      <el-dropdown-item command="handleLeaveBalance">
+                        <Icon icon="ep:calendar" />假期额度
+                      </el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -200,6 +203,8 @@
   <UserImportForm ref="importFormRef" @success="getList" />
   <!-- 分配角色 -->
   <UserAssignRoleForm ref="assignRoleFormRef" @success="getList" />
+  <!-- 假期额度管理 -->
+  <UserLeaveBalanceModal ref="leaveBalanceRef" />
 </template>
 <script lang="ts" setup>
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -211,6 +216,7 @@ import * as UserApi from '@/api/system/user'
 import UserForm from './UserForm.vue'
 import UserImportForm from './UserImportForm.vue'
 import UserAssignRoleForm from './UserAssignRoleForm.vue'
+import UserLeaveBalanceModal from './UserLeaveBalanceModal.vue'
 import DeptTree from './DeptTree.vue'
 
 defineOptions({ name: 'SystemUser' })
@@ -316,6 +322,9 @@ const handleCommand = (command: string, row: UserApi.UserVO) => {
     case 'handleRole':
       handleRole(row)
       break
+    case 'handleLeaveBalance':
+      handleLeaveBalance(row)
+      break
     default:
       break
   }
@@ -353,6 +362,12 @@ const handleResetPwd = async (row: UserApi.UserVO) => {
 const assignRoleFormRef = ref()
 const handleRole = (row: UserApi.UserVO) => {
   assignRoleFormRef.value.open(row)
+}
+
+/** 假期额度管理 */
+const leaveBalanceRef = ref()
+const handleLeaveBalance = (row: UserApi.UserVO) => {
+  leaveBalanceRef.value.open(row)
 }
 
 /** 初始化 */

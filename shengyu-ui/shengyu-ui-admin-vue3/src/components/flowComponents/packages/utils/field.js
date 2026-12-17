@@ -2,7 +2,7 @@ import _ from 'lodash-es'
 import { nanoid } from './nanoid'
 // 正则匹配type(itemType 类型)
 const fieldsRe =
-	/^(input|textarea|number|radio|checkbox|select|selectUser|selectRole|selectDict|selectDepart|time|date|rate|switch|slider|html|cascader|uploadfile|signature|region|subform|iframe)$/
+	/^(input|textarea|number|radio|checkbox|select|selectUser|selectRole|selectDict|selectDepart|time|date|rate|switch|slider|html|cascader|uploadfile|signature|region|subform|iframe|formula|moneyCapital|serialNo|systemField|relateProcess)$/
 const deepTraversal = (node, fn) => {
 	fn(node)
 	const nodes = node.type === 'subform' ? node.list[0] : node.list || node.rows || node.columns || node.children || []
@@ -108,7 +108,8 @@ const combinationData1 = data => {
 		logic: data.logic
 	}
 	const fn = (nodes, node, currentIndex) => {
-		const cur = _.find(data.fields, { id: node })
+		const nodeId = _.isObject(node) ? node.id : node
+		const cur = _.find(data.fields, { id: nodeId })
 		if (!_.isEmpty(cur)) {
 			if (cur.type === 'subform') {
 				flatNodes(cur.list[0], excludes, fn)
@@ -121,7 +122,8 @@ const combinationData1 = data => {
 }
 const combinationData2 = (list, fields) => {
 	const fn = (nodes, node, currentIndex) => {
-		const cur = _.find(fields, { id: node })
+		const nodeId = _.isObject(node) ? node.id : node
+		const cur = _.find(fields, { id: nodeId })
 		if (!_.isEmpty(cur)) {
 			if (cur.type === 'subform') {
 				flatNodes(cur.list[0], excludes, fn)

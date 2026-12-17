@@ -15,8 +15,28 @@ const generateIfFilterOptionsData = (activeTab, fields) => {
       case 'textarea':
       case 'input':
       case 'html':
+      case 'serialNo':
+      case 'systemField':
+      case 'selectUser':
+      case 'selectRole':
+      case 'selectDepart':
+      case 'relateProcess':
         filterNode.renderType = 'TEXT';
         filterNode.operatorKey = 'Text';
+        break;
+      case 'selectDict':
+        if (_.get(node, 'options.data.length', 0) > 0) {
+          filterNode.renderType = 'SELECT';
+          filterNode.multiple = !!node.options?.multiple;
+        } else {
+          filterNode.renderType = 'TEXT';
+        }
+        filterNode.operatorKey = 'Text';
+        break;
+      case 'formula':
+      case 'moneyCapital':
+        filterNode.renderType = 'NUMBER';
+        filterNode.operatorKey = 'Number';
         break;
       case 'region':
         filterNode.renderType = 'REGION';
@@ -41,7 +61,7 @@ const generateIfFilterOptionsData = (activeTab, fields) => {
           filterNode.renderType = 'DATE';
           filterNode.operatorKey = 'Text';
         }
-        if (node.options.type === 'daterange') {
+        if (node.options.type === 'daterange' || node.options.type === 'datetimerange') {
           filterNode.renderType = 'DATE';
           filterNode.operatorKey = 'Text';
           filterNode.excludeOperator = {
@@ -361,26 +381,65 @@ const generateThenFilterOptionsData = (activeTab, fields) => {
       };
       break;
     case 'validation':
-      // result = {
-      //   options: [
-      //     {
-      //       label: utils.transferData('zh-cn', 'er.logic.filter.message', locale),
-      //       en_label: utils.transferData('en', 'er.logic.filter.message', locale),
-      //       renderType: 'TEXT',
-      //       isShowOperator: false,
-      //       operatorKey: 'Text'
-      //     }
-      //   ],
-      //   operators: {
-      //     Text: [
-      //       {
-      //         label: '',
-      //         value: 'required',
-      //         style: 'noop'
-      //       }
-      //     ]
-      //   }
-      // }
+      result = {
+        options: [
+          {
+            label: utils.transferData('zh-cn', 'er.logic.filter.message', locale),
+            en_label: utils.transferData('en', 'er.logic.filter.message', locale),
+            value: 'message',
+            renderType: 'TEXT',
+            isShowOperator: false,
+            operatorKey: 'Text',
+          },
+        ],
+        operators: {
+          Text: [
+            {
+              label: '',
+              value: 'block',
+              style: 'noop',
+            },
+          ],
+        },
+      };
+      break;
+    case 'setValue':
+      result = {
+        options: [
+          {
+            label: utils.transferData('zh-cn', 'er.logic.filter.clear', locale),
+            en_label: utils.transferData('en', 'er.logic.filter.clear', locale),
+            value: 'clear',
+            renderType: 'SELECT',
+            operatorKey: 'Text',
+          },
+          ...fields.map((f) => ({
+            label: f.label,
+            en_label: f.label,
+            value: f.id,
+            renderType: 'TEXT',
+            operatorKey: 'Assign',
+          })),
+        ],
+        operators: {
+          Text: [
+            {
+              label: utils.transferData('zh-cn', 'er.logic.filter.field', locale),
+              en_label: utils.transferData('en', 'er.logic.filter.field', locale),
+              value: 'field',
+              style: 'tags',
+            },
+          ],
+          Assign: [
+            {
+              label: utils.transferData('zh-cn', 'er.logic.filter.assign', locale),
+              en_label: utils.transferData('en', 'er.logic.filter.assign', locale),
+              value: 'assign',
+              style: 'noop',
+            },
+          ],
+        },
+      };
       break;
   }
   return result;

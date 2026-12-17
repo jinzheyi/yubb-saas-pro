@@ -218,6 +218,13 @@ export function progressUrgeApi(data: any) {
   });
 }
 
+export function batchExecuteTaskApi(data: { taskIds: any[]; action: 'agree' | 'reject'; opinion?: string }) {
+  return defHttp.post({
+    url: '/bpm/process-task/batch-execute',
+    data,
+  });
+}
+
 export function nextNodesApi(data: any) {
   return defHttp.request({
     url: `${api.nextNodes}`,
@@ -251,6 +258,7 @@ export default {
   processTaskJumpApi,
   countTaskApi,
   progressUrgeApi,
+  batchExecuteTaskApi,
   nextNodesApi,
   processTaskPageAllFlowApi,
   deleteFlow

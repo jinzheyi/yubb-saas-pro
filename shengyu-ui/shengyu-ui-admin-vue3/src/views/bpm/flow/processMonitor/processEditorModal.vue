@@ -19,7 +19,7 @@
   </BasicModal>
 </template>
 <script lang="ts" setup>
-  import { ref } from 'vue'
+  import { ref, nextTick } from 'vue'
 import { BasicModal, useModal, useModalInner } from "@/components/Modal";
 import approvedContent from '@/views/bpm/approve/components/approvedContent.vue'
 import ApprovedInfo from './approvedInfo.vue'
@@ -27,7 +27,14 @@ import ApprovedInfo from './approvedInfo.vue'
 const approvedInfoRef = ref<any>(null)
 const [registerModal, { setModalProps, closeModal }] = useModalInner(async (data) => {
   setModalProps({ confirmLoading: false, showOkBtn: false, okText: '提交', cancelText: '关闭'});
-  approvedInfoRef.value?.setData(data.record)
+  await nextTick()
+  if (approvedInfoRef.value) {
+    approvedInfoRef.value.setData(data.record)
+  } else {
+    setTimeout(() => {
+      approvedInfoRef.value?.setData(data.record)
+    }, 50)
+  }
 
 });
 

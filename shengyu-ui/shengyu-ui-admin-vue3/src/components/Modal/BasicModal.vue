@@ -3,9 +3,28 @@
     v-model="visible"
     :title="modalTitle"
     :width="width"
+    :fullscreen="isFullscreen"
+    :show-close="false"
     :close-on-click-modal="false"
     @close="handleCancel"
   >
+    <template #header="{ close }">
+      <div class="flex items-center justify-between pr-2">
+        <span class="el-dialog__title">{{ modalTitle }}</span>
+        <div class="flex items-center gap-3">
+          <Icon
+            class="cursor-pointer text-[var(--el-color-info)] hover:text-[var(--el-color-primary)]"
+            :icon="isFullscreen ? 'radix-icons:exit-full-screen' : 'radix-icons:enter-full-screen'"
+            @click="isFullscreen = !isFullscreen"
+          />
+          <Icon
+            class="cursor-pointer text-[var(--el-color-info)] hover:text-[var(--el-color-primary)]"
+            icon="ep:close"
+            @click.stop="close"
+          />
+        </div>
+      </div>
+    </template>
     <slot ></slot>
     <template v-if="showFooter" #footer>
       <slot name="footer">
@@ -37,6 +56,7 @@ const emit = defineEmits(['register', 'ok', 'cancel'])
 const visible = ref(false)
 const confirmLoading = ref(false)
 const overrideTitle = ref('')
+const isFullscreen = ref(false)
 
 const modalTitle = computed(() => overrideTitle.value || props.title)
 const openCallbackRef = ref<((data?: any) => void) | null>(null)
@@ -63,6 +83,7 @@ onMounted(() => {
 const handleOk = () => emit('ok')
 const handleCancel = () => {
   visible.value = false
+  isFullscreen.value = false
   emit('cancel')
 }
 </script>

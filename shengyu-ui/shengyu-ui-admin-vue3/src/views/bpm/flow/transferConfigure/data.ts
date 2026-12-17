@@ -132,4 +132,14 @@ export const formSchema: FormSchema[] = [
       placeholder: '请选择结束时间',
     },
   },
+  {
+    label: '同步转交在途待办',
+    field: 'transferExisting',
+    component: 'Switch',
+    defaultValue: 0,
+    componentProps: {
+      checkedValue: 1,
+      unCheckedValue: 0,
+    },
+  },
 ];

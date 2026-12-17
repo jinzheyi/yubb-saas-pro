@@ -45,6 +45,7 @@
   import { useRouter } from 'vue-router';
   import { flInstance } from '@/api/common/api';
   import { millisecondsToMinutesAndSeconds } from '@/utils';
+  import { formatTimestamp } from '@/utils/datetime';
   const TypeMap = {};
   const router = useRouter();
 
@@ -100,8 +101,8 @@
         cc = '';
       }
       return {
-        time: item.createTime,
-        endTime: item.endTime,
+        time: item.local_timestamp || (typeof item.createTime === 'number' || /^\d{10,}$/.test(String(item.createTime || '')) ? formatTimestamp(Number(item.createTime)) : item.createTime),
+        endTime: typeof item.endTime === 'number' || /^\d{10,}$/.test(String(item.endTime || '')) ? formatTimestamp(Number(item.endTime)) : item.endTime,
         title: item.taskName,
         subtitle: item.type == '-1' ? item.content?.nodeUserList?.map(e => e.name) || '' : item.createBy || '',
         desc: item.taskName == '发起人' ? '提交申请' : item.content?.opinion ? item.content.opinion : '',

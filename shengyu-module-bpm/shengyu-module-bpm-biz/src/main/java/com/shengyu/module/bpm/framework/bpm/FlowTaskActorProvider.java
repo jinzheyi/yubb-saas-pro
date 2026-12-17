@@ -30,6 +30,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import com.shengyu.module.bpm.service.IBpmMatrixService;
 import com.shengyu.module.system.api.user.AdminUserApi;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
 import javax.annotation.Resource;
@@ -42,6 +43,8 @@ public class FlowTaskActorProvider implements TaskActorProvider {
 
     @Resource
     private BpmSystemUserHelper bpmSystemUserHelper;
+    @Resource
+    private IBpmMatrixService bpmMatrixService;
     @Resource
     private AdminUserApi adminUserApi;
 
@@ -161,6 +164,9 @@ public class FlowTaskActorProvider implements TaskActorProvider {
                 // 6，分管领导是取当时发起流程创建人的分管领导
                 BpmInstance fi = execution.getBpmInstance();
                 return getDepartmentHeadInfo(BpmCreator.of(fi.getCreateId(), fi.getCreateBy()), nodeModel, () -> "未找到任何发起人的分管领导信息");
+            } else if (NodeSetType.matrix.eq(nodeModel.getSetType())) {
+                // 9，多维审批矩阵
+                return resolveMatrixTaskActors(execution, nodeModel);
             }
         }
         //审批模型设置了处理人，比如角色设置了对应的角色数
@@ -308,6 +314,53 @@ public class FlowTaskActorProvider implements TaskActorProvider {
             BpmTaskActor actor = new BpmTaskActor();
             actor.setActorId(String.valueOf(u.getId()));
             actor.setActorName(u.getNickname());
+            actor.setActorType(ActorType.user.getValue());
+            return actor;
+        }).collect(Collectors.toList());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<BpmTaskActor> resolveMatrixTaskActors(Execution execution, NodeModel nodeModel) {
+        Map<String, Object> extendConfig = nodeModel.getExtendConfig();
+        Object matrixObj = extendConfig != null ? extendConfig.get("matrixConfig") : null;
+        if (!(matrixObj instanceof Map)) {
+            return Collections.emptyList();
+        }
+        Map<String, Object> matrixCfg = (Map<String, Object>) matrixObj;
+        String matrixCode = matrixCfg.get("matrixCode") != null ? String.valueOf(matrixCfg.get("matrixCode")) : null;
+        String targetOutputKey = matrixCfg.get("targetOutputKey") != null ? String.valueOf(matrixCfg.get("targetOutputKey")) : null;
+        List<String> fallbackUserIds = matrixCfg.get("fallbackUserIds") instanceof List
+                ? ((List<?>) matrixCfg.get("fallbackUserIds")).stream().map(String::valueOf).collect(Collectors.toList())
+                : Collections.emptyList();
+        Map<String, Object> args = execution.getArgs() != null ? new java.util.HashMap<>(execution.getArgs()) : new java.util.HashMap<>();
+        BpmInstance fi = execution.getBpmInstance();
+        if (fi != null && CharSequenceUtil.isNotBlank(fi.getCreateId())) {
+            args.putIfAbsent("startUserId", fi.getCreateId());
+            args.putIfAbsent("startUserName", fi.getCreateBy());
+            AdminUserRespDTO startUser = bpmSystemUserHelper.getUser(fi.getCreateId());
+            if (startUser != null && startUser.getDeptId() != null) {
+                args.putIfAbsent("startDeptId", String.valueOf(startUser.getDeptId()));
+                args.putIfAbsent("deptId", String.valueOf(startUser.getDeptId()));
+            }
+        }
+        if (matrixCfg.get("inputMapping") instanceof Map) {
+            Map<String, Object> mapping = (Map<String, Object>) matrixCfg.get("inputMapping");
+            for (Map.Entry<String, Object> entry : mapping.entrySet()) {
+                String dimKey = entry.getKey();
+                String formKey = entry.getValue() != null ? String.valueOf(entry.getValue()) : null;
+                if (CharSequenceUtil.isNotBlank(formKey) && args.containsKey(formKey)) {
+                    args.put(dimKey, args.get(formKey));
+                }
+            }
+        }
+        List<NodeAssignee> assignees = bpmMatrixService.resolveMatrixActors(matrixCode, targetOutputKey, args, fallbackUserIds);
+        if (CollUtil.isEmpty(assignees)) {
+            return Collections.emptyList();
+        }
+        return assignees.stream().map(a -> {
+            BpmTaskActor actor = new BpmTaskActor();
+            actor.setActorId(a.getId());
+            actor.setActorName(a.getName());
             actor.setActorType(ActorType.user.getValue());
             return actor;
         }).collect(Collectors.toList());

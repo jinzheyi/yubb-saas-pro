@@ -151,8 +151,22 @@
   const onSubmit = async (saveAsDraft = false) => {
     const processId = props.record.processId;
     const form = EReditorRef.value.getSelfFormRef();
-    form.validate((valid) => {
+    form.validate(async (valid) => {
       if (valid) {
+        if (!saveAsDraft && EReditorRef.value?.validateLogic) {
+          const logicRes = EReditorRef.value.validateLogic();
+          if (!logicRes.valid) {
+            ElMessage.error(logicRes.messages[0] || '表单逻辑校验未通过');
+            return;
+          }
+        }
+        if (!saveAsDraft && EReditorRef.value?.validateEnhance) {
+          const enhanceRes = await EReditorRef.value.validateEnhance();
+          if (!enhanceRes.valid) {
+            ElMessage.error(enhanceRes.message || '自定义提交前校验未通过');
+            return;
+          }
+        }
         // 表单验证通过 进行保存
         validateForm.value.loading = true;
         const formData = EReditorRef.value.getData();

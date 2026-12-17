@@ -18,6 +18,9 @@ import lombok.Setter;
 @Setter
 public class ProcessTaskDTO {
 
+    @Schema(description = "流程模型ID")
+    private Long processId;
+
     @Schema(description = "流程名称")
     private String processName;
 

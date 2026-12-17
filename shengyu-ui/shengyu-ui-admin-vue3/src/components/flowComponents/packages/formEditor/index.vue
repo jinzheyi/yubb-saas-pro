@@ -1,5 +1,5 @@
 <script>
-  import { ClickOutside as vClickOutside, ElMessage } from 'element-plus';
+  import { ClickOutside as vClickOutside, ElMessage, ElMessageBox } from 'element-plus';
   import { defineProps, ref, reactive, computed, provide, getCurrentInstance, nextTick, onMounted, watch } from 'vue';
   import FieldsPanel from '@/components/flowComponents/packages/formEditor/components/Panels/Fields';
   import CanvesPanel from '@/components/flowComponents/packages/formEditor/components/Panels/Canves';
@@ -94,6 +94,8 @@
     fields: [],
     Namespace: 'formEditor',
     logic: {},
+    dataSources: [],
+    jsEnhance: { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' },
   });
   const isFoldFields = ref(true);
   const isFoldConfig = ref(true);
@@ -106,8 +108,8 @@
         fn && fn(0);
         return false;
       } else {
-        const regex = /^[A-Za-z0-9]+$/g; // 字母+数字
-        if (!newValue.match(regex)) {
+        const regex = /^[A-Za-z][A-Za-z0-9_]*$/; // 字母开头，支持字母、数字、下划线
+        if (!regex.test(newValue)) {
           _.find(state.validateStates, { data: { key: target.key } }).isWarning = true;
           fn && fn(3);
           return false;
@@ -416,6 +418,8 @@ getDepartmentList()*/
         config: state.config,
         data: state.data,
         logic: state.logic,
+        dataSources: state.dataSources,
+        jsEnhance: state.jsEnhance,
       })
     );
   };
@@ -429,6 +433,8 @@ getDepartmentList()*/
       config: state.config,
       fields,
       logic: state.logic,
+      dataSources: state.dataSources,
+      jsEnhance: state.jsEnhance,
     });
   };
   const setData1 = (data) => {
@@ -444,6 +450,8 @@ getDepartmentList()*/
     state.data = newData.data || {};
     state.fields = newData.fields;
     state.logic = newData.logic;
+    state.dataSources = newData.dataSources || [];
+    state.jsEnhance = newData.jsEnhance || { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' };
     setSelection(state.config);
     state.store.forEach((e) => {
       utils.addContext(e, state.store);
@@ -469,6 +477,8 @@ getDepartmentList()*/
     state.config = newData.config;
     state.data = newData.data;
     state.logic = newData.logic;
+    state.dataSources = newData.dataSources || [];
+    state.jsEnhance = newData.jsEnhance || { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' };
     setSelection(state.config);
     state.store.forEach((e) => {
       utils.addContext(e, state.store);
@@ -548,6 +558,15 @@ getDepartmentList()*/
     }
   );
   const onClickOutside = () => {};
+  const confirmClearAll = () => {
+    if (!state.store?.length) {
+      handleOperation(2);
+      return;
+    }
+    ElMessageBox.confirm('确认清空当前表单画布中的所有组件吗？此操作不可撤销。', '清空确认', { type: 'warning' })
+      .then(() => handleOperation(2))
+      .catch(() => {});
+  };
   provide('Everright', {
     state,
     setSelection,
@@ -587,15 +606,19 @@ getDepartmentList()*/
       <FieldsPanel v-show="isFoldFields" />
       <el-container :class="[ns.e('container')]">
         <el-header :class="[ns.e('operation')]">
-          <div>
-            <Icon :class="[ns.e('icon')]" icon="save" @click="handleOperation(4)"/>
-            <Icon v-if="isShowClear" :class="[ns.e('icon')]" icon="clear0" @click="handleOperation(2)"/>
+          <div class="flex items-center gap-1">
+            <el-tooltip content="保存表单并同步至流程设计器" placement="bottom">
+              <Icon :class="[ns.e('icon')]" icon="save" @click="handleOperation(4)"/>
+            </el-tooltip>
+            <el-tooltip v-if="isShowClear" content="清空画布" placement="bottom">
+              <Icon :class="[ns.e('icon')]" icon="clear0" @click="confirmClearAll"/>
+            </el-tooltip>
             <slot name="operation-left"></slot>
           </div>
           <div>
             <DeviceSwitch v-if="false" :model-value="state.platform" @update:model-value="(val) => switchPlatform(val)"/>
           </div>
-          <div>
+          <div class="flex items-center gap-1">
             <slot name="operation-right"></slot>
             <el-dropdown v-if="isShowI18n" @command="(command) => fireEvent('lang', command)">
               <Icon :class="[ns.e('icon')]" icon="language"/>
@@ -606,7 +629,9 @@ getDepartmentList()*/
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
-            <Icon :class="[ns.e('icon')]" icon="preview" @click="handleOperation(3)"/>
+            <el-tooltip content="预览表单效果（含校验与数据联动）" placement="bottom">
+              <Icon :class="[ns.e('icon')]" icon="preview" @click="handleOperation(3)"/>
+            </el-tooltip>
           </div>
         </el-header>
         <CanvesPanel v-if="isShow" v-click-outside="onClickOutside" :data="state.store"/>

@@ -242,7 +242,11 @@ export default {
 				required: 'Required',
 				not_required: 'Not required',
 				readOnly: 'Readonly',
-				editable: 'Editable'
+				editable: 'Editable',
+				message: 'Block Message',
+				block: 'Message',
+				clear: 'Clear Field',
+				assign: 'Assign'
 			},
 			filterLabel: {
 				if: 'When the following conditions are met',
@@ -251,7 +255,9 @@ export default {
 			tabs: {
 				visible: 'Visible',
 				required: 'Required',
-				readOnly: 'Readonly'
+				readOnly: 'Readonly',
+				validation: 'Validation',
+				setValue: 'Assign'
 			},
 			button: 'Logic Control',
 			logicSuggests:

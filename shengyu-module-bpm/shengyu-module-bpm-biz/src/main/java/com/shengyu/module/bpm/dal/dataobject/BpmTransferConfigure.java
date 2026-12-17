@@ -46,4 +46,14 @@ public class BpmTransferConfigure extends BpmBaseDO {
 	 */
 	private Integer enable;
 
+	/**
+	 * 生效流程范围（processKey 列表 JSON，为空表示全部流程）
+	 */
+	private String processScope;
+
+	/**
+	 * 是否同步转交当前名下在途待办（1=是 0=否）
+	 */
+	private Integer transferExisting;
+
 }

@@ -12,6 +12,8 @@ enum Api {
   update = '/bpm/transfer-configure/update',
   delete = '/bpm/transfer-configure/delete',
   toggleEnable = '/bpm/transfer-configure/toggle-enable',
+  my = '/bpm/transfer-configure/my',
+  saveMy = '/bpm/transfer-configure/save',
 }
 
 /**
@@ -55,3 +57,9 @@ export const deleteByIds = (ids: number[]) =>
  */
 export const toggleEnable = (id: number, enable: number) =>
   defHttp.post({ url: Api.toggleEnable, params: { id, enable } }, { joinParamsToUrl: true, errorMessageMode: 'message' });
+
+export const getMyTransfer = () =>
+  defHttp.get({ url: Api.my });
+
+export const saveMyTransfer = (data) =>
+  defHttp.post({ url: Api.saveMy, data });

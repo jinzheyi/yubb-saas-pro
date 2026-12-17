@@ -3,6 +3,7 @@ package com.shengyu.module.bpm.controller.admin;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.module.bpm.framework.bpm.FlowHelper;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BatchExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ManualCirculateDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.NextNodesDTO;
@@ -18,6 +19,7 @@ import com.shengyu.module.bpm.controller.admin.vo.dto.TaskJumpDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskReclaimDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskRefuseDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferDTO;
+import com.shengyu.module.bpm.controller.admin.vo.vo.BatchExecuteResultVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.PendingApprovalTaskVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.PendingClaimTaskVO;
@@ -242,6 +244,12 @@ public class ProcessTaskController extends ApiController {
     @PostMapping("/urge/{instanceId}")
     public CommonResult<Boolean> urge(@PathVariable("instanceId") Long instanceId) {
         return CommonResult.success(processTaskService.urgeByInstanceId(instanceId));
+    }
+
+    @Operation(summary ="批量审批任务")
+    @PostMapping("/batch-execute")
+    public CommonResult<BatchExecuteResultVO> batchExecute(@Validated @RequestBody BatchExecuteTaskDTO dto) {
+        return CommonResult.success(processTaskService.batchExecuteTasks(dto));
     }
 
 }
