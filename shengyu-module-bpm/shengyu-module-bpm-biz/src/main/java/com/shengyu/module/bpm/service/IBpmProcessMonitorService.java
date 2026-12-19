@@ -35,4 +35,19 @@ public interface IBpmProcessMonitorService {
      */
     List<BpmAuditLog> listAuditLogs(Long instanceId);
 
+    /**
+     * 近 N 日流程发起/办结/拒绝/超时趋势
+     */
+    List<com.shengyu.module.bpm.controller.admin.vo.vo.MonitorTrendVO> listTrend(int days);
+
+    /**
+     * 近 N 日节点处理耗时/瓶颈分析
+     */
+    List<com.shengyu.module.bpm.controller.admin.vo.vo.NodeDurationVO> listNodeDuration(int days);
+
+    /**
+     * 按 traceId 串联查询审计日志与触发器日志
+     */
+    com.shengyu.module.bpm.controller.admin.vo.vo.TraceChainVO getTraceChain(String traceId);
+
 }

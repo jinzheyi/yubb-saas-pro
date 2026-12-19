@@ -59,12 +59,32 @@
 						@blur="saveTitle"
 						@keyup.enter="saveTitle"
 					/>
-					<el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
 					<div class="ml-auto">
 						<WindowZoomToggle v-model="isFullscreen" />
 					</div>
 				</div>
 			</template>
+			<el-container>
+				<el-main>
+					<el-alert
+						type="info"
+						:closable="false"
+						show-icon
+						title="并行分支"
+						description="流程流转到并行分支时，所有分支会同时创建任务并行推进；所有分支处理完成后，流程再从并行分支的出口继续流转。"
+						class="mb-4"
+					/>
+					<el-form label-position="top">
+						<el-form-item label="分支名称">
+							<el-input v-model="form.nodeName" placeholder="请输入分支名称" clearable />
+						</el-form-item>
+					</el-form>
+				</el-main>
+				<el-footer>
+					<el-button type="primary" @click="save">保存</el-button>
+					<el-button @click="drawer = false">取消</el-button>
+				</el-footer>
+			</el-container>
 		</el-drawer>
 	</div>
 </template>
@@ -127,6 +147,9 @@ export default {
 			this.isEditTitle = false
 		},
 		save() {
+			if (!this.form.nodeName) {
+				return ElMessage.warning('分支名称不能为空')
+			}
 			this.nodeConfig.parallelNodes[this.index] = this.form
 			this.$emit('update:modelValue', this.nodeConfig)
 			this.drawer = false

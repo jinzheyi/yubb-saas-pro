@@ -1,10 +1,15 @@
 package com.shengyu.module.bpm.framework.bpm.trigger;
 
+import com.shengyu.framework.bpm.core.hook.BpmTriggerActionHandler;
+
 import cn.hutool.core.text.CharSequenceUtil;
 import com.shengyu.framework.bpm.core.core.Execution;
 import com.shengyu.framework.bpm.core.model.NodeModel;
+import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.framework.common.util.json.JsonUtils;
+import com.shengyu.framework.bpm.core.datasource.BpmActionSecurity;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ReflectionUtils;
@@ -23,6 +28,12 @@ public class SpringBeanTriggerAction implements BpmTriggerActionHandler {
 
     @Resource
     private ApplicationContext applicationContext;
+
+    /**
+     * 允许被反射调用的 Bean 白名单（逗号分隔）；为空时仅允许 @BpmAction 标注方法或 BpmAction#execute
+     */
+    @Value("${shengyu.bpm.security.bean-whitelist:}")
+    private String beanWhitelist;
 
     @Override
     public String getActionCode() {
@@ -56,18 +67,24 @@ public class SpringBeanTriggerAction implements BpmTriggerActionHandler {
         if (CharSequenceUtil.isBlank(beanName) || CharSequenceUtil.isBlank(methodName)) {
             throw new IllegalArgumentException("spring_bean 动作必须配置 beanName 与 methodName");
         }
-        Object bean = applicationContext.getBean(beanName);
-        Object result;
-        Method mapMethod = ReflectionUtils.findMethod(bean.getClass(), methodName, Map.class);
-        if (mapMethod != null) {
-            result = ReflectionUtils.invokeMethod(mapMethod, bean, resolvedParams);
-        } else {
-            Method noArgMethod = ReflectionUtils.findMethod(bean.getClass(), methodName);
-            if (noArgMethod == null) {
-                throw new IllegalStateException("未找到匹配方法: " + beanName + "#" + methodName);
-            }
-            result = ReflectionUtils.invokeMethod(noArgMethod, bean);
+        Object bean;
+        try {
+            bean = applicationContext.getBean(beanName);
+        } catch (Exception e) {
+            throw new IllegalStateException("未找到 Bean: " + beanName);
         }
+        Method mapMethod = ReflectionUtils.findMethod(bean.getClass(), methodName, Map.class);
+        Method noArgMethod = mapMethod == null ? ReflectionUtils.findMethod(bean.getClass(), methodName) : null;
+        Method target = mapMethod != null ? mapMethod : noArgMethod;
+        if (target == null) {
+            throw new IllegalStateException("未找到匹配方法: " + beanName + "#" + methodName);
+        }
+        if (!BpmActionSecurity.isAllowed(beanName, bean, target, beanWhitelist)) {
+            throw new ServiceException(403, BpmActionSecurity.denyMessage(beanName, methodName));
+        }
+        Object result = mapMethod != null
+                ? ReflectionUtils.invokeMethod(mapMethod, bean, resolvedParams)
+                : ReflectionUtils.invokeMethod(noArgMethod, bean);
         Map<String, String> audit = new HashMap<>(4);
         audit.put("status", "OK");
         audit.put("body", result != null ? JsonUtils.toJsonString(result) : "");

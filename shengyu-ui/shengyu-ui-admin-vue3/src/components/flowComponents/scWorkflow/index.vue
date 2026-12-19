@@ -1,11 +1,15 @@
 <template>
-  <div class="sc-workflow-design">
+  <div class="sc-workflow-design" @wheel.ctrl.prevent="onWheelZoom">
     <div class="zoom-scale">
-      <el-button circle icon="plus" :disabled="zoom >= 150" @click="onZoom(1)" />
+      <el-button circle icon="RefreshLeft" :disabled="!undoStack.length" title="撤销 (Ctrl+Z)" @click="undo" />
+      <el-button circle icon="RefreshRight" :disabled="!redoStack.length" title="重做 (Ctrl+Y)" @click="redo" />
+      <el-button circle icon="plus" :disabled="zoom >= 150" title="放大" @click="onZoom(1)" />
       <span>{{ zoom }}%</span>
-      <el-button circle icon="minus" :disabled="zoom <= 40" @click="onZoom(-1)" />
+      <el-button circle icon="minus" :disabled="zoom <= 40" title="缩小" @click="onZoom(-1)" />
+      <el-button circle icon="FullScreen" title="适应画布" @click="fitCanvas" />
+      <el-button circle icon="Aim" title="重置 100%" @click="resetZoom" />
     </div>
-    <div class="box-scale" :style="`transform: scale(${zoom / 100})`">
+    <div class="box-scale" :style="{ zoom: zoom / 100 }">
       <node-wrap v-if="nodeConfig" v-model="nodeConfig" :disabled="disabled"/>
     </div>
     <use-select
@@ -56,6 +60,11 @@
     data() {
       return {
         zoom: 100,
+        undoStack: [],
+        redoStack: [],
+        lastState: '',
+        historyLocked: false,
+        historyTimer: null,
         nodeConfig: this.modelValue,
         selectVisible: false,
         active_selectOpts: {
@@ -73,14 +82,105 @@
     },
     watch: {
       modelValue(val) {
-        this.nodeConfig = val;
+        if (val !== this.nodeConfig) {
+          this.nodeConfig = val;
+        }
       },
-      nodeConfig(val) {
-        this.$emit('update:modelValue', val);
+      nodeConfig: {
+        handler(val) {
+          this.$emit('update:modelValue', val);
+          this.scheduleHistory();
+        },
+        deep: true,
       },
     },
-    mounted() {},
+    mounted() {
+      this.lastState = JSON.stringify(this.nodeConfig || {});
+      window.addEventListener('keydown', this.onKeydown);
+    },
+    beforeUnmount() {
+      window.removeEventListener('keydown', this.onKeydown);
+      clearTimeout(this.historyTimer);
+    },
     methods: {
+      scheduleHistory() {
+        clearTimeout(this.historyTimer);
+        this.historyTimer = setTimeout(() => {
+          const now = JSON.stringify(this.nodeConfig || {});
+          if (this.historyLocked) {
+            this.historyLocked = false;
+            this.lastState = now;
+            return;
+          }
+          if (now !== this.lastState) {
+            this.undoStack.push(this.lastState);
+            if (this.undoStack.length > 30) this.undoStack.shift();
+            this.redoStack = [];
+            this.lastState = now;
+          }
+        }, 400);
+      },
+      applySnapshot(snapshot) {
+        this.historyLocked = true;
+        this.lastState = snapshot;
+        this.nodeConfig = JSON.parse(snapshot);
+      },
+      undo() {
+        if (!this.undoStack.length) return;
+        const prev = this.undoStack.pop();
+        this.redoStack.push(JSON.stringify(this.nodeConfig || {}));
+        this.applySnapshot(prev);
+      },
+      redo() {
+        if (!this.redoStack.length) return;
+        const next = this.redoStack.pop();
+        this.undoStack.push(JSON.stringify(this.nodeConfig || {}));
+        this.applySnapshot(next);
+      },
+      onKeydown(e) {
+        if (!(e.ctrlKey || e.metaKey) || this.disabled) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (['INPUT', 'TEXTAREA'].includes(tag) || (e.target && e.target.isContentEditable)) return;
+        if (e.key === 'z' || e.key === 'Z') {
+          e.preventDefault();
+          if (e.shiftKey) this.redo();
+          else this.undo();
+        } else if (e.key === 'y' || e.key === 'Y') {
+          e.preventDefault();
+          this.redo();
+        }
+      },
+      onWheelZoom(e) {
+        this.onZoom(e.deltaY < 0 ? 1 : -1);
+      },
+      resetZoom() {
+        this.zoom = 100;
+      },
+      fitCanvas() {
+        try {
+          const box = this.$el.querySelector('.box-scale');
+          if (!box) return;
+          // 向上找真正的可视滚动容器（画布自身高度会被内容撑开，不能作为基准）
+          let scroller = this.$el.parentElement;
+          while (scroller && scroller !== document.body) {
+            const cs = getComputedStyle(scroller);
+            if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && scroller.scrollHeight > scroller.clientHeight) break;
+            scroller = scroller.parentElement;
+          }
+          const containerHeight =
+            (scroller && scroller !== document.body ? scroller.clientHeight : this.$el.clientHeight) || 600;
+          // zoom 参与布局，offsetHeight 是缩放后的尺寸，需还原为自然高度再计算
+          const contentHeight = (box.offsetHeight || 0) / (this.zoom / 100 || 1);
+          if (contentHeight > 0) {
+            const fit = Math.floor((containerHeight / contentHeight) * 100);
+            this.zoom = Math.max(40, Math.min(100, fit));
+          } else {
+            this.zoom = 80;
+          }
+        } catch (e) {
+          this.zoom = 80;
+        }
+      },
       getCurrentConfig() {
         return this.nodeConfig;
       },
@@ -122,7 +222,7 @@
     background: $bg_color;
     //width: 100%;
     .box-scale {
-      transform-origin: 50% 0px 0px;
+      transform-origin: 50% 0px 0px; // 兼容旧逻辑，缩放已改用 zoom（参与布局）
     }
 
     .zoom-scale {

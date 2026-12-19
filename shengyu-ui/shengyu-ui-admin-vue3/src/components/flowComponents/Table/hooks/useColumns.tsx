@@ -49,7 +49,6 @@ const slotDefault = (scope: any = {}) => {
 	/*// 如果有多行省略号处理
   const ellipsis_line = getPropValue(originalColumn, ['params', 'ellipsis_line']).value
   if (ellipsis_line) {
-    console.log(ellipsis_line, 'ellipsis_line')
     return <el-tooltip placement='top' v-slots={{content: <div v-html={val}/>}}>
       <div class='text-overflow_ellipsis_line_2'
            style={`width: fit-content;-webkit-line-clamp: ${ellipsis_line}`}>{val || '--'}</div>

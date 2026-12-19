@@ -1,5 +1,6 @@
 package com.shengyu.module.infra.dal.mysql.file;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.mybatis.core.mapper.BaseMapperX;
 import com.shengyu.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -21,6 +22,18 @@ public interface FileMapper extends BaseMapperX<FileDO> {
                 .likeIfPresent(FileDO::getType, reqVO.getType())
                 .betweenIfPresent(FileDO::getCreateTime, reqVO.getCreateTime())
                 .orderByDesc(FileDO::getCreateTime));
+    }
+
+    /**
+     * 按存储路径查询已登记的文件记录（用于下载路径合法性校验）
+     */
+    default FileDO selectByPath(String path) {
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+        return selectOne(new LambdaQueryWrapper<FileDO>()
+                .eq(FileDO::getPath, path)
+                .last("LIMIT 1"));
     }
 
 }

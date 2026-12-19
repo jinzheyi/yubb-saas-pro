@@ -16,6 +16,15 @@
       <if test="dto.processId != null">
           AND i.process_id = #{dto.processId}
       </if>
+      <if test="dto.processIdList != null and dto.processIdList.size() > 0">
+          AND i.process_id IN
+          <foreach collection="dto.processIdList" item="pid" separator="," open="(" close=")">
+              #{pid}
+          </foreach>
+      </if>
+      <if test="dto.timeout != null and dto.timeout">
+          AND (i.instance_state = 4 OR (i.instance_state = 0 AND i.expire_time IS NOT NULL AND i.expire_time &lt; NOW()))
+      </if>
       <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
           AND i.business_key IN
           <foreach collection="dto.businessKeyList" item="businessKey" separator="," open="(" close=")">
@@ -294,6 +303,12 @@
         <if test="dto.processId != null">
           AND fhi.process_id = #{dto.processId}
         </if>
+        <if test="dto.processIdList != null and dto.processIdList.size() > 0">
+          AND fhi.process_id IN
+          <foreach collection="dto.processIdList" item="pid" open="(" separator="," close=")">
+            #{pid}
+          </foreach>
+        </if>
         <if test="dto.instanceState != null">
           AND fhi.instance_state = #{dto.instanceState}
         </if>
@@ -308,6 +323,15 @@
         </if>
         <if test="dto.endTime != null">
           AND fhi.create_time &lt;= #{dto.endTime}
+        </if>
+        <if test="dto.timeout != null and dto.timeout">
+          AND ((ft.expire_time IS NOT NULL AND ft.expire_time &lt; NOW()) OR fhi.instance_state = 4 OR (fhi.instance_state = 0 AND fhi.expire_time IS NOT NULL AND fhi.expire_time &lt; NOW()))
+        </if>
+        <if test="dto.triggerError != null and dto.triggerError">
+          AND EXISTS (
+            SELECT 1 FROM sy_bpm_trigger_log tl
+            WHERE tl.instance_id = fhi.id AND tl.deleted = 0 AND tl.exec_status IN (2, 3)
+          )
         </if>
       </if>
     ORDER BY fhi.create_time DESC
@@ -346,8 +370,17 @@
       <if test="dto.processId != null">
         AND fhi.process_id = #{dto.processId}
       </if>
+      <if test="dto.processIdList != null and dto.processIdList.size() > 0">
+        AND fhi.process_id IN
+        <foreach collection="dto.processIdList" item="pid" open="(" separator="," close=")">
+          #{pid}
+        </foreach>
+      </if>
       <if test="dto.instanceState != null">
         AND fhi.instance_state = #{dto.instanceState}
+      </if>
+      <if test="dto.timeout != null and dto.timeout">
+        AND (fhi.instance_state = 4 OR (fhi.instance_state = 0 AND fhi.expire_time IS NOT NULL AND fhi.expire_time &lt; NOW()))
       </if>
       <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
         AND fhi.business_key IN
@@ -405,8 +438,17 @@
       <if test="dto.processId != null">
         AND fhi.process_id = #{dto.processId}
       </if>
+      <if test="dto.processIdList != null and dto.processIdList.size() > 0">
+        AND fhi.process_id IN
+        <foreach collection="dto.processIdList" item="pid" open="(" separator="," close=")">
+          #{pid}
+        </foreach>
+      </if>
       <if test="dto.instanceState != null">
         AND fhi.instance_state = #{dto.instanceState}
+      </if>
+      <if test="dto.timeout != null and dto.timeout">
+        AND (fhi.instance_state = 4 OR (fhi.instance_state = 0 AND fhi.expire_time IS NOT NULL AND fhi.expire_time &lt; NOW()))
       </if>
       <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
         AND fhi.business_key IN
@@ -469,7 +511,7 @@
           </foreach>
         </if>
         <if test="dto.createId != null and dto.createId != ''">
-          AND fhi.creator_name LIKE CONCAT('%', #{dto.createId}, '%')
+          AND (fhi.creator = #{dto.createId} OR fhi.creator_name LIKE CONCAT('%', #{dto.createId}, '%'))
         </if>
         <if test="dto.businessData != null and dto.businessData != ''">
           AND fpf.content LIKE CONCAT('%', #{dto.businessData}, '%')
@@ -485,6 +527,9 @@
         </if>
         <if test="dto.endTime != null">
           AND fhi.create_time &lt;= #{dto.endTime}
+        </if>
+        <if test="dto.timeout != null and dto.timeout">
+          AND (fhi.instance_state = 4 OR (fhi.instance_state = 0 AND fhi.expire_time IS NOT NULL AND fhi.expire_time &lt; NOW()))
         </if>
       </if>
     ORDER BY fhi.create_time DESC

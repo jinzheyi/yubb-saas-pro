@@ -29,12 +29,80 @@
           <!--头部-->
           <div class="header-box">
             <div class="summary-info">
-              <div class="title">{{ currentDataDetail?.processName }}</div>
+              <div class="title">
+                {{ currentDataDetail?.title || currentDataDetail?.processName }}
+                <el-tag v-if="currentDataDetail?.urgent" size="small" type="danger" effect="dark" class="ml-2">加急</el-tag>
+                <span
+                  v-if="currentDataDetail?.title && currentDataDetail?.processName && currentDataDetail.title !== currentDataDetail.processName"
+                  class="ml-1 text-xs font-normal text-slate-400"
+                >
+                  （{{ currentDataDetail.processName }}）
+                </span>
+              </div>
               <FlowStatusTag :status="currentDataDetail?.instanceState" />
             </div>
             <div class="initiator-info">
               <FlowNodeAvatar :name="currentDataDetail?.createBy" />
               <div class="begin-time">{{ formatBeginTime(currentDataDetail?.createTime) }} 提交</div>
+            </div>
+          </div>
+          <!-- 触发器失败横幅 -->
+          <el-alert
+            v-if="failedTriggerLogs.length"
+            class="mb-3"
+            type="error"
+            :closable="false"
+            show-icon
+          >
+            <template #title>
+              <span>
+                本流程有 {{ failedTriggerLogs.length }} 条触发器执行失败<template v-if="deadTriggerLogs.length">（其中 {{ deadTriggerLogs.length }} 条已彻底失败）</template>，可能影响外部系统数据同步。
+              </span>
+              <el-button link type="primary" size="small" @click="tabName = 'TriggerLogs'">查看并重试</el-button>
+            </template>
+          </el-alert>
+          <!-- AI 自动预审结果 -->
+          <el-alert
+            v-if="aiReviewInfo"
+            class="mb-3"
+            :type="aiReviewInfo.decision === 'REJECT' ? 'error' : aiReviewInfo.decision === 'AGREE' ? 'success' : 'info'"
+            :closable="false"
+            show-icon
+          >
+            <template #title>
+              <span class="font-medium">
+                AI 自动预审：{{ aiReviewInfo.decision === 'AGREE' ? '建议通过' : aiReviewInfo.decision === 'REJECT' ? '建议拒绝' : '建议人工复核' }}
+              </span>
+              <el-tag v-if="aiReviewInfo.riskLevel" size="small" class="ml-2" :type="aiReviewInfo.riskLevel === 'HIGH' ? 'danger' : aiReviewInfo.riskLevel === 'MEDIUM' ? 'warning' : 'success'">
+                风险 {{ aiReviewInfo.riskLevel }}
+              </el-tag>
+            </template>
+            <div class="text-[13px] leading-6">
+              <div v-if="aiReviewInfo.summary">摘要：{{ aiReviewInfo.summary }}</div>
+              <div v-if="aiReviewInfo.advice">意见：{{ aiReviewInfo.advice }}</div>
+            </div>
+          </el-alert>
+          <!-- 定时/延迟节点倒计时 -->
+          <div
+            v-if="pendingTimerTasks.length"
+            class="mb-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2"
+          >
+            <div
+              v-for="t in pendingTimerTasks"
+              :key="t.taskId"
+              class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-amber-800"
+            >
+              <el-icon><Timer /></el-icon>
+              <span>定时节点「{{ t.taskName || t.taskKey }}」</span>
+              <span>预计 {{ timerExecTimeText(t.expireTime) }} 自动执行</span>
+              <el-tag size="small" type="warning" effect="light">{{ timerCountdownText(t.expireTime) }}</el-tag>
+              <el-button
+                link
+                type="primary"
+                size="small"
+                :loading="earlyReleaseTaskId === t.taskId"
+                @click="handleEarlyRelease(t)"
+              >提前放行</el-button>
             </div>
           </div>
           <!-- 父子流程关联穿透条 -->
@@ -79,16 +147,24 @@
                 <LeNoData v-if="!validateForm.rule.length" message="表单无数据" />
               </div>
             </template>
-            <!-- 当前节点附加子表单 -->
+            <!-- 当前节点附加子表单（多挂载：每张子表单独立卡片/数据域，互不合并） -->
             <div
-              v-if="showNodeSubForm"
+              v-for="(sf, sfIdx) in visibleSubForms"
+              :key="sf.id"
               class="mt-4 rounded-xl border border-slate-200 bg-white p-4"
             >
               <div class="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
-                <span class="text-[14px] font-semibold text-slate-800">节点补充表单：{{ subFormMeta.name }}</span>
+                <span class="text-[14px] font-semibold text-slate-800">
+                  <el-tag size="small" type="info" class="mr-2">补充表单 {{ sfIdx + 1 }}/{{ visibleSubForms.length }}</el-tag>
+                  {{ sf.name }}
+                </span>
                 <el-tag size="small" type="primary" effect="light">当前节点填报</el-tag>
               </div>
-              <er-form-preview ref="ERSubFormRef" :file-upload-u-r-i="uploadFileApi" :is-show-complete-button="false" />
+              <er-form-preview
+                :ref="(el) => setSubFormRef(sfIdx, el)"
+                :file-upload-u-r-i="uploadFileApi"
+                :is-show-complete-button="false"
+              />
             </div>
           </div>
           <!-- 流程图 -->
@@ -161,6 +237,7 @@
             4、我收到的任务显示评论
             -->
         <div class="flow-actions">
+          <el-button :icon="MagicStick" :loading="aiReviewLoading" @click="openAiReview">AI 审单</el-button>
           <el-button
             v-if="Number(currentDataDetail?.instanceState) === 0 && (currentTaskType === 'myApplication' || currentDataDetail?.allowReclaim)"
             :icon="Bell"
@@ -183,27 +260,31 @@
             v-if="currentDataDetail.allowRefuse"
             :icon="Close"
             type="danger"
+            title="拒绝后流程直接终止，不可恢复"
             @click="openComment('consentOrRefuseVisible', 'refuse')"
-            >拒绝</el-button
+            >拒绝（终止）</el-button
           >
           <el-button
             v-if="!!currentDataDetail.reclaimTaskId"
             :icon="Close"
-            type="danger"
+            type="warning"
+            title="收回后回到上一处理人重新处理"
             @click="openComment('TakeBack', 'back')"
             >收回</el-button
           >
           <el-button
             v-if="currentDataDetail.allowRejection"
             :icon="Close"
-            type="danger"
+            type="warning"
+            title="驳回到指定节点重新处理，流程继续流转"
             @click="openComment('consentOrRefuseVisible', 'reject')"
             >驳回</el-button
           >
           <el-button
             v-if="currentDataDetail.allowReclaim"
             :icon="Close"
-            type="danger"
+            type="warning"
+            title="撤回本人发起的流程"
             @click="openComment('reviewVisible', 'revoke')"
             >撤回</el-button
           >
@@ -221,7 +302,7 @@
             </template>
 
             <el-dropdown
-              v-if="currentDataDetail.allowCc || currentDataDetail.allowRollback || currentDataDetail.allowAppendNode || currentDataDetail.allowCc"
+              v-if="currentDataDetail.allowCc || currentDataDetail.allowRollback || currentDataDetail.allowAppendNode || currentDataDetail.allowTransfer"
               style="margin-left: 12px"
             >
               <el-button :icon="More">更多</el-button>
@@ -235,24 +316,80 @@
                     <el-icon><DArrowLeft /></el-icon>
                     转交
                   </el-dropdown-item>
-                  <!-- <el-dropdown-item @click="openComment('rollbackVisible')">
+                  <el-dropdown-item v-if="currentDataDetail.allowRollback" @click="openComment('rollbackVisible')">
                     <el-icon><Switch /></el-icon>
                     回退
                   </el-dropdown-item>
                   <el-dropdown-item v-if="currentDataDetail.allowAppendNode" @click="openComment('addSignVisible')">
                     <el-icon><Plus /></el-icon>
                     加签
-                  </el-dropdown-item> -->
-                  <!-- <el-dropdown-item v-if="false" @click="openComment('loseSignVisible')">
-                    <el-icon><Minus /></el-icon>
-                    减签
-                  </el-dropdown-item> -->
+                  </el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
         </div>
       </template>
     </div>
+
+    <!-- AI 审单助手抽屉 -->
+    <el-drawer v-model="aiReviewVisible" title="AI 审单助手" size="440px" append-to-body>
+      <div v-if="aiReviewLoading" class="flex flex-col items-center justify-center py-12 text-slate-500">
+        <el-icon class="is-loading" :size="28"><Loading /></el-icon>
+        <div class="mt-3 text-sm">正在分析单据，请稍候...</div>
+      </div>
+      <el-alert
+        v-else-if="aiReviewError"
+        type="error"
+        :closable="false"
+        :title="aiReviewError"
+        show-icon
+        class="mb-3"
+      />
+      <div v-else-if="aiReviewResult && !aiReviewResult.success" class="py-6">
+        <el-alert type="warning" :closable="false" show-icon :title="aiReviewResult.errorMessage || 'AI 审单暂不可用'" />
+        <div class="mt-3 text-xs text-slate-400">
+          请管理员检查「系统管理 - AI 模型配置」是否已启用可用模型；AI 审单仅作辅助参考。
+        </div>
+      </div>
+      <div v-else-if="aiReviewResult" class="space-y-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <el-tag :type="riskTagType" size="small">风险等级：{{ riskText }}</el-tag>
+          <el-tag :type="actionTagType" size="small">建议：{{ actionText }}</el-tag>
+          <el-tag v-if="aiReviewResult.confidence != null" size="small" type="info">
+            置信度 {{ Math.round((aiReviewResult.confidence || 0) * 100) }}%
+          </el-tag>
+          <el-tag v-if="aiReviewResult.degraded" size="small" type="warning">降级结果</el-tag>
+        </div>
+        <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+          <div class="mb-1 text-xs font-semibold text-slate-500">单据摘要</div>
+          <div class="text-sm leading-6 text-slate-800">{{ aiReviewResult.summary || '-' }}</div>
+        </div>
+        <div>
+          <div class="mb-1 text-xs font-semibold text-slate-500">风险点</div>
+          <ul v-if="aiReviewResult.riskPoints && aiReviewResult.riskPoints.length" class="m-0 list-disc space-y-1 pl-5 text-sm text-slate-700">
+            <li v-for="(point, idx) in aiReviewResult.riskPoints" :key="idx">{{ point }}</li>
+          </ul>
+          <div v-else class="text-sm text-slate-400">未识别到明显风险点</div>
+        </div>
+        <div class="rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+          <div class="mb-1 flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">建议审批意见</span>
+            <el-button link type="primary" size="small" @click="copyAiComment">复制意见</el-button>
+          </div>
+          <div class="whitespace-pre-wrap text-sm leading-6 text-slate-800">{{ aiReviewResult.suggestedComment || '-' }}</div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>模型：{{ aiReviewResult.model || '-' }}<template v-if="aiReviewResult.totalTimeMs"> · 耗时 {{ aiReviewResult.totalTimeMs }} ms</template></span>
+          <el-button link type="primary" size="small" @click="openAiReview">重新分析</el-button>
+        </div>
+        <div class="text-xs leading-5 text-slate-400">
+          提示：AI 审单仅基于当前表单与审批历史生成参考建议，不替代人工审批决策，请结合业务实际情况判断。
+        </div>
+      </div>
+      <el-empty v-else description="点击下方按钮开始 AI 审单" :image-size="64">
+        <el-button type="primary" @click="openAiReview">开始分析</el-button>
+      </el-empty>
+    </el-drawer>
 
     <!-- 评论弹窗-->
     <review-dialog
@@ -315,14 +452,15 @@
 
 <script setup lang="ts">
   import useTaskProcessStore from '@/store/modules/taskProcess';
-  import { computed, ref, nextTick, watch, markRaw, defineAsyncComponent, provide, onMounted } from 'vue';
+  import { computed, ref, nextTick, watch, markRaw, defineAsyncComponent, provide, onMounted, onUnmounted } from 'vue';
   import FlowStatusStamp from '@/components/flowComponents/Flow/FlowStatusStamp.vue';
   import FlowStatusTag from '@/components/flowComponents/Flow/FlowStatusTag.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import FlowTypeDot from '@/components/flowComponents/Flow/FlowTypeDot.vue';
   import ApprovedRecordDrawer from '@/views/bpm/approve/components/approvedRecordDrawer.vue';
   import VerticalStep from '@/views/bpm/components/verticalStep.vue';
-  import { ChatLineSquare, Check, Close, Switch, DArrowLeft, Plus, Minus, More, Printer, Bell } from '@element-plus/icons-vue';
+  import { ChatLineSquare, Check, Close, Switch, DArrowLeft, Plus, Minus, More, Printer, Bell, MagicStick, Loading, Timer } from '@element-plus/icons-vue';
+  import { reviewSummaryApi } from '@/api/bpm/ai';
   import { processTaskApprovalInfo, processClaimTaskApi, progressUrgeApi } from '@/api/bpm/processTask';
   import { processInstanceRemoveApi } from '@/api/bpm/processInstance';
   import { formatTimestamp } from '@/utils/datetime';
@@ -334,6 +472,7 @@
   import RollbackDialog from './rollbackDialog.vue';
   import makeCopyDialog from './makeCopyDialog.vue';
   import ViewProcessDialog from './ViewProcessDialog.vue';
+  import { setDataSourceRuntimeContext, clearDataSourceRuntimeContext } from '@/components/flowComponents/packages/hooks/use-options-source';
   import TakeBackModal from './takeBackModal.vue'
   import PrinterDialog from './printer.vue';
   import { storeToRefs } from 'pinia';
@@ -371,12 +510,145 @@
       retryingLogId.value = null;
     }
   };
-  const ERSubFormRef = ref();
-  const subFormMeta = ref<{ id: string; name: string; structure: any }>({ id: '', name: '', structure: null });
-  const showNodeSubForm = computed(() => {
-    const canAct = Boolean(currentDataDetail.value?.allowRefuse || currentDataDetail.value?.allowRejection);
-    return Boolean(subFormMeta.value.id && subFormMeta.value.structure && canAct);
+  // 触发器失败横幅：失败待重试（2）/ 彻底失败（3）
+  const failedTriggerLogs = computed(() => triggerLogs.value.filter((log) => log.execStatus === 2 || log.execStatus === 3));
+  const deadTriggerLogs = computed(() => failedTriggerLogs.value.filter((log) => log.execStatus === 3));
+  // AI 自动预审结果（callAi 节点写入流程变量：aiDecision/aiAdvice/aiRiskLevel/aiSummary）
+  const aiReviewInfo = ref<any>(null);
+  // 定时/延迟节点倒计时
+  const nowTs = ref(Date.now());
+  let timerCountdownTimer: any = null;
+  const pendingTimerTasks = computed(() => {
+    const list = currentDataDetail.value?.pendingTimerTasks;
+    return Array.isArray(list) ? list : [];
   });
+  const timerCountdownText = (expireTime: any) => {
+    if (!expireTime) return '';
+    const target = new Date(expireTime).getTime();
+    if (Number.isNaN(target)) return '';
+    const diff = target - nowTs.value;
+    if (diff <= 0) return '已到点，等待调度执行';
+    const totalSec = Math.floor(diff / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+    const seconds = totalSec % 60;
+    if (days > 0) return `剩余 ${days} 天 ${hours} 小时 ${minutes} 分`;
+    if (hours > 0) return `剩余 ${hours} 小时 ${minutes} 分 ${seconds} 秒`;
+    if (minutes > 0) return `剩余 ${minutes} 分 ${seconds} 秒`;
+    return `剩余 ${seconds} 秒`;
+  };
+  const earlyReleaseTaskId = ref<any>(null);
+  const handleEarlyRelease = async (t: any) => {
+    try {
+      await ElMessageBox.confirm(
+        `确定提前放行定时节点「${t.taskName || t.taskKey}」吗？放行后将立即执行后续流转（仅发起人/管理员可操作）。`,
+        '提前放行确认',
+        { type: 'warning' },
+      );
+    } catch (e) {
+      return;
+    }
+    earlyReleaseTaskId.value = t.taskId;
+    try {
+      await earlyReleaseTimerApi(String(t.taskId));
+      ElMessage.success('已提前放行，流程继续流转');
+      await getTaskDetail();
+    } catch (e: any) {
+      ElMessage.error(e?.message || e?.msg || '提前放行失败');
+    } finally {
+      earlyReleaseTaskId.value = null;
+    }
+  };
+  const timerExecTimeText = (expireTime: any) => {
+    if (!expireTime) return '-';
+    const date = new Date(expireTime);
+    if (Number.isNaN(date.getTime())) return '-';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  };
+  // 节点附加子表单（多挂载）：每张子表单独立数据域，分区渲染
+  const subFormList = ref<any[]>([]);
+  const subFormRefs = ref<any[]>([]);
+  const setSubFormRef = (idx: number, el: any) => {
+    if (el) subFormRefs.value[idx] = el;
+  };
+  const canActNow = computed(() => {
+    const detail = currentDataDetail.value || {};
+    return Boolean(
+      detail.currentHandler ||
+        detail.allowRefuse ||
+        detail.allowRejection ||
+        detail.allowTransfer ||
+        detail.allowAppendNode ||
+        detail.allowRollback ||
+        detail.allowCirculate,
+    );
+  });
+  const visibleSubForms = computed(() => (canActNow.value ? subFormList.value.filter((sf) => sf.id && sf.structure) : []));
+  const showNodeSubForm = computed(() => visibleSubForms.value.length > 0);
+
+  // 字段级权限应用（与主表单同规则：0 只读 / 1 编辑 / 2 隐藏 + 必填）
+  const applyFieldPermissions = (structure: any, fieldPermissions: any[]) => {
+    if (!structure || !Array.isArray(fieldPermissions) || !fieldPermissions.length) return structure;
+    const hiddenIds = new Set<string>();
+    (fieldPermissions || []).forEach((item: any) => {
+      const id = item?.id != null ? String(item.id) : '';
+      if (id && item.opera === '2') hiddenIds.add(id);
+    });
+    const filterLayoutNodes = (nodes: any[]): any[] =>
+      (nodes || []).filter((node: any) => {
+        if (node?.id != null && hiddenIds.has(String(node.id))) return false;
+        if (Array.isArray(node?.list)) node.list = filterLayoutNodes(node.list);
+        if (Array.isArray(node?.columns)) node.columns = filterLayoutNodes(node.columns);
+        return true;
+      });
+    const permById: Record<string, any> = {};
+    (fieldPermissions || []).forEach((item: any) => {
+      if (item?.id != null) permById[String(item.id)] = item;
+    });
+    const applyNode = (node: any) => {
+      if (!node) return;
+      if (node.id != null && permById[String(node.id)]) {
+        const matched = permById[String(node.id)];
+        node.options = node.options || {};
+        node.options.disabled = ['0', '1'].indexOf(matched.opera) > -1 ? !Number(matched.opera) : false;
+        if (matched.required === true && matched.opera === '1') {
+          node.options.required = true;
+        }
+      }
+      if (Array.isArray(node.list)) node.list.forEach(applyNode);
+      if (Array.isArray(node.columns)) node.columns.forEach(applyNode);
+    };
+    (structure.fields || []).forEach(applyNode);
+    return {
+      ...structure,
+      fields: (structure.fields || []).filter((f: any) => !(f?.id != null && hiddenIds.has(String(f.id)))),
+      list: filterLayoutNodes(structure.list),
+    };
+  };
+  // 逐张校验子表单（错误提示带子表单名称前缀，避免多表单校验混乱）
+  const validateAllSubForms = (done: (valid: boolean) => void) => {
+    const list = visibleSubForms.value;
+    let idx = 0;
+    const next = () => {
+      if (idx >= list.length) return done(true);
+      const sf = list[idx];
+      const refEl = subFormRefs.value[idx];
+      const formRef = refEl?.getSelfFormRef ? refEl.getSelfFormRef() : null;
+      idx++;
+      if (!formRef || !formRef.validate) return next();
+      formRef.validate((valid: boolean) => {
+        if (!valid) {
+          ElMessage.error(`「${sf.name}」校验未通过，请检查必填项`);
+          return done(false);
+        }
+        next();
+      });
+    };
+    next();
+  };
+
   const openLinkedInstance = (instanceId: any, name?: string, id?: any) => {
     processInfo.value = {
       name: name || `流程 #${instanceId}`,
@@ -386,7 +658,7 @@
     };
   };
   import { package_modelContentConfig, generatePrintTableData, createPrintTableHTML, printWithIframe } from './config.ts';
-  import { processConsentTaskApi } from '@/api/bpm/processTask';
+  import { processConsentTaskApi, earlyReleaseTimerApi } from '@/api/bpm/processTask';
   import { useRoute } from 'vue-router';
   import { useRouter } from 'vue-router';
   import { processTaskPageAllFlowApi,deleteFlow } from '@/api/bpm/processTask';
@@ -471,6 +743,63 @@
   const allowRevocation = ref(false);
   const makeCopyVisible = ref(false);
 
+  // AI 审单助手
+  const aiReviewVisible = ref(false);
+  const aiReviewLoading = ref(false);
+  const aiReviewResult = ref<any>(null);
+  const aiReviewError = ref('');
+  const riskText = computed(() => {
+    const map: Record<string, string> = { LOW: '低风险', MEDIUM: '中风险', HIGH: '高风险' };
+    return map[aiReviewResult.value?.riskLevel] || '中风险';
+  });
+  const riskTagType = computed(() => {
+    const map: Record<string, string> = { LOW: 'success', MEDIUM: 'warning', HIGH: 'danger' };
+    return map[aiReviewResult.value?.riskLevel] || 'warning';
+  });
+  const actionText = computed(() => {
+    const map: Record<string, string> = { AGREE: '建议同意', REJECT: '建议拒绝', REVIEW: '建议人工复核' };
+    return map[aiReviewResult.value?.suggestedAction] || '建议人工复核';
+  });
+  const actionTagType = computed(() => {
+    const map: Record<string, string> = { AGREE: 'success', REJECT: 'danger', REVIEW: 'warning' };
+    return map[aiReviewResult.value?.suggestedAction] || 'warning';
+  });
+  const openAiReview = async () => {
+    if (!currentDataDetail.value?.instanceId) {
+      return;
+    }
+    aiReviewVisible.value = true;
+    aiReviewLoading.value = true;
+    aiReviewError.value = '';
+    try {
+      const res: any = await reviewSummaryApi({
+        instanceId: currentDataDetail.value.instanceId,
+        taskId: currentDataDetail.value.taskId,
+      });
+      aiReviewResult.value = res || null;
+      if (!res) {
+        aiReviewError.value = 'AI 审单未返回结果';
+      }
+    } catch (e: any) {
+      aiReviewError.value = e?.message || 'AI 审单调用失败，请稍后重试';
+    } finally {
+      aiReviewLoading.value = false;
+    }
+  };
+  const copyAiComment = async () => {
+    const text = aiReviewResult.value?.suggestedComment || '';
+    if (!text) {
+      ElMessage.warning('暂无建议意见可复制');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      ElMessage.success('已复制建议审批意见');
+    } catch (e) {
+      ElMessage.warning('当前环境不支持自动复制，请手动选择文本复制');
+    }
+  };
+
   // 各种操作弹窗显示隐藏 end
   const activeData = ref([]);
   const currentType = ref(null);
@@ -550,11 +879,10 @@
           await dyVueComponentRef.value.validateForm();
         } else {
           agreeRejectSaveType.value = item ? item : '';
-          validateDesignForm();
+          await validateDesignForm();
         }
       }
     } catch (error) {
-      console.log('error', error);
 
       return;
     } finally {
@@ -566,14 +894,27 @@
     approvedRecordDrawerRef.value.onOpen();
   };
 
-  // 校验表单设计
-  const validateDesignForm = () => {
+  // 校验表单设计（与发起页一致：逻辑校验 + 自定义提交前校验 + 表单必填校验）
+  const validateDesignForm = async () => {
+    if (EReditorRef.value?.validateLogic) {
+      const logicRes = EReditorRef.value.validateLogic();
+      if (!logicRes.valid) {
+        ElMessage.error(logicRes.messages?.[0] || '表单逻辑校验未通过');
+        return false;
+      }
+    }
+    if (EReditorRef.value?.validateEnhance) {
+      const enhanceRes = await EReditorRef.value.validateEnhance();
+      if (!enhanceRes.valid) {
+        ElMessage.error(enhanceRes.message || '自定义提交前校验未通过');
+        return false;
+      }
+    }
     const form = EReditorRef.value.getSelfFormRef();
     form.validate((valid) => {
       if (!valid) return false;
-      if (showNodeSubForm.value && ERSubFormRef.value?.getSelfFormRef) {
-        const subForm = ERSubFormRef.value.getSelfFormRef();
-        subForm.validate((subValid) => {
+      if (showNodeSubForm.value) {
+        validateAllSubForms((subValid) => {
           if (!subValid) return false;
           openComment('consentOrRefuseVisible', 'agree');
         });
@@ -650,14 +991,15 @@
             instanceId: currentDataDetail.value?.instanceId,
             args: formData,
           };
-          if (showNodeSubForm.value && ERSubFormRef.value?.getData) {
-            const subFormData = ERSubFormRef.value.getData();
-            currentFormData.value.nodeSubFormData = JSON.stringify({
-              templateId: subFormMeta.value.id,
-              templateName: subFormMeta.value.name,
-              formStructure: subFormMeta.value.structure,
-              formData: subFormData,
-            });
+          if (showNodeSubForm.value) {
+            const subForms = visibleSubForms.value.map((sf, idx) => ({
+              templateId: sf.id,
+              templateName: sf.name,
+              formStructure: sf.structure,
+              formData: subFormRefs.value[idx]?.getData ? subFormRefs.value[idx].getData() : {},
+            }));
+            // 多挂载统一走 {subForms:[...]} 新格式（数据域隔离，不做合并）
+            currentFormData.value.nodeSubFormData = JSON.stringify({ subForms });
           }
         }
         // 设置当前操作类型
@@ -706,6 +1048,8 @@
     })
       .then((data) => {
         currentDataDetail.value = data;
+        // 注入数据源运行时流程上下文：动态选项取数时后端可解析 ${sys.startUserId}（流程发起人）等变量
+        setDataSourceRuntimeContext({ processInstanceId: data?.instanceId });
         loadTriggerLogs();
         //用于模块详情跳转过来流程详情，手动添加到store
         // if(route.query?.instanceId) {
@@ -785,54 +1129,109 @@
           let newFields = cur_formStructure.fields;
           let newFieldsList = cur_formStructure.list;
 
-          // pendingApproval, 除了[待审批]这个状态, 其余只能读取
-          if (props.currentTaskType !== 'pendingApproval') {
-            newFields.map((item1) => (item1.options.disabled = true));
-          } else {
-            let idx = 0;
-            while (idx < newFields.length) {
-              const _field = newFields[idx];
-              const matchingFormItem = formConfig.find((formItem) => formItem.id == _field.id);
-              if (matchingFormItem) {
-                // 如果找到匹配的对象，且opera为'2'，则删除newFields中的对象
-                if (matchingFormItem.opera === '2') {
-                  // fields 配置是准确的
-                  newFields.splice(idx, 1);
-                  // list 配置是跟随 fields 配置 顺序来(通过id 查找 id 只在第一次创建 才有效(修改编辑不会同步))
-                  newFieldsList.splice(idx, 1);
-                  idx--;
-                } else {
-                  // 否则，将opera属性添加到newFields中的对象
-                  _field.opera = matchingFormItem.opera;
-                  // '0': 只读 '1': 编辑 '2': 隐藏
-                  _field.options.disabled = ['0', '1'].indexOf(matchingFormItem.opera) > -1 ? !Number(matchingFormItem.opera) : false;
-                }
-              }
-              idx++;
+          // 字段权限：按字段 id 精确匹配（隐藏字段按 id 递归过滤布局树，不再依赖数组下标，避免字段顺序不一致时误删）
+          const permissionMap = new Map();
+          (formConfig || []).forEach((item) => {
+            if (item && item.id != null) {
+              permissionMap.set(String(item.id), item);
             }
-          }
+          });
+          const hiddenIds = new Set();
+          permissionMap.forEach((item, id) => {
+            if (item.opera === '2') hiddenIds.add(id);
+          });
+          const applyFieldPermission = (field) => {
+            if (!field) return true;
+            const matched = permissionMap.get(String(field.id));
+            if (props.currentTaskType !== 'pendingApproval') {
+              field.options = field.options || {};
+              field.options.disabled = true;
+              return !hiddenIds.has(String(field.id));
+            }
+            if (!matched) return true;
+            if (matched.opera === '2') return false;
+            field.opera = matched.opera;
+            field.options = field.options || {};
+            // '0': 只读 '1': 编辑
+            field.options.disabled = ['0', '1'].indexOf(matched.opera) > -1 ? !Number(matched.opera) : false;
+            if (matched.required === true && matched.opera === '1') {
+              field.options.required = true;
+            }
+            return true;
+          };
+          newFields = (newFields || []).filter(applyFieldPermission);
+          const filterLayoutNodes = (nodes) => (Array.isArray(nodes) ? nodes : []).filter((node) => {
+            if (!node) return false;
+            if (node.id != null && hiddenIds.has(String(node.id)) && props.currentTaskType === 'pendingApproval') {
+              return false;
+            }
+            ['list', 'rows', 'columns', 'children'].forEach((key) => {
+              if (Array.isArray(node[key])) {
+                node[key] = filterLayoutNodes(node[key]);
+              }
+            });
+            return true;
+          });
+          newFieldsList = filterLayoutNodes(newFieldsList);
           cur_formStructure = {
             ...cur_formStructure,
             fields: newFields,
             list: newFieldsList,
           };
-          // 加载当前审批节点附加子表单（actionUrl 格式: "templateId:templateName"）
-          subFormMeta.value = { id: '', name: '', structure: null };
-          if (data.actionUrl && (data.allowRefuse || data.allowRejection)) {
-            const [tplId, tplName] = String(data.actionUrl).split(':');
-            if (tplId) {
-              formTemplateApi.formTemplateDetailApi(tplId).then((tplRes: any) => {
-                if (tplRes?.content) {
-                  const structure = typeof tplRes.content === 'string' ? JSON.parse(tplRes.content) : tplRes.content;
-                  subFormMeta.value = { id: tplId, name: tplName || tplRes.name || '补充表单', structure };
-                  nextTick(() => {
-                    ERSubFormRef.value?.setData?.(structure);
-                  });
-                }
-              }).catch((err: any) => console.error('[NodeSubForm] load failed:', err));
+          // 加载当前审批节点附加子表单（多挂载：subFormConfigs JSON；兼容旧 actionUrl "templateId:templateName"）
+          subFormList.value = [];
+          subFormRefs.value = [];
+          const subFormCfgs: any[] = [];
+          if (data.subFormConfigs) {
+            try {
+              const parsedCfgs = typeof data.subFormConfigs === 'string' ? JSON.parse(data.subFormConfigs) : data.subFormConfigs;
+              if (Array.isArray(parsedCfgs)) subFormCfgs.push(...parsedCfgs);
+            } catch (e) {
+              console.error('[NodeSubForm] parse subFormConfigs failed:', e);
             }
           }
+          if (!subFormCfgs.length && data.actionUrl) {
+            const [tplId, tplName] = String(data.actionUrl).split(':');
+            if (tplId) subFormCfgs.push({ templateId: tplId, templateName: tplName });
+          }
+          subFormCfgs.forEach((cfg: any, idx: number) => {
+            const tplId = cfg.templateId != null ? String(cfg.templateId) : '';
+            if (!tplId) return;
+            const perms = Array.isArray(cfg.fieldPermissions) ? cfg.fieldPermissions : [];
+            formTemplateApi.formTemplateDetailApi(tplId).then((tplRes: any) => {
+              if (tplRes?.content) {
+                const raw = typeof tplRes.content === 'string' ? JSON.parse(tplRes.content) : tplRes.content;
+                const structure = applyFieldPermissions(raw?.formStructure || raw || {}, perms);
+                subFormList.value.push({
+                  id: tplId,
+                  name: cfg.templateName || tplRes.name || '补充表单',
+                  structure,
+                  requiredOnAgree: Boolean(cfg.requiredOnAgree),
+                });
+                nextTick(() => {
+                  const refIdx = subFormList.value.findIndex((x) => x.id === tplId);
+                  subFormRefs.value[refIdx]?.setData?.(structure);
+                });
+              }
+            }).catch((err: any) => console.error('[NodeSubForm] load failed:', err));
+          });
           cur_formData = formData;
+          // 提取 AI 自动预审信息（流程变量）
+          try {
+            const fd = formData || {};
+            if (fd.aiDecision || fd.aiAdvice) {
+              aiReviewInfo.value = {
+                decision: fd.aiDecision || '',
+                advice: fd.aiAdvice || '',
+                riskLevel: fd.aiRiskLevel || '',
+                summary: fd.aiSummary || '',
+              };
+            } else {
+              aiReviewInfo.value = null;
+            }
+          } catch (e) {
+            aiReviewInfo.value = null;
+          }
           localProcessForm.value = processForm;
           // flowStore.setProcessForm(cur_processForm_str)
           nextTick(() => {
@@ -901,7 +1300,6 @@
         closeDetailEv();
       })
       .catch(() => {
-        console.log('取消');
       });
   };
 
@@ -918,7 +1316,6 @@
         closeDetailEv();
       })
       .catch(() => {
-        console.log('取消');
       });
   };
 
@@ -945,7 +1342,6 @@
       })
       .catch(() => {
         // Handle the cancel action if needed
-        console.log('取消');
       });
   };
 
@@ -957,7 +1353,6 @@
   watch(
     () => currentDataDetail.value?.instanceId,
     (nValue, oValue) => {
-      console.log('nValue1111====>',nValue);
       if(route.query?.instanceId) return
       if (!nValue) return;
       nextTick(() => {
@@ -967,8 +1362,9 @@
   );
 
   onMounted(() => {
-    console.log('props1111',props);
-    
+      timerCountdownTimer = setInterval(() => {
+        nowTs.value = Date.now();
+      }, 1000);
       processTaskPageAllFlowApi({ page: 1, pageSize: 10, data: { instanceId: props.instanceId } }).then((res) => {
         // taskProcessInfo.setCurrentTaskRow(res.records[0]);
         nextTick(() => {
@@ -976,6 +1372,17 @@
         })
         
       });
+  });
+
+  onUnmounted(() => {
+    if (timerCountdownTimer) {
+      clearInterval(timerCountdownTimer);
+      timerCountdownTimer = null;
+    }
+    // 关闭 teleport 到 body 的 AI 审单抽屉，防止组件卸载后弹层残留遮挡页面
+    aiReviewVisible.value = false;
+    // 清空数据源运行时流程上下文，避免实例 ID 串页
+    clearDataSourceRuntimeContext();
   });
 </script>
 

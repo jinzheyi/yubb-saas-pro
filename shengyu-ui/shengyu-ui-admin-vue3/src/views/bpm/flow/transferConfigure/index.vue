@@ -1,6 +1,24 @@
 <template>
   <div>
+    <el-alert
+      type="info"
+      :closable="false"
+      show-icon
+      class="mb-2"
+      title="每位员工仅保留一条审批代理配置（重复新增将覆盖原配置）；禁止自己代理自己，若形成循环代理链（如 A→B→A）保存时会被拒绝。"
+    />
     <BasicTable @register="registerTable" :showIndexColumn="true" :indexColumnProps="indexColumnProps">
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'enable'">
+          <el-tag :type="transferState(record).type" effect="light">{{ transferState(record).label }}</el-tag>
+        </template>
+        <template v-else-if="column.key === 'processScope'">
+          <el-tooltip v-if="record.processScope" :content="formatProcessScopeTooltip(record.processScope)" placement="top">
+            <span>{{ formatProcessScope(record.processScope) }}</span>
+          </el-tooltip>
+          <span v-else>全部流程</span>
+        </template>
+      </template>
       <!--工具按钮-->
       <template #toolbar>
         <el-button type="primary" @click="handleAdd">新增</el-button>
@@ -15,7 +33,8 @@
   </div>
 </template>
 
-<script lang="ts" name="transferConfigure" setup>
+<script lang="ts" setup>
+  defineOptions({ name: 'BpmTransferConfigure' })
   import { BasicTable, TableAction } from '@/components/BpmTable';
   import { useModal } from '@/components/Modal';
   import { useListPage } from '@/hooks/system/useListPage';
@@ -171,6 +190,38 @@
         },
       },
     ];
+  }
+
+  /** 转办配置状态：未开始 / 进行中 / 已过期 / 已禁用 */
+  function transferState(record: Recordable): { label: string; type: 'success' | 'warning' | 'info' | 'danger' } {
+    const parse = (v: any) => (v ? new Date(String(v).replace(/-/g, '/')).getTime() : NaN);
+    if (Number(record.enable) !== 1) return { label: '已禁用', type: 'info' };
+    const now = Date.now();
+    const begin = parse(record.beginTime);
+    const end = parse(record.endTime);
+    if (!isNaN(begin) && now < begin) return { label: '未开始', type: 'warning' };
+    if (!isNaN(end) && now > end) return { label: '已过期', type: 'danger' };
+    return { label: '进行中', type: 'success' };
+  }
+
+  /** 解析流程范围列表（兼容逗号分隔与 JSON 数组） */
+  function parseScopeList(scope: any): string[] {
+    if (!scope) return [];
+    return String(scope)
+      .replace(/[\[\]"]/g, '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function formatProcessScope(scope: any): string {
+    const list = parseScopeList(scope);
+    return list.length > 0 ? `指定流程 (${list.length})` : '全部流程';
+  }
+
+  function formatProcessScopeTooltip(scope: any): string {
+    const list = parseScopeList(scope);
+    return list.length > 0 ? list.join('、') : '全部流程';
   }
 
   onMounted(async () => {

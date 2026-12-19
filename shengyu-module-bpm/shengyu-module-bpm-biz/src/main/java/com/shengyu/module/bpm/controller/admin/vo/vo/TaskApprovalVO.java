@@ -35,6 +35,9 @@ public class TaskApprovalVO {
     @Schema(description = "任务处理的url")
     private String actionUrl;
 
+    @Schema(description = "节点挂载子表单配置列表 JSON（多挂载，含 fieldPermissions 字段级权限；兼容旧 subFormConfig 单挂载）")
+    private String subFormConfigs;
+
     @Schema(description = "创建ID")
     private String createId;
 
@@ -76,6 +79,11 @@ public class TaskApprovalVO {
 
     @Schema(description = "允许拒绝")
     private Boolean allowRefuse;
+
+    /**
+     * 当前登录用户是否为该任务的有效处理人（用于控制节点附加子表单等办理态区域展示）
+     */
+    private Boolean currentHandler;
 
     @Schema(description = "允许发起人撤回操")
     private Boolean allowReclaim;
@@ -131,5 +139,14 @@ public class TaskApprovalVO {
 
     @Schema(description = "关联子流程实例列表（当前为主流程时有值）")
     private List<BpmInstanceSimpleVO> subInstances;
+
+    @Schema(description = "待执行的定时/延迟节点任务列表（用于详情页倒计时提示）")
+    private List<BpmPendingTimerTaskVO> pendingTimerTasks;
+
+    @Schema(description = "流程标题（为空时展示流程名称）")
+    private String title;
+
+    @Schema(description = "是否加急")
+    private Boolean urgent;
 }
 

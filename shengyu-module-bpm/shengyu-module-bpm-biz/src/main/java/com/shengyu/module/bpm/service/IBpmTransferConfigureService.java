@@ -38,9 +38,17 @@ public interface IBpmTransferConfigureService extends IBaseService<BpmTransferCo
     boolean saveMyConfigure(TaskTransferConfigureDTO dto);
 
     /**
-     * 获取用户指定转办处理
+     * 获取用户指定转办处理（不限定流程）
      */
     TaskTransferVO getTaskTransfer(String userId);
+
+    /**
+     * 获取用户指定转办处理，并按代理配置的“生效流程范围”过滤。
+     *
+     * @param userId    被代理用户 ID
+     * @param processId 当前流程实例对应的流程定义 ID（BpmProcess.id），为空时不匹配任何设置了流程范围的配置
+     */
+    TaskTransferVO getTaskTransfer(String userId, Long processId);
 
     /**
      * 分页查询流程转办配置

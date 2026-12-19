@@ -35,4 +35,24 @@ public interface IBpmMatrixService {
      */
     Map<String, Object> simulateMatch(String matrixCode, String targetOutputKey,
                                       Map<String, Object> variables, List<String> fallbackUserIds);
+
+    /**
+     * 查询矩阵历史版本列表（按版本号倒序）
+     */
+    List<Map<String, Object>> listVersions(Long matrixId);
+
+    /**
+     * 查看某个版本快照
+     */
+    Map<String, Object> getVersion(Long versionId);
+
+    /**
+     * 回滚矩阵到指定历史版本（生成新版本记录，不覆盖历史）
+     */
+    boolean rollbackVersion(Long versionId);
+
+    /**
+     * 查询矩阵命中日志（供运维排查）
+     */
+    List<Map<String, Object>> listHitLogs(String matrixCode, Integer limit);
 }

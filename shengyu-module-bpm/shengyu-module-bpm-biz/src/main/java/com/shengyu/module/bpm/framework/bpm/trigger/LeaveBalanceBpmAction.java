@@ -1,5 +1,9 @@
 package com.shengyu.module.bpm.framework.bpm.trigger;
 
+import com.shengyu.framework.bpm.core.hook.BpmAction;
+
+import com.shengyu.framework.bpm.core.hook.BpmTriggerActionHandler;
+
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
 import com.shengyu.module.system.api.user.UserLeaveBalanceApi;

@@ -1,14 +1,8 @@
 <template>
 	<div class="create-approval">
 		<div class="create-approval-header flex flex_align-center">
-			<div v-if="false" class="create-approval-header-back">
-				<el-icon :size="18">
-					<ArrowLeft />
-				</el-icon>
-			</div>
 			<div class="create-approval-header-left-zh">
 				<div class="create-approval-header-name">{{ processName }}</div>
-				<div v-if="false" class="create-approval-header-time">最近保存：6 分钟前</div>
 			</div>
 			<div class="create-approval-header-tab-list">
 				<div

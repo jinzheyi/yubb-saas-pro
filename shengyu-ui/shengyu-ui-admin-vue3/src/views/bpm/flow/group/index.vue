@@ -11,6 +11,8 @@
           <div class="toolbar__actions">
             <template v-if="!sortFlag">
               <el-button @click="matrixManagerVisible = true">审批矩阵</el-button>
+              <el-button @click="dataSourceVisible = true">数据源</el-button>
+              <el-button @click="workCalendarVisible = true">工作日历</el-button>
               <el-button @click="addNewGroupEv">新建分组</el-button>
               <el-button @click="changeComponent">分组排序</el-button>
             </template>
@@ -109,21 +111,29 @@
       </div>
     </el-dialog>
     <MatrixManagerDrawer v-model="matrixManagerVisible" />
+    <WorkCalendarDialog v-model="workCalendarVisible" />
+    <DataSourceManagerDrawer v-model="dataSourceVisible" />
   </el-container>
 </template>
-<script lang="tsx" setup name="flow_group">
-  import { ref } from 'vue';
+<script lang="tsx" setup>
+  defineOptions({ name: 'BpmGroup' })
+  import { ref, watch } from 'vue';
   import { useRouter } from 'vue-router';
+  import { debounce } from 'lodash-es';
   import { ArrowRight, CircleCheck, Connection, Document, Operation, Plus, Search } from '@element-plus/icons-vue';
   import { ElMessage } from 'element-plus';
   import flowGroup from '@/api/bpm/group';
   import SortGroup from './components/sortGroup.vue';
   import ListGroup from './components/listGroup.vue';
   import MatrixManagerDrawer from '@/components/flowComponents/scWorkflow/components/MatrixManagerDrawer.vue';
+  import WorkCalendarDialog from './components/WorkCalendarDialog.vue';
+  import DataSourceManagerDrawer from '@/components/flowComponents/scWorkflow/components/DataSourceManagerDrawer.vue';
   import { ls } from '@/utils';
   import useFlowStore from '@/store/modules/flow';
 
   const matrixManagerVisible = ref(false);
+  const workCalendarVisible = ref(false);
+  const dataSourceVisible = ref(false);
   const router = useRouter();
   const flowStore = useFlowStore();
   const guideVisible = ref(false);
@@ -220,10 +230,20 @@
     dyncComponent.value.showAddInput();
   };
 
+  // 输入关键字防抖搜索，避免每次按键都触发列表查询；回车/失焦/清空仍立即搜索
+  const debouncedSearch = debounce(() => {
+    searchProcess();
+  }, 350);
+
   // 调用子组件的方法
   const searchProcess = async () => {
-    await dyncComponent.value.searchProcessEv({ keyword: keyword.value });
+    debouncedSearch.cancel();
+    await dyncComponent.value?.searchProcessEv({ keyword: keyword.value });
   };
+
+  watch(keyword, () => {
+    debouncedSearch();
+  });
 
   const handleSelectProcessType = (type: string) => {
     guideVisible.value = false;

@@ -53,6 +53,8 @@ public class FlowTaskListener implements TaskListener {
     private BpmEngine bpmEngine;
     @Resource
     private IBpmTransferConfigureService bpmTransferConfigureService;
+    @Resource
+    private com.shengyu.framework.bpm.core.mapper.BpmExtInstanceMapper bpmExtInstanceMapper;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private BpmNodeHandlerExecutor bpmNodeHandlerExecutor;
 
@@ -109,6 +111,10 @@ public class FlowTaskListener implements TaskListener {
                     }
                     if (CollUtil.isNotEmpty(opinion.getFileArgs())) {
                         content.setFileArgs(opinion.getFileArgs());
+                    }
+                    if (CharSequenceUtil.isNotBlank(opinion.getSubFormSnapshot())) {
+                        // 节点附加子表单快照（多挂载 {subForms:[...]} / 旧单挂载格式），随审批记录持久化
+                        content.setSubFormSnapshot(opinion.getSubFormSnapshot());
                     }
                     saveContent = true;
                 }
@@ -167,16 +173,21 @@ public class FlowTaskListener implements TaskListener {
         if (hisInstance == null) {
             return true;
         }
-        // 处理自动转办配置
-        if (NodeSetType.specifyMembers.eq(nodeModel != null ? nodeModel.getSetType() : null)) {
-            for (BpmTaskActor actor : taskActors) {
-                if (Objects.equals(ActorType.user.getValue(), actor.getActorType())) {
-                    TaskTransferVO transfer = bpmTransferConfigureService.getTaskTransfer(actor.getActorId());
-                    if (transfer != null && CharSequenceUtil.isNotBlank(transfer.getId())) {
-                        BpmCreator target = BpmCreator.of(bpmTask.getTenantId(), transfer.getId(), transfer.getUsername());
-                        bpmEngine.taskService().transferTask(bpmTask.getId(), taskCreator, target, isMonitor);
-                    }
-                }
+        // 处理自动转办（代理）配置：代理针对“人”生效，不再限定节点类型（原实现只在“指定成员”节点生效，
+        // 角色/部门/矩阵/自选等节点配置的代理全部静默不生效）。
+        for (BpmTaskActor actor : taskActors) {
+            if (!Objects.equals(ActorType.user.getValue(), actor.getActorType())) {
+                continue;
+            }
+            com.shengyu.framework.bpm.core.entity.BpmExtInstance extInst =
+                    bpmExtInstanceMapper != null ? bpmExtInstanceMapper.selectById(bpmTask.getInstanceId()) : null;
+            Long processId = extInst != null ? extInst.getProcessId() : null;
+            TaskTransferVO transfer = bpmTransferConfigureService.getTaskTransfer(actor.getActorId(), processId);
+            if (transfer != null && CharSequenceUtil.isNotBlank(transfer.getId())) {
+                BpmCreator target = BpmCreator.of(bpmTask.getTenantId(), transfer.getId(), transfer.getUsername());
+                bpmEngine.taskService().transferTask(bpmTask.getId(), taskCreator, target, isMonitor);
+                // 同一任务只转交一次：会签多处理人场景避免循环内重复 transferTask 造成多次转交/覆盖
+                break;
             }
         }
         return true;

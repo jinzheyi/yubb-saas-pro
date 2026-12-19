@@ -11,6 +11,7 @@
 | **[form-and-model-global-design.md](./form-and-model-global-design.md)** | **表单管理**（分类树、模板预览/克隆/绑定溯源/版本）与 **流程模型列表治理**（分组排序修复、模型卡片信息重构、导入导出） | 创建入口细节见 `process-creation-entry-global-design.md`；上传修复见 `form-designer-global-design.md` |
 | **[process-creation-entry-global-design.md](./process-creation-entry-global-design.md)** | **流程创建入口与建模向导闭环**：三类流程（`main` 自主审批 / `business` 业务关联 / `child` 公共子流程）的场景引导弹窗、统一 `create/index.vue` 动态步骤与后端校验隔离 | 上游列表见 `form-and-model-global-design.md`；`child` 挂载见 `subprocess-global-design.md` |
 | **[form-designer-global-design.md](./form-designer-global-design.md)** | **表单设计器（`formEditor`）**：字典中文下拉修复、上传环境变量与鉴权统一、公式计算/金额大写/流水号/明细表增强等企业组件扩展 | 节点挂载与权限见 `subform-global-design.md`；发起渲染见 `launch-center-global-design.md` |
+| **[engine-design-completion-audit-2026-12-18.md](./engine-design-completion-audit-2026-12-18.md)** | **设计落地核查报告**：发起页/详情页统一目标完成度、工作日历 core 默认+业务扩展、节点子表单缺口修复与后续优化点 | 核查各专题文档落地情况 |
 | **[subform-global-design.md](./subform-global-design.md)** | **审批节点附加子表单（`actionUrl`）**：审批办理时渲染、校验、落库快照、审批记录回溯与字段回写流程变量 | 表单引擎能力依赖 `form-designer-global-design.md` |
 | **[subprocess-global-design.md](./subprocess-global-design.md)** | **子流程节点（`callProcess`）**：预览路由修复、主子字段入参/回写映射、父子实例穿透查看、生命周期联动与多实例裂变 | 子流程创建入口依赖 `process-creation-entry-global-design.md` |
 | **[delay-and-route-global-design.md](./delay-and-route-global-design.md)** | **延迟等待（`timer`）与路由分支（`routeBranch`）**：到期定时唤醒闭环、防死循环熔断、拓扑过滤与统一条件构造器 | 与 `trigger-global-design.md` 共用 `BpmTimerTaskJob` 定时调度器 |
@@ -20,6 +21,14 @@
 | **[process-detail-global-design.md](./process-detail-global-design.md)** | **流程详情页总集成规范**：合并重复详情组件、状态×角色权限矩阵、节点子表单/子流程穿透/延迟与触发器状态汇聚展示 | **运行态总枢纽**，集成 `subform`、`subprocess`、`delay-and-route`、`trigger`、`form-designer`、`monitor` |
 | **[business-linked-process-global-design.md](./business-linked-process-global-design.md)** | **企业级复杂流程扩展架构**：动态数据源中心（DataSource Hub）、表单双轨引擎（可视化逻辑 + JS 增强沙箱）、节点前后置处理器、自定义代码设计器与高级节点矩阵 | 扩展 `trigger-global-design.md` 与 `form-designer-global-design.md` |
 | **[enterprise-bpm-advanced-capabilities.md](./enterprise-bpm-advanced-capabilities.md)** | **对标大厂高阶能力与防重衔接设计**：明确与现有 `processMonitor`、`transferConfigure`、`center` 的收口边界；补充审批矩阵、SLA 工作日历、`callAi`、打印 PDF、批量审批、IM 卡片与 OpenAPI 详细方案 | 强衔接 `monitor-and-transfer-global-design.md` 与 `process-detail-global-design.md` |
+| **[engine-enterprise-refactor-master-plan-2026-12-18.md](./engine-enterprise-refactor-master-plan-2026-12-18.md)** | **企业级重构总清单（68 项 / W4~W11）**：WS-1~WS-8 全量事项、验收标准、波次进度与状态 | 落地报告见 `engine-w11-enhancement-report-2026-12-18.md` |
+| **[core-1.1.0-bpm-contract.md](./core-1.1.0-bpm-contract.md)** | **core 1.1.0 BPM 契约**：`BpmProcessSetting` 字段、业务适配清单、工作日历 SPI、表达式安全、AI 审单 SPI | 对应 `shengyu-core` 独立仓库 |
+| **[engine-manual-test-fix-report-2026-12-18.md](./engine-manual-test-fix-report-2026-12-18.md)** | **人工测试前修复报告**：菜单 mojibake 修复、业务数据清理、全流程覆盖自测 34/0（触发器/callAi/多子表单/条件/并行/包容/子流程/抄送/延迟/套打/OpenAPI）、3 个真实缺陷修复（列表查询 500、async 触发器悬挂）、UI 飘移位移去除 | 环境与测试资产清单见文内 |
+| **[engine-w5-w10-wave-report-2026-12-18.md](./engine-w5-w10-wave-report-2026-12-18.md)** | W5~W10 波次落地报告 | 前置依赖 `engine-enterprise-refactor-master-plan-2026-12-18.md` |
+| **[engine-w12-advanced-report-2026-12-18.md](./engine-w12-advanced-report-2026-12-18.md)** | **W12 高阶能力落地**：子表单多挂载调研结论与防乱三原则（数据域隔离/回写冲突阻断/分区渲染）、子表单字段级权限、延迟节点提前放行、套打模板（打印/另存 PDF）、OpenAPI（HMAC 签名鉴权与应用管理）、callAi 自动预审节点（core `DefaultBpmFlowAiHandler` + 设计器配置 + 详情 AI 横幅） | W11 报告、`core-1.1.0-bpm-contract.md` W12 补充契约 |\n| **[engine-w11-enhancement-report-2026-12-18.md](./engine-w11-enhancement-report-2026-12-18.md)** | **W11 优化轮落地报告**：SEC-07/08、FORM 遗留收口、发起标题/紧急度、详情横幅与倒计时、收藏后端化、AI 审单 core 封装 + 业务独立配置入口、工作日历手动批量维护、命名清理与门禁结果 | 承接 `engine-design-completion-audit-2026-12-18.md` 第四节 |
+| **[core-engine-extension-guide-2026-12-19.md](./core-engine-extension-guide-2026-12-19.md)** | **core 扩展能力与第三方接入指南**：待办通知 SPI（BpmNotifySender）、表单人员字段审批人(NodeSetType.formField)、数据源执行引擎下沉、forceArchive 强制归档、流程分组管理员、@BpmAction 参数声明与升级注意事项 | W14/W15 落地产物；core 已本地 install 未推送 |
+| **[engine-vendor-benchmark-and-code-field-ux-research-2026-12-19.md](./engine-vendor-benchmark-and-code-field-ux-research-2026-12-19.md)** | **泛微对标复查 + core 边界 + 英文编码字段易用性调研**：能力对比与"该补/不追"清单、core 下沉建议、9 个新发现缺陷、27 处编码字段清单与改造交互、W13~W15 排期 | 只读调研；落地时配合 `engine-enterprise-refactor-master-plan-2026-12-18.md` |
+| **[engine-e2e-smoke-checklist-2026-12-18.md](./engine-e2e-smoke-checklist-2026-12-18.md)** | 端到端冒烟清单（需数据库/Redis 环境执行） | 与 CI 门禁 `scripts/ci-bpm-gate.sh` 配合 |
 
 ---
 

@@ -47,7 +47,6 @@
         return { id: item.categoryId, sort: index };
       });
     } catch (e) {
-      console.log(e);
     }
   };
 
@@ -74,10 +73,8 @@
           });
         })
         .catch(() => {
-          console.log('取消');
         });
     } catch (e) {
-      console.log(e);
     }
   };
 
@@ -98,9 +95,7 @@
     try {
       const data = await flowDefinition.flowDefinitionListCategoryApi(item);
       myArray.value = data || [];
-      console.log(data);
     } catch (e) {
-      console.log(e);
     }
   };
 

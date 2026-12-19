@@ -29,7 +29,6 @@
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
-          <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
           <div class="ml-auto">
             <WindowZoomToggle v-model="isFullscreen" />
           </div>
@@ -79,6 +78,7 @@
   import { ElMessage } from 'element-plus';
   import { mapState } from 'pinia';
   import useFlowStore from '@/store/modules/flow';
+  import { patchExtendConfig, generateNodeKey } from '../utils/extendConfig.js';
   export default {
     components: {
       addNode,
@@ -119,6 +119,9 @@
       show() {
         if (this.disabled) return;
         this.form = JSON.parse(JSON.stringify(this.nodeConfig));
+        if (!this.form.extendConfig || typeof this.form.extendConfig !== 'object') {
+          this.form.extendConfig = {};
+        }
         /* 自定义表单权限 - 发起人*/
         if (this.processType === 'main') {
           const { formStructure } = this.getProcessForm();
@@ -131,9 +134,12 @@
               }
             });
             return {
-        isFullscreen: false, label: item.label, id: item.id, opera: opera };
+              label: item.label,
+              id: item.id,
+              opera: opera,
+            };
           });
-          this.form.extendConfig = { formConfig: operateTable };
+          patchExtendConfig(this.form, { formConfig: operateTable });
         }
         /* 自定义表单权限 - 发起人*/
         this.isEditTitle = false;
@@ -160,7 +166,7 @@
       },
       save() {
         if (!this.form.nodeKey) {
-          return ElMessage.error('请填写nodeKey');
+          this.form.nodeKey = generateNodeKey(this.form.type);
         }
         this.$emit('update:modelValue', this.form);
         this.drawer = false;

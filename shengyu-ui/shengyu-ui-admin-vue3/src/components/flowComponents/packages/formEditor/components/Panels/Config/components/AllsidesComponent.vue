@@ -31,7 +31,6 @@
       left: defaultVal,
     };
   }
-  // console.log(target.value.style)
 </script>
 <template>
   <div>

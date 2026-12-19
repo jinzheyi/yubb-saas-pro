@@ -13,7 +13,6 @@ export const useFetch = (url, config = {}) => {
 			...config
 		})
 			.then(({ data: { data, code, msg } }) => {
-				console.log(code, '==code==')
 				switch (code) {
 					case 0: // success
 						resolve({ code, msg, data })

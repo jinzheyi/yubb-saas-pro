@@ -1,5 +1,6 @@
 package com.shengyu.module.bpm.controller.admin;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import javax.validation.groups.Default;
 
 import com.shengyu.framework.common.pojo.CommonResult;
@@ -36,6 +37,7 @@ public class ProcessCategoryController extends ApiController {
 
     @Operation(summary ="根据 id 修改信息")
     //@RequiresPermissions("flw:processCategory:update")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
     @PostMapping("/update")
     public CommonResult<Boolean> update(@Validated({Default.class, UpdateGroup.class}) @RequestBody BpmProcessCategoryDTO flwProcessCategory) {
         return CommonResult.success(flwProcessCategoryService.updateById(
@@ -44,6 +46,7 @@ public class ProcessCategoryController extends ApiController {
 
     @Operation(summary ="所有列表(树结构)")
     //@RequiresPermissions("flw:processCategory:listAll")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
     @PostMapping("/list-all")
     public CommonResult<List<ProcessCategoryVO>> listAll() {
         return CommonResult.success(flwProcessCategoryService.listAll());
@@ -51,6 +54,7 @@ public class ProcessCategoryController extends ApiController {
 
     @Operation(summary ="创建添加")
     //@RequiresPermissions("flw:processCategory:create")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
     @PostMapping("/create")
     public CommonResult<Boolean> create(@Validated(Default.class) @RequestBody BpmProcessCategoryDTO flwProcessCategory) {
         return CommonResult.success(flwProcessCategoryService.save(
@@ -59,6 +63,7 @@ public class ProcessCategoryController extends ApiController {
 
     @Operation(summary ="根据 ids 删除")
     //@RequiresPermissions("flw:processCategory:delete")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
     @PostMapping("/delete")
     public CommonResult<Boolean> delete(@NotEmpty @RequestBody List<Long> ids) {
         return CommonResult.success(flwProcessCategoryService.removeCategoryByIds(ids));

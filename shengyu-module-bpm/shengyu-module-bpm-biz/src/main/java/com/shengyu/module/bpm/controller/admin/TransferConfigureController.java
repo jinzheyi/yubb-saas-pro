@@ -1,5 +1,6 @@
 package com.shengyu.module.bpm.controller.admin;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import javax.validation.groups.Default;
 
@@ -41,6 +42,7 @@ public class TransferConfigureController extends ApiController {
 
     @Operation(summary ="我的流程转办配置")
 //    @RequiresPermissions("flw:transferConfigure:info")
+    @PreAuthorize("@ss.hasPermission('bpm:transfer:config')")
     @GetMapping("/info")
     public CommonResult<TaskTransferConfigureVO> getInfoByUserId(@RequestParam("userId") String userId) {
         return CommonResult.success(flwTransferConfigureService.getInfoByUserId(userId));
@@ -48,6 +50,7 @@ public class TransferConfigureController extends ApiController {
 
     @Operation(summary ="保存我的流程转办配置")
 //    @RequiresPermissions("flw:transferConfigure:saveInfo")
+    @PreAuthorize("@ss.hasPermission('bpm:transfer:config')")
     @PostMapping("/save-info")
     public CommonResult<Boolean> saveInfo(@RequestBody TaskTransferConfigureDTO dto) {
         return CommonResult.success(flwTransferConfigureService.saveInfo(dto));
@@ -71,6 +74,7 @@ public class TransferConfigureController extends ApiController {
 
     @Operation(summary ="分页列表")
 //    @RequiresPermissions("flw:transferConfigure:page")
+    @PreAuthorize("@ss.hasPermission('bpm:transfer:config')")
     @PostMapping("/page")
     public CommonResult<Page<TaskTransferConfigureVO>> page(@RequestBody PageParam<TaskTransferConfigureQueryDTO> pageParam) {
         return CommonResult.success(flwTransferConfigureService.page(pageParam.page(), pageParam.getData()));
@@ -78,6 +82,7 @@ public class TransferConfigureController extends ApiController {
 
     @Operation(summary ="查询详情")
 //    @RequiresPermissions("flw:transferConfigure:get")
+    @PreAuthorize("@ss.hasPermission('bpm:transfer:config')")
     @GetMapping("/get")
     public CommonResult<TaskTransferConfigureVO> get(@RequestParam Long id) {
         return CommonResult.success(flwTransferConfigureService.getVOById(id));
@@ -85,6 +90,7 @@ public class TransferConfigureController extends ApiController {
 
     @Operation(summary ="新增")
 //    @RequiresPermissions("flw:transferConfigure:create")
+    @PreAuthorize("@ss.hasPermission('bpm:transfer:config')")
     @PostMapping("/create")
     public CommonResult<Boolean> create(@Validated(Default.class) @RequestBody TaskTransferConfigureDTO dto) {
         return CommonResult.success(flwTransferConfigureService.create(dto));
@@ -92,6 +98,7 @@ public class TransferConfigureController extends ApiController {
 
     @Operation(summary ="编辑")
 //    @RequiresPermissions("flw:transferConfigure:update")
+    @PreAuthorize("@ss.hasPermission('bpm:transfer:config')")
     @PostMapping("/update")
     public CommonResult<Boolean> update(@Validated({Default.class, UpdateGroup.class}) @RequestBody TaskTransferConfigureDTO dto) {
         return CommonResult.success(flwTransferConfigureService.update(dto));
@@ -99,6 +106,7 @@ public class TransferConfigureController extends ApiController {
 
     @Operation(summary ="删除")
 //    @RequiresPermissions("flw:transferConfigure:delete")
+    @PreAuthorize("@ss.hasPermission('bpm:transfer:config')")
     @PostMapping("/delete")
     public CommonResult<Boolean> delete(@NotEmpty @RequestBody List<Long> ids) {
         return CommonResult.success(flwTransferConfigureService.deleteByIds(ids));
@@ -106,6 +114,7 @@ public class TransferConfigureController extends ApiController {
 
     @Operation(summary ="启用/禁用转办配置")
 //    @RequiresPermissions("flw:transferConfigure:toggle")
+    @PreAuthorize("@ss.hasPermission('bpm:transfer:config')")
     @PostMapping("/toggle-enable")
     public CommonResult<Boolean> toggleEnable(@RequestParam Long id, @RequestParam Integer enable) {
         return CommonResult.success(flwTransferConfigureService.toggleEnable(id, enable));

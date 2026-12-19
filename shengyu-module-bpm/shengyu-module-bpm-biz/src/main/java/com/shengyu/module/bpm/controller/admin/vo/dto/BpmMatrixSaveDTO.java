@@ -32,6 +32,9 @@ public class BpmMatrixSaveDTO {
     @Schema(description = "备注")
     private String remark;
 
+    @Schema(description = "本次变更说明（写入版本快照）")
+    private String changeSummary;
+
     @Schema(description = "规则行列表")
     private List<MatrixRowItem> rows;
 

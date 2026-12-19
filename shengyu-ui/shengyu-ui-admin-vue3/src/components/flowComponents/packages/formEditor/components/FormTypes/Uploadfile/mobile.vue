@@ -16,7 +16,6 @@
   const fileList = ref(_.cloneDeep(props.data.options.defaultValue));
   const afterRead = async (file) => {
     const files = Array.isArray(file) ? file : [file];
-    console.log(files);
     const form = new FormData();
     files.forEach((e) => {
       e.status = 'uploading';

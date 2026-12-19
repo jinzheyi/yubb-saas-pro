@@ -33,13 +33,33 @@ export const columnsList: BasicColumn[] = [
     resizable: true,
   },
   {
+    title: '生效流程范围',
+    align: 'center',
+    dataIndex: 'processScope',
+    resizable: true,
+    width: 200,
+    customRender: ({ value }) => {
+      return !value ? '全部流程' : '指定流程';
+    },
+  },
+  {
     title: '状态',
     align: 'center',
     dataIndex: 'enable',
     resizable: true,
     width: 100,
-    customRender: ({ value }) => {
-      return value === 1 ? '启用' : '禁用';
+    customRender: ({ record }) => {
+      const now = Date.now();
+      const parse = (v: any) => {
+        if (!v) return NaN;
+        return new Date(String(v).replace(/-/g, '/')).getTime();
+      };
+      if (Number(record.enable) !== 1) return '已禁用';
+      const begin = parse(record.beginTime);
+      const end = parse(record.endTime);
+      if (!isNaN(begin) && now < begin) return '未开始';
+      if (!isNaN(end) && now > end) return '已过期';
+      return '进行中';
     },
   },
 ];

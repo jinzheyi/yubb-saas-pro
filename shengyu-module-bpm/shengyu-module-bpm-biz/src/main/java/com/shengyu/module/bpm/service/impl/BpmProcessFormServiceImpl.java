@@ -23,13 +23,13 @@ import org.springframework.stereotype.Service;
 public class BpmProcessFormServiceImpl extends BaseServiceImpl<BpmProcessFormExtMapper, BpmProcessForm> implements IBpmProcessFormService {
 
     @Resource
-    private BpmEngine flowLongEngine;
+    private BpmEngine bpmEngine;
 
     @Override
     public boolean saveForm(Long instanceId, String content) {
         // 校验表单参数
         FlowForm.validateProcessForm(content);
-        Long fiId = this.getParentInstanceId(flowLongEngine.queryService().getHistInstance(instanceId));
+        Long fiId = this.getParentInstanceId(bpmEngine.queryService().getHistInstance(instanceId));
         if (null == fiId) {
             return false;
         }
@@ -53,7 +53,7 @@ public class BpmProcessFormServiceImpl extends BaseServiceImpl<BpmProcessFormExt
         if (null != fhi) {
             instanceId = fhi.getId();
             if (null != fhi.getParentInstanceId()) {
-                BpmHisInstance fhiParent = flowLongEngine.queryService().getHistInstance(fhi.getParentInstanceId());
+                BpmHisInstance fhiParent = bpmEngine.queryService().getHistInstance(fhi.getParentInstanceId());
                 if (null == fhiParent.getParentInstanceId()) {
                     // 父流程为顶级流程，设置返回实例ID
                     instanceId = fhiParent.getId();
@@ -83,7 +83,7 @@ public class BpmProcessFormServiceImpl extends BaseServiceImpl<BpmProcessFormExt
     @Override
     public BpmProcessFormVO getFormContentByBpmHisInstance(Long instanceId) {
         BpmProcessFormVO processFormVO = new BpmProcessFormVO();
-        BpmHisInstance histInstance = flowLongEngine.queryService().getHistInstance(instanceId);
+        BpmHisInstance histInstance = bpmEngine.queryService().getHistInstance(instanceId);
         BpmProcessForm processForm = getByInstanceId(instanceId);
         if (null != processForm) {
             processFormVO.setId(processForm.getId());

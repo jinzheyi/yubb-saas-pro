@@ -14,7 +14,7 @@ import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.module.bpm.dal.dataobject.BpmTriggerLog;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessFormExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmTriggerLogMapper;
-import com.shengyu.module.bpm.framework.bpm.trigger.BpmTriggerActionHandler;
+import com.shengyu.framework.bpm.core.hook.BpmTriggerActionHandler;
 import com.shengyu.module.bpm.service.IBpmProcessConfigureService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;

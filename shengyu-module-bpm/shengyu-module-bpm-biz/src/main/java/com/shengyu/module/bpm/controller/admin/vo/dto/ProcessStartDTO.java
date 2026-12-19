@@ -43,5 +43,11 @@ public class ProcessStartDTO {
     @Schema(description = "动态分配处理人")
     private Map<String, DynamicAssignee> assigneeMap;
 
+    @Schema(description = "流程标题（为空时默认使用流程名称）")
+    private String title;
+
+    @Schema(description = "是否加急")
+    private Boolean urgent;
+
 }
 

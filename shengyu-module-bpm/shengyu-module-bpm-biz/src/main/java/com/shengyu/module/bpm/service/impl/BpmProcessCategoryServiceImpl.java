@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.shengyu.module.bpm.framework.bpm.UserSession;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 @AllArgsConstructor
 public class BpmProcessCategoryServiceImpl extends BaseServiceImpl<BpmProcessCategoryMapper, BpmProcessCategory> implements IBpmProcessCategoryService {
     private IBpmProcessConfigureService flwProcessConfigureService;
+    private com.shengyu.module.system.api.user.AdminUserApi adminUserApi;
 
     @Override
     public List<ProcessCategoryVO> listAll() {
@@ -54,6 +56,24 @@ public class BpmProcessCategoryServiceImpl extends BaseServiceImpl<BpmProcessCat
     }
 
     @Override
+    public void checkCategoryAdminAccess(Long categoryId, Long userId) {
+        BpmAssert.isTrue(userId == null, "请登录后再操作流程定义");
+        if (UserSession.isAdmin(String.valueOf(userId))) {
+            return;
+        }
+        BpmProcessCategory category = getById(categoryId);
+        BpmAssert.isTrue(category == null, "流程分组不存在");
+        String adminIds = category.getAdminIds();
+        if (adminIds == null || adminIds.trim().isEmpty()) {
+            // 未设置分组管理员时不限制，保持原有使用方式
+            return;
+        }
+        boolean allowed = java.util.Arrays.stream(adminIds.split(","))
+          .map(String::trim).anyMatch(id -> id.equals(String.valueOf(userId)));
+        BpmAssert.isTrue(!allowed, "您不是该流程分组的管理员，无法维护此分组下的流程，请联系分组管理员");
+    }
+
+    @Override
     public boolean removeCategoryByIds(List<Long> ids) {
     BpmAssert.isTrue(super.lambdaQuery().in(BpmProcessCategory::getParentId, ids).count() > 0,
       "存在子分类单元，不允许删除");
@@ -73,6 +93,7 @@ public class BpmProcessCategoryServiceImpl extends BaseServiceImpl<BpmProcessCat
 
     private List<ProcessCategoryVO> buildCategoryTree(List<BpmProcessCategory> categories) {
         List<ProcessCategoryVO> voList = FlowBeanUtils.toBean(categories, ProcessCategoryVO.class);
+        fillAdminNames(voList);
         Map<Long, ProcessCategoryVO> voMap = voList.stream()
           .collect(Collectors.toMap(ProcessCategoryVO::getId, item -> item, (a, b) -> a, LinkedHashMap::new));
         List<ProcessCategoryVO> roots = new ArrayList<>();
@@ -90,6 +111,35 @@ public class BpmProcessCategoryServiceImpl extends BaseServiceImpl<BpmProcessCat
             }
         }
         return roots;
+    }
+
+    /**
+     * 回填分组管理员姓名，便于前端回显（voList 为扁平列表，建树前后均可安全调用）
+     */
+    private void fillAdminNames(List<ProcessCategoryVO> voList) {
+        if (voList == null || voList.isEmpty()) {
+            return;
+        }
+        for (ProcessCategoryVO vo : voList) {
+            String adminIds = vo.getAdminIds();
+            if (adminIds == null || adminIds.trim().isEmpty()) {
+                continue;
+            }
+            try {
+                List<Long> ids = java.util.Arrays.stream(adminIds.split(","))
+                  .map(String::trim).filter(id -> !id.isEmpty())
+                  .map(Long::valueOf).distinct().collect(Collectors.toList());
+                if (ids.isEmpty()) {
+                    continue;
+                }
+                List<com.shengyu.module.system.api.user.dto.AdminUserRespDTO> users = adminUserApi.getUserList(ids);
+                vo.setAdminNames(users.stream()
+                  .map(com.shengyu.module.system.api.user.dto.AdminUserRespDTO::getNickname)
+                  .collect(Collectors.joining("、")));
+            } catch (Exception ignored) {
+                // 姓名回显失败不影响列表
+            }
+        }
     }
 }
 

@@ -106,7 +106,6 @@
     return new_list.reduce((_list, config) => {
       // 条件分支
       if (Array.isArray(config.conditionNodes)) {
-        // console.log('条件节点', config)
         _list.push(config);
         if (Array.isArray(config.conditionNodes) && config.conditionNodes.length) {
           const _val = processChecked[config.nodeKey];
@@ -128,7 +127,6 @@
           }
         }
       } else {
-        // console.log(config.nodeName, 'nodeName 普通节点名称', config, data)
         // 0，发起人 1，审批人 2，抄送人 3，条件审批 4，条件分支 5，办理子流程 6，定时器在务 7，触发器在务
         switch (+config.type) {
           case 0: {

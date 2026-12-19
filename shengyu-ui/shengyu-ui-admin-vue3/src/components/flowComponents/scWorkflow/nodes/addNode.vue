@@ -1,57 +1,25 @@
 <template>
 	<div class="add-node-btn-box">
 		<div class="add-node-btn">
-			<el-popover placement="right-start" :width="270" trigger="click" :hide-after="0" :show-after="0">
+			<el-popover v-model:visible="popoverVisible" placement="right-start" :width="300" trigger="click" :hide-after="0" :show-after="0">
 				<template #reference>
 					<el-button v-show="!disabled" type="primary" icon="plus" circle/>
 				</template>
 				<div class="add-node-popover-body">
-					<ul>
-						<li>
-							<el-icon style="color: var(--el-color-warning)" @click="addType(1)"><user-filled /></el-icon>
-							<p>审批节点</p>
-						</li>
-						<li>
-							<el-icon style="color: var(--el-color-primary)" @click="addType(2)"><promotion /></el-icon>
-							<p>抄送节点</p>
-						</li>
-						<li>
-							<el-icon style="color: var(--el-color-success)" @click="addType(4)"><share /></el-icon>
-							<p>条件分支</p>
-						</li>
-						<li>
-							<el-icon style="color: #9260fa" @click="addType(5)"><Money /></el-icon>
-							<p>子流程</p>
-						</li>
-						<li>
-							<el-icon style="color: var(--el-color-danger)" @click="addType(6)"><Clock /></el-icon>
-							<p>延迟等待</p>
-						</li>
-						<li>
-							<el-icon style="color: #2bb58b" @click="addType(7)"><SetUp /></el-icon>
-							<p>触发器</p>
-						</li>
-						<li>
-							<el-icon style="color: #626aef" @click="addType(8)"><Operation /></el-icon>
-							<p>并行分支</p>
-						</li>
-						<li>
-							<el-icon style="color: #345da2" @click="addType(9)"><CopyDocument /></el-icon>
-							<p>包容分支</p>
-						</li>
-						<li>
-							<el-icon class="text-red-600" @click="addType(23)"><SvgIcon icon-class="route" /></el-icon>
-							<p>路由分支</p>
-						</li>
-						<li>
-							<el-icon style="color: var(--el-color-success)" @click="addType(30)"><CircleCheckFilled /></el-icon>
-							<p>自动通过</p>
-						</li>
-						<li>
-							<el-icon style="color: var(--el-color-error)" @click="addType(31)"><CircleCloseFilled /></el-icon>
-							<p>自动拒绝</p>
-						</li>
-					</ul>
+					<el-input v-model="keyword" placeholder="搜索节点，如：审批 / 分支 / 抄送" clearable size="small" class="mb-2" />
+					<div v-for="group in filteredGroups" :key="group.label" class="add-node-group">
+						<div class="add-node-group-label">{{ group.label }}</div>
+						<ul>
+							<li v-for="item in group.items" :key="item.type" @click="addType(item.type)">
+								<el-icon :style="{ color: item.color }">
+									<SvgIcon v-if="item.icon === 'SvgIcon'" :icon-class="item.iconClass" />
+									<component v-else :is="item.icon" />
+								</el-icon>
+								<p>{{ item.name }}</p>
+							</li>
+						</ul>
+					</div>
+					<div v-if="filteredGroups.length === 0" class="add-node-empty">未找到匹配的节点</div>
 				</div>
 			</el-popover>
 		</div>
@@ -59,8 +27,23 @@
 </template>
 
 <script>
+import {
+	UserFilled,
+	Promotion,
+	Share,
+	Money,
+	Clock,
+	SetUp,
+	Operation,
+	CopyDocument,
+	CircleCheckFilled,
+	CircleCloseFilled
+} from '@element-plus/icons-vue'
 import { getNodeKey } from '@/utils/workflow'
+import SvgIcon from '@/components/flowComponents/SvgIcon/index.vue'
+
 export default {
+	components: { SvgIcon },
 	props: {
 		modelValue: { type: Object, default: () => {} },
 		disabled: {
@@ -69,9 +52,51 @@ export default {
 		}
 	},
 	data() {
-		return {}
+		return {
+			popoverVisible: false,
+			keyword: '',
+			nodeGroups: [
+				{
+					label: '审批与流转',
+					items: [
+						{ name: '审批节点', type: 1, icon: UserFilled, color: 'var(--el-color-warning)' },
+						{ name: '抄送节点', type: 2, icon: Promotion, color: 'var(--el-color-primary)' }
+					]
+				},
+				{
+					label: '分支与路由',
+					items: [
+						{ name: '条件分支', type: 4, icon: Share, color: 'var(--el-color-success)' },
+						{ name: '并行分支', type: 8, icon: Operation, color: '#626aef' },
+						{ name: '包容分支', type: 9, icon: CopyDocument, color: '#345da2' },
+						{ name: '路由分支', type: 23, icon: 'SvgIcon', iconClass: 'route', color: '#dc2626' }
+					]
+				},
+				{
+					label: '自动化与扩展',
+					items: [
+						{ name: '子流程', type: 5, icon: Money, color: '#9260fa' },
+						{ name: '延迟等待', type: 6, icon: Clock, color: 'var(--el-color-danger)' },
+						{ name: '触发器', type: 7, icon: SetUp, color: '#2bb58b' },
+						{ name: '自动通过', type: 30, icon: CircleCheckFilled, color: 'var(--el-color-success)' },
+						{ name: '自动拒绝', type: 31, icon: CircleCloseFilled, color: 'var(--el-color-error)' }
+					]
+				}
+			]
+		}
 	},
-	mounted() {},
+	computed: {
+		filteredGroups() {
+			const kw = (this.keyword || '').trim().toLowerCase()
+			if (!kw) return this.nodeGroups
+			return this.nodeGroups
+				.map((group) => ({
+					...group,
+					items: group.items.filter((item) => item.name.toLowerCase().includes(kw) || String(item.type).includes(kw))
+				}))
+				.filter((group) => group.items.length > 0)
+		}
+	},
 	methods: {
 		addType(type) {
 			let node = {}
@@ -234,18 +259,7 @@ export default {
 						nodeName: '路由分支',
 						nodeKey,
 						type: 23,
-
-						routeNodes: [
-							/*{
-								nodeName: '条件1',
-								nodeKey: nodeKey + 1,
-								type: 3,  // ==>  type: 23
-								priorityLevel: 1,
-								conditionMode: 1,
-								conditionList: []
-							},*/
-						],
-
+						routeNodes: [],
 						childNode: this.modelValue
 					}
 					break
@@ -266,10 +280,27 @@ export default {
 					}
 					break
 			}
+			this.popoverVisible = false
+			this.keyword = ''
 			this.$emit('update:modelValue', node)
 		}
 	}
 }
 </script>
 
-<style></style>
+<style scoped>
+.add-node-popover-body .add-node-group {
+	margin-bottom: 8px;
+}
+.add-node-popover-body .add-node-group-label {
+	font-size: 12px;
+	color: #909399;
+	margin-bottom: 4px;
+}
+.add-node-popover-body ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+</style>
+

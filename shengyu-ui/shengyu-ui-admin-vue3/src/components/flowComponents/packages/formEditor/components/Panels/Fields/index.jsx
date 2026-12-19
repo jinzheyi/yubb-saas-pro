@@ -1,7 +1,7 @@
 import hooks from '@/components/flowComponents/packages/hooks'
 import utils from '@/components/flowComponents/packages/utils'
 import { dragGableWrap } from '@/components/flowComponents/packages/formEditor/components/Layout/DragGable'
-import { inject, ref, reactive, nextTick } from 'vue'
+import { inject, ref, reactive, nextTick, computed } from 'vue'
 import _ from 'lodash-es'
 import Icon from '@/components/flowComponents/packages/icon'
 import ControlInsertionPlugin from '../../Layout/ControlInsertionPlugin.js'
@@ -27,6 +27,30 @@ export default {
       state,
       setSelection
     } = hooks.useTarget()
+    const keyword = ref('')
+    const normalizedKeyword = computed(() => String(keyword.value || '').trim().toLowerCase())
+    const matchElement = (element) => {
+      if (!normalizedKeyword.value) return true
+      const label = String(utils.fieldLabel(t, element) || '').toLowerCase()
+      const type = String(element?.type || '').toLowerCase()
+      const id = String(element?.id || '').toLowerCase()
+      return label.includes(normalizedKeyword.value) || type.includes(normalizedKeyword.value) || id.includes(normalizedKeyword.value)
+    }
+    const filteredFieldsConfig = computed(() => {
+      const groups = Array.isArray(ER.props.fieldsConfig) ? ER.props.fieldsConfig : []
+      return groups
+        .map((group) => ({
+          ...group,
+          list: (group.list || []).filter(matchElement)
+        }))
+        .filter((group) => group.list.length > 0)
+    })
+    const openedGroups = computed(() => {
+      if (normalizedKeyword.value) {
+        return filteredFieldsConfig.value.map((group) => group.id)
+      }
+      return ER.props.fieldsPanelDefaultOpeneds
+    })
     const addStore = (element) => {
       const newElement = reactive(ER.wrapElement(_.cloneDeep(element)))
       state.store.push(newElement)
@@ -64,42 +88,55 @@ export default {
     return () => {
       return (
         <ElAside class={[ns.b()]} width={ER.props.fieldsPanelWidth}>
+          <div class={[ns.e('search')]}>
+            <el-input
+              vModel={keyword.value}
+              clearable
+              size="small"
+              placeholder="搜索字段（名称/类型）"
+            />
+          </div>
           <el-scrollbar>
-            <el-menu
-              default-openeds={ER.props.fieldsPanelDefaultOpeneds}>
-              {ER.props.fieldsConfig.map((element, index) => {
-                return (
-                  <el-sub-menu
-                    index={element.id}
-                    v-slots={{
-                      title () {
-                        return t(`er.fields.${element.id}`)
-                      },
-                      default () {
-                        return (
-                          <dragGableWrap
-                            class={[ns.e('dragContent')]}
-                            list={element.list}
-                            clone={handleClone}
-                            tag="ul"
-                            sort={false}
-                            move={handleMove}
-                            {...dragOptions}
-                            group={
-                              { name: 'er-Canves', pull: 'clone', put: false }
-                            }
-                            item-key="null"
-                            v-slots={slots}
-                          >
-                          </dragGableWrap>
-                        )
-                      }
-                    }}
-                  >
-                  </el-sub-menu>
-                )
-              })}
-            </el-menu>
+            {filteredFieldsConfig.value.length === 0 ? (
+              <el-empty description="未找到匹配字段" image-size={60} />
+            ) : (
+              <el-menu
+                key={normalizedKeyword.value ? `search-${normalizedKeyword.value}` : 'default'}
+                default-openeds={openedGroups.value}>
+                {filteredFieldsConfig.value.map((element) => {
+                  return (
+                    <el-sub-menu
+                      index={element.id}
+                      v-slots={{
+                        title () {
+                          return t(`er.fields.${element.id}`)
+                        },
+                        default () {
+                          return (
+                            <dragGableWrap
+                              class={[ns.e('dragContent')]}
+                              list={element.list}
+                              clone={handleClone}
+                              tag="ul"
+                              sort={false}
+                              move={handleMove}
+                              {...dragOptions}
+                              group={
+                                { name: 'er-Canves', pull: 'clone', put: false }
+                              }
+                              item-key="null"
+                              v-slots={slots}
+                            >
+                            </dragGableWrap>
+                          )
+                        }
+                      }}
+                    >
+                    </el-sub-menu>
+                  )
+                })}
+              </el-menu>
+            )}
           </el-scrollbar>
           {/* <DeviceSwitch justifyContent={'flex-end'}></DeviceSwitch> */}
         </ElAside>

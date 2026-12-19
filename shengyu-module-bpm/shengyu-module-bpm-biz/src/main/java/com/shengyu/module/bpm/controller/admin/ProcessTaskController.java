@@ -246,6 +246,12 @@ public class ProcessTaskController extends ApiController {
         return CommonResult.success(processTaskService.urgeByInstanceId(instanceId));
     }
 
+    @Operation(summary = "定时/延迟节点提前放行（发起人或管理员，到期前提前执行）")
+    @PostMapping("/timer/early-release/{taskId}")
+    public CommonResult<Boolean> earlyReleaseTimer(@PathVariable("taskId") Long taskId) {
+        return CommonResult.success(processTaskService.earlyReleaseTimerTask(taskId));
+    }
+
     @Operation(summary ="批量审批任务")
     @PostMapping("/batch-execute")
     public CommonResult<BatchExecuteResultVO> batchExecute(@Validated @RequestBody BatchExecuteTaskDTO dto) {

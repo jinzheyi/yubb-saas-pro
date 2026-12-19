@@ -40,86 +40,14 @@
         </div>
 
         <div v-if="condEnabled" class="space-y-2 rounded bg-white p-2.5 border border-slate-100">
-          <div class="flex items-center gap-2 text-[12px] text-slate-600">
-            <span>匹配逻辑：</span>
-            <el-radio-group v-model="draft.conditionLogic" size="small">
-              <el-radio label="AND">满足全部条件 (且)</el-radio>
-              <el-radio label="OR">满足任一条件 (或)</el-radio>
-            </el-radio-group>
-          </div>
-          <div v-for="(c, idx) in draft.conditions" :key="idx" class="flex items-center gap-2">
-            <FlowFieldSelect
-              v-model="c.field"
-              :form-structure="formStructure"
-              placeholder="选择表单字段或输入自定义Key"
-              size="small"
-              style="width: 210px"
-              @change="onConditionFieldChange(c)"
-            />
-            <el-select v-model="c.op" size="small" style="width: 115px" @change="onConditionOpChange(c)">
-              <el-option v-for="op in OP_OPTIONS" :key="op.value" :label="op.label" :value="op.value" />
-            </el-select>
-            <template v-if="c.op !== 'empty' && c.op !== 'not_empty'">
-              <el-select v-model="c.valueType" size="small" style="width: 92px" @change="c.value = ''">
-                <el-option label="固定值" value="fixed" />
-                <el-option label="表单字段" value="field" />
-              </el-select>
-              <FlowFieldSelect
-                v-if="c.valueType === 'field'"
-                v-model="c.value"
-                :form-structure="formStructure"
-                placeholder="选择对比字段"
-                size="small"
-                class="flex-1"
-              />
-              <el-select
-                v-else-if="getFieldValueOptions(c.field).length > 0 && (c.op === 'in' || c.op === 'not_in')"
-                :model-value="splitCommaValues(c.value)"
-                multiple
-                filterable
-                allow-create
-                default-first-option
-                placeholder="请选择选项（支持多选或输入）"
-                size="small"
-                class="flex-1"
-                @update:model-value="(vals) => (c.value = joinCommaValues(vals))"
-              >
-                <el-option
-                  v-for="opt in getFieldValueOptions(c.field)"
-                  :key="opt.value"
-                  :label="`${opt.label} (${opt.value})`"
-                  :value="opt.value"
-                />
-              </el-select>
-              <el-select
-                v-else-if="getFieldValueOptions(c.field).length > 0"
-                v-model="c.value"
-                filterable
-                allow-create
-                default-first-option
-                placeholder="请选择选项值"
-                size="small"
-                class="flex-1"
-              >
-                <el-option
-                  v-for="opt in getFieldValueOptions(c.field)"
-                  :key="opt.value"
-                  :label="`${opt.label} (${opt.value})`"
-                  :value="opt.value"
-                />
-              </el-select>
-              <el-input
-                v-else
-                v-model="c.value"
-                :placeholder="c.op === 'in' || c.op === 'not_in' ? '多个值用英文逗号分隔' : '比较值'"
-                size="small"
-                class="flex-1"
-              />
-            </template>
-            <span v-else class="flex-1 text-[12px] text-slate-400">无需填写比较值</span>
-            <el-button link type="danger" size="small" :icon="Delete" @click="draft.conditions.splice(idx, 1)" />
-          </div>
-          <el-button link type="primary" size="small" :icon="Plus" @click="addCondition">添加条件</el-button>
+          <ConditionBuilder
+            v-model="draft.conditions"
+            mode="flat"
+            :form-structure="formStructure"
+            :logic="draft.conditionLogic"
+            :options-provider="getFieldValueOptions"
+            @update:logic="(v) => (draft.conditionLogic = v)"
+          />
         </div>
       </div>
 
@@ -227,7 +155,7 @@
                     <el-option label="当前日期 (today)" value="today" />
                     <el-option label="流程实例ID (instanceId)" value="instanceId" />
                     <el-option label="发起人ID (startUserId)" value="startUserId" />
-                    <el-option label="发起人姓名 (startUserName)" value="startUserName" />
+                    <el-option label="发起人姓名 (startUserName)" value="startUserName">发起人姓名 (startUserName，等价 startUserNickname)</el-option>
                     <el-option label="当前审批人ID (operatorId)" value="operatorId" />
                     <el-option label="当前审批人姓名 (operatorName)" value="operatorName" />
                     <el-option label="当前节点名称 (nodeName)" value="nodeName" />
@@ -310,23 +238,23 @@
 
           <!-- Spring Bean -->
           <template v-else-if="draft.actionCode === 'spring_bean'">
-            <el-form-item label="内部服务 Bean" required>
-              <div class="flex w-full gap-2">
-                <el-select
-                  v-model="draft.beanName"
-                  filterable
-                  allow-create
-                  default-first-option
-                  placeholder="选择已注册服务或输入 Bean 名"
-                  style="flex: 1"
-                >
-                  <el-option v-for="b in beanOptions" :key="b.beanName" :label="b.label" :value="b.beanName" />
-                </el-select>
-                <el-input v-model="draft.methodName" placeholder="方法名（默认 execute）" style="width: 200px" />
-              </div>
+            <el-form-item required>
+              <template #label>
+                <span class="inline-flex items-center gap-1">
+                  <span>已注册服务</span>
+                  <FieldHelpTip :content="CODE_FIELD_HELP.beanName" />
+                </span>
+              </template>
+              <BeanMethodSelect
+                :bean-name="draft.beanName"
+                :method-name="draft.methodName"
+                :beans="beanOptions"
+                size="small"
+                @update:bean-name="(v) => (draft.beanName = v)"
+                @update:method-name="(v) => (draft.methodName = v)"
+              />
             </el-form-item>
           </template>
-
           <!-- HTTP Webhook -->
           <el-form-item v-else-if="draft.actionCode === 'http_webhook'" label="回调地址" required>
             <div class="flex w-full gap-2">
@@ -350,53 +278,25 @@
 
         <div class="space-y-2">
           <div class="text-[12px] font-medium text-slate-600">入参映射（动作接收参数 ← 表单字段/系统变量）</div>
-          <div v-for="(row, idx) in draft.paramMappings" :key="'in-' + idx" class="flex items-center gap-2">
-            <el-input v-model="row.targetKey" placeholder="接口/SQL 参数名" size="small" style="width: 170px" />
-            <span class="text-slate-400">←</span>
-            <el-select v-model="row.sourceType" size="small" style="width: 110px" @change="row.sourceValue = ''">
-              <el-option label="表单字段" value="formField" />
-              <el-option label="系统变量" value="systemVar" />
-              <el-option label="固定值" value="fixed" />
-            </el-select>
-            <FlowFieldSelect
-              v-if="row.sourceType === 'formField'"
-              v-model="row.sourceValue"
-              :form-structure="formStructure"
-              placeholder="选择表单字段或输入Key"
-              size="small"
-              class="flex-1"
-            />
-            <el-select v-else-if="row.sourceType === 'systemVar'" v-model="row.sourceValue" placeholder="选择系统变量" size="small" class="flex-1">
-              <el-option label="流程实例ID (instanceId)" value="instanceId" />
-              <el-option label="发起人ID (startUserId)" value="startUserId" />
-              <el-option label="发起人姓名 (startUserName)" value="startUserName" />
-              <el-option label="当前审批人ID (operatorId)" value="operatorId" />
-              <el-option label="当前审批人姓名 (operatorName)" value="operatorName" />
-              <el-option label="当前节点名称 (nodeName)" value="nodeName" />
-              <el-option label="审批操作类型 (actionType)" value="actionType" />
-            </el-select>
-            <el-input v-else v-model="row.sourceValue" placeholder="固定值" size="small" class="flex-1" />
-            <el-button link type="danger" size="small" :icon="Delete" @click="draft.paramMappings.splice(idx, 1)" />
-          </div>
-          <el-button link type="primary" size="small" :icon="Plus" @click="addParamMapping">添加入参映射</el-button>
+          <ParamMappingEditor
+            v-model="draft.paramMappings"
+            :form-structure="formStructure"
+            :param-options="draft.actionCode === 'datasource' ? dsParamOptions : null"
+            :param-help="CODE_FIELD_HELP.paramKey"
+            size="small"
+            add-text="添加入参映射"
+          />
         </div>
 
         <div class="space-y-2 border-t border-slate-200 pt-2.5">
           <div class="text-[12px] font-medium text-slate-600">出参回写（接口返回字段 → 写回表单变量）</div>
-          <div v-for="(row, idx) in draft.outputMapping" :key="'out-' + idx" class="flex items-center gap-2">
-            <el-input v-model="row.sourceKey" placeholder="返回 JSON 字段名（如 erpOrderNo）" size="small" style="width: 220px" />
-            <span class="text-slate-400">→</span>
-            <FlowFieldSelect
-              v-model="row.targetField"
-              :form-structure="formStructure"
-              :include-system-vars="false"
-              placeholder="写回的目标表单字段或自定义Key"
-              size="small"
-              class="flex-1"
-            />
-            <el-button link type="danger" size="small" :icon="Delete" @click="draft.outputMapping.splice(idx, 1)" />
-          </div>
-          <el-button link type="primary" size="small" :icon="Plus" @click="addOutputMapping">添加出参回写</el-button>
+          <OutputMappingEditor
+            v-model="draft.outputMapping"
+            :form-structure="formStructure"
+            :return-help="CODE_FIELD_HELP.returnKey"
+            size="small"
+            add-text="添加出参回写"
+          />
         </div>
       </div>
 
@@ -441,13 +341,23 @@
               <el-button type="primary" plain size="small" :loading="testing" @click="runSandboxTest">试算验证</el-button>
             </div>
           </div>
-          <el-input
-            v-model="simVarsJson"
-            type="textarea"
-            :rows="2"
-            size="small"
-            placeholder='输入模拟表单 JSON，例如：{"leaveType": "年假", "days": 5}'
-          />
+          <div class="space-y-2">
+            <div class="text-[12px] text-slate-500">
+              按下方列出的变量填写模拟值（已根据当前条件与参数自动列出），无需手写 JSON：
+            </div>
+            <div v-for="(r, idx) in simRows" :key="idx" class="flex items-center gap-2">
+              <el-input v-model="r.key" size="small" class="font-mono" style="width: 220px" placeholder="变量名">
+                <template #prepend>{{ r.label || '变量' }}</template>
+              </el-input>
+              <span class="text-slate-400">=</span>
+              <el-input v-model="r.value" size="small" placeholder="模拟值" class="flex-1" />
+              <el-button link type="danger" size="small" :icon="Delete" @click="simRows.splice(idx, 1)" />
+            </div>
+            <div class="flex items-center gap-2">
+              <el-input v-model="newSimKey" size="small" style="width: 220px" placeholder="其它变量名（可选）" />
+              <el-button size="small" :icon="Plus" @click="addSimRow">添加变量</el-button>
+            </div>
+          </div>
           <div v-if="testResult" class="rounded bg-white p-2 text-[12px] border border-indigo-100 space-y-1">
             <div>
               条件评估：
@@ -480,9 +390,14 @@ import { computed, reactive, ref, watch } from 'vue';
 import { Delete, Plus } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { defHttp } from '@/config/axios/defHttpCompat';
-import dictApi from '@/api/bpm/system/dict';
+import { resolveFieldValueOptions } from '../utils/fieldValueOptions';
 import FieldHelpTip from './FieldHelpTip.vue';
 import FlowFieldSelect from './FlowFieldSelect.vue';
+import ConditionBuilder from './ConditionBuilder.vue';
+import BeanMethodSelect from './BeanMethodSelect.vue';
+import ParamMappingEditor from './ParamMappingEditor.vue';
+import OutputMappingEditor from './OutputMappingEditor.vue';
+import { CODE_FIELD_HELP, extractDataSourceParams } from '../utils/codeField.js';
 import WindowZoomToggle from './WindowZoomToggle.vue';
 
 const props = defineProps<{
@@ -512,11 +427,56 @@ const OP_OPTIONS = [
   { label: '不为空', value: 'not_empty' },
 ];
 
+/** 数据源动作：参数名从所选数据源配置中自动识别 */
+const dsParamOptions = computed(() =>
+  extractDataSourceParams((props.dataSourceOptions || []).find((d: any) => d && d.dsCode === draft.dsCode))
+);
+
 const isFullscreen = ref(false);
 const condEnabled = ref(false);
 const realExecute = ref(false);
 const testing = ref(false);
 const testResult = ref<any>(null);
+/** 试算变量：以「变量名 = 值」行的方式编辑，底层仍以 JSON 保存 */
+const simRows = ref<Array<{ key: string; value: string; label?: string }>>([]);
+const newSimKey = ref('');
+
+const syncSimRowsFromJson = () => {
+  try {
+    const obj = JSON.parse(simVarsJson.value || '{}');
+    const labelMap: Record<string, string> = {};
+    (props.formStructure?.fields || []).forEach((f: any) => {
+      if (f?.key) labelMap[f.key] = f.label || f.key;
+    });
+    simRows.value = Object.entries(obj || {}).map(([key, value]) => ({
+      key,
+      value: value === null || value === undefined ? '' : String(value),
+      label: labelMap[key],
+    }));
+  } catch {
+    simRows.value = [];
+  }
+};
+const buildSimVars = () => {
+  const vars: Record<string, any> = {};
+  simRows.value.forEach((r) => {
+    if (r.key) vars[r.key] = r.value;
+  });
+  return vars;
+};
+const addSimRow = () => {
+  const key = newSimKey.value.trim();
+  if (!key) {
+    ElMessage.warning('请输入变量名');
+    return;
+  }
+  if (simRows.value.some((r) => r.key === key)) {
+    ElMessage.warning('该变量已存在');
+    return;
+  }
+  simRows.value.push({ key, value: '' });
+  newSimKey.value = '';
+};
 const simVarsJson = ref('{}');
 
 const draft = reactive<any>({
@@ -541,68 +501,9 @@ const draft = reactive<any>({
   outputMapping: [],
 });
 
-const dictOptionsCache = reactive<Record<string, Array<{ label: string; value: string }>>>({});
-
-const ensureDictOptionsLoaded = (dictCode?: string) => {
-  if (!dictCode || dictOptionsCache[dictCode]) return;
-  dictOptionsCache[dictCode] = [];
-  dictApi.dictListSelectOptionApi(dictCode).then((list: any[]) => {
-    dictOptionsCache[dictCode] = (list || []).map((item: any) => ({
-      label: String(item.title ?? item.label ?? item.content ?? item.value),
-      value: String(item.content ?? item.value ?? item.title),
-    }));
-  }).catch(() => {});
-};
-
+// 选项解析统一走 fieldValueOptions（静态/字典/数据源三合一，条件分支与触发器共用）
 const getFieldValueOptions = (fieldKey: string): Array<{ label: string; value: string }> => {
-  if (!fieldKey || !props.formStructure) return [];
-  const fields: any[] = props.formStructure.fields || props.formStructure.list || [];
-  const field = fields.find((f: any) => f.key === fieldKey || f.id === fieldKey);
-  if (!field) return [];
-  if (field.type === 'selectDict' && field.options?.dictCode) {
-    ensureDictOptionsLoaded(field.options.dictCode);
-    return dictOptionsCache[field.options.dictCode] || [];
-  }
-  const dataKey = field.options?.dataKey || field.key || field.id;
-  const dataNode = props.formStructure.data?.[dataKey];
-  const rawList = Array.isArray(dataNode?.list)
-    ? dataNode.list
-    : Array.isArray(field.options?.options)
-      ? field.options.options
-      : [];
-  return rawList
-    .filter((item: any) => item && (item.value !== undefined || item.label !== undefined))
-    .map((item: any) => ({
-      label: String(item.label ?? item.title ?? item.value),
-      value: String(item.value ?? item.content ?? item.label),
-    }));
-};
-
-const onConditionFieldChange = (c: any) => {
-  c.value = '';
-};
-
-const onConditionOpChange = (c: any) => {
-  if (c.op === 'empty' || c.op === 'not_empty') {
-    c.value = '';
-    return;
-  }
-  if (c.op !== 'in' && c.op !== 'not_in' && typeof c.value === 'string' && c.value.includes(',')) {
-    c.value = c.value.split(',')[0]?.trim() || '';
-  }
-};
-
-const splitCommaValues = (val: any): string[] => {
-  if (Array.isArray(val)) return val.map(String).filter(Boolean);
-  if (val === undefined || val === null || val === '') return [];
-  return String(val)
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-};
-
-const joinCommaValues = (vals: any): string => {
-  return Array.isArray(vals) ? vals.map((v) => String(v).trim()).filter(Boolean).join(',') : '';
+  return resolveFieldValueOptions(props.formStructure, fieldKey) as Array<{ label: string; value: string }>;
 };
 
 const needsParamMapping = computed(() => !['set_field', 'validate_rule', 'system_log'].includes(draft.actionCode));
@@ -648,6 +549,7 @@ const applyRecommendedInputs = (overwrite = false) => {
       }
     });
     simVarsJson.value = JSON.stringify(sample, null, 2);
+    syncSimRowsFromJson();
   } catch {
     // ignore
   }
@@ -716,15 +618,13 @@ watch(
       }
     });
     simVarsJson.value = JSON.stringify(sample, null, 2);
+    syncSimRowsFromJson();
   },
   { immediate: true }
 );
 
-const addCondition = () => draft.conditions.push({ field: '', op: 'eq', valueType: 'fixed', value: '' });
 const addFieldAssignment = () => draft.fieldAssignments.push({ targetField: '', sourceType: 'fixed', sourceValue: '' });
 const addValidateRule = () => draft.validateRules.push({ field: '', op: 'not_empty', valueType: 'fixed', value: '' });
-const addParamMapping = () => draft.paramMappings.push({ targetKey: '', sourceType: 'formField', sourceValue: '' });
-const addOutputMapping = () => draft.outputMapping.push({ sourceKey: '', targetField: '' });
 
 const buildPayload = () => {
   const payload: Record<string, any> = {
@@ -756,13 +656,7 @@ const buildPayload = () => {
 };
 
 const runSandboxTest = async () => {
-  let vars = {};
-  try {
-    vars = simVarsJson.value.trim() ? JSON.parse(simVarsJson.value) : {};
-  } catch {
-    ElMessage.warning('模拟表单 JSON 格式有误，请检查');
-    return;
-  }
+  const vars = buildSimVars();
   testing.value = true;
   try {
     testResult.value = await defHttp.post({

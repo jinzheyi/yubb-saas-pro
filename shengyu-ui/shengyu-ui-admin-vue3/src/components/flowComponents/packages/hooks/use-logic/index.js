@@ -127,8 +127,6 @@ const lte = (logicValue, value, field) => {
 };
 const between = (logicValue, value, field) => {
   const [min, max] = field.type === 'date' ? logicValue.value : logicValue;
-  // console.log(logicValue)
-  // console.log(value)
   return lte(max, value, field) && gte(min, value, field);
 };
 const oneOf = (logicValue, value, field) => {
@@ -362,7 +360,6 @@ const listenEvent = (state) => {
       watch(
         () => targetFields.map((e) => e.options.defaultValue),
         (values) => {
-          // console.log(operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))))
           switch (type) {
             case 'visible':
               operatingVisible(

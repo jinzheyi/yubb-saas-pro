@@ -13,7 +13,6 @@ export const useTarget = () => {
   //   state.children.splice(state.children.indexOf(Instance), 1)
   // })
   // state.children.push(Instance)
-  // console.log(props.checkTypeBySelected)
   const selection = computed(() => {
     return state.selected;
   });
@@ -51,7 +50,6 @@ export const useTarget = () => {
     if (!_.isEmpty(state.selected)) {
       if (type.value) {
         const fn = props.checkPropsBySelected(state.selected, propType);
-        // console.log(fn !== undefined ? fn : nodes.includes(type.value))
         result = fn !== undefined ? fn : nodes.includes(type.value);
       } else {
         result = nodes.includes(type.value);

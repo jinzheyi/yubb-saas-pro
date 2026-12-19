@@ -25,7 +25,6 @@ class MyUploadAdapter {
 		return this.loader.file.then(
 			file =>
 				new Promise((resolve, reject) => {
-					// console.log(editor)
 					const { action, maxSize } = editor.config.get('ER.params')
 					if (file.size > maxSize) {
 						ElMessage({
@@ -218,7 +217,6 @@ export default defineComponent({
 				editorConfig.initialData = props.modelValue
 			}
 			if (props.platform === 'mobile') {
-				// console.log(CKEDITOR)
 				editorConfig.extraPlugins.push(CKEDITOR.plugins.FormattingOptions)
 			}
 			CKEDITOR.DecoupledEditor.create(element.value, editorConfig)

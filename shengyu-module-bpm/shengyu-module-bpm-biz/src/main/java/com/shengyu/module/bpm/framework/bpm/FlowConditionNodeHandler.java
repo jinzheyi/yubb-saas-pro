@@ -19,7 +19,7 @@ public class FlowConditionNodeHandler extends SimpleConditionNodeHandler {
     private IBpmProcessFormService flwProcessFormService;
 
     @Override
-    public Map<String, Object> getArgs(BpmContext flowLongContext, Execution execution, NodeModel nodeModel) {
+    public Map<String, Object> getArgs(BpmContext bpmContext, Execution execution, NodeModel nodeModel) {
         BpmInstance flwInstance = execution.getBpmInstance();
         if (null != flwInstance) {
             NodeModel parentNode = nodeModel.getParentNode();

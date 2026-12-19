@@ -106,7 +106,7 @@ export default {
 				id: '字段标识',
 				defaultContent: '默认内容',
 				placeholder: '提示文字',
-				dictCode: '字典Code',
+				dictCode: '数据字典',
 				brushColor: '画笔颜色',
 				iframeHeight: 'Iframe高度',
 				url: 'Url地址',

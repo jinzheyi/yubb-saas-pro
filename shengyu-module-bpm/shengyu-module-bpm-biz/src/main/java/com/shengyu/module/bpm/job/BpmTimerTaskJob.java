@@ -31,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -54,13 +55,13 @@ import java.util.concurrent.atomic.AtomicReference;
 @Slf4j
 @Component
 @EnableScheduling
-public class BpmTimerTaskJob {
+public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTriggerScanSpi {
 
     @Resource
     private BpmTaskExtMapper bpmTaskExtMapper;
 
     @Resource
-    private BpmEngine flowLongEngine;
+    private BpmEngine bpmEngine;
 
     @Autowired(required = false)
     private RedissonClient redissonClient;
@@ -87,11 +88,53 @@ public class BpmTimerTaskJob {
     @Resource
     private IBpmProcessTaskService processTaskService;
 
+    @Lazy
+    @Resource
+    private com.shengyu.module.bpm.service.IBpmProcessMonitorService processMonitorService;
+
     @Autowired(required = false)
     private NotifyMessageSendApi notifyMessageSendApi;
 
+    /**
+     * 触发器最大自动重试次数，需与 FlowTaskTrigger 配置保持一致
+     */
+    @Value("${shengyu.bpm.trigger.max-retry:5}")
+    private int triggerMaxRetry = 5;
+
+    /**
+     * 定时任务分布式锁：多实例部署时同一时刻仅一个实例执行，避免重复扫描/重复推进
+     */
+    private void runWithJobLock(String jobName, Runnable runnable) {
+        if (redissonClient == null) {
+            runnable.run();
+            return;
+        }
+        RLock lock = redissonClient.getLock("bpm:job:" + jobName);
+        boolean locked = false;
+        try {
+            locked = lock.tryLock(0, 55, TimeUnit.SECONDS);
+            if (locked) {
+                runnable.run();
+            } else {
+                log.debug("[BpmTimerTaskJob] 定时任务 {} 正在其它实例执行，跳过本轮", jobName);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.error("[BpmTimerTaskJob] 定时任务 {} 执行异常", jobName, e);
+        } finally {
+            if (locked && lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
+        }
+    }
+
     @Scheduled(fixedDelay = 15000)
     public void scanAndExecuteExpiredTasks() {
+        runWithJobLock("timer-expired", this::doScanAndExecuteExpiredTasks);
+    }
+
+    private void doScanAndExecuteExpiredTasks() {
         AtomicReference<List<BpmTask>> ref = new AtomicReference<>();
         TenantUtils.executeIgnore(() ->
                 ref.set(bpmTaskExtMapper.selectList(new LambdaQueryWrapper<BpmTask>()
@@ -123,11 +166,11 @@ public class BpmTimerTaskJob {
         Runnable runner = () -> TenantUtils.execute(tenantId, () -> {
             BpmCreator systemCreator = BpmCreator.of(tenantIdStr, "0", "系统定时调度");
             if (PerformType.timer.eq(task.getPerformType())) {
-                flowLongEngine.executeTask(taskId, systemCreator, null, false);
+                bpmEngine.executeTask(taskId, systemCreator, null, false);
                 log.info("[BpmTimerTaskJob] 延迟等待任务到期自动推进, taskId={}, instanceId={}",
                         taskId, task.getInstanceId());
             } else if (PerformType.trigger.eq(task.getPerformType())) {
-                flowLongEngine.executeTask(taskId, systemCreator, null, false);
+                bpmEngine.executeTask(taskId, systemCreator, null, false);
                 log.info("[BpmTimerTaskJob] 延迟触发器任务到期执行, taskId={}, instanceId={}",
                         taskId, task.getInstanceId());
             }
@@ -164,11 +207,16 @@ public class BpmTimerTaskJob {
      */
     @Scheduled(fixedDelay = 30000)
     public void scanAndRetryFailedTriggers() {
+        runWithJobLock("trigger-retry", this::doScanAndRetryFailedTriggers);
+    }
+
+    private void doScanAndRetryFailedTriggers() {
+        int maxAttempts = triggerMaxRetry <= 0 ? 5 : triggerMaxRetry;
         AtomicReference<List<BpmTriggerLog>> ref = new AtomicReference<>();
         TenantUtils.executeIgnore(() ->
                 ref.set(bpmTriggerLogMapper.selectList(new LambdaQueryWrapper<BpmTriggerLog>()
                         .eq(BpmTriggerLog::getExecStatus, 2)
-                        .lt(BpmTriggerLog::getRetryCount, 3)
+                        .lt(BpmTriggerLog::getRetryCount, maxAttempts)
                         .le(BpmTriggerLog::getNextRetryTime, new Date())
                         .last("LIMIT 50")))
         );
@@ -180,34 +228,112 @@ public class BpmTimerTaskJob {
             if (logRecord.getTenantId() == null) {
                 continue;
             }
-            TenantUtils.execute(logRecord.getTenantId(), () -> {
-                if (redissonClient != null) {
-                    RLock lock = redissonClient.getLock("bpm:trigger:retry:" + logRecord.getId());
-                    boolean locked = false;
-                    try {
-                        locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
-                        if (locked) {
-                            flowTaskTrigger.retryTriggerLog(logRecord);
+            // 单租户异常隔离：某个租户失败不影响其它租户的重试
+            try {
+                TenantUtils.execute(logRecord.getTenantId(), () -> {
+                    if (redissonClient != null) {
+                        RLock lock = redissonClient.getLock("bpm:trigger:retry:" + logRecord.getId());
+                        boolean locked = false;
+                        try {
+                            locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
+                            if (locked) {
+                                flowTaskTrigger.retryTriggerLog(logRecord);
+                            }
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        } finally {
+                            if (locked && lock.isHeldByCurrentThread()) {
+                                lock.unlock();
+                            }
                         }
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    } finally {
-                        if (locked && lock.isHeldByCurrentThread()) {
-                            lock.unlock();
-                        }
+                    } else {
+                        flowTaskTrigger.retryTriggerLog(logRecord);
                     }
-                } else {
-                    flowTaskTrigger.retryTriggerLog(logRecord);
-                }
-            });
+                });
+            } catch (Exception e) {
+                log.error("[BpmTimerTaskJob] 触发器重试失败, logId={}, tenantId={}", logRecord.getId(), logRecord.getTenantId(), e);
+            }
+        }
+    }
+
+    /**
+     * Outbox 补偿：扫描长时间停留在 PENDING(0) 的触发器日志（进程重启/锁冲突/执行中断），重新执行并推进节点
+     */
+    @Scheduled(fixedDelay = 30000)
+    public void scanAndRecoverPendingTriggers() {
+        runWithJobLock("trigger-outbox", this::doScanAndRecoverPendingTriggers);
+    }
+
+    private void doScanAndRecoverPendingTriggers() {
+        int maxAttempts = triggerMaxRetry <= 0 ? 5 : triggerMaxRetry;
+        Date staleBefore = new Date(System.currentTimeMillis() - 180_000L);
+        AtomicReference<List<BpmTriggerLog>> ref = new AtomicReference<>();
+        TenantUtils.executeIgnore(() ->
+                ref.set(bpmTriggerLogMapper.selectList(new LambdaQueryWrapper<BpmTriggerLog>()
+                        .eq(BpmTriggerLog::getExecStatus, 0)
+                        .lt(BpmTriggerLog::getRetryCount, maxAttempts)
+                        .le(BpmTriggerLog::getCreateTime, staleBefore)
+                        .last("LIMIT 50")))
+        );
+        List<BpmTriggerLog> pendingList = ref.get();
+        if (CollUtil.isEmpty(pendingList)) {
+            return;
+        }
+        for (BpmTriggerLog logRecord : pendingList) {
+            if (logRecord.getTenantId() == null) {
+                continue;
+            }
+            if (!flowTaskTrigger.isOutboxStale(logRecord, System.currentTimeMillis())) {
+                continue;
+            }
+            try {
+                TenantUtils.execute(logRecord.getTenantId(), () -> {
+                    if (redissonClient != null) {
+                        RLock lock = redissonClient.getLock("bpm:trigger:recover:" + logRecord.getId());
+                        boolean locked = false;
+                        try {
+                            locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
+                            if (locked) {
+                                flowTaskTrigger.recoverPendingTriggerLog(logRecord);
+                            }
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        } finally {
+                            if (locked && lock.isHeldByCurrentThread()) {
+                                lock.unlock();
+                            }
+                        }
+                    } else {
+                        flowTaskTrigger.recoverPendingTriggerLog(logRecord);
+                    }
+                });
+            } catch (Exception e) {
+                log.error("[BpmTimerTaskJob] Outbox 补偿执行失败, logId={}, tenantId={}", logRecord.getId(), logRecord.getTenantId(), e);
+            }
         }
     }
 
     /**
      * 扫描人工审批任务的临近预警（remindTime）与超时自动处理/升级（expireTime）
      */
+    @Override
+    public int retryFailedTriggers() {
+        scanAndRetryFailedTriggers();
+        return 0;
+    }
+
+    @Override
+    public int recoverPendingTriggers() {
+        scanAndRecoverPendingTriggers();
+        return 0;
+    }
+
     @Scheduled(fixedDelay = 30000)
     public void scanAndHandleApprovalTimeoutsAndReminds() {
+        runWithJobLock("approval-timeout", this::doScanAndHandleApprovalTimeoutsAndReminds);
+    }
+
+    private void doScanAndHandleApprovalTimeoutsAndReminds() {
         Date now = new Date();
         // 1. 临近超时预警提醒
         AtomicReference<List<BpmTask>> remindRef = new AtomicReference<>();
@@ -224,7 +350,11 @@ public class BpmTimerTaskJob {
         );
         if (CollUtil.isNotEmpty(remindRef.get())) {
             for (BpmTask task : remindRef.get()) {
-                handleSingleRemind(task, now);
+                try {
+                    handleSingleRemind(task, now);
+                } catch (Exception e) {
+                    log.error("[BpmTimerTaskJob] 处理任务提醒失败, taskId={}, tenantId={}", task.getId(), task.getTenantId(), e);
+                }
             }
         }
 
@@ -242,7 +372,11 @@ public class BpmTimerTaskJob {
         );
         if (CollUtil.isNotEmpty(timeoutRef.get())) {
             for (BpmTask task : timeoutRef.get()) {
-                handleSingleApprovalTimeout(task, now);
+                try {
+                    handleSingleApprovalTimeout(task, now);
+                } catch (Exception e) {
+                    log.error("[BpmTimerTaskJob] 处理任务超时失败, taskId={}, tenantId={}", task.getId(), task.getTenantId(), e);
+                }
             }
         }
     }
@@ -286,9 +420,12 @@ public class BpmTimerTaskJob {
         if (taskId == null || tenantId == null) {
             return;
         }
+        // 每个超时任务独立 traceId，确保自动升级/转办产生的触发器日志与审计日志可串联
+        com.shengyu.module.bpm.framework.bpm.BpmTraceUtils.clear();
+        com.shengyu.module.bpm.framework.bpm.BpmTraceUtils.currentTraceId();
         String tenantIdStr = String.valueOf(tenantId);
         Runnable runner = () -> TenantUtils.execute(tenantId, () -> {
-            ProcessModel processModel = flowLongEngine.runtimeService().getProcessModelByInstanceId(task.getInstanceId());
+            ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(task.getInstanceId());
             NodeModel nodeModel = processModel != null ? processModel.getNode(task.getTaskKey()) : null;
             if (nodeModel == null || !Boolean.TRUE.equals(nodeModel.getTermAuto())) {
                 return;
@@ -296,11 +433,11 @@ public class BpmTimerTaskJob {
             BpmCreator systemCreator = BpmCreator.of(tenantIdStr, "0", "系统超时调度");
             Integer termMode = nodeModel.getTermMode();
             if (termMode == null) {
-                flowLongEngine.runtimeService().timeout(task.getInstanceId(), task, systemCreator, false);
+                bpmEngine.runtimeService().timeout(task.getInstanceId(), task, systemCreator, false);
             } else if (Objects.equals(termMode, 0)) {
-                flowLongEngine.autoCompleteTask(taskId, systemCreator, false);
+                bpmEngine.autoCompleteTask(taskId, systemCreator, false);
             } else if (Objects.equals(termMode, 1)) {
-                flowLongEngine.autoRejectTask(task, systemCreator, false);
+                bpmEngine.autoRejectTask(task, systemCreator, false);
             } else if (Objects.equals(termMode, 2)) {
                 // 自动升级上级主管
                 escalateOrTransferTimeoutTask(task, nodeModel, true, now);
@@ -339,6 +476,16 @@ public class BpmTimerTaskJob {
     private void escalateOrTransferTimeoutTask(BpmTask task, NodeModel nodeModel, boolean escalateToLeader, Date now) {
         List<BpmTaskActor> actors = bpmTaskActorMapper.selectListByTaskIds(Collections.singletonList(task.getId()));
         if (CollUtil.isEmpty(actors)) {
+            recordTimeoutAudit(task, "TIMEOUT_NO_TARGET", "节点无处理人，无法执行超时自动处理（" + modeLabel(escalateToLeader) + "）");
+            extendExpireTime(task, now);
+            return;
+        }
+        // 会签/多人节点：任务级转交只能指定一个目标，不能静默只升级第一个人，这里明确跳过并留痕
+        if (actors.size() > 1) {
+            String reason = "节点存在多个处理人（" + actors.size() + " 人），" + modeLabel(escalateToLeader) + "仅支持单人处理节点，已跳过本次自动处理";
+            log.warn("[BpmTimerTaskJob] {}, taskId={}", reason, task.getId());
+            recordTimeoutAudit(task, "TIMEOUT_NO_TARGET", reason);
+            extendExpireTime(task, now);
             return;
         }
         String currentActorId = actors.get(0).getActorId();
@@ -363,7 +510,9 @@ public class BpmTimerTaskJob {
                 }
             }
         } else {
-            TaskTransferVO transferVO = bpmTransferConfigureService.getTaskTransfer(currentActorId);
+            BpmExtInstance extInst = bpmExtInstanceMapper != null ? bpmExtInstanceMapper.selectById(task.getInstanceId()) : null;
+            Long processId = extInst != null ? extInst.getProcessId() : null;
+            TaskTransferVO transferVO = bpmTransferConfigureService.getTaskTransfer(currentActorId, processId);
             if (transferVO != null && StrUtil.isNotBlank(transferVO.getId())) {
                 targetUserId = transferVO.getId();
                 targetUserName = transferVO.getUsername();
@@ -386,12 +535,53 @@ public class BpmTimerTaskJob {
             assignee.setUserId(targetUserId);
             assignee.setUsername(StrUtil.blankToDefault(targetUserName, targetUserId));
             dto.setAssigneeList(Collections.singletonList(assignee));
-            processTaskService.transfer(dto, true);
+            boolean success = false;
+            try {
+                success = processTaskService.transfer(dto, true);
+            } catch (Exception e) {
+                recordTimeoutAudit(task, "TIMEOUT_NO_TARGET", modeLabel(escalateToLeader) + "失败：" + e.getMessage());
+                throw e;
+            }
+            if (success) {
+                recordTimeoutAudit(task, escalateToLeader ? "TIMEOUT_ESCALATE" : "TIMEOUT_TRANSFER",
+                        modeLabel(escalateToLeader) + "，处理人由 " + currentActorId + " 变更为 " + targetUserId + "（" + targetUserName + "）");
+            } else {
+                recordTimeoutAudit(task, "TIMEOUT_NO_TARGET", modeLabel(escalateToLeader) + "未生效，请检查节点处理人状态");
+            }
+        } else {
+            // 找不到升级/转办目标时留痕，便于运维在“干预审计”里定位为什么超时节点没有变化
+            String reason = (escalateToLeader
+                    ? "未找到处理人 " + currentActorId + " 的上级主管"
+                    : "未找到处理人 " + currentActorId + " 的有效代理配置或兜底处理人");
+            log.warn("[BpmTimerTaskJob] 超时自动处理无目标, taskId={}, reason={}", task.getId(), reason);
+            recordTimeoutAudit(task, "TIMEOUT_NO_TARGET", reason);
         }
-        // 顺延 expireTime 24 小时，避免下一轮 30s 调度重复触发
+        // 顺延 expireTime 24 小时，避免下一轮 30s 调度重复触发（留痕后仍顺延，避免前台任务被反复扫描）
+        extendExpireTime(task, now);
+    }
+
+    private void extendExpireTime(BpmTask task, Date now) {
         BpmTask update = new BpmTask();
         update.setId(task.getId());
         update.setExpireTime(new Date(now.getTime() + 24 * 60 * 60 * 1000L));
         bpmTaskExtMapper.updateById(update);
+    }
+
+    private String modeLabel(boolean escalateToLeader) {
+        return escalateToLeader ? "超时升级上级主管" : "超时自动转办";
+    }
+
+    private void recordTimeoutAudit(BpmTask task, String actionType, String reason) {
+        if (processMonitorService == null || task == null) {
+            return;
+        }
+        try {
+            processMonitorService.recordAuditLog(task.getInstanceId(), task.getId(), actionType, reason, null, null);
+        } catch (Exception e) {
+            log.warn("[BpmTimerTaskJob] 写入超时处理审计失败, taskId={}, err={}", task.getId(), e.getMessage());
+        } finally {
+            // 清理线程绑定的 traceId，避免调度线程后续处理其它任务时串链
+            com.shengyu.module.bpm.framework.bpm.BpmTraceUtils.clear();
+        }
     }
 }

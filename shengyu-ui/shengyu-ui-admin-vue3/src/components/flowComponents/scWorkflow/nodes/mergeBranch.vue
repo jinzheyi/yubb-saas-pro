@@ -80,7 +80,6 @@
 						@blur="saveTitle"
 						@keyup.enter="saveTitle"
 					/>
-					<el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
 					<div class="ml-auto">
 						<WindowZoomToggle v-model="isFullscreen" />
 					</div>
@@ -88,54 +87,12 @@
 			</template>
 			<el-container>
 				<el-main style="padding: 0 0 20px 0">
-					<div class="top-tips">满足以下条件时进入当前分支</div>
-					<template v-for="(conditionGroup, conditionGroupIdx) in form.conditionList" :key="conditionGroupIdx">
-						<div v-if="conditionGroupIdx != 0" class="or-branch-link-tip">或满足</div>
-						<div class="condition-group-editor">
-							<div class="header">
-								<span>条件组 {{ conditionGroupIdx + 1 }}</span>
-								<div @click="deleteConditionGroup(conditionGroupIdx)">
-									<el-icon class="branch-delete-icon"><Delete /></el-icon>
-								</div>
-							</div>
-
-							<div class="main-content">
-								<!-- 单个条件 -->
-								<div class="condition-content-box cell-box">
-									<div v-if="false">描述</div>
-									<div>条件字段</div>
-									<div>运算符</div>
-									<div>值</div>
-								</div>
-								<div v-for="(condition, idx) in conditionGroup" :key="idx" class="condition-content">
-									<div class="condition-relation">
-										<span>{{ idx == 0 ? '当' : '且' }}</span>
-										<div v-if="conditionGroup.length > 1" @click="deleteConditionList(conditionGroup, idx)">
-											<el-icon class="branch-delete-icon"><Delete /></el-icon>
-										</div>
-									</div>
-									<div class="condition-content">
-										<div class="condition-content-box">
-											<FlowFieldSelect
-												v-model="condition.field"
-												:form-structure="local_formStructure"
-												placeholder="选择表单字段或输入自定义变量"
-												@select-meta="(meta) => { condition.label = meta?.label || condition.field; }"
-											/>
-											<el-select v-model="condition.operator" placeholder="请选择表达式">
-												<el-option v-for="{ value, label } in operatorType" :key="label" :label="label" :value="value"/>
-											</el-select>
-											<el-input v-model="condition.value" placeholder="值" />
-										</div>
-									</div>
-								</div>
-							</div>
-							<div class="sub-content">
-								<el-button link type="primary" icon="Plus" @click="addConditionList(conditionGroup, 'form')">添加条件</el-button>
-							</div>
-						</div>
-					</template>
-					<el-button style="width: 100%" type="info" icon="Plus" text bg @click="addConditionGroup"> 添加条件组 </el-button>
+					<ConditionBuilder
+						v-model="form.conditionList"
+						mode="groups"
+						:form-structure="local_formStructure"
+						:options-provider="fieldValueOptions"
+					/>
 				</el-main>
 				<el-footer>
 					<el-button type="primary" @click="save"> 保存 </el-button>
@@ -148,19 +105,22 @@
 
 <script>
 import addNode from './addNode.vue'
-import FlowFieldSelect from '../components/FlowFieldSelect.vue'
+import ConditionBuilder from '../components/ConditionBuilder.vue'
 import WindowZoomToggle from '../components/WindowZoomToggle.vue'
-import { operatorType } from './config'
+import { getOperatorLabel } from './config'
+import { extractFieldLabelMap } from '../utils/formFields'
+import { resolveFieldValueOptions, formatFieldValue } from '../utils/fieldValueOptions'
 import { Delete, Plus, ArrowLeft, Close, ArrowRight, Edit } from '@element-plus/icons-vue'
 import { mapState } from 'pinia'
 import { getNodeKey } from '@/utils/workflow'
 import { ElMessage } from 'element-plus'
+  import { generateNodeKey } from '../utils/extendConfig.js'
 import { $log } from '@/utils'
 
 export default {
 	components: {
 		addNode,
-		FlowFieldSelect,
+		ConditionBuilder,
 		WindowZoomToggle
 	},
 	inject: ['getProcessForm'],
@@ -173,13 +133,13 @@ export default {
 	},
 	data() {
 		return {
-			operatorType,
 			nodeConfig: {},
 			drawer: false,
 			isEditTitle: false,
 			index: 0,
 			form: {},
 			expressionFormList: [],
+			fieldLabelMap: {},
 			local_formStructure: {},
 			isFullscreen: false
 		}
@@ -195,12 +155,16 @@ export default {
 		this.getExpressionFormList()
 	},
 	methods: {
+		fieldValueOptions(fieldKey) {
+			return resolveFieldValueOptions(this.local_formStructure, fieldKey);
+		},
 		getExpressionFormList() {
 			// const { formStructure } = JSON.parse(processForm) // 表单设计字段
 			const { formStructure } = this.getProcessForm() // 表单设计字段
 			this.local_formStructure = formStructure
 			// 使用 filter 方法找到 required 属性为 true 的对象
 			this.expressionFormList = (formStructure?.fields || []).filter(item => item.options && item.options.required === true)
+			this.fieldLabelMap = extractFieldLabelMap(formStructure || {})
 			// console.error(formStructure, 'formStructure')
 			// $log(this.expressionFormList, '这里打印出符合条件的表单对象')
 		},
@@ -229,8 +193,8 @@ export default {
 		},
 		save() {
 			if (!this.form.nodeKey) {
-				return ElMessage.error('请填写nodeKey')
-			}
+          this.form.nodeKey = generateNodeKey(this.form.type);
+        }
 			this.nodeConfig.inclusiveNodes[this.index] = this.form
 			this.$emit('update:modelValue', this.nodeConfig)
 			this.drawer = false
@@ -285,29 +249,6 @@ export default {
 			})
 			this.$emit('update:modelValue', this.nodeConfig)
 		},
-		addConditionList(conditionList, type) {
-			conditionList.push({
-				label: '',
-				field: '',
-				operator: '==',
-				value: '',
-				type
-			})
-		},
-		deleteConditionList(conditionList, index) {
-			conditionList.splice(index, 1)
-		},
-		addConditionGroup() {
-			let conditionList = this.form.conditionList
-			if (!conditionList) {
-				this.form.conditionList = []
-				conditionList = this.form.conditionList
-			}
-			this.addConditionList(conditionList[conditionList.push([]) - 1], 'custom')
-		},
-		deleteConditionGroup(index) {
-			this.form.conditionList.splice(index, 1)
-		},
 		toText(nodeConfig, index) {
 			var { conditionList } = nodeConfig.inclusiveNodes[index]
 			if (conditionList && conditionList.length) {
@@ -315,13 +256,17 @@ export default {
 					.map(conditionGroup =>
 						conditionGroup
 							.map(item => {
-								const showOperator = this.operatorType.find(i => i.value === item.operator).label
+								const showOperator = getOperatorLabel(item.operator)
+								// 值枚举翻译：选项/字典/数据源值 → 选项文案（无选项时原样展示）
+								const showValue = formatFieldValue(this.local_formStructure, item.field, item.value)
 								if (item.type === 'form') {
 									let showLabel = item.showLabel
-									if (!showLabel) showLabel = this.expressionFormList.find(i => i.key === item.field)?.label
-									return `${showLabel}${showOperator}${item.value}`
+									if (!showLabel) {
+										showLabel = this.fieldLabelMap[item.field] || this.expressionFormList.find(i => i.key === item.field)?.label
+									}
+									return `${showLabel || item.label || item.field || ''}${showOperator}${showValue}`
 								} else {
-									return `${item.label}${showOperator}${item.value}`
+									return `${item.label || item.field || ''}${showOperator}${showValue}`
 								}
 							})
 							.join(' <span style="color: var(--el-color-warning)">且</span> ')
@@ -340,7 +285,7 @@ export default {
 			const currentCondition = this.form.conditionList[conditionIdx]
 			const field = currentCondition[idx].field
 			const labelObj = this.expressionFormList.find(i => i.key === field)
-			currentCondition[idx].showLabel = labelObj.label
+			currentCondition[idx].showLabel = labelObj?.label || this.fieldLabelMap[field] || field
 			currentCondition[idx].label = field
 		},
 		getCurrentItemField(conditionIdx, idx) {

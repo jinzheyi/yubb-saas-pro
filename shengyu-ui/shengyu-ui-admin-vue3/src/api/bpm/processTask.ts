@@ -22,6 +22,7 @@ const api = {
   processTaskJump: '/bpm/process-task/jump', // 跳到指定节点任务
   countTask: '/bpm/process-task/count-pending-approval', // 我的待办数量
   urgeProcess: '/bpm/process-task/urge', // 催办
+  earlyReleaseTimer: '/bpm/process-task/timer/early-release', // 定时/延迟节点提前放行
   nextNodes: '/bpm/process-task/next-nodes', // 获取下一个节点列表
   deleteFlow: '/bpm/process-instance/remove',//删除流程
   reclaim: '/bpm/process-task/reclaim', //收回
@@ -170,6 +171,13 @@ export function processTaskApprovalInfo(data: any) {
 }
 
 // 认领任务
+export function earlyReleaseTimerApi(taskId: string) {
+  return defHttp.request({
+    url: `${api.earlyReleaseTimer}/${taskId}`,
+    method: 'post',
+  });
+}
+
 export function processClaimTaskApi(taskId: string) {
   return defHttp.request({
     url: `${api.claimProcess}-${taskId}`,

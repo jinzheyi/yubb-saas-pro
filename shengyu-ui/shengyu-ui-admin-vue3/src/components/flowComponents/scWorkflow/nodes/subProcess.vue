@@ -38,7 +38,6 @@
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
-          <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
           <div class="ml-auto">
             <WindowZoomToggle v-model="isFullscreen" />
           </div>
@@ -206,12 +205,14 @@
 </template>
 
 <script>
+  import { confirmDeleteNode } from '../utils/confirm.js';
   import { defineAsyncComponent } from 'vue';
   import addNode from './addNode.vue';
   import FlowFieldSelect from '../components/FlowFieldSelect.vue';
   import FieldHelpTip from '../components/FieldHelpTip.vue';
   import WindowZoomToggle from '../components/WindowZoomToggle.vue';
   import { extractSubformContainers, extractUserSelectFields } from '../utils/formFields';
+  import { patchExtendConfig, generateNodeKey } from '../utils/extendConfig.js';
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
   import { ElMessage } from 'element-plus';
   import process from '@/api/bpm/process';
@@ -329,7 +330,7 @@
           });
           return { label: item.label, id: item.id, opera: opera };
         });
-        this.form.extendConfig = { formConfig: operateTable };
+        patchExtendConfig(this.form, { formConfig: operateTable });
         /**
          * 将后台给的 callProcess 重新组装
          * 拿着id去获取process值，在塞入子流程下拉列中
@@ -366,7 +367,7 @@
       },
       save() {
         if (!this.form.nodeKey) {
-          return ElMessage.error('请填写nodeKey');
+          this.form.nodeKey = generateNodeKey(this.form.type);
         }
         if (!this.form.subProcessValue) {
           return ElMessage.warning('请选择子流程');
@@ -390,7 +391,7 @@
         this.drawer = false;
       },
       delNode() {
-        this.$emit('update:modelValue', this.nodeConfig.childNode);
+        confirmDeleteNode(() => this.$emit('update:modelValue', this.nodeConfig.childNode));
       },
       toText(nodeConfig) {
         const { callProcess } = nodeConfig;

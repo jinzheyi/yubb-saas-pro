@@ -33,8 +33,6 @@ export default defineComponent({
     const addData = unref(isEditModel) ? [] : _.cloneDeep(props.data.list[0])
     const handleAdd = () => {
       props.data.list.splice(props.data.list.length, 0, _.cloneDeep(addData))
-      // console.log(props.data.list)
-      // console.log(props.data.list[props.data.list.length - 1])
       props.data.list[props.data.list.length - 1].forEach(e => {
         utils.addContext(e, props.data)
       })

@@ -25,6 +25,13 @@
               :value="opt.value"
             />
           </el-select>
+          <el-date-picker
+            v-else-if="item.component === 'DatePicker'"
+            v-model="searchModel[item.field]"
+            v-bind="getDateProps(item)"
+            style="width: 200px"
+            @change="handleSearch"
+          />
           <el-input
             v-else
             v-model="searchModel[item.field]"
@@ -124,6 +131,7 @@ const tableData = ref<any[]>([])
 const selectedRows = ref<any[]>([])
 const searchModel = reactive<Record<string, any>>({})
 const userOptions = ref<Array<{ label: string; value: any }>>([])
+const apiOptions = reactive<Record<string, Array<{ label: string; value: any }>>>({})
 const loading = ref(false)
 const total = ref(0)
 const pageNum = ref(1)
@@ -150,12 +158,50 @@ function getCompProps(item: any) {
   return item.componentProps || {}
 }
 
+function getDateProps(item: any) {
+  const compProps = getCompProps(item)
+  return {
+    type: compProps.type || 'datetime',
+    valueFormat: compProps.valueFormat || 'YYYY-MM-DD HH:mm:ss',
+    format: compProps.format || 'YYYY-MM-DD HH:mm:ss',
+    placeholder: compProps.placeholder || '请选择' + item.label,
+    clearable: true
+  }
+}
+
 function getFieldOptions(item: any) {
   const compProps = getCompProps(item)
   if (Array.isArray(compProps.options)) return compProps.options
+  if (apiOptions[item.field]?.length) return apiOptions[item.field]
   if (item.component === 'JSelectUserByDept') return userOptions.value
   if (compProps.dictCode === 'flow_instance_state') return INSTANCE_STATE_OPTIONS
   return []
+}
+
+async function ensureApiOptions(schemas: any[]) {
+  for (const item of schemas || []) {
+    if (!item || typeof getCompProps(item).api !== 'function') continue
+    if (apiOptions[item.field]?.length) continue
+    const compProps = getCompProps(item)
+    try {
+      const res: any = await compProps.api()
+      const rawList = Array.isArray(res) ? res : res?.data || res?.list || res?.records || []
+      apiOptions[item.field] = (Array.isArray(rawList) ? rawList : []).map((row: any) => {
+        if (compProps.labelField || compProps.valueField) {
+          return {
+            label: String(row?.[compProps.labelField] ?? row?.label ?? row?.name ?? ''),
+            value: row?.[compProps.valueField] ?? row?.value ?? row?.id
+          }
+        }
+        return {
+          label: String(row?.label ?? row?.name ?? row?.title ?? ''),
+          value: row?.value ?? row?.id
+        }
+      })
+    } catch {
+      apiOptions[item.field] = []
+    }
+  }
 }
 
 async function ensureUserOptions() {
@@ -238,9 +284,11 @@ const formMethods = {
 const instance = {
   setProps(props: Record<string, any>) {
     tableProps.value = { ...tableProps.value, ...props }
-    if ((props.formConfig?.schemas || []).some((s: any) => s.component === 'JSelectUserByDept')) {
+    const schemas = props.formConfig?.schemas || []
+    if (schemas.some((s: any) => s.component === 'JSelectUserByDept')) {
       ensureUserOptions()
     }
+    ensureApiOptions(schemas)
   },
   reload,
   getForm: () => formMethods,
@@ -262,9 +310,11 @@ const instance = {
 
 onMounted(() => {
   emit('register', instance)
-  if ((tableProps.value.formConfig?.schemas || []).some((s: any) => s.component === 'JSelectUserByDept')) {
+  const schemas = tableProps.value.formConfig?.schemas || []
+  if (schemas.some((s: any) => s.component === 'JSelectUserByDept')) {
     ensureUserOptions()
   }
+  ensureApiOptions(schemas)
   if (tableProps.value.api) {
     reload()
   }

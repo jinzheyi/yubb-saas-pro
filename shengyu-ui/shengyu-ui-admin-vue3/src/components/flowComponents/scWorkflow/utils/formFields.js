@@ -90,9 +90,10 @@ export function extractFormFieldGroups(formStructure, options = {}) {
     }
   });
 
-  // 第二遍：提取主表单普通字段（排除 subform 容器及其内部列）
+  // 第二遍：提取主表单普通字段（排除 subform 容器、装饰组件及其内部列）
+  const DECORATIVE_TYPES = new Set(['divider', 'html', 'iframe', 'spacer', 'button', 'title', 'image', 'text']);
   fields.forEach((item) => {
-    if (!item || item.type === 'subform' || item.type === 'divider') return;
+    if (!item || item.type === 'subform' || DECORATIVE_TYPES.has(item.type)) return;
     const fieldId = item.id || item.key;
     const fieldKey = item.key || item.id;
     if (!fieldKey || subformChildIds.has(fieldId) || subformChildIds.has(fieldKey)) {
@@ -162,4 +163,20 @@ export function extractUserSelectFields(formStructure) {
       label: f.label || f.key || '员工',
       type: f.type,
     }));
+}
+
+/**
+ * 构建 字段key -> 中文label 的映射（包含主表单、明细表列字段与系统变量），
+ * 用于节点摘要、条件文案回显时避免出现空白或原始 key。
+ */
+export function extractFieldLabelMap(formStructure) {
+  const map = {};
+  extractFormFieldGroups(formStructure, { includeSubformCols: true, includeSystemVars: true }).forEach((group) => {
+    (group.options || []).forEach((opt) => {
+      if (!opt) return;
+      if (opt.key && !map[opt.key]) map[opt.key] = opt.label || opt.key;
+      if (opt.rawKey && !map[opt.rawKey]) map[opt.rawKey] = opt.label || opt.rawKey;
+    });
+  });
+  return map;
 }

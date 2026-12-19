@@ -233,6 +233,15 @@ public interface IBpmProcessTaskService {
     boolean urgeByInstanceId(Long instanceId);
 
     /**
+     * 定时/延迟节点提前放行：到期前提前执行该定时器任务（无需等待自动执行）。
+     * 权限：流程发起人或管理员。
+     *
+     * @param taskId 定时器任务ID
+     * @return 是否放行成功
+     */
+    boolean earlyReleaseTimerTask(Long taskId);
+
+    /**
      * 当前节点处理人参与父节点审批
      *
      * @param parentTaskId 父任务ID

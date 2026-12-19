@@ -28,14 +28,27 @@
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
-          <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
           <div class="ml-auto">
             <WindowZoomToggle v-model="isFullscreen" />
           </div>
         </div>
       </template>
       <el-container>
-        <el-main/>
+        <el-main>
+          <el-alert
+            type="error"
+            :closable="false"
+            show-icon
+            title="自动拒绝节点"
+            description="流程流转到该节点时无需人工审批，系统自动拒绝并终止当前流程。通常放在条件分支的命中分支内，用于「满足条件则自动驳回」的场景。"
+            class="mb-4"
+          />
+          <el-form label-position="top">
+            <el-form-item label="节点名称">
+              <el-input v-model="form.nodeName" placeholder="请输入节点名称" clearable />
+            </el-form-item>
+          </el-form>
+        </el-main>
         <el-footer>
           <el-button type="primary" @click="save">保存</el-button>
           <el-button @click="drawer = false">取消</el-button>
@@ -46,9 +59,11 @@
 </template>
 
 <script>
+  import { confirmDeleteNode } from '../utils/confirm.js';
   import addNode from './addNode.vue';
   import WindowZoomToggle from '../components/WindowZoomToggle.vue';
   import { ElMessage } from 'element-plus';
+  import { generateNodeKey } from '../utils/extendConfig.js';
 
   export default {
     components: {
@@ -102,14 +117,17 @@
         this.isEditTitle = false;
       },
       save() {
+        if (!this.form.nodeName) {
+          return ElMessage.warning('节点名称不能为空');
+        }
         if (!this.form.nodeKey) {
-          return ElMessage.error('请填写nodeKey');
+          this.form.nodeKey = generateNodeKey(this.form.type);
         }
         this.$emit('update:modelValue', this.form);
         this.drawer = false;
       },
       delNode() {
-        this.$emit('update:modelValue', this.nodeConfig.childNode);
+        confirmDeleteNode(() => this.$emit('update:modelValue', this.nodeConfig.childNode));
       },
       selectHandle(type, assignees) {
         this.select(type, { assignees });

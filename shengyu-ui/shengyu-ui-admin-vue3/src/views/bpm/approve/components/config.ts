@@ -57,8 +57,6 @@ export const package_modelContentConfig = (data: ModelContentConfig, renderNodes
   const fn = (data: ModelContentConfig | null, p_nodeKeys: string[] = []) => {
     if (!data) return;
     data.p_nodeKeys = p_nodeKeys;
-    // console.log(p_nodeKeys, 'p_nodeKeys')
-    // console.log(data, 'data')
     // 记录
     nodeKeyObj[data.nodeKey] = data;
     const _p_nodeKeys = [...p_nodeKeys, data.nodeKey];
@@ -76,7 +74,6 @@ export const package_modelContentConfig = (data: ModelContentConfig, renderNodes
   fn(data);
 
   // 给需要修改状态的*/
-  // console.log(nodeKeyObj, 'nodeKeyObj')
   const local_status_obj = {
     0: 'success', // 已执行
     1: 'error', // 执行中

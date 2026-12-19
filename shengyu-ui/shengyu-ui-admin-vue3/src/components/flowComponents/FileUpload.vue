@@ -127,7 +127,6 @@
       return props.loading;
     },
     set(val) {
-      console.log('set loading', val);
       emit('update:loading', val);
     },
   });
@@ -197,12 +196,10 @@
       isLoading.value = false;
     } catch (e) {
       isLoading.value = false;
-      console.log(e);
     }
   }
 
   function handleUploadSuccess(res) {
-    console.log('handleUploadSuccess', res);
     isLoading.value = false;
     fileList.value.push(res.data);
     number.value++;
@@ -213,7 +210,6 @@
   }
 
   function handleBeforeUpload(file) {
-    console.log('handleBeforeUpload', file);
     isLoading.value = true;
     let isImg = false;
     if (props.accept.length) {

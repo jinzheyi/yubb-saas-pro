@@ -38,7 +38,6 @@
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
-          <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
           <div class="ml-auto">
             <WindowZoomToggle v-model="isFullscreen" />
           </div>
@@ -80,10 +79,12 @@
 </template>
 
 <script>
+  import { confirmDeleteNode } from '../utils/confirm.js';
   import addNode from './addNode.vue';
   import WindowZoomToggle from '../components/WindowZoomToggle.vue';
   import { delayProcessSelfOptions } from './config';
   import { ElMessage } from 'element-plus';
+  import { patchExtendConfig, generateNodeKey } from '../utils/extendConfig.js';
   const mapTip = {
     d: '天',
     h: '小时',
@@ -133,20 +134,29 @@
     },
     mounted() {
       this.nodeConfig = this.modelValue;
-      const timeStr = this.nodeConfig?.extendConfig?.time;
-      if (this.nodeConfig?.delayType === '1' && typeof timeStr === 'string' && timeStr.includes(':')) {
-        const extendConfig = timeStr.split(':');
-        this.fixedDuration = extendConfig[0] || 1;
-        this.fixedDurationType = extendConfig[1] || 'm';
-      }
-      if (this.nodeConfig?.delayType === '2' && timeStr) {
-        this.automaticComputed = timeStr;
-      }
+      this.syncFromNodeConfig();
     },
     methods: {
+      syncFromNodeConfig() {
+        // 每次打开都以当前节点配置为准，避免节点被外部更新后仍沿用上次解析的组件状态
+        const timeStr = this.nodeConfig?.extendConfig?.time;
+        if (this.nodeConfig?.delayType === '1' && typeof timeStr === 'string' && timeStr.includes(':')) {
+          const parts = timeStr.split(':');
+          this.fixedDuration = parts[0] || 1;
+          this.fixedDurationType = parts[1] || 'm';
+        }
+        if (this.nodeConfig?.delayType === '2') {
+          this.automaticComputed = timeStr || '';
+        }
+      },
       show() {
         if (this.disabled) return;
         this.form = JSON.parse(JSON.stringify(this.nodeConfig));
+        this.syncFromNodeConfig();
+        // 延迟节点没有固定时长的扩展键时给默认值，防止界面上出现 undefined
+        if (this.form.delayType === '1' && (!this.fixedDuration || this.fixedDuration <= 0)) {
+          this.fixedDuration = 1;
+        }
         this.drawer = true;
       },
       editTitle(refName) {
@@ -166,26 +176,35 @@
       },
       save() {
         if (!this.form.nodeKey) {
-          return ElMessage.error('请填写nodeKey');
+          this.form.nodeKey = generateNodeKey(this.form.type);
         }
         if (this.form.delayType === '1' && !Number(this.fixedDuration)) {
           return ElMessage.warning('等待时间数值最小为1');
         }
-        this.form.extendConfig = {
+        if (this.form.delayType === '2' && !this.automaticComputed) {
+          return ElMessage.warning('请选择自动计算的等待时刻');
+        }
+        // 只更新 time 键，保留 extendConfig 上的其它扩展配置
+        patchExtendConfig(this.form, {
           time: this.form.delayType === '1' ? `${this.fixedDuration}:${this.fixedDurationType}` : `${this.automaticComputed}`,
-        };
+        });
         this.$emit('update:modelValue', this.form);
         this.drawer = false;
       },
       delNode() {
-        this.$emit('update:modelValue', this.nodeConfig.childNode);
+        confirmDeleteNode(() => this.$emit('update:modelValue', this.nodeConfig.childNode));
       },
       toText(nodeConfig) {
         if (nodeConfig.delayType === '1') {
-          return `等待${this.fixedDuration}${mapTip[this.fixedDurationType]}`;
+          const timeStr = nodeConfig?.extendConfig?.time || '';
+          const parts = String(timeStr).split(':');
+          const num = parts[0];
+          const unit = parts[1] || 'm';
+          if (!num) return '等待时间未设置';
+          return `等待${num}${mapTip[unit] || unit}`;
         } else if (nodeConfig.delayType === '2') {
-          this.automaticComputed = this.nodeConfig.extendConfig.time;
-          return !this.automaticComputed ? `至当天` : `至当天${this.automaticComputed}`;
+          const time = nodeConfig?.extendConfig?.time;
+          return !time ? `至当天` : `至当天${time}`;
         } else {
           return false;
         }

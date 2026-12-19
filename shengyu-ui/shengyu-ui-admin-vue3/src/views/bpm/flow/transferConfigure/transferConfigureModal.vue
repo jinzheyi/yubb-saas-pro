@@ -6,6 +6,13 @@
     :width="800"
     @ok="handleSubmit"
   >
+    <el-alert
+      type="warning"
+      :closable="false"
+      show-icon
+      class="mb-3"
+      title="每位员工仅一条代理配置；禁止自代理与循环代理（A→B→A）；开启「同步转交在途待办」会立即转交当前待办。"
+    />
     <BasicForm @register="registerForm" />
     <el-form label-width="120px" class="px-2">
       <el-form-item>
@@ -112,6 +119,10 @@
   async function handleSubmit() {
     try {
       const values = await validate();
+      if (values.userId && values.transferId && String(values.userId) === String(values.transferId)) {
+        createMessage.warning('转办人员不能设置为自己');
+        return;
+      }
       setModalProps({ confirmLoading: true });
       
       const submitValues = {

@@ -1,25 +1,22 @@
 package com.shengyu.module.bpm.service.impl;
 
 import cn.hutool.core.text.CharSequenceUtil;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
-import cn.hutool.http.Method;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.shengyu.framework.bpm.core.BpmEngine;
+import com.shengyu.framework.bpm.core.datasource.BpmDataSourceExecutor;
+import com.shengyu.framework.bpm.core.entity.BpmHisInstance;
+import com.shengyu.framework.bpm.core.entity.BpmInstance;
 import com.shengyu.framework.common.exception.ServiceException;
-import com.shengyu.framework.common.util.json.JsonUtils;
 import com.shengyu.framework.security.core.LoginUser;
 import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
-import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.module.bpm.dal.dataobject.BpmDataSourceDO;
+import com.shengyu.module.bpm.dal.dataobject.BpmInstanceExtInfo;
 import com.shengyu.module.bpm.dal.mysql.BpmDataSourceMapper;
+import com.shengyu.module.bpm.dal.mysql.BpmInstanceExtInfoMapper;
 import com.shengyu.module.bpm.service.BpmDataSourceService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationContext;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.util.ReflectionUtils;
 
 import javax.annotation.Resource;
 import java.util.*;
@@ -29,18 +26,23 @@ import java.util.regex.Pattern;
 @Service
 public class BpmDataSourceServiceImpl implements BpmDataSourceService {
 
-    private static final int HTTP_TIMEOUT_MS = 5000;
-    private static final Pattern UNSAFE_SQL_PATTERN = Pattern.compile(
-            "(?i)\\b(insert|update|delete|drop|alter|truncate|create|replace|merge|grant|revoke|exec|call)\\b|;");
+    /** 数据源编码格式：字母开头，字母/数字/下划线，2~50 位 */
+    private static final Pattern CODE_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{1,49}$");
 
     @Resource
     private BpmDataSourceMapper bpmDataSourceMapper;
 
     @Resource
-    private ApplicationContext applicationContext;
+    private BpmDataSourceExecutor bpmDataSourceExecutor;
 
-    @Autowired(required = false)
-    private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+    @Resource
+    private BpmEngine bpmEngine;
+
+    @Resource
+    private BpmInstanceExtInfoMapper bpmInstanceExtInfoMapper;
+
+    @Resource
+    private com.shengyu.module.system.api.user.AdminUserApi adminUserApi;
 
     @Override
     public Page<BpmDataSourceDO> getPage(Integer page, Integer pageSize, String keyword, String dsType) {
@@ -83,11 +85,31 @@ public class BpmDataSourceServiceImpl implements BpmDataSourceService {
 
     @Override
     public void delete(Long id) {
+        BpmDataSourceDO ds = bpmDataSourceMapper.selectById(id);
+        if (ds == null) {
+            return;
+        }
+        // 唯一键为 uk(tenant_id, ds_code, deleted)：逻辑删除会把 deleted 置 1，
+        // 若同租户同编码「删了再建再删」，第二条 deleted=1 会与历史删除行冲突报错。
+        // 因此逻辑删除前先给编码追加唯一后缀（保留原编码语义由 deleted 行的名称/说明追溯）。
+        bpmDataSourceMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BpmDataSourceDO>()
+                .eq(BpmDataSourceDO::getId, id)
+                .set(BpmDataSourceDO::getDsCode, ds.getDsCode() + "_del_" + id));
         bpmDataSourceMapper.deleteById(id);
     }
 
     @Override
     public Object execute(String dsCode, Map<String, Object> params) {
+        return executeWithSystemContext(dsCode, params, buildStartFormSystemContext(null));
+    }
+
+    @Override
+    public Object execute(String dsCode, Map<String, Object> params, Long processInstanceId) {
+        return executeWithSystemContext(dsCode, params, buildSystemContext(processInstanceId));
+    }
+
+    @Override
+    public Object executeWithSystemContext(String dsCode, Map<String, Object> params, Map<String, Object> sysContext) {
         BpmDataSourceDO ds = bpmDataSourceMapper.selectOne(new LambdaQueryWrapper<BpmDataSourceDO>()
                 .eq(BpmDataSourceDO::getDsCode, dsCode)
                 .eq(BpmDataSourceDO::getStatus, 0)
@@ -95,33 +117,98 @@ public class BpmDataSourceServiceImpl implements BpmDataSourceService {
         if (ds == null) {
             throw new ServiceException(404, "未找到已启用的数据源: " + dsCode);
         }
-        return testExecute(ds.getDsType(), ds.getConfigJson(), params);
+        return bpmDataSourceExecutor.execute(ds.getDsType(), ds.getConfigJson(), params,
+                sysContext != null ? sysContext : Collections.emptyMap());
     }
 
     @Override
     public Object testExecute(String dsType, String configJson, Map<String, Object> params) {
-        Map<String, Object> config = parseJsonMap(configJson);
-        Map<String, Object> ctxParams = enrichContextParams(params);
-        if (CharSequenceUtil.isBlank(dsType)) {
-            throw new ServiceException(400, "数据源类型不能为空");
+        // 四类数据源执行与安全边界统一收敛在 core 执行引擎；
+        // 试跑无流程上下文，按「发起单」语义提供发起人=当前登录用户，保证 ${sys.startUserId} 类默认值在试跑时也能生效
+        return bpmDataSourceExecutor.execute(dsType, configJson, params, buildStartFormSystemContext(null));
+    }
+
+    /**
+     * 构建流程上下文系统变量：审批中实例取实例创建人（发起人），发起单场景发起人=当前登录用户。
+     * 查询顺序：引擎运行态实例 → 引擎归档实例 → 业务侧实例扩展表（归档数据被引擎逻辑删除时兜底）。
+     * 键名见 core 的 {@link com.shengyu.framework.bpm.core.datasource.BpmSystemVars}。
+     */
+    private Map<String, Object> buildSystemContext(Long processInstanceId) {
+        Map<String, Object> sys = new HashMap<>();
+        if (processInstanceId == null) {
+            return buildStartFormSystemContext(sys);
         }
-        switch (dsType.toUpperCase(Locale.ROOT)) {
-            case "DICT":
-                return execDict(config);
-            case "SQL_QUERY":
-                return execSql(config, ctxParams);
-            case "HTTP_API":
-                return execHttp(config, ctxParams);
-            case "SPRING_BEAN":
-                return execSpringBean(config, ctxParams);
-            default:
-                throw new ServiceException(400, "不支持的数据源类型: " + dsType);
+        sys.put("processInstanceId", String.valueOf(processInstanceId));
+        String startUserId = null;
+        String startUserNickname = null;
+        if (bpmEngine != null) {
+            BpmInstance instance = bpmEngine.queryService().getInstance(processInstanceId);
+            if (instance != null) {
+                startUserId = instance.getCreateId();
+                startUserNickname = instance.getCreateBy();
+            } else {
+                // 兼容已归档实例
+                BpmHisInstance his = bpmEngine.queryService().getHistInstance(processInstanceId);
+                if (his != null) {
+                    startUserId = his.getCreateId();
+                    startUserNickname = his.getCreateBy();
+                }
+            }
         }
+        if (startUserId == null && bpmInstanceExtInfoMapper != null) {
+            // 引擎侧查不到（如归档数据被逻辑删除）时，用业务侧实例扩展表兜底（发起时落库，保留发起人）
+            BpmInstanceExtInfo ext = bpmInstanceExtInfoMapper.selectOne(new LambdaQueryWrapper<BpmInstanceExtInfo>()
+                    .eq(BpmInstanceExtInfo::getInstanceId, processInstanceId)
+                    .last("LIMIT 1"));
+            if (ext != null) {
+                startUserId = ext.getCreateId();
+                startUserNickname = ext.getCreateBy();
+            }
+        }
+        if (startUserId == null) {
+            throw new ServiceException(404, "流程实例不存在: " + processInstanceId);
+        }
+        sys.put("startUserId", String.valueOf(startUserId));
+        if (startUserNickname == null || startUserNickname.isEmpty()) {
+            // 仅拿到发起人ID时补查姓名
+            try {
+                com.shengyu.module.system.api.user.dto.AdminUserRespDTO adminUser = adminUserApi.getUser(Long.valueOf(startUserId));
+                if (adminUser != null) {
+                    startUserNickname = adminUser.getNickname();
+                }
+            } catch (Exception ignored) {
+                // 查不到用户时姓名保持未解析（占位符原样），不阻断取数
+            }
+        }
+        if (startUserNickname != null && !startUserNickname.isEmpty()) {
+            sys.put("startUserNickname", startUserNickname);
+            // 双命名兼容：${sys.startUserName} 为历史裸变量名的 sys 前缀形式，与 ${sys.startUserNickname} 等价
+            sys.put("startUserName", startUserNickname);
+        }
+        return sys;
+    }
+
+    /** 发起单（实例尚未创建）语义：发起人=当前登录用户 */
+    private Map<String, Object> buildStartFormSystemContext(Map<String, Object> sys) {
+        Map<String, Object> context = sys != null ? sys : new HashMap<>();
+        LoginUser user = SecurityFrameworkUtils.getLoginUser();
+        if (user != null && user.getId() != null) {
+            context.put("startUserId", String.valueOf(user.getId()));
+            if (user.getNickname() != null) {
+                context.put("startUserNickname", user.getNickname());
+                // 双命名兼容：${sys.startUserName} 与 ${sys.startUserNickname} 等价
+                context.put("startUserName", user.getNickname());
+            }
+        }
+        return context;
     }
 
     private void validateUniqueCode(String dsCode, Long excludeId) {
         if (CharSequenceUtil.isBlank(dsCode)) {
             throw new ServiceException(400, "数据源编码不能为空");
+        }
+        if (!CODE_PATTERN.matcher(dsCode.trim()).matches()) {
+            throw new ServiceException(400, "数据源编码需以字母开头，仅包含字母、数字、下划线，长度 2~50");
         }
         LambdaQueryWrapper<BpmDataSourceDO> wrapper = new LambdaQueryWrapper<BpmDataSourceDO>()
                 .eq(BpmDataSourceDO::getDsCode, dsCode);
@@ -133,133 +220,4 @@ public class BpmDataSourceServiceImpl implements BpmDataSourceService {
         }
     }
 
-    private Object execDict(Map<String, Object> config) {
-        String dictType = String.valueOf(config.getOrDefault("dictType", "")).trim();
-        if (CharSequenceUtil.isBlank(dictType)) {
-            throw new ServiceException(400, "字典数据源未配置 dictType");
-        }
-        if (namedParameterJdbcTemplate == null) {
-            return Collections.emptyList();
-        }
-        String sql = "SELECT label, value, color_type AS colorType FROM platform_dict_data " +
-                "WHERE dict_type = :dictType AND status = 0 AND deleted = 0 ORDER BY sort ASC";
-        Map<String, Object> p = Collections.singletonMap("dictType", dictType);
-        return namedParameterJdbcTemplate.queryForList(sql, p);
-    }
-
-    private Object execSql(Map<String, Object> config, Map<String, Object> params) {
-        String sql = String.valueOf(config.getOrDefault("sql", "")).trim();
-        if (CharSequenceUtil.isBlank(sql)) {
-            throw new ServiceException(400, "SQL 数据源未配置查询语句");
-        }
-        if (!sql.toUpperCase(Locale.ROOT).startsWith("SELECT") || UNSAFE_SQL_PATTERN.matcher(sql).find()) {
-            throw new ServiceException(400, "SQL 数据源仅允许单条只读 SELECT 查询");
-        }
-        if (namedParameterJdbcTemplate == null) {
-            return Collections.emptyList();
-        }
-        List<Map<String, Object>> rows = namedParameterJdbcTemplate.queryForList(sql, params);
-        boolean singleRow = Boolean.TRUE.equals(config.get("singleRow"));
-        if (singleRow) {
-            return rows.isEmpty() ? Collections.emptyMap() : rows.get(0);
-        }
-        return rows;
-    }
-
-    private Object execHttp(Map<String, Object> config, Map<String, Object> params) {
-        String url = resolvePlaceholders(String.valueOf(config.getOrDefault("url", "")), params);
-        if (CharSequenceUtil.isBlank(url)) {
-            throw new ServiceException(400, "HTTP 数据源未配置 url");
-        }
-        String methodStr = String.valueOf(config.getOrDefault("method", "GET")).toUpperCase(Locale.ROOT);
-        Method method = "POST".equals(methodStr) ? Method.POST : Method.GET;
-        HttpRequest req = HttpRequest.of(url).method(method).timeout(HTTP_TIMEOUT_MS);
-        Object headersObj = config.get("headers");
-        if (headersObj instanceof Map) {
-            ((Map<?, ?>) headersObj).forEach((k, v) -> {
-                if (k != null && v != null) {
-                    req.header(String.valueOf(k), resolvePlaceholders(String.valueOf(v), params));
-                }
-            });
-        }
-        if (method == Method.GET) {
-            req.form(params);
-        } else {
-            req.body(JsonUtils.toJsonString(params));
-        }
-        try (HttpResponse resp = req.execute()) {
-            String body = resp.body();
-            if (!resp.isOk()) {
-                throw new ServiceException(500, "HTTP 数据源返回异常状态: " + resp.getStatus());
-            }
-            if (CharSequenceUtil.isBlank(body)) {
-                return Collections.emptyMap();
-            }
-            if (body.trim().startsWith("[")) {
-                return JsonUtils.parseArray(body, Map.class);
-            }
-            if (body.trim().startsWith("{")) {
-                return JsonUtils.parseObject(body, Map.class);
-            }
-            return body;
-        }
-    }
-
-    private Object execSpringBean(Map<String, Object> config, Map<String, Object> params) {
-        String beanName = String.valueOf(config.getOrDefault("beanName", "")).trim();
-        String methodName = String.valueOf(config.getOrDefault("methodName", "")).trim();
-        if (CharSequenceUtil.isBlank(beanName) || CharSequenceUtil.isBlank(methodName)) {
-            throw new ServiceException(400, "Spring Bean 数据源需配置 beanName 与 methodName");
-        }
-        Object bean = applicationContext.getBean(beanName);
-        java.lang.reflect.Method target = ReflectionUtils.findMethod(bean.getClass(), methodName, Map.class);
-        if (target != null) {
-            return ReflectionUtils.invokeMethod(target, bean, params);
-        }
-        java.lang.reflect.Method noArg = ReflectionUtils.findMethod(bean.getClass(), methodName);
-        if (noArg != null) {
-            return ReflectionUtils.invokeMethod(noArg, bean);
-        }
-        throw new ServiceException(400, "未找到匹配方法: " + beanName + "#" + methodName);
-    }
-
-    private Map<String, Object> enrichContextParams(Map<String, Object> params) {
-        Map<String, Object> merged = new HashMap<>();
-        if (params != null) {
-            merged.putAll(params);
-        }
-        Long tenantId = TenantContextHolder.getTenantId();
-        LoginUser user = SecurityFrameworkUtils.getLoginUser();
-        merged.putIfAbsent("tenantId", tenantId);
-        if (user != null) {
-            merged.putIfAbsent("userId", user.getId());
-        }
-        return merged;
-    }
-
-    private String resolvePlaceholders(String text, Map<String, Object> params) {
-        if (CharSequenceUtil.isBlank(text) || params == null) {
-            return text;
-        }
-        String res = text;
-        for (Map.Entry<String, Object> entry : params.entrySet()) {
-            if (entry.getValue() != null) {
-                res = res.replace("${" + entry.getKey() + "}", String.valueOf(entry.getValue()));
-            }
-        }
-        return res;
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> parseJsonMap(String json) {
-        if (CharSequenceUtil.isBlank(json)) {
-            return Collections.emptyMap();
-        }
-        try {
-            Map<String, Object> map = JsonUtils.parseObject(json, Map.class);
-            return map != null ? map : Collections.emptyMap();
-        } catch (Exception e) {
-            throw new ServiceException(400, "configJson 格式非法，必须为 JSON 对象");
-        }
-    }
 }

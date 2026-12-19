@@ -76,4 +76,10 @@ public class BpmFormTemplateVO extends FlowBaseVO {
 	@Schema(description = "排序")
 	private Integer sort;
 
+	/**
+	 * 被流程引用次数（主表单 + 节点附加子表单）
+	 */
+	@Schema(description = "被流程引用次数")
+	private Integer refCount;
+
 }

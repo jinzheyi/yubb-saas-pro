@@ -281,7 +281,6 @@
           if (chartRef.value) {
             localLoading.value = false;
             // chartRef.value.hideLoading()
-            // console.log(option, 'option .................')
             chartRef.value.setOption(option);
           }
         },
@@ -334,7 +333,6 @@
         // 事件组触发
         emits.map((eventName) => {
           chartRef.value.on(eventName, (params) => {
-            console.log(eventName, 'params', params);
             emit(eventName, params);
           });
         });

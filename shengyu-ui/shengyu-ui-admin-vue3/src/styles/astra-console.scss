@@ -104,7 +104,8 @@ body.semi {
   .el-button--primary:not(.is-link):not(.is-text) .el-icon,
   .el-button--primary:not(.is-link):not(.is-text) .el-icon svg { color: #fff !important; }
 
-  .el-button--primary:hover { transform: translateY(-1px); }
+  /* hover 仅做颜色/阴影变化，不做位移，避免页面操作时产生漂移感 */
+  .el-button--primary:hover { box-shadow: 0 4px 14px rgb(79 70 229 / 24%) !important; }
 
   /* Shared table action language: text-first, compact and semantically coloured. */
   .el-table__body .el-button.is-link,
@@ -164,7 +165,7 @@ body.semi {
 
   .el-card__header { padding: 16px 20px !important; border-bottom-color: var(--ai-border) !important; color: var(--ai-text-strong); }
   .el-card__body { padding: 20px !important; }
-  .el-card.is-hover-shadow:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(15 23 42 / 9%) !important; }
+  .el-card.is-hover-shadow:hover { box-shadow: 0 12px 30px rgb(15 23 42 / 9%) !important; }
 
   .el-table { --el-table-header-bg-color: #f8f9fc !important; --el-table-row-hover-bg-color: #f6f7ff !important; --el-table-border-color: var(--ai-border) !important; border-radius: var(--ai-radius) !important; overflow: hidden; }
   .el-table th.el-table__cell { color: var(--ai-text) !important; font-weight: 600 !important; }
@@ -443,10 +444,10 @@ body.semi {
   &__description p { color: var(--ai-text-muted) !important; }
 }
 
-/* Motion language: quiet, spatial feedback for every surviving business view. */
+/* Motion language: quiet fade-in only — no translateY/scale drift. */
 @keyframes astra-surface-in {
-  from { opacity: 0; transform: translateY(6px) scale(.995); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .v-content-wrap {
@@ -457,10 +458,11 @@ body.semi {
 }
 
 body.semi {
-  .el-table__body tr { transition: background-color var(--ai-duration) var(--ai-ease), transform var(--ai-duration) var(--ai-ease); }
+  .el-table__body tr { transition: background-color var(--ai-duration) var(--ai-ease); }
   .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell { background: #f6f7ff !important; }
 
-  .el-button:not(.is-disabled):not(.is-loading):active { transform: translateY(0) scale(.98); }
+  /* 按压反馈仅靠配色，不做缩放位移 */
+  .el-button:not(.is-disabled):not(.is-loading):active { transform: none; }
   .el-button.is-plain:hover { box-shadow: 0 4px 12px rgb(15 23 42 / 7%); }
 
   .el-dropdown-menu, .el-picker__popper, .el-select__popper, .el-popover.el-popper {

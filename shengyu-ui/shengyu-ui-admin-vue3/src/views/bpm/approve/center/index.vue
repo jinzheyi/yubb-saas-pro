@@ -123,6 +123,46 @@
       <el-scrollbar class="launch-scroll">
         <el-empty v-if="!launchLoading && !filteredLaunchCategories.length" description="暂无匹配的审批流程" :image-size="88" />
         <div v-else class="category-sections">
+          <section
+            v-if="quickLaunchProcesses.length && !launchKeyword && selectedLaunchCategory === 'ALL'"
+            class="category-section quick-launch-section"
+          >
+            <div class="category-section__header">
+              <span class="category-section__title">常用与最近发起</span>
+              <span class="category-section__count">{{ quickLaunchProcesses.length }} 项</span>
+            </div>
+            <div class="launch-card-grid">
+              <div
+                v-for="proc in quickLaunchProcesses"
+                :key="'quick_' + proc.processId"
+                class="launch-process-card"
+                @click="openLaunchDrawer(proc)"
+              >
+                <div class="launch-process-card__icon">
+                  <LeIcon :icon-class="`${flowIconPrefix}${proc.processIcon || 'approval'}`" />
+                </div>
+                <div class="launch-process-card__body">
+                  <div class="launch-process-card__title" :title="proc.processName">{{ proc.processName }}</div>
+                  <div class="launch-process-card__desc" :title="proc.remark || '点击填写并提交审批'">
+                    {{ proc.remark || '点击填写并提交审批' }}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="launch-fav-btn"
+                  :class="{ 'is-active': isFavorite(proc.processId) }"
+                  title="收藏 / 取消收藏"
+                  @click.stop="toggleFavorite(proc.processId)"
+                >
+                  <el-icon><StarFilled v-if="isFavorite(proc.processId)" /><Star v-else /></el-icon>
+                </button>
+                <div class="launch-process-card__cta">
+                  <span>发起</span>
+                  <el-icon><ArrowRight /></el-icon>
+                </div>
+              </div>
+            </div>
+          </section>
           <section v-for="cat in filteredLaunchCategories" :key="cat.categoryId" class="category-section">
             <div class="category-section__header">
               <span class="category-section__title">{{ cat.categoryName }}</span>
@@ -144,6 +184,15 @@
                     {{ proc.remark || '点击填写并提交审批' }}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  class="launch-fav-btn"
+                  :class="{ 'is-active': isFavorite(proc.processId) }"
+                  title="收藏 / 取消收藏"
+                  @click.stop="toggleFavorite(proc.processId)"
+                >
+                  <el-icon><StarFilled v-if="isFavorite(proc.processId)" /><Star v-else /></el-icon>
+                </button>
                 <div class="launch-process-card__cta">
                   <span>发起</span>
                   <el-icon><ArrowRight /></el-icon>
@@ -239,9 +288,35 @@
                 style="width: 150px"
                 @keyup.enter="handleSearch"
               />
-              <el-select v-model="filterForm.instanceState" placeholder="流程状态" clearable style="width: 150px" @change="handleSearch">
+              <el-select v-model="filterForm.instanceState" placeholder="流程状态" clearable style="width: 130px" @change="handleSearch">
                 <el-option v-for="op in INSTANCE_STATE_OPTIONS" :key="op.value" :label="op.label" :value="op.value" />
               </el-select>
+              <el-select
+                v-model="filterForm.processCategoryId"
+                placeholder="流程分类"
+                clearable
+                filterable
+                style="width: 150px"
+                @change="handleSearch"
+              >
+                <el-option
+                  v-for="cat in categoryFilterOptions"
+                  :key="cat.value"
+                  :label="cat.label"
+                  :value="cat.value"
+                />
+              </el-select>
+              <el-date-picker
+                v-model="filterForm.timeRange"
+                type="datetimerange"
+                range-separator="至"
+                start-placeholder="发起开始时间"
+                end-placeholder="发起结束时间"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                style="width: 340px"
+                @change="handleSearch"
+              />
+              <el-checkbox v-model="filterForm.timeout" @change="handleSearch">仅超时</el-checkbox>
               <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
               <el-button :icon="Refresh" @click="handleReset">重置</el-button>
               <template v-if="activeTab === 'pendingApproval' && selectedPendingRows.length > 0">
@@ -269,7 +344,14 @@
                 <el-table-column v-if="activeTab === 'pendingApproval'" type="selection" width="46" />
                 <el-table-column prop="processName" label="流程业务名称" min-width="200" show-overflow-tooltip>
                   <template #default="{ row }">
-                    <span class="font-medium text-indigo-600 hover:underline">{{ row.processName }}</span>
+                    <span class="font-medium text-indigo-600 hover:underline">{{ row.title || row.processName }}</span>
+                    <el-tag v-if="row.urgent" size="small" type="danger" effect="dark" class="ml-1">加急</el-tag>
+                    <span
+                      v-if="row.title && row.processName && row.title !== row.processName"
+                      class="ml-1 text-[12px] text-slate-400"
+                    >
+                      （{{ row.processName }}）
+                    </span>
                   </template>
                 </el-table-column>
                 <el-table-column prop="processModeName" label="流程模型" min-width="170" show-overflow-tooltip>
@@ -287,11 +369,12 @@
                     <el-tag v-else-if="row.performType === 4" size="small" type="info" class="ml-1">票签</el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="流程状态" width="105" align="center">
+                <el-table-column label="流程状态" width="135" align="center">
                   <template #default="{ row }">
                     <el-tag :type="getStateTagType(row.instanceState)" size="small">
                       {{ getStateLabel(row.instanceState) }}
                     </el-tag>
+                    <el-tag v-if="isRowTimeout(row)" type="danger" size="small" effect="dark" class="ml-1">超时</el-tag>
                   </template>
                 </el-table-column>
                 <el-table-column label="发起人" min-width="120" show-overflow-tooltip>
@@ -354,7 +437,12 @@
             </div>
             <div class="drafts-panel">
               <el-table v-loading="draftLoading" :data="filteredDraftList" border stripe height="100%" style="width: 100%">
-                <el-table-column prop="processName" label="流程业务名称" min-width="180" />
+                <el-table-column prop="processName" label="流程业务名称" min-width="180">
+                  <template #default="{ row }">
+                    <span>{{ row.title || row.processName }}</span>
+                    <el-tag v-if="row.urgent" size="small" type="danger" effect="dark" class="ml-1">加急</el-tag>
+                  </template>
+                </el-table-column>
                 <el-table-column prop="processModeName" label="流程模型" min-width="160" show-overflow-tooltip>
                   <template #default="{ row }">
                     <el-tag v-if="row.processModeName" size="small" effect="plain" type="info">{{ row.processModeName }}</el-tag>
@@ -472,14 +560,24 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, reactive, ref, watch } from 'vue';
+  defineOptions({ name: 'BpmCenter' })
+  import { computed, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
+
+  // 页面切走/隐藏时关闭全部弹层，防止 keep-alive 缓存下 teleport 残留遮挡新页面
+  onDeactivated(() => {
+    detailVisible.value = false
+    drawerVisible.value = false
+    proxyDrawerVisible.value = false
+  })
+
   import { useRoute } from 'vue-router';
-  import { ArrowRight, Bell, CircleCheck, DArrowLeft, DArrowRight, Document, FolderOpened, Message, Plus, Promotion, Refresh, Search, Tickets } from '@element-plus/icons-vue';
+  import { ArrowRight, Bell, CircleCheck, DArrowLeft, DArrowRight, Document, FolderOpened, Message, Plus, Promotion, Refresh, Search, Star, StarFilled, Tickets } from '@element-plus/icons-vue';
   import { ElMessage, ElMessageBox } from 'element-plus';
   import ApprovalDetailItem from '../components/approvalDetailItem.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
   import ItemDrawer from '../launch/ItemDrawer.vue';
+  import { getLaunchOverviewApi, recordLaunchRecentApi, toggleLaunchFavoriteApi } from '@/api/bpm/launchFavorite';
   import bpmProcessApi from '@/api/bpm/process';
   import {
     countTaskApi,
@@ -736,6 +834,115 @@
   const launchKeyword = ref('');
   const selectedLaunchCategory = ref('ALL');
   const launchCategories = ref<any[]>([]);
+  const LAUNCH_FAV_KEY = 'bpm_launch_favorites_v1';
+  const LAUNCH_RECENT_KEY = 'bpm_launch_recent_v1';
+  const launchFavorites = ref<string[]>([]);
+  const launchRecent = ref<string[]>([]);
+
+  function readLaunchIds(key: string): string[] {
+    try {
+      const raw = localStorage.getItem(key);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.map((v: any) => String(v)) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeLaunchIds(key: string, ids: string[]) {
+    try {
+      localStorage.setItem(key, JSON.stringify(ids));
+    } catch (e) {
+      // ignore storage quota / privacy mode errors
+    }
+  }
+
+  // 收藏与最近发起以后端为准，接口异常时回退本地缓存，保证弱网/离线可用
+  const loadLaunchOverview = async () => {
+    try {
+      const res: any = await getLaunchOverviewApi();
+      const favs = Array.isArray(res?.favoriteProcessIds) ? res.favoriteProcessIds.map((v: any) => String(v)) : [];
+      const recents = Array.isArray(res?.recentProcessIds) ? res.recentProcessIds.map((v: any) => String(v)) : [];
+      launchFavorites.value = favs;
+      launchRecent.value = recents;
+      writeLaunchIds(LAUNCH_FAV_KEY, favs);
+      writeLaunchIds(LAUNCH_RECENT_KEY, recents);
+    } catch {
+      launchFavorites.value = readLaunchIds(LAUNCH_FAV_KEY);
+      launchRecent.value = readLaunchIds(LAUNCH_RECENT_KEY);
+    }
+  };
+
+  const allLaunchProcesses = computed(() => {
+    const map = new Map<string, any>();
+    (launchCategories.value || []).forEach((cat: any) => {
+      (cat.processList || []).forEach((proc: any) => {
+        if (proc && proc.processId != null) {
+          map.set(String(proc.processId), proc);
+        }
+      });
+    });
+    return map;
+  });
+
+  const quickLaunchProcesses = computed(() => {
+    const ids = [...launchFavorites.value, ...launchRecent.value];
+    const seen = new Set<string>();
+    const list: any[] = [];
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const proc = allLaunchProcesses.value.get(id);
+      if (proc) list.push(proc);
+      if (list.length >= 8) break;
+    }
+    return list;
+  });
+
+  const isFavorite = (processId: any) => launchFavorites.value.includes(String(processId));
+
+  const toggleFavorite = async (processId: any) => {
+    const id = String(processId);
+    const idx = launchFavorites.value.indexOf(id);
+    const wasFavorite = idx >= 0;
+    if (wasFavorite) {
+      launchFavorites.value.splice(idx, 1);
+    } else {
+      launchFavorites.value.unshift(id);
+    }
+    writeLaunchIds(LAUNCH_FAV_KEY, launchFavorites.value);
+    try {
+      const isFav = await toggleLaunchFavoriteApi(id);
+      // 以服务端返回的最终状态为准，避免并发导致本地状态不一致
+      const nowFavorite = isFav === true || isFav === 'true';
+      const curIdx = launchFavorites.value.indexOf(id);
+      if (nowFavorite && curIdx < 0) {
+        launchFavorites.value.unshift(id);
+      } else if (!nowFavorite && curIdx >= 0) {
+        launchFavorites.value.splice(curIdx, 1);
+      }
+      writeLaunchIds(LAUNCH_FAV_KEY, launchFavorites.value);
+    } catch {
+      // 接口失败回滚乐观更新
+      const rollbackIdx = launchFavorites.value.indexOf(id);
+      if (wasFavorite && rollbackIdx < 0) {
+        launchFavorites.value.unshift(id);
+      } else if (!wasFavorite && rollbackIdx >= 0) {
+        launchFavorites.value.splice(rollbackIdx, 1);
+      }
+      writeLaunchIds(LAUNCH_FAV_KEY, launchFavorites.value);
+      ElMessage.warning('收藏操作失败，请稍后重试');
+    }
+  };
+
+  const recordRecentLaunch = (processId: any) => {
+    if (processId == null) return;
+    const id = String(processId);
+    const next = [id, ...launchRecent.value.filter((v) => v !== id)].slice(0, 12);
+    launchRecent.value = next;
+    writeLaunchIds(LAUNCH_RECENT_KEY, next);
+    recordLaunchRecentApi(id).catch(() => undefined);
+  };
 
   const totalLaunchCount = computed(() =>
     launchCategories.value.reduce((sum, cat) => sum + (cat.processList?.length || 0), 0)
@@ -763,7 +970,45 @@
     processName: '',
     createBy: '',
     instanceState: undefined as number | undefined,
+    processCategoryId: undefined as number | undefined,
+    timeRange: [] as string[],
+    timeout: false,
   });
+  const categoryFilterOptions = ref<Array<{ label: string; value: number }>>([]);
+
+  const loadCategoryFilterOptions = async () => {
+    try {
+      const res: any = await bpmProcessApi.progressListCategoryApi({});
+      const list = Array.isArray(res) ? res : res?.data || res?.list || [];
+      const options: Array<{ label: string; value: number }> = [];
+      const walk = (nodes: any[], depth = 0) => {
+        (nodes || []).forEach((node: any) => {
+          if (!node) return;
+          if (node.categoryId !== undefined && node.categoryId !== null) {
+            options.push({
+              label: `${'　'.repeat(depth)}${node.categoryName || node.categoryId}`,
+              value: node.categoryId,
+            });
+          }
+          if (Array.isArray(node.children) && node.children.length) walk(node.children, depth + 1);
+        });
+      };
+      walk(list);
+      categoryFilterOptions.value = options;
+    } catch {
+      categoryFilterOptions.value = [];
+    }
+  };
+
+  const isRowTimeout = (row: any): boolean => {
+    if (!row) return false;
+    if (Number(row.instanceState) === 4) return true;
+    if (Number(row.instanceState) !== 0) return false;
+    const expire = row.expireTime;
+    if (!expire) return false;
+    const ts = typeof expire === 'number' ? expire : new Date(String(expire).replace(/-/g, '/')).getTime();
+    return !Number.isNaN(ts) && ts > 0 && ts < Date.now();
+  };
   const pagination = reactive({
     page: 1,
     pageSize: 10,
@@ -792,6 +1037,22 @@
     () => route.query.tab,
     () => {
       syncTabFromRoute();
+    },
+    { immediate: true }
+  );
+
+  // 打印二维码/外部链接携带 instanceId 时，直接打开对应流程详情
+  const syncDetailFromRoute = () => {
+    const qInstanceId = String(route.query.instanceId || '');
+    if (qInstanceId) {
+      detailRow.value = { instanceId: qInstanceId };
+      detailVisible.value = true;
+    }
+  };
+  watch(
+    () => route.query.instanceId,
+    () => {
+      syncDetailFromRoute();
     },
     { immediate: true }
   );
@@ -825,6 +1086,10 @@
           processName: filterForm.processName || undefined,
           createBy: activeTab.value !== 'myApplication' ? (filterForm.createBy || undefined) : undefined,
           instanceState: filterForm.instanceState,
+          processCategoryId: filterForm.processCategoryId || undefined,
+          beginTime: filterForm.timeRange?.[0] || undefined,
+          endTime: filterForm.timeRange?.[1] || undefined,
+          timeout: filterForm.timeout ? true : undefined,
         },
       };
       let res: any = {};
@@ -859,6 +1124,9 @@
     filterForm.processName = '';
     filterForm.createBy = '';
     filterForm.instanceState = undefined;
+    filterForm.processCategoryId = undefined;
+    filterForm.timeRange = [];
+    filterForm.timeout = false;
     handleSearch();
   };
 
@@ -871,6 +1139,9 @@
     filterForm.processName = '';
     filterForm.createBy = '';
     filterForm.instanceState = undefined;
+    filterForm.processCategoryId = undefined;
+    filterForm.timeRange = [];
+    filterForm.timeout = false;
     pagination.page = 1;
     loadTabTable();
     loadSidebarModels();
@@ -1122,6 +1393,9 @@
   };
 
   const onDrawerUpdated = () => {
+    if (currentRecord.value?.processId != null) {
+      recordRecentLaunch(currentRecord.value.processId);
+    }
     loadPendingCount();
     loadTabCounts();
     loadSidebarModels();
@@ -1138,6 +1412,8 @@
     loadTabCounts();
     loadDrafts();
     loadLaunchList();
+    loadLaunchOverview();
+    loadCategoryFilterOptions();
     if (activeTab.value !== 'launch') {
       loadTabTable();
     }
@@ -1347,6 +1623,33 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: 14px;
+  }
+
+  .launch-fav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: color 160ms ease, background-color 160ms ease;
+
+    &:hover {
+      background: #fef3c7;
+      color: #f59e0b;
+    }
+
+    &.is-active {
+      color: #f59e0b;
+    }
+  }
+
+  .quick-launch-section .category-section__title {
+    color: #b45309;
   }
 
   .launch-process-card {

@@ -24,6 +24,7 @@
           @edit-start="(data) => editFlowGroup('edit', data, findCategoryIndex(data.categoryId))"
           @edit-save="(data) => editFlowGroup('save', data, findCategoryIndex(data.categoryId))"
           @delete="deleteFlowGroup"
+          @admin="openAdminDialog"
           @process-sort-change="update_categoryListSort"
           @history="historyEv"
           @update="updateEv"
@@ -33,6 +34,25 @@
         />
       </template>
     </draggable>
+
+    <!-- 分组管理员设置弹窗 -->
+    <el-dialog v-model="adminDialogVisible" title="分组管理员" width="520px" append-to-body>
+      <div class="mb-3 text-xs leading-5 text-slate-500">
+        设置后，仅所选管理员与超级管理员可在本分组下新建、编辑、删除流程；不设置则不限制。
+      </div>
+      <el-form label-width="90px">
+        <el-form-item label="流程分组">
+          <span>{{ adminItem?.categoryName }}</span>
+        </el-form-item>
+        <el-form-item label="管理员">
+          <SelectUser v-model="adminUsers" class="w-full" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="adminDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="adminSaving" @click="saveAdminIds">保存</el-button>
+      </template>
+    </el-dialog>
 
     <div v-if="hasNoFilteredResults" class="empty-filter-box">
       <el-empty description="暂无符合筛选条件的流程模型" :image-size="88">
@@ -51,7 +71,7 @@
       </template>
     </el-dialog>
 
-    <!-- 历史流程签出 -->
+    <!-- 历史流程版本 -->
     <history-process-list
       v-if="visibleHistory"
       ref="historyDialog"
@@ -73,6 +93,7 @@
   import router from '@/router';
   import { debounce, flowIconPrefix /*, getAssetsFile*/ } from '@/utils/index';
   import HistoryProcessList from './historyProcessList.vue';
+  import SelectUser from '@/components/flowComponents/SelectUser.vue';
   import CategoryItem from './CategoryItem.vue';
   import { useTagsViewStore } from '@/store/modules/tagsView';
   const tagsView = useTagsViewStore();
@@ -122,7 +143,6 @@
       showAddInput();
       flowGroupListAll();
     } catch (e) {
-      console.log(e);
     }
   };
 
@@ -185,7 +205,6 @@
       const data: any = await flowDefinition.flowDefinitionListCategoryApi(item);
       categoryList.value = data || [];
     } catch (e) {
-      console.log(e);
     }
   };
 
@@ -253,7 +272,6 @@
       await flowGroup.flowGroupAddOrEditSaveApi(param);
       flowGroupListAll()
     } catch (e) {
-      console.log(e);
     } finally {
       classifyVisible.value = false
       classifyGroupName.value = ''
@@ -279,10 +297,8 @@
           });
         })
         .catch(() => {
-          console.log('取消');
         });
     } catch (e) {
-      console.log(e);
     }
   };
 
@@ -294,6 +310,39 @@
    * @param idx 当前项的索引
    * @returns 如果type为'edit'，则返回false；否则返回undefined
    */
+  // 分组管理员设置
+  const adminDialogVisible = ref(false);
+  const adminSaving = ref(false);
+  const adminItem = ref<any>(null);
+  const adminUsers = ref<{ id: string; name: string }[]>([]);
+
+  const openAdminDialog = (item: any) => {
+    adminItem.value = item;
+    const ids = String(item.adminIds || '').split(',').map((v: string) => v.trim()).filter(Boolean);
+    const names = String(item.adminNames || '').split('、');
+    adminUsers.value = ids.map((id, i) => ({ id, name: names[i] || id }));
+    adminDialogVisible.value = true;
+  };
+
+  const saveAdminIds = async () => {
+    if (!adminItem.value) return;
+    adminSaving.value = true;
+    try {
+      const param = {
+        id: adminItem.value.categoryId,
+        name: adminItem.value.categoryName,
+        adminIds: adminUsers.value.map((u) => u.id).join(','),
+      };
+      await flowGroup.flowGroupAddOrEditSaveApi(param);
+      ElMessage.success('分组管理员已保存');
+      adminDialogVisible.value = false;
+      flowGroupListAll();
+    } catch (e) {
+    } finally {
+      adminSaving.value = false;
+    }
+  };
+
   const editFlowGroup = async (type: string, item: any, idx: number) => {
     if (type === 'edit') {
       findAndUpdateCategory(item.categoryId, (category) => {
@@ -312,7 +361,6 @@
       await flowGroup.flowGroupAddOrEditSaveApi(param);
       flowGroupListAll();
     } catch (e) {
-      console.log(e);
     }
   };
 

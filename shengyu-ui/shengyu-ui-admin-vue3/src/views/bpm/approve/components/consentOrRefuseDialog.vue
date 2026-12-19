@@ -86,9 +86,8 @@
       <!-- <el-form-item v-if="currentType === 'reject' && lowSaveFlag" prop="termination">
         <el-checkbox v-model="form.termination" label="终止流程" />
       </el-form-item> -->
-      <el-form-item v-if="false" prop="attachment" label="附件" class="example-img-box">
-        <!--'.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls', '.zip', '.csv', '.pdf', '.png', '.jpg'  因前端不支持图片以外格式,所以注释 -->
-        <FileUpload v-model="form.attachment" source="project" return="array" :limit="5" :file-size="10" :accept="['.png', '.jpg']" @success="clearValidate" />
+      <el-form-item prop="fileArgs" label="附件">
+        <ApprovalFileUpload v-model="form.fileArgs" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -105,7 +104,7 @@
 
 <script setup>
   import { computed, reactive, watch, toRefs, nextTick, ref } from 'vue';
-  import FileUpload from '@/components/flowComponents/FileUpload.vue';
+  import ApprovalFileUpload from '@/views/bpm/approve/components/ApprovalFileUpload.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import { nextNodesApi, processConsentTaskApi, processPreviousNodeNameApi, processRejectionTaskApi, processRefuseTaskTaskApi } from '@/api/bpm/processTask';
   import { ElMessage } from 'element-plus';
@@ -159,7 +158,7 @@
     nodeKey: undefined,
     content: '',
     assigneeMap: null,
-    // attachment: []
+    fileArgs: [],
   });
   const datas = reactive({
     formRef: null,

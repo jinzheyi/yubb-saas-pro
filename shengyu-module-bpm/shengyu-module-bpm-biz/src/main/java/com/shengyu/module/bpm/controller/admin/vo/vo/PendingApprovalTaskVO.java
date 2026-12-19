@@ -93,5 +93,11 @@ public class PendingApprovalTaskVO {
     @Schema(description = "任务处理者信息")
     protected List<BpmTaskActor> taskActorList;
 
+    @Schema(description = "流程标题（为空时展示流程名称）")
+    private String title;
+
+    @Schema(description = "是否加急")
+    private Boolean urgent;
+
 }
 

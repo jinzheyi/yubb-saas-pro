@@ -208,10 +208,34 @@
         if (a.sourceType === 'formField') addRef(a.sourceValue, `节点赋值：${node.nodeName}`);
       });
     });
+    // 触发器参数映射
+    const triggerCfg = node.extendConfig?.triggerConfig;
+    if (triggerCfg?.paramMappings) {
+      triggerCfg.paramMappings.forEach((p) => {
+        if (p && p.sourceType === 'formField') addRef(p.sourceValue, `触发器：${node.nodeName}`);
+      });
+    }
+    // 子流程输入/输出映射
+    const subCfg = node.extendConfig?.subProcessConfig;
+    if (subCfg) {
+      (subCfg.inputMappings || []).forEach((m) => addRef(m.sourceFieldKey, `子流程：${node.nodeName}`));
+      (subCfg.outputMappings || []).forEach((m) => addRef(m.targetFieldKey, `子流程：${node.nodeName}`));
+    }
     if (node.childNode) scanNodeFieldRefs(node.childNode, refMap);
     (node.conditionNodes || []).forEach((cn) => scanNodeFieldRefs(cn, refMap));
     (node.parallelNodes || []).forEach((pn) => scanNodeFieldRefs(pn, refMap));
-    (node.routeNodes || []).forEach((rn) => scanNodeFieldRefs(rn, refMap));
+    (node.inclusiveNodes || []).forEach((inNode) => scanNodeFieldRefs(inNode, refMap));
+    (node.routeNodes || []).forEach((rn) => {
+      // 路由分支的条件挂在 routeNodes 上
+      if (Array.isArray(rn?.conditionList)) {
+        rn.conditionList.forEach((group) => {
+          (Array.isArray(group) ? group : [group]).forEach((c) => {
+            if (c?.field) addRef(c.field, `路由分支：${node.nodeName}`);
+          });
+        });
+      }
+      scanNodeFieldRefs(rn, refMap);
+    });
   };
 
   const openFieldRefOverview = () => {

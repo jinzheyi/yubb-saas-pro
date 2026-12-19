@@ -12,8 +12,6 @@ const webpack = require('webpack')
 const { bundler, styles } = require('@ckeditor/ckeditor5-dev-utils')
 const CKEditorWebpackPlugin = require('@ckeditor/ckeditor5-dev-webpack-plugin')
 const TerserPlugin = require('terser-webpack-plugin')
-// console.log(process.argv)
-// console.log(process.env.NODE_ENV === 'development')
 module.exports = (env, argv) => {
   const config = {
     // devtool: 'source-map',

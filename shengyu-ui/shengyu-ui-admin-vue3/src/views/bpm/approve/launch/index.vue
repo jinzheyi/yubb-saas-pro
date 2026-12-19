@@ -3,6 +3,7 @@
 </template>
 
 <script setup lang="ts">
+  defineOptions({ name: 'BpmLaunch' })
   import { onMounted } from 'vue'
   import { useRouter } from 'vue-router'
 

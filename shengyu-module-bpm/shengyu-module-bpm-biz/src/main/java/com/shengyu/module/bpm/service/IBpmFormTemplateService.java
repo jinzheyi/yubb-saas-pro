@@ -3,6 +3,7 @@ package com.shengyu.module.bpm.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmFormTemplateQueryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formtemplate.BpmFormTemplateVO;
+import com.shengyu.module.bpm.controller.admin.vo.vo.formtemplate.FormTemplateUsageVO;
 import com.shengyu.framework.bpm.core.core.IBaseService;
 import com.shengyu.module.bpm.dal.dataobject.BpmFormTemplate;
 import java.util.List;
@@ -55,5 +56,21 @@ public interface IBpmFormTemplateService extends IBaseService<BpmFormTemplate> {
      * 修改流程表单状态
      */
     boolean updateStatusById(Long id, Integer status);
+
+    /**
+     * 查询表单模板被流程引用的情况（主表单 + 节点附加子表单）
+     *
+     * @param templateId 表单模板ID
+     * @return 引用明细
+     */
+    FormTemplateUsageVO getUsage(Long templateId);
+
+    /**
+     * 批量统计表单模板被引用次数
+     *
+     * @param templateIds 表单模板ID集合
+     * @return templateId -> 引用次数
+     */
+    java.util.Map<Long, Integer> countReferences(List<Long> templateIds);
 }
 

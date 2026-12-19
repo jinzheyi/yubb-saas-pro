@@ -12,7 +12,6 @@
           <le-text :value="processName"/>
           <el-tag :type="processTypeMeta.tagType" size="small" effect="light" round style="margin-left: 8px; flex-shrink: 0">{{ processTypeMeta.label }}</el-tag>
         </div>
-        <div v-if="false" class="create-approval-header-time">最近保存：6 分钟前</div>
       </div>
       <el-scrollbar class="scrollbar">
         <div class="create-approval-header-tab-list">
@@ -38,7 +37,8 @@
   </div>
 </template>
 
-<script setup name="flow_create_index">
+<script setup>
+  defineOptions({ name: 'BpmCreate' })
   import { computed, nextTick, ref, onActivated } from 'vue';
   import { storeToRefs } from 'pinia';
   import useFlowStore from '@/store/modules/flow';
@@ -84,7 +84,6 @@
   });
   const activeTab = ref('基础信息');
   const removeCurTab = () => {
-    console.log('tagsView1111===>',tagsView);
     
     cache_components.value = {};
     const _view = tagsView.visitedViews.find((v) => v.path === route.path);
@@ -175,6 +174,14 @@
         activeTab.value = componentsArr.value[i].label;
         if (activeTab.value === '表单设计') {
           ElMessage.error('请为流程设计表单内容');
+        } else if (activeTab.value === '流程设计') {
+          const list = Array.isArray(e) ? e : [];
+          const msg = list.length
+            ? `流程设计校验未通过：${list.slice(0, 3).join('；')}${list.length > 3 ? ` 等共 ${list.length} 项` : ''}`
+            : '流程设计校验未通过，请检查流程节点配置';
+          ElMessage.error({ message: msg, duration: 6000, showClose: true });
+        } else if (e?.message) {
+          ElMessage.error(e.message);
         }
         bool = false;
       });
@@ -293,7 +300,11 @@
   .create-approval {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 108px);
+    // 精确贴合布局可用高度（顶栏 + 标签栏 + 上下内边距），避免整页比视口多出一截，
+    // 导致画布滚轮滚到底后把外层布局也带着滚、页头被顶出视口
+    height: calc(
+      100vh - var(--top-tool-height, 50px) - var(--tags-view-height, 35px) - 2 * var(--app-content-padding, 20px)
+    );
     min-height: 540px;
     background-color: var(--el-bg-color-page);
     .scrollbar {
@@ -438,6 +449,8 @@
       flex: 1;
       min-height: 0;
       overflow: auto;
+      // 滚动到底/顶后不再把外层布局带着滚（scroll chaining），画布内滚轮始终只在设计器内生效
+      overscroll-behavior: contain;
     }
   }
   // 手机端兼容

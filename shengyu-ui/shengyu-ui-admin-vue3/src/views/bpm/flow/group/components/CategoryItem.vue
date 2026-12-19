@@ -53,6 +53,11 @@
                 <LeIcon class="text-base" icon-class="icon-processInfo-iconoir--trash" />
               </button>
             </el-tooltip>
+            <el-tooltip effect="dark" content="分组管理员：设置后仅管理员可维护本分组下的流程" placement="top">
+              <button type="button" class="header-op-btn" @click.stop="$emit('admin', item)">
+                <el-icon><User /></el-icon>
+              </button>
+            </el-tooltip>
           </div>
         </div>
 
@@ -214,6 +219,7 @@
             @edit-start="(data) => $emit('edit-start', data)"
             @edit-save="(data) => $emit('edit-save', data)"
             @delete="(data) => $emit('delete', data)"
+            @admin="(data) => $emit('admin', data)"
             @process-sort-change="$emit('process-sort-change')"
             @history="(data) => $emit('history', data)"
             @update="(data) => $emit('update', data)"
@@ -230,7 +236,7 @@
 <script lang="tsx" setup>
   import Draggable from 'vuedraggable';
   import { ref, computed } from 'vue';
-  import { ArrowDown, DocumentCopy, Download, Plus } from '@element-plus/icons-vue';
+  import { ArrowDown, DocumentCopy, Download, Plus, User } from '@element-plus/icons-vue';
   import processApi from '@/api/bpm/process';
   import { ElMessage } from 'element-plus';
 
@@ -257,6 +263,7 @@
 
   defineEmits([
     'add-classify',
+    'admin',
     'edit-start',
     'edit-save',
     'delete',

@@ -1,9 +1,14 @@
 package com.shengyu.module.bpm.framework.bpm.trigger;
 
+import com.shengyu.framework.bpm.core.hook.BpmTriggerActionHandler;
+
 import cn.hutool.core.text.CharSequenceUtil;
 import com.shengyu.framework.bpm.core.core.Execution;
+import com.shengyu.framework.bpm.core.entity.BpmInstance;
 import com.shengyu.framework.bpm.core.model.NodeModel;
 import com.shengyu.framework.common.util.json.JsonUtils;
+import com.shengyu.framework.security.core.LoginUser;
+import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
 import com.shengyu.module.bpm.service.BpmDataSourceService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -51,10 +56,42 @@ public class DataSourceTriggerAction implements BpmTriggerActionHandler {
         if (CharSequenceUtil.isBlank(dsCode)) {
             throw new IllegalArgumentException("datasource 动作必须配置 dsCode");
         }
-        Object res = bpmDataSourceService.execute(dsCode, resolvedParams);
+        Object res = bpmDataSourceService.executeWithSystemContext(dsCode, resolvedParams,
+                buildProcessSystemContext(execution));
         Map<String, String> audit = new HashMap<>(4);
         audit.put("status", "OK");
         audit.put("body", res != null ? JsonUtils.toJsonString(res) : "");
         return audit;
+    }
+
+    /**
+     * 触发器执行时已持有流程实例（Execution.bpmInstance），直接取发起人构建流程上下文，
+     * 供数据源配置里的 ${sys.startUserId} / ${sys.startUserNickname} / ${sys.processInstanceId} 解析。
+     * 实例缺失时兜底为当前登录用户（与发起单语义一致）。键名见 core 的 BpmSystemVars。
+     */
+    private Map<String, Object> buildProcessSystemContext(Execution execution) {
+        Map<String, Object> sys = new HashMap<>(4);
+        BpmInstance instance = execution != null ? execution.getBpmInstance() : null;
+        if (instance != null) {
+            if (instance.getCreateId() != null) {
+                sys.put("startUserId", instance.getCreateId());
+            }
+            if (instance.getCreateBy() != null) {
+                sys.put("startUserNickname", instance.getCreateBy());
+                // 双命名兼容：${sys.startUserName} 与 ${sys.startUserNickname} 等价
+                sys.put("startUserName", instance.getCreateBy());
+            }
+            sys.put("processInstanceId", String.valueOf(instance.getId()));
+        } else {
+            LoginUser user = SecurityFrameworkUtils.getLoginUser();
+            if (user != null && user.getId() != null) {
+                sys.put("startUserId", String.valueOf(user.getId()));
+                if (user.getNickname() != null) {
+                    sys.put("startUserNickname", user.getNickname());
+                    sys.put("startUserName", user.getNickname());
+                }
+            }
+        }
+        return sys;
     }
 }

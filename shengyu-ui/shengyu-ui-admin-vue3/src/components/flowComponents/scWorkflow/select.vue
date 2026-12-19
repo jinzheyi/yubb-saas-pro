@@ -539,7 +539,7 @@
         // 最小限制
         const minSelected = this.minSelected;
         // 最大限制
-        const maxSelected = this.type === 5 ? 1 : this.maxSelected;
+        const maxSelected = this.type === 5 ? 3 : this.maxSelected;
         const selected_l = this.selected.length;
         if (selected_l < minSelected) {
           return ElMessage.warning(`选中的数据个数不能小于${minSelected}条`);

@@ -48,23 +48,21 @@
     <div v-if="selectedDimensions.length > 0" class="space-y-2 rounded bg-white p-2.5 border border-slate-100">
       <div class="flex items-center gap-1 text-[12px] font-medium text-slate-600">
         <span>输入维度映射（矩阵维度 ← 表单字段）</span>
-        <FieldHelpTip content="若维度是「发起人部门(startDeptId)」或「发起人(startUserId)」，系统会自动读取无需映射；表单字段维度请在此选择对应表单字段或手动输入变量Key。" />
+        <FieldHelpTip content="若维度是「发起人部门(startDeptId)」或「发起人(startUserId)」，系统会自动读取无需映射；表单字段维度请在此选择对应的表单字段。" />
       </div>
       <div v-for="dim in selectedDimensions" :key="dim" class="flex items-center gap-2">
         <el-tag size="small" type="info">{{ getDimLabel(dim) }}</el-tag>
         <span class="text-slate-400">←</span>
         <el-select
           :model-value="matrixConfig.inputMapping?.[dim] || ''"
-          placeholder="选择表单字段或输入自定义Key（组织维度留空自动获取）"
+          placeholder="选择对应表单字段（组织维度无需映射）"
           filterable
-          allow-create
-          default-first-option
           clearable
           size="small"
           style="flex: 1"
           @update:model-value="(val) => onMappingChange(dim, val)"
         >
-          <el-option v-for="f in formFields" :key="f.key" :label="`${f.label} (${f.key})`" :value="f.key" />
+          <el-option v-for="f in formFields" :key="f.key" :label="f.label" :value="f.key" />
         </el-select>
       </div>
     </div>

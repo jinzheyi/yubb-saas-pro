@@ -467,18 +467,21 @@ CREATE TABLE IF NOT EXISTS `sy_bpm_audit_log` (
   `operator_id` varchar(64) DEFAULT NULL COMMENT '操作人ID',
   `operator_name` varchar(128) DEFAULT NULL COMMENT '操作人名称',
   `reason` varchar(500) DEFAULT NULL COMMENT '操作原因',
-  `before_json` longtext COMMENT '变更前数据快照JSON',
-  `after_json` longtext COMMENT '变更后数据快照JSON',
-  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
-  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `before_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '变更前数据快照JSON',
+  `after_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '变更后数据快照JSON',
+  `hook_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT 'OPERATION' COMMENT '触发来源: OPERATION/TIMEOUT_AUTO/HOOK/ALERT',
+  `trace_id` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '链路追踪ID',
+  `creator` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '创建人名称',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
-  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `updater` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '更新人名称',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   PRIMARY KEY (`id`),
   KEY `idx_bpm_audit_log_instance` (`instance_id`),
-  KEY `idx_bpm_audit_log_action` (`action_type`, `create_time`)
+  KEY `idx_bpm_audit_log_action` (`action_type`, `create_time`),
+  KEY `idx_bpm_audit_log_trace` (`trace_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 运维干预审计日志表';
 
 CREATE TABLE IF NOT EXISTS `sy_bpm_matrix` (
@@ -541,3 +544,248 @@ INSERT INTO `tenant_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 UPDATE `tenant_package`
 SET `menu_ids` = JSON_MERGE_PRESERVE(`menu_ids`, '[506910000000001,506910000000002,506910000000003,506910000000004,506910000000012,506910000000010,506910000000011]')
 WHERE NOT JSON_CONTAINS(`menu_ids`, '506910000000001');
+
+-- ----------------------------
+-- BPM 工作日历（法定节假日 / 调休补班），供 WorkCalendarService 业务扩展读取
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `sy_bpm_work_calendar` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `calendar_date` date NOT NULL COMMENT '日历日期',
+  `day_type` tinyint NOT NULL DEFAULT 1 COMMENT '日期类型: 0-工作日 1-法定节假日 2-调休补班',
+  `name` varchar(64) DEFAULT NULL COMMENT '名称（如国庆节、春节调休补班）',
+  `remark` varchar(255) DEFAULT NULL COMMENT '备注',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_bpm_work_calendar_tenant_date` (`tenant_id`, `calendar_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 工作日历配置表';
+-- ----------------------------
+-- BPM 流程实例扩展信息（流程标题 / 紧急程度）
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `sy_bpm_instance_ext_info` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `instance_id` bigint NOT NULL COMMENT '流程实例ID',
+  `title` varchar(200) DEFAULT NULL COMMENT '流程标题',
+  `urgent` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否加急：0-否 1-是',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_bpm_instance_ext_info_instance` (`instance_id`),
+  KEY `idx_bpm_instance_ext_info_tenant` (`tenant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 流程实例扩展信息表';
+-- ----------------------------
+-- BPM 发起快捷入口：收藏 / 最近发起
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `sy_bpm_launch_favorite` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `user_id` bigint NOT NULL COMMENT '用户编号',
+  `process_id` bigint NOT NULL COMMENT '流程模型编号',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_bpm_launch_favorite_user_process` (`tenant_id`, `user_id`, `process_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 流程发起收藏表';
+
+CREATE TABLE IF NOT EXISTS `sy_bpm_launch_recent` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `user_id` bigint NOT NULL COMMENT '用户编号',
+  `process_id` bigint NOT NULL COMMENT '流程模型编号',
+  `last_launch_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最近一次发起时间',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `creator_name` varchar(64) DEFAULT NULL COMMENT '创建人名称',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `updater_name` varchar(64) DEFAULT NULL COMMENT '更新人名称',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_bpm_launch_recent_user_process` (`tenant_id`, `user_id`, `process_id`),
+  KEY `idx_bpm_launch_recent_user_time` (`tenant_id`, `user_id`, `last_launch_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='BPM 流程最近发起记录表';
+-- W12：套打模板表（表单数据套打到固定版式，浏览器打印/另存 PDF）
+CREATE TABLE IF NOT EXISTS `sy_bpm_print_template` (
+  `id`               BIGINT       NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `tenant_id`        BIGINT       NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `form_template_id` BIGINT       DEFAULT NULL COMMENT '关联表单模板ID（NULL 表示通用模板）',
+  `name`             VARCHAR(100) NOT NULL COMMENT '模板名称',
+  `content`          MEDIUMTEXT   NOT NULL COMMENT '套打 HTML 模板（支持 ${fieldKey} 占位符与 ${processName}/${createBy}/${createTime} 系统变量）',
+  `paper`            VARCHAR(20)  DEFAULT 'A4' COMMENT '纸张：A4/A5/letter',
+  `is_default`       BIT(1)       NOT NULL DEFAULT b'0' COMMENT '是否该表单默认套打模板',
+  `status`           TINYINT      NOT NULL DEFAULT 0 COMMENT '状态：0 开启 1 禁用',
+  `remark`           VARCHAR(500) DEFAULT NULL COMMENT '备注',
+  `creator`          VARCHAR(64)  DEFAULT '' COMMENT '创建者',
+  `creator_name`     VARCHAR(64)  DEFAULT '' COMMENT '创建者名称',
+  `create_time`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater`          VARCHAR(64)  DEFAULT '' COMMENT '更新者',
+  `updater_name`     VARCHAR(64)  DEFAULT '' COMMENT '更新者名称',
+  `update_time`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted`          BIT(1)       NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_form_template` (`form_template_id`)
+) ENGINE = InnoDB COMMENT = '流程套打模板';
+
+-- W12：OpenAPI 第三方应用表（HMAC-SHA256 签名鉴权）
+CREATE TABLE IF NOT EXISTS `sy_bpm_open_app` (
+  `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `tenant_id`   BIGINT       NOT NULL DEFAULT 0 COMMENT '租户编号',
+  `app_key`     VARCHAR(64)  NOT NULL COMMENT '应用 AppKey',
+  `app_secret`  VARCHAR(128) NOT NULL COMMENT '应用 AppSecret（HMAC-SHA256 签名密钥）',
+  `name`        VARCHAR(100) NOT NULL COMMENT '应用名称',
+  `status`      TINYINT      NOT NULL DEFAULT 0 COMMENT '状态：0 开启 1 禁用',
+  `scopes`      VARCHAR(255) DEFAULT '*' COMMENT '授权范围：process:start,process:query,task:approve 等，逗号分隔，* 为全部',
+  `allowed_ips` VARCHAR(500) DEFAULT NULL COMMENT 'IP 白名单，逗号分隔，空表示不限制',
+  `expire_time` DATETIME     DEFAULT NULL COMMENT '密钥过期时间，NULL 表示长期有效',
+  `remark`      VARCHAR(500) DEFAULT NULL COMMENT '备注',
+  `creator`     VARCHAR(64)  DEFAULT '' COMMENT '创建者',
+  `creator_name`     VARCHAR(64)  DEFAULT '' COMMENT '创建者名称',
+  `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater`     VARCHAR(64)  DEFAULT '' COMMENT '更新者',
+  `updater_name`     VARCHAR(64)  DEFAULT '' COMMENT '更新者名称',
+  `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted`     BIT(1)       NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_app_key` (`app_key`)
+) ENGINE = InnoDB COMMENT = '流程 OpenAPI 第三方应用';
+
+-- 菜单：套打模板 / OpenAPI 应用（工作流中心下；如租户不可见，请在角色管理/租户套餐中授权）
+INSERT INTO `platform_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES
+(506910000000013, '套打模板', 'bpm:print-template:query', 2, 11, 506910000000001, 'print-template', 'ep:printer', 'bpm/flow/printTemplate/index', 'BpmPrintTemplate', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0'),
+(506910000000014, 'OpenAPI 应用', 'bpm:open-app:query', 2, 12, 506910000000001, 'open-app', 'ep:link', 'bpm/flow/openApp/index', 'BpmOpenApp', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0')
+ON DUPLICATE KEY UPDATE
+  `name` = VALUES(`name`),
+  `sort` = VALUES(`sort`),
+  `path` = VALUES(`path`),
+  `component` = VALUES(`component`),
+  `component_name` = VALUES(`component_name`),
+  `visible` = VALUES(`visible`),
+  `status` = 0,
+  `deleted` = b'0';
+
+UPDATE `tenant_package`
+SET `menu_ids` = JSON_ARRAY_APPEND(`menu_ids`, '$', 506910000000013)
+WHERE `deleted` = 0
+  AND JSON_CONTAINS(`menu_ids`, '506910000000001')
+  AND NOT JSON_CONTAINS(`menu_ids`, '506910000000013');
+
+UPDATE `tenant_package`
+SET `menu_ids` = JSON_ARRAY_APPEND(`menu_ids`, '$', 506910000000014)
+WHERE `deleted` = 0
+  AND JSON_CONTAINS(`menu_ids`, '506910000000001')
+  AND NOT JSON_CONTAINS(`menu_ids`, '506910000000014');
+-- W11/W12 新菜单完整授权（角色管理 + 租户套餐 + 租户菜单目录）
+-- 覆盖：2600/2601（系统管理-AI 模型配置）、506910000000013/014（工作流中心-套打模板/OpenAPI 应用）
+
+-- ============ 1. 租户菜单目录（tenant_menu）补录 ============
+INSERT INTO `tenant_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES
+(2600, 'AI 模型配置', 'system:ai-model-config:query', 2, 20, 1, 'ai-model-config', 'setting', 'system/aiModelConfig/index', 'SystemAiModelConfig', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0'),
+(2601, 'AI 模型配置更新', 'system:ai-model-config:update', 3, 1, 2600, '', '', '', '', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0'),
+(506910000000013, '套打模板', 'bpm:print-template:query', 2, 11, 506910000000001, 'print-template', 'ep:printer', 'bpm/flow/printTemplate/index', 'BpmPrintTemplate', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0'),
+(506910000000014, 'OpenAPI 应用', 'bpm:open-app:query', 2, 12, 506910000000001, 'open-app', 'ep:link', 'bpm/flow/openApp/index', 'BpmOpenApp', 0, b'1', b'1', b'0', '1', NOW(), '1', NOW(), b'0')
+ON DUPLICATE KEY UPDATE
+  `name` = VALUES(`name`),
+  `sort` = VALUES(`sort`),
+  `path` = VALUES(`path`),
+  `component` = VALUES(`component`),
+  `component_name` = VALUES(`component_name`),
+  `visible` = VALUES(`visible`),
+  `status` = 0,
+  `deleted` = b'0';
+
+-- ============ 2. 租户套餐授权（tenant_package.menu_ids）============
+-- 系统管理（父 1）下的 AI 模型配置：授权给已包含「系统管理」的套餐
+UPDATE `tenant_package`
+SET `menu_ids` = JSON_ARRAY_APPEND(`menu_ids`, '$', 2600)
+WHERE `deleted` = 0 AND JSON_CONTAINS(`menu_ids`, '1') AND NOT JSON_CONTAINS(`menu_ids`, '2600');
+
+UPDATE `tenant_package`
+SET `menu_ids` = JSON_ARRAY_APPEND(`menu_ids`, '$', 2601)
+WHERE `deleted` = 0 AND JSON_CONTAINS(`menu_ids`, '1') AND NOT JSON_CONTAINS(`menu_ids`, '2601');
+
+-- 工作流中心（父 506910000000001）下的套打模板 / OpenAPI 应用
+UPDATE `tenant_package`
+SET `menu_ids` = JSON_ARRAY_APPEND(`menu_ids`, '$', 506910000000013)
+WHERE `deleted` = 0 AND JSON_CONTAINS(`menu_ids`, '506910000000001') AND NOT JSON_CONTAINS(`menu_ids`, '506910000000013');
+
+UPDATE `tenant_package`
+SET `menu_ids` = JSON_ARRAY_APPEND(`menu_ids`, '$', 506910000000014)
+WHERE `deleted` = 0 AND JSON_CONTAINS(`menu_ids`, '506910000000001') AND NOT JSON_CONTAINS(`menu_ids`, '506910000000014');
+
+-- ============ 3. 角色授权（platform_role_menu / system_role_menu）============
+-- 规则：凡已拥有父菜单授权的角色，自动补发新菜单（含按钮），不重复插入。
+
+-- 3.1 AI 模型配置 → 已拥有「系统管理(1)」的角色（platform）
+INSERT INTO `platform_role_menu` (`role_id`, `menu_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT DISTINCT rm.`role_id`, t.`menu_id`, '1', NOW(), '1', NOW(), b'0'
+FROM `platform_role_menu` rm
+JOIN (SELECT 2600 AS `menu_id` UNION ALL SELECT 2601) t
+WHERE rm.`menu_id` = 1 AND rm.`deleted` = b'0'
+  AND NOT EXISTS (
+    SELECT 1 FROM `platform_role_menu` x
+    WHERE x.`role_id` = rm.`role_id` AND x.`menu_id` = t.`menu_id` AND x.`deleted` = b'0'
+  );
+
+-- 3.2 AI 模型配置 → 已拥有「系统管理(1)」的角色（system，租户侧角色）
+INSERT INTO `system_role_menu` (`role_id`, `menu_id`, `tenant_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT DISTINCT rm.`role_id`, t.`menu_id`, rm.`tenant_id`, '1', NOW(), '1', NOW(), b'0'
+FROM `system_role_menu` rm
+JOIN (SELECT 2600 AS `menu_id` UNION ALL SELECT 2601) t
+WHERE rm.`menu_id` = 1 AND rm.`deleted` = b'0'
+  AND NOT EXISTS (
+    SELECT 1 FROM `system_role_menu` x
+    WHERE x.`role_id` = rm.`role_id` AND x.`menu_id` = t.`menu_id` AND x.`deleted` = b'0'
+  );
+
+-- 3.3 套打模板 / OpenAPI 应用 → 已拥有「工作流中心(506910000000001)」的角色（platform）
+INSERT INTO `platform_role_menu` (`role_id`, `menu_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT DISTINCT rm.`role_id`, t.`menu_id`, '1', NOW(), '1', NOW(), b'0'
+FROM `platform_role_menu` rm
+JOIN (SELECT 506910000000013 AS `menu_id` UNION ALL SELECT 506910000000014) t
+WHERE rm.`menu_id` = 506910000000001 AND rm.`deleted` = b'0'
+  AND NOT EXISTS (
+    SELECT 1 FROM `platform_role_menu` x
+    WHERE x.`role_id` = rm.`role_id` AND x.`menu_id` = t.`menu_id` AND x.`deleted` = b'0'
+  );
+
+-- 3.4 套打模板 / OpenAPI 应用 → 已拥有「工作流中心(506910000000001)」的角色（system）
+INSERT INTO `system_role_menu` (`role_id`, `menu_id`, `tenant_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT DISTINCT rm.`role_id`, t.`menu_id`, rm.`tenant_id`, '1', NOW(), '1', NOW(), b'0'
+FROM `system_role_menu` rm
+JOIN (SELECT 506910000000013 AS `menu_id` UNION ALL SELECT 506910000000014) t
+WHERE rm.`menu_id` = 506910000000001 AND rm.`deleted` = b'0'
+  AND NOT EXISTS (
+    SELECT 1 FROM `system_role_menu` x
+    WHERE x.`role_id` = rm.`role_id` AND x.`menu_id` = t.`menu_id` AND x.`deleted` = b'0'
+  );
+
+-- ============ 4. 超级管理员兜底（platform_role id=1 拥有全部菜单，含新菜单）============
+INSERT INTO `platform_role_menu` (`role_id`, `menu_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+SELECT 1, t.`menu_id`, '1', NOW(), '1', NOW(), b'0'
+FROM (SELECT 2600 AS `menu_id` UNION ALL SELECT 2601 UNION ALL SELECT 506910000000013 UNION ALL SELECT 506910000000014) t
+WHERE EXISTS (SELECT 1 FROM `platform_role` r WHERE r.`id` = 1 AND r.`deleted` = b'0')
+  AND NOT EXISTS (
+    SELECT 1 FROM `platform_role_menu` x
+    WHERE x.`role_id` = 1 AND x.`menu_id` = t.`menu_id` AND x.`deleted` = b'0'
+  );
+
+-- ============ 5. 流程分组管理员（按分组授权流程维护权限） ============
+ALTER TABLE `sy_bpm_process_category`
+  ADD COLUMN `admin_ids` varchar(512) DEFAULT NULL COMMENT '分组管理员用户ID列表(逗号分隔,为空表示不限制)';

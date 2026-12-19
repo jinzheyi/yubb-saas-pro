@@ -91,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, type PropType, reactive, ref } from 'vue';
+  import { computed, onMounted, type PropType, reactive, ref, watch } from 'vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import FlowTypeDot from '@/components/flowComponents/Flow/FlowTypeDot.vue';
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
@@ -100,6 +100,7 @@
   import { formatTimestamp } from '@/utils/datetime.ts';
   import { package_modelContentConfig } from './config.ts';
   import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
+  import { setDataSourceRuntimeContext, clearDataSourceRuntimeContext } from '@/components/flowComponents/packages/hooks/use-options-source';
   const isFullscreen = ref(false);
 
   const props = defineProps({
@@ -134,7 +135,17 @@
 
   const $myEmit = defineEmits(['update:modelValue']);
 
+  // 弹窗关闭时清空数据源运行时流程上下文，避免实例 ID 串页
+  watch(
+    () => props.modelValue,
+    (open) => {
+      if (!open) clearDataSourceRuntimeContext();
+    }
+  );
+
   const queryDetail = () => {
+    // 注入数据源运行时流程上下文（本弹窗渲染的表单动态选项可解析流程发起人变量）；关闭时清空由下方 watch 处理
+    setDataSourceRuntimeContext({ processInstanceId: props.processInfo?.instanceId });
     processTaskApprovalInfo({ instanceId: props.processInfo.instanceId })
       .then((data: any) => {
         const activeList = data.processApprovals;

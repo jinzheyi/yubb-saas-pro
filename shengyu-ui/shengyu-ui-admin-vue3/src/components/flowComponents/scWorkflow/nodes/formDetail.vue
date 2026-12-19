@@ -47,7 +47,6 @@
     const res = await formTemplate.formTemplateDetailApi(templateId);
     const formStructure = JSON.parse(res.content);
     EReditorRef.value.setData(formStructure);
-    console.log(res);
   };
 
   getMessageInfoDetail();

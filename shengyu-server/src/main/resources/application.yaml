@@ -209,6 +209,7 @@ shengyu:
       - ${management.endpoints.web.base-path}/** # 不处理 Actuator 的请求
   security:
     permit-all-urls:
+      - /open-api/bpm/** # 流程 OpenAPI（HMAC-SHA256 签名鉴权，不走登录令牌）
       - /app-api/system/security/** # App 端传输安全公钥与握手协商接口
       - /admin-api/system/security/** # 传输安全公钥与握手协商接口
       - /admin-api/mp/open/** # 微信公众号开放平台，微信回调接口，不需要登录
@@ -284,6 +285,8 @@ shengyu:
   tenant: # 多租户相关配置项
     enable: true
     ignore-urls:
+      # 流程 OpenAPI：签名鉴权后由应用信息恢复租户上下文，不依赖租户请求头
+      - /open-api/bpm/**
       # 租户pc后管端
       - /app-api/system/security/** # App 端传输安全握手，和租户无关
       - /admin-api/system/security/** # 传输安全握手，和租户无关
@@ -374,5 +377,36 @@ shengyu:
   iot:
     message-bus:
       type: redis # 消息总线的类型
+  file:
+    upload: # SEC-08 附件上传安全校验（服务端统一生效，前端限制不可绕过）
+      max-size: 52428800 # 单文件大小上限（字节），默认 50MB；<=0 表示不限制大小
+      denied-extensions: [exe, bat, cmd, com, msi, scr, pif, sh, bash, zsh, ps1, vbs, vbe, jar, war, jsp, jspx, php, phtml, asp, aspx, cer, hta, dll, reg, lnk] # 危险扩展名黑名单（小写，不含点）
+      allowed-extensions: [] # 允许上传的扩展名白名单；为空表示仅走黑名单
+      validate-download-path: true # 读取文件时校验路径已在 infra_file 登记，防止猜测路径读取任意文件
+  bpm:
+    spi:
+      biz-driven: true # 业务侧已在监听器/服务中驱动生命周期钩子与节点前后置处理器，内核不重复调用（core 1.1.0）
+    scheduler:
+      enabled: false # core 调度器默认关闭，业务侧由 BpmTimerTaskJob 负责扫描，避免重复扫描
+    work-calendar: # core 默认工作日历（业务侧已通过 BpmWorkCalendarServiceImpl + sy_bpm_work_calendar 覆盖为租户日历）
+      holidays: [] # 法定节假日 yyyy-MM-dd（仅业务未提供 WorkCalendarService Bean 时生效）
+      extra-workdays: [] # 调休补班日 yyyy-MM-dd
+    ai: # core 1.1.0 AI 审单服务参数（模型地址/密钥在「系统管理 - AI 模型配置」维护，此处仅引擎侧参数）
+      enabled: true # 是否启用 AI 审单；关闭时 /bpm/ai/review-summary 返回明确降级提示
+      timeout-seconds: 30 # 模型调用超时（秒）
+      temperature: 0.2 # 采样温度
+      max-tokens: 1024 # 最大输出 token
+      max-form-chars: 6000 # 表单 JSON 参与提示词的最大字符数（超出截断）
+      max-history-items: 20 # 参与审单的审批历史最大条数
+      system-prompt: '' # 自定义系统提示词，为空使用 core 内置审单提示词
+    monitor:
+      alert: # 流程引擎监控告警（W9/OBS-05）
+        enabled: ${SHENGYU_BPM_ALERT_ENABLED:false} # 是否开启监控告警，默认关闭
+        receiver-user-ids: [] # 告警接收人（Admin 用户编号，例如 [1, 2]）
+        overdue-threshold: 1 # 在途逾期实例数告警阈值（>= 阈值触发）
+        trigger-error-threshold: 5 # 触发器异常实例数告警阈值
+        dead-letter-threshold: 1 # 触发器死信（彻底失败）条数告警阈值
+        interval-minutes: 30 # 最小告警间隔（分钟）
+        template-code: bpm-monitor-alert # 站内信模板编码（模板参数：alertTitle / alertContent / alertTime）
 
 debug: false

@@ -20,6 +20,7 @@ const api = {
   businessProcess: '/bpm/process/business', // 根据Key查询业务流程信息
   carbonCopyProcess: '/bpm/process-task/carbon-copy', // 手动抄送任务
   monitorCarbonCopy: '/bpm/process-instance-monitor/carbon-copy', // 流程监控抄送
+  checkKey: '/bpm/process/check-key', // 校验流程标识是否已被占用
 };
 
 function progressCreateApi(data: any) {
@@ -190,6 +191,11 @@ export default {
   getTriggerLogsApi,
   retryTriggerLogApi
 };
+
+/** 校验流程标识是否已被占用：返回 true 表示已存在 */
+export function processCheckKeyApi(processKey: string, id?: number | string) {
+  return defHttp.get({ url: api.checkKey, params: { processKey, id } });
+}
 
 export function getTriggerActionsApi() {
   return defHttp.get({ url: '/bpm/trigger/actions' });

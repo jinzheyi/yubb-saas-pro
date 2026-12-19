@@ -1,7 +1,8 @@
-import { watch } from 'vue';
+import { getCurrentScope, onScopeDispose, watch } from 'vue';
 import dayjs from 'dayjs';
 import { ElMessage } from 'element-plus';
 import bpmDataSourceApi from '@/api/bpm/datasource';
+import { getDataSourceRuntimeContext } from '@/components/flowComponents/packages/hooks/use-options-source';
 import { useUserStoreWithOut } from '@/store/modules/user';
 
 const getFieldKey = (f: any) => f?.key || f?.id;
@@ -36,7 +37,10 @@ const buildSafeContext = (state: any) => {
   };
 
   const callDataSource = async (dsCode: string, params: Record<string, any> = {}) => {
-    return await bpmDataSourceApi.execute(dsCode, params);
+    // 透传运行时流程上下文（审批单填写/查看时宿主已注入 processInstanceId），
+    // 供后端解析 ${sys.startUserId} / ${sys.startUserNickname} / ${sys.processInstanceId}
+    const runtime = getDataSourceRuntimeContext();
+    return await bpmDataSourceApi.execute(dsCode, params, runtime.processInstanceId || undefined);
   };
 
   return {
@@ -84,21 +88,333 @@ const applyResultMapping = (data: any, resultMapping: Record<string, string> = {
   }
 };
 
-const runSandboxedScript = async (code: string, argNames: string[], args: any[]) => {
+// 脚本扩展（管理员）的受限全局对象：屏蔽浏览器宿主能力，降低误用/注入风险
+// 真沙箱：在独立 Web Worker 中执行脚本（无 DOM / 无 localStorage / 无 fetch），
+// 仅通过受限 ctx 代理与主线程交互（读值、写值、字段状态、数据源、提示）。
+// Worker 不可用时降级为主线程作用域遮蔽执行。
+const SANDBOX_SHADOW_NAMES = [
+  'window', 'document', 'self', 'top', 'parent', 'globalThis', 'frames', 'opener',
+  'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'Worker', 'SharedWorker', 'importScripts',
+  'localStorage', 'sessionStorage', 'indexedDB', 'navigator', 'location', 'history',
+  'open', 'alert', 'confirm', 'prompt', 'Function', 'postMessage', 'close'
+];
+const SANDBOX_SHADOW_CODE = SANDBOX_SHADOW_NAMES.map((name) => `const ${name} = undefined;`).join('\n');
+const SANDBOX_TIMEOUT_MS = 5000;
+
+// Worker 内部源码：不依赖任何外部模块，内置最小 dayjs 兼容实现与受限 ctx 代理
+const SANDBOX_WORKER_SOURCE = `
+var FORBIDDEN_NAMES = ${JSON.stringify(SANDBOX_SHADOW_NAMES)};
+// 先屏蔽 Worker 自身全局能力，避免脚本通过 constructor 等方式逃逸后继续调用
+['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'indexedDB', 'caches', 'BroadcastChannel'].forEach(function (k) {
+  try { self[k] = undefined; } catch (e) {}
+});
+var __blocked = function (name) {
+  return new Proxy(function () {}, {
+    get: function () { throw new Error('脚本禁止访问受限全局对象：' + name); },
+    set: function () { throw new Error('脚本禁止修改受限全局对象：' + name); },
+    apply: function () { throw new Error('脚本禁止调用受限全局对象：' + name); },
+    construct: function () { throw new Error('脚本禁止构造受限全局对象：' + name); }
+  });
+};
+var SHADOW_CODE = FORBIDDEN_NAMES.map(function (n) { return 'const ' + n + ' = __blocked(' + JSON.stringify(n) + ');'; }).join('\\n');
+var __pad = function (n, len) { return String(n).padStart(len || 2, '0'); };
+var __toDate = function (v) {
+  if (v && typeof v === 'object' && v.__isDayjs) return new Date(v.valueOf());
+  if (v === undefined || v === null) return new Date();
+  return new Date(v);
+};
+var __unit = function (u) {
+  var m = { y: 'year', year: 'year', years: 'year', M: 'month', month: 'month', months: 'month', d: 'day', day: 'day', days: 'day', h: 'hour', hour: 'hour', hours: 'hour', m: 'minute', minute: 'minute', minutes: 'minute', s: 'second', second: 'second', seconds: 'second' };
+  return m[u] || u;
+};
+var __dayjs = function (input) {
+  var d = __toDate(input);
+  var api = {
+    __isDayjs: true,
+    valueOf: function () { return d.getTime(); },
+    unix: function () { return Math.floor(d.getTime() / 1000); },
+    toDate: function () { return new Date(d.getTime()); },
+    toISOString: function () { return d.toISOString(); },
+    format: function (fmt) {
+      var map = { YYYY: d.getFullYear(), MM: __pad(d.getMonth() + 1), DD: __pad(d.getDate()), HH: __pad(d.getHours()), mm: __pad(d.getMinutes()), ss: __pad(d.getSeconds()), SSS: __pad(d.getMilliseconds(), 3) };
+      return (fmt || 'YYYY-MM-DD HH:mm:ss').replace(/YYYY|MM|DD|HH|mm|ss|SSS/g, function (k) { return String(map[k]); });
+    },
+    add: function (n, unit) {
+      var nd = new Date(d.getTime()); var u = __unit(unit);
+      if (u === 'year') nd.setFullYear(nd.getFullYear() + n);
+      else if (u === 'month') nd.setMonth(nd.getMonth() + n);
+      else if (u === 'day') nd.setDate(nd.getDate() + n);
+      else if (u === 'hour') nd.setHours(nd.getHours() + n);
+      else if (u === 'minute') nd.setMinutes(nd.getMinutes() + n);
+      else if (u === 'second') nd.setSeconds(nd.getSeconds() + n);
+      return __dayjs(nd);
+    },
+    subtract: function (n, unit) { return api.add(-n, unit); },
+    startOf: function (unit) {
+      var nd = new Date(d.getTime()); var u = __unit(unit);
+      if (u === 'year') { nd.setMonth(0); nd.setDate(1); nd.setHours(0, 0, 0, 0); }
+      else if (u === 'month') { nd.setDate(1); nd.setHours(0, 0, 0, 0); }
+      else if (u === 'day') { nd.setHours(0, 0, 0, 0); }
+      else if (u === 'hour') { nd.setMinutes(0, 0, 0); }
+      else if (u === 'minute') { nd.setSeconds(0, 0); }
+      nd.setMilliseconds(0);
+      return __dayjs(nd);
+    },
+    endOf: function (unit) {
+      var nd = new Date(d.getTime()); var u = __unit(unit);
+      if (u === 'year') { nd.setMonth(11); nd.setDate(31); nd.setHours(23, 59, 59, 999); }
+      else if (u === 'month') { nd.setMonth(nd.getMonth() + 1); nd.setDate(0); nd.setHours(23, 59, 59, 999); }
+      else if (u === 'day') { nd.setHours(23, 59, 59, 999); }
+      else if (u === 'hour') { nd.setMinutes(59, 59, 999); }
+      else if (u === 'minute') { nd.setSeconds(59, 999); }
+      nd.setMilliseconds(999);
+      return __dayjs(nd);
+    },
+    diff: function (other, unit) {
+      var ms = d.getTime() - __toDate(other).getTime(); var u = __unit(unit);
+      if (u === 'year') return Math.floor(ms / 31536000000);
+      if (u === 'month') return Math.floor(ms / 2592000000);
+      if (u === 'day') return Math.floor(ms / 86400000);
+      if (u === 'hour') return Math.floor(ms / 3600000);
+      if (u === 'minute') return Math.floor(ms / 60000);
+      if (u === 'second') return Math.floor(ms / 1000);
+      return ms;
+    },
+    isBefore: function (o) { return d.getTime() < __toDate(o).getTime(); },
+    isAfter: function (o) { return d.getTime() > __toDate(o).getTime(); },
+    isSame: function (o) { return d.getTime() === __toDate(o).getTime(); },
+    year: function () { return d.getFullYear(); },
+    month: function () { return d.getMonth(); },
+    date: function () { return d.getDate(); },
+    hour: function () { return d.getHours(); },
+    minute: function () { return d.getMinutes(); },
+    second: function () { return d.getSeconds(); },
+    day: function () { return d.getDay(); }
+  };
+  return api;
+};
+
+var pendingRpc = {};
+var rpcSeq = 0;
+var rpc = function (method, args) {
+  return new Promise(function (resolve, reject) {
+    var callId = ++rpcSeq;
+    pendingRpc[callId] = { resolve: resolve, reject: reject };
+    self.postMessage({ type: 'rpc', callId: callId, method: method, args: args });
+  });
+};
+
+var createCtx = function (spec, ops) {
+  var values = Object.assign({}, (spec && spec.values) || {});
+  var pushMessage = function (type, args) {
+    ops.push({ op: 'message', type: type, args: Array.prototype.slice.call(args) });
+  };
+  var messageFn = function () { pushMessage('info', arguments); };
+  messageFn.success = function () { pushMessage('success', arguments); };
+  messageFn.warning = function () { pushMessage('warning', arguments); };
+  messageFn.error = function () { pushMessage('error', arguments); };
+  messageFn.info = function () { pushMessage('info', arguments); };
+  return {
+    getValue: function (key) { return values[key]; },
+    setValue: function (key, val) {
+      values[key] = val;
+      ops.push({ op: 'setValue', key: key, value: val });
+    },
+    setFieldState: function (key, patch) {
+      ops.push({ op: 'setFieldState', key: key, patch: patch || {} });
+    },
+    callDataSource: function (dsCode, params) {
+      return rpc('callDataSource', [dsCode, params || {}]);
+    },
+    user: (spec && spec.user) || {},
+    message: messageFn,
+    dayjs: __dayjs
+  };
+};
+
+self.onmessage = async function (ev) {
+  var msg = ev.data || {};
+  if (msg.type === 'rpcResult') {
+    var p = pendingRpc[msg.callId];
+    if (p) {
+      delete pendingRpc[msg.callId];
+      if (msg.ok) p.resolve(msg.value);
+      else p.reject(new Error(msg.error || '数据源调用失败'));
+    }
+    return;
+  }
+  if (msg.type !== 'run') return;
+  var ops = [];
+  try {
+    var args = (msg.args || []).map(function (a) {
+      if (a && a.__sandboxCtx__) return createCtx(a.spec || {}, ops);
+      return a;
+    });
+    var AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+    var body = '"use strict";\\n' + SHADOW_CODE + '\\n' + msg.code;
+    var fn = AsyncFunction.apply(null, (msg.argNames || []).concat([body]));
+    var result = await fn.apply(null, args);
+    self.postMessage({ type: 'done', id: msg.id, result: result, ops: ops });
+  } catch (err) {
+    self.postMessage({ type: 'error', id: msg.id, message: (err && err.message) || String(err), ops: ops });
+  }
+};
+`;
+
+let sandboxWorkerUrl: string | null = null;
+const getSandboxWorkerUrl = () => {
+  if (!sandboxWorkerUrl) {
+    const blob = new Blob([SANDBOX_WORKER_SOURCE], { type: 'application/javascript' });
+    sandboxWorkerUrl = URL.createObjectURL(blob);
+  }
+  return sandboxWorkerUrl;
+};
+
+const buildCtxSnapshot = (state: any) => {
+  const userStore = useUserStoreWithOut();
+  const u = userStore.getUser || {};
+  const values: Record<string, any> = {};
+  (state.fields || []).forEach((f: any) => {
+    const val = f?.options?.defaultValue;
+    if (f?.key !== undefined && f?.key !== null) {
+      values[f.key] = val;
+    }
+    if (f?.id !== undefined && f?.id !== null && values[f.id] === undefined) {
+      values[f.id] = val;
+    }
+  });
+  return { values, user: { id: u.id, nickname: u.nickname, deptId: u.deptId } };
+};
+
+const applySandboxOps = (ops: any[], ctx: any) => {
+  (ops || []).forEach((op: any) => {
+    try {
+      if (op.op === 'setValue') {
+        ctx.setValue(op.key, op.value);
+      } else if (op.op === 'setFieldState') {
+        ctx.setFieldState(op.key, op.patch || {});
+      } else if (op.op === 'message') {
+        const method = op.type || 'info';
+        const fn = (ElMessage as any)[method] || ElMessage;
+        if (typeof fn === 'function') {
+          fn(...(op.args || []));
+        }
+      }
+    } catch (e) {
+      console.warn('[useFormEnhance] 应用脚本结果失败:', e);
+    }
+  });
+};
+
+const runInSandboxWorker = (
+  code: string,
+  argNames: string[],
+  args: any[],
+  state: any,
+  ctx: any
+): Promise<any> => {
+  return new Promise((resolve, reject) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(getSandboxWorkerUrl());
+    } catch (e: any) {
+      reject(new Error('脚本沙箱启动失败（可能被 CSP 拦截）：' + (e?.message || e)));
+      return;
+    }
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        worker.terminate();
+      } catch (e) {
+        // ignore
+      }
+      fn();
+    };
+    const timer = setTimeout(
+      () => finish(() => reject(new Error('脚本执行超时（超过 ' + SANDBOX_TIMEOUT_MS / 1000 + ' 秒），已中止执行'))),
+      SANDBOX_TIMEOUT_MS
+    );
+    worker.onmessage = (ev: MessageEvent) => {
+      const msg = ev.data || {};
+      if (msg.type === 'rpc' && msg.method === 'callDataSource') {
+        const [dsCode, params] = msg.args || [];
+        // 与主线程 callDataSource 一致：透传运行时流程上下文
+        const runtime = getDataSourceRuntimeContext();
+        Promise.resolve(bpmDataSourceApi.execute(dsCode, params || {}, runtime.processInstanceId || undefined))
+          .then((value) => worker.postMessage({ type: 'rpcResult', callId: msg.callId, ok: true, value }))
+          .catch((err) =>
+            worker.postMessage({
+              type: 'rpcResult',
+              callId: msg.callId,
+              ok: false,
+              error: (err && err.message) || String(err)
+            })
+          );
+        return;
+      }
+      if (msg.type === 'done') {
+        applySandboxOps(msg.ops, ctx);
+        finish(() => resolve(msg.result));
+      } else if (msg.type === 'error') {
+        applySandboxOps((msg.ops || []).filter((o: any) => o.op === 'message'), ctx);
+        finish(() => reject(new Error(msg.message || '脚本执行失败')));
+      }
+    };
+    worker.onerror = (e: ErrorEvent) => {
+      finish(() => reject(new Error(e?.message || '脚本沙箱执行异常')));
+    };
+    const payloadArgs = args.map((a) =>
+      a === ctx ? { __sandboxCtx__: true, spec: buildCtxSnapshot(state) } : a
+    );
+    try {
+      worker.postMessage({ type: 'run', id: 'run_' + Date.now(), code, argNames, args: payloadArgs });
+    } catch (e: any) {
+      finish(() => reject(new Error('脚本参数无法序列化到沙箱：' + (e?.message || e))));
+    }
+  });
+};
+
+const runSandboxedScript = async (code: string, argNames: string[], args: any[], state?: any, ctx?: any) => {
   if (!code || !code.trim()) return undefined;
+  if (typeof Worker !== 'undefined' && state && ctx) {
+    try {
+      return await runInSandboxWorker(code, argNames, args, state, ctx);
+    } catch (e: any) {
+      throw new Error('脚本执行失败：' + (e?.message || e));
+    }
+  }
+  // 降级：无 Worker 环境（如 SSR/单测）在主线程作用域遮蔽执行
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const fn = new AsyncFunction(...argNames, `"use strict";\n${code}`);
+  const fn = new AsyncFunction(...argNames, `"use strict";\n${SANDBOX_SHADOW_CODE}\n${code}`);
   return await fn(...args);
 };
 
 export const useFormEnhance = (state: any) => {
   let debounceTimers: Record<string, any> = {};
+  // 保存本次注册的 watch 停止句柄，避免 setupEnhance 重复调用导致监听叠加
+  let watchStops: Array<() => void> = [];
+
+  const disposeEnhanceWatchers = () => {
+    watchStops.forEach((stop) => {
+      try {
+        stop();
+      } catch (e) {
+        // ignore
+      }
+    });
+    watchStops = [];
+  };
 
   const execRule = async (rule: any, ctx: any) => {
     if (!rule?.dsCode) return;
     try {
       const params = resolveParams(rule.paramMapping || {}, ctx);
-      const res = await bpmDataSourceApi.execute(rule.dsCode, params);
+      // 透传运行时流程上下文，与选项数据源 / JS 沙箱 callDataSource 行为一致
+      const runtime = getDataSourceRuntimeContext();
+      const res = await bpmDataSourceApi.execute(rule.dsCode, params, runtime.processInstanceId || undefined);
       applyResultMapping(res, rule.resultMapping || {}, ctx);
     } catch (e) {
       console.warn('[useFormEnhance] 数据联动执行失败:', rule.dsCode, e);
@@ -106,6 +422,7 @@ export const useFormEnhance = (state: any) => {
   };
 
   const setupEnhance = () => {
+    disposeEnhanceWatchers();
     const ctx = buildSafeContext(state);
     const rules = Array.isArray(state.dataSources) ? state.dataSources : [];
 
@@ -116,13 +433,15 @@ export const useFormEnhance = (state: any) => {
     rules
       .filter((r: any) => r.trigger === 'onFieldChange' && Array.isArray(r.watchFields) && r.watchFields.length)
       .forEach((rule: any) => {
-        watch(
-          () => rule.watchFields.map((k: string) => ctx.getValue(k)),
-          () => {
-            clearTimeout(debounceTimers[rule.id]);
-            debounceTimers[rule.id] = setTimeout(() => execRule(rule, ctx), 300);
-          },
-          { deep: true }
+        watchStops.push(
+          watch(
+            () => rule.watchFields.map((k: string) => ctx.getValue(k)),
+            () => {
+              clearTimeout(debounceTimers[rule.id]);
+              debounceTimers[rule.id] = setTimeout(() => execRule(rule, ctx), 300);
+            },
+            { deep: true }
+          )
         );
       });
 
@@ -130,41 +449,56 @@ export const useFormEnhance = (state: any) => {
     const js = state.jsEnhance;
     if (js?.enabled) {
       if (js.onFormLoad) {
-        runSandboxedScript(js.onFormLoad, ['ctx'], [ctx]).catch((e) =>
+        runSandboxedScript(js.onFormLoad, ['ctx'], [ctx], state, ctx).catch((e) =>
           console.warn('[useFormEnhance] onFormLoad 脚本异常:', e)
         );
       }
       if (js.onFieldChange) {
-        watch(
-          () => (state.fields || []).map((f: any) => f.options?.defaultValue),
-          (newVals, oldVals) => {
-            if (!oldVals) return;
-            (state.fields || []).forEach((f: any, idx: number) => {
-              if (newVals[idx] !== oldVals[idx]) {
-                runSandboxedScript(js.onFieldChange, ['fieldKey', 'newVal', 'oldVal', 'ctx'], [
-                  getFieldKey(f),
-                  newVals[idx],
-                  oldVals[idx],
-                  ctx,
-                ]).catch((e) => console.warn('[useFormEnhance] onFieldChange 脚本异常:', e));
-              }
-            });
-          },
-          { deep: true }
+        watchStops.push(
+          watch(
+            () => (state.fields || []).map((f: any) => f.options?.defaultValue),
+            (newVals, oldVals) => {
+              if (!oldVals) return;
+              (state.fields || []).forEach((f: any, idx: number) => {
+                if (newVals[idx] !== oldVals[idx]) {
+                  runSandboxedScript(
+                    js.onFieldChange,
+                    ['fieldKey', 'newVal', 'oldVal', 'ctx'],
+                    [getFieldKey(f), newVals[idx], oldVals[idx], ctx],
+                    state,
+                    ctx
+                  ).catch((e) => console.warn('[useFormEnhance] onFieldChange 脚本异常:', e));
+                }
+              });
+            },
+            { deep: true }
+          )
         );
       }
     }
   };
 
-  watch(
-    () => [state.dataSources, state.jsEnhance],
-    () => {
-      if ((state.dataSources && state.dataSources.length) || state.jsEnhance?.enabled) {
-        setupEnhance();
-      }
-    },
-    { deep: false }
+  watchStops.push(
+    watch(
+      () => [state.dataSources, state.jsEnhance],
+      () => {
+        if ((state.dataSources && state.dataSources.length) || state.jsEnhance?.enabled) {
+          setupEnhance();
+        } else {
+          disposeEnhanceWatchers();
+        }
+      },
+      { deep: false }
+    )
   );
+
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      disposeEnhanceWatchers();
+      Object.values(debounceTimers).forEach((t) => clearTimeout(t));
+      debounceTimers = {};
+    });
+  }
 
   const runBeforeSubmit = async (): Promise<{ valid: boolean; message?: string }> => {
     const js = state.jsEnhance;
@@ -173,9 +507,12 @@ export const useFormEnhance = (state: any) => {
     }
     try {
       const ctx = buildSafeContext(state);
-      const ret = await runSandboxedScript(js.beforeSubmit, ['ctx'], [ctx]);
+      const ret = await runSandboxedScript(js.beforeSubmit, ['ctx'], [ctx], state, ctx);
       if (ret === false) {
         return { valid: false, message: '自定义提交前校验未通过' };
+      }
+      if (ret && typeof ret === 'object' && ret.valid === false) {
+        return { valid: false, message: ret.message || '自定义提交前校验未通过' };
       }
       return { valid: true };
     } catch (e: any) {

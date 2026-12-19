@@ -1,6 +1,7 @@
 package com.shengyu.module.infra.service.file;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
@@ -61,9 +62,16 @@ public class FileUploadServiceImpl implements FileUploadService {
     @Resource
     private FileMapper fileMapper;
 
+    @Resource
+    private com.shengyu.module.infra.framework.file.config.FileUploadValidator fileUploadValidator;
+
     @Override
     @SneakyThrows
     public FileUploadInitRespVO initMultipartUpload(FileUploadInitReqVO reqVO) {
+        // 服务端安全校验：文件大小与扩展名；去除文件名中的路径部分
+        String safeName = FileUtil.getName(reqVO.getName());
+        fileUploadValidator.validate(reqVO.getSize(), safeName);
+        reqVO.setName(safeName);
         // 1. 生成 uploadId
         String uploadId = UUID.randomUUID().toString().replace("-", "");
 

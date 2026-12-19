@@ -42,25 +42,25 @@ const bpmRouter: AppRouteRecordRaw[] = [
       },
       {
         path: 'pending-approval',
-        component: () => import('@/views/bpm/approve/pendingApproval/index.vue'),
+        redirect: { path: '/bpm/center', query: { tab: 'pendingApproval' } },
         name: 'BpmPendingApproval',
         meta: { title: '待我审批', icon: 'ep:bell', hidden: true }
       },
       {
         path: 'approved',
-        component: () => import('@/views/bpm/approve/approved/index.vue'),
+        redirect: { path: '/bpm/center', query: { tab: 'approved' } },
         name: 'BpmApproved',
         meta: { title: '我已审批', icon: 'ep:finished', hidden: true }
       },
       {
         path: 'my-application',
-        component: () => import('@/views/bpm/approve/myApplication/index.vue'),
+        redirect: { path: '/bpm/center', query: { tab: 'myApplication' } },
         name: 'BpmMyApplication',
         meta: { title: '我发起的', icon: 'ep:tickets', hidden: true }
       },
       {
         path: 'my-received',
-        component: () => import('@/views/bpm/approve/myReceived/index.vue'),
+        redirect: { path: '/bpm/center', query: { tab: 'myReceived' } },
         name: 'BpmMyReceived',
         meta: { title: '抄送我的', icon: 'ep:message', hidden: true }
       },
@@ -75,6 +75,18 @@ const bpmRouter: AppRouteRecordRaw[] = [
         component: () => import('@/views/bpm/flow/transferConfigure/index.vue'),
         name: 'BpmTransferConfigure',
         meta: { title: '转办配置', icon: 'ep:switch' }
+      },
+      {
+        path: 'print-template',
+        component: () => import('@/views/bpm/flow/printTemplate/index.vue'),
+        name: 'BpmPrintTemplate',
+        meta: { title: '套打模板', icon: 'ep:printer' }
+      },
+      {
+        path: 'open-app',
+        component: () => import('@/views/bpm/flow/openApp/index.vue'),
+        name: 'BpmOpenApp',
+        meta: { title: 'OpenAPI 应用', icon: 'ep:link' }
       }
     ]
   }

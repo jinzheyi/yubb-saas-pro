@@ -1,5 +1,7 @@
 package com.shengyu.module.bpm.framework.bpm.trigger;
 
+import com.shengyu.framework.bpm.core.hook.BpmTriggerActionHandler;
+
 import cn.hutool.core.text.CharSequenceUtil;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
@@ -7,7 +9,9 @@ import cn.hutool.http.HttpUtil;
 import com.shengyu.framework.bpm.core.core.Execution;
 import com.shengyu.framework.bpm.core.model.NodeModel;
 import com.shengyu.framework.common.util.json.JsonUtils;
+import com.shengyu.framework.bpm.core.datasource.BpmHttpSecurityGuard;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -21,6 +25,12 @@ import java.util.Map;
 public class HttpWebhookTriggerAction implements BpmTriggerActionHandler {
 
     private static final int DEFAULT_TIMEOUT_MS = 5000;
+
+    /**
+     * 外呼域名白名单（逗号分隔，支持 *.example.com）；为空时默认禁止内网/回环/保留地址
+     */
+    @Value("${shengyu.bpm.security.http-allowed-domains:}")
+    private String httpAllowedDomains;
 
     @Override
     public String getActionCode() {
@@ -55,6 +65,7 @@ public class HttpWebhookTriggerAction implements BpmTriggerActionHandler {
             audit.put("status", "SKIPPED");
             return audit;
         }
+        BpmHttpSecurityGuard.checkUrl(url, httpAllowedDomains);
         String method = triggerConfig.get("method") != null ? String.valueOf(triggerConfig.get("method")).toUpperCase() : "POST";
 
         Map<String, Object> payload = new HashMap<>();

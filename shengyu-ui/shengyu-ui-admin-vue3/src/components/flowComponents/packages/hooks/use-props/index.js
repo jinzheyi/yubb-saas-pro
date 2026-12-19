@@ -7,6 +7,7 @@ import { areaList } from '@vant/area-data';
 import { useI18n } from '../use-i18n';
 import utils from '@/components/flowComponents/packages/utils';
 import { uploadBackObj } from '@/api/common/api';
+import { ensureDynamicOptions } from '../use-options-source';
 // import dict from '@/api/bpm/system/dict'
 const findPosition = (node, parent) => {
   for (let y = 0; y < parent.list.length; y++) {
@@ -18,6 +19,48 @@ const findPosition = (node, parent) => {
   }
 
   return { x: -1, y: -1 };
+};
+const FORMAT_REGEX_MAP = {
+  phone: /^1[3-9]\d{9}$/,
+  email: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/,
+  idCard: /(^\d{15}$)|(^\d{17}(\d|X|x)$)/,
+  url: /^https?:\/\/[^\s]+$/i,
+  number: /^-?\d+(\.\d+)?$/,
+  chinese: /^[\u4e00-\u9fa5]+$/,
+};
+const FORMAT_DEFAULT_MESSAGE = {
+  phone: '请输入正确的手机号',
+  email: '请输入正确的邮箱地址',
+  idCard: '请输入正确的身份证号',
+  url: '请输入正确的网址（http/https 开头）',
+  number: '请输入数字',
+  chinese: '请输入中文',
+  regex: '输入内容格式不正确',
+};
+// 格式校验增强：常用格式（手机号/邮箱/身份证/网址/数字/中文）+ 自定义正则 + 自定义错误文案
+const validateFormatValue = (options, value) => {
+  const format = options?.validateFormat;
+  if (!format) return '';
+  if (value === undefined || value === null || value === '') return '';
+  const text = typeof value === 'string' ? value : String(value);
+  if (!text.trim()) return '';
+  const customMessage = String(options?.validateMessage || '').trim();
+  let regex = null;
+  if (format === 'regex') {
+    const pattern = String(options?.validatePattern || '').trim();
+    if (!pattern) return '';
+    try {
+      regex = new RegExp(pattern);
+    } catch (e) {
+      return '格式校验正则表达式无效，请在设计器中修正';
+    }
+  } else {
+    regex = FORMAT_REGEX_MAP[format];
+    if (!regex) return '';
+  }
+  if (regex.test(text)) return '';
+  if (customMessage) return customMessage;
+  return FORMAT_DEFAULT_MESSAGE[format] || '输入内容格式不正确';
 };
 const addValidate = (result, node, isPc, t, state, ExtraParams) => {
   const { options } = node;
@@ -98,6 +141,13 @@ const addValidate = (result, node, isPc, t, state, ExtraParams) => {
         }
         if (isRequired && node.type !== 'subform' && utils.isEmpty(newValue)) {
           reject(t('er.validateMsg.required'));
+          return;
+        }
+      }
+      if (node.type !== 'subform' && !utils.isEmpty(newValue)) {
+        const formatError = validateFormatValue(options, newValue);
+        if (formatError) {
+          reject(formatError);
           return;
         }
       }
@@ -244,6 +294,14 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
       result.labelWidth = options.isShowLabel ? options.labelWidth + 'px' : 'auto';
     }
     const { renderType } = options;
+    // 动态选项数据源：optionSource === 'datasource' 时，选项从数据源注册中心异步拉取
+    // （外部/内部 API 由后端 /bpm/datasource/execute 统一代理，规避跨域与鉴权问题）
+    const useDsOptions = options.optionSource === 'datasource' && !!options.dsCode;
+    const dynOptions = useDsOptions ? ensureDynamicOptions(node) : null;
+    if (dynOptions) {
+      result.optionsLoading = !!dynOptions.loading;
+      result.optionsError = dynOptions.error || '';
+    }
     switch (node.type) {
       case 'input':
         if (options.isShowWordLimit) {
@@ -294,7 +352,7 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
         break;
       case 'radio':
       case 'checkbox':
-        result.options = _.get(state, `data[${options.dataKey}].list`, []);
+        result.options = dynOptions ? dynOptions.list : _.get(state, `data[${options.dataKey}].list`, []);
         break;
       case 'selectUser': // 人员
       case 'selectRole': // 角色
@@ -315,7 +373,10 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
         break;
       case 'select':
         // 当前选中的值，如果是人员就获取人员的api，部门就获取部门的api
-        if ([2, 3].indexOf(renderType) > -1) {
+        if (useDsOptions) {
+          // 动态数据源模式：选项由 ensureDynamicOptions 异步加载（响应式，加载完成后自动刷新）
+          result.options = dynOptions.list;
+        } else if ([2, 3].indexOf(renderType) > -1) {
           result.options = options?.options;
         } /*else if (renderType === 4) {
 					// 字典类型
@@ -422,13 +483,14 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
 				} else if (renderType === 1) {
 					result.options = _.get(state, `data[${options.dataKey}].list`, [])
 				}*/
-        result.options = _.get(state, `data[${options.dataKey}].list`, []);
+        result.options = dynOptions
+          ? dynOptions.list
+          : _.get(state, `data[${options.dataKey}].list`, []);
         result.props = {
           multiple: options.multiple,
           checkStrictly: options.checkStrictly,
           ...options.props,
         };
-        // result.options = options.options
         break;
       case 'slider':
         result.step = options.step;
@@ -479,7 +541,6 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
         }
         break;
       case 'uploadfile':
-        console.log(options, 'uploadfile');
         result.multiple = options.multiple;
         result.action = uploadBackObj;
         // result.size = options.size
@@ -512,12 +573,10 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
         }
         break;
       case 'signature':
-        console.log(options, 'signature');
         result.headers = options.headers;
         break;
     }
     specialHandling && specialHandling(node.type, result);
-    // console.log(result, '===result===')
     return result;
   });
 };

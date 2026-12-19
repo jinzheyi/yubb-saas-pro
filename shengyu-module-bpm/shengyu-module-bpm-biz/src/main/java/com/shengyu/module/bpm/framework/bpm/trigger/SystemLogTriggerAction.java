@@ -1,5 +1,7 @@
 package com.shengyu.module.bpm.framework.bpm.trigger;
 
+import com.shengyu.framework.bpm.core.hook.BpmTriggerActionHandler;
+
 import com.shengyu.framework.bpm.core.core.Execution;
 import com.shengyu.framework.bpm.core.model.NodeModel;
 import lombok.extern.slf4j.Slf4j;

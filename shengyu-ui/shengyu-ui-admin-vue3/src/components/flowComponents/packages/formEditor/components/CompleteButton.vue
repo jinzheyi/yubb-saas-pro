@@ -27,7 +27,6 @@
       // await ER.checkFieldsValidation()
       ER.fireEvent('submit', ER.getData());
     } catch (e) {
-      console.log(e);
     }
   };
   const dataset = process.env.NODE_ENV === 'test' ? { 'data-test': 'er-complete-button' } : {};

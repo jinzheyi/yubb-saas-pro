@@ -30,9 +30,8 @@
       <el-form-item label="审批意见" prop="content">
         <el-input v-model="form.content" type="textarea" placeholder="请输入内容" maxlength="64" show-word-limit/>
       </el-form-item>
-      <el-form-item v-if="false" prop="attachment" label="附件" class="example-img-box">
-        <!--'.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls', '.zip', '.csv', '.pdf', '.png', '.jpg'  因前端不支持图片以外格式,所以注释 -->
-        <FileUpload v-model="form.attachment" source="project" return="array" :limit="5" :file-size="10" :accept="['.png', '.jpg']" @success="clearValidate" />
+      <el-form-item prop="fileArgs" label="附件">
+        <ApprovalFileUpload v-model="form.fileArgs" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -46,7 +45,7 @@
 
 <script setup>
   import { computed, onMounted, reactive, ref } from 'vue';
-  import FileUpload from '@/components/flowComponents/FileUpload.vue';
+  import ApprovalFileUpload from '@/views/bpm/approve/components/ApprovalFileUpload.vue';
   import { QuestionFilled } from '@element-plus/icons-vue';
   import user from '@/api/bpm/system/user';
   import { processAppendNodeApi, processTaskJumpApi } from '@/api/bpm/processTask';
@@ -69,6 +68,7 @@
     userId: '',
     type: '',
     nodeName: '',
+    fileArgs: [],
   });
   const formRef = ref(null);
   const uploadLoading = ref(false);

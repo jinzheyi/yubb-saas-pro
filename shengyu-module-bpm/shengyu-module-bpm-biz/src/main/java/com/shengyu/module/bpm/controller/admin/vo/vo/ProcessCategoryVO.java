@@ -41,6 +41,18 @@ public class ProcessCategoryVO extends FlowBaseVO {
     private Integer sort;
 
     /**
+     * 分组管理员用户ID列表（逗号分隔）
+     */
+    @Schema(description = "分组管理员用户ID列表")
+    private String adminIds;
+
+    /**
+     * 分组管理员姓名列表（逗号分隔，用于回显）
+     */
+    @Schema(description = "分组管理员姓名列表")
+    private String adminNames;
+
+    /**
      * 子集数据
      */
     @Schema(description = "子集数据")

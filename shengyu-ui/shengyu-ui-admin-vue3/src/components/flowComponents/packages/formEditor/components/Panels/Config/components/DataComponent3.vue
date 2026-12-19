@@ -15,7 +15,6 @@
   const addTab = (type) => {
     const data = utils.renderFieldData(`${target.value.type}Col`);
     data.label = `Tab ${unref(target).columns.length + 1}`;
-    // console.log(unref(target))
     unref(target).columns.push(data);
     utils.addContext(data, target.value);
   };

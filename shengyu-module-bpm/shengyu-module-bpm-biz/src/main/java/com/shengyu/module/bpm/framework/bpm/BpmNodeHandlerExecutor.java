@@ -66,12 +66,22 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
         }
     }
 
-    @SuppressWarnings("unchecked")
     public void executePostHandlers(BpmTask task, String actionType) {
-        if (task == null || bpmEngine == null) {
+        if (task == null) {
             return;
         }
-        NodeModel nodeModel = resolveNodeModel(task.getInstanceId(), task.getTaskKey());
+        executePostHandlers(task.getInstanceId(), task.getTaskKey(), task.getId(), actionType);
+    }
+
+    /**
+     * 后置处理器统一入口：支持撤回/转交/加签/跳转等没有当前 BpmTask 实体的场景（按实例+节点Key定位）
+     */
+    @SuppressWarnings("unchecked")
+    public void executePostHandlers(Long instanceId, String taskKey, Long taskId, String actionType) {
+        if (bpmEngine == null || instanceId == null || CharSequenceUtil.isBlank(taskKey)) {
+            return;
+        }
+        NodeModel nodeModel = resolveNodeModel(instanceId, taskKey);
         if (nodeModel == null || nodeModel.getExtendConfig() == null) {
             return;
         }
@@ -80,9 +90,9 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
             return;
         }
         List<Map<String, Object>> handlers = sortHandlers((List<?>) rawList);
-        Map<String, Object> vars = loadInstanceVars(task.getInstanceId());
-        vars.put("taskId", task.getId());
-        vars.put("taskKey", task.getTaskKey());
+        Map<String, Object> vars = loadInstanceVars(instanceId);
+        vars.put("taskId", taskId);
+        vars.put("taskKey", taskKey);
         vars.put("nodeName", nodeModel.getNodeName());
         vars.put("actionType", actionType);
         com.shengyu.framework.security.core.LoginUser loginUser = com.shengyu.framework.security.core.util.SecurityFrameworkUtils.getLoginUser();
@@ -101,7 +111,7 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
             boolean blockOnErr = isSync && !"ignore".equals(h.get("onError"));
             try {
                 flowTaskTrigger.executeHookItem(
-                        task.getInstanceId(), task.getId(),
+                        instanceId, taskId,
                         nodeModel.getNodeKey(), "后置处理器:" + nodeModel.getNodeName(),
                         h, vars, blockOnErr);
             } catch (ServiceException se) {
@@ -140,7 +150,9 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
             result.putIfAbsent("instanceId", inst.getId());
             result.putIfAbsent("processId", inst.getProcessId());
             result.putIfAbsent("startUserId", inst.getCreateId());
+            // 发起人姓名双命名：startUserName 为历史裸变量（存量流程定义兼容），startUserNickname 与 ${sys.startUserNickname} 规范统一
             result.putIfAbsent("startUserName", inst.getCreateBy());
+            result.putIfAbsent("startUserNickname", inst.getCreateBy());
         }
         return result;
     }

@@ -56,4 +56,9 @@ public class BpmProcessCategoryDTO {
 	@PositiveOrZero
 	private Integer sort;
 
+    /**
+     * 分组管理员用户ID列表（逗号分隔）
+     */
+    private String adminIds;
+
 }

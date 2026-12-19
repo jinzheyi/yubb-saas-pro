@@ -9,6 +9,7 @@ import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessInstanceDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ListCategoryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ProcessListDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ProcessStartDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.monitor.UpdateProcessInfoDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.monitor.UpdateProcessModelDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceSimpleVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceVO;
@@ -185,6 +186,24 @@ public interface IBpmProcessService extends IBaseService<BpmProcess> {
     boolean checkoutById(Long id);
 
     /**
+     * 流程标识是否已被其它（非历史版本）流程占用
+     *
+     * @param processKey 流程标识
+     * @param excludeId  排除的流程 ID（编辑自身时传入）
+     * @return true 表示已占用
+     */
+    boolean existsProcessKey(String processKey, Long excludeId);
+
+    /**
+     * 强制归档：自动完成全部在途任务并正常归档流程实例（运维兜底）
+     *
+     * @param instanceId 流程实例ID
+     * @param isMonitor  是否监控操作
+     * @return true 成功
+     */
+    boolean forceArchiveProcessByInstanceId(Long instanceId, boolean isMonitor);
+
+    /**
      * 修改流程实例信息
      * @param instanceDTO 入参
      * @return 结果
@@ -204,6 +223,14 @@ public interface IBpmProcessService extends IBaseService<BpmProcess> {
      * @return 结果
      */
     boolean updateProcessModel(UpdateProcessModelDTO dto);
+
+    /**
+     * 运维修改流程基础信息（名称/分类），仅影响后续新发起实例
+     *
+     * @param dto 修改参数
+     * @return true 成功 false 失败
+     */
+    boolean updateProcessInfo(UpdateProcessInfoDTO dto);
 
 }
 

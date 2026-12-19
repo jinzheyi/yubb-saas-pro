@@ -1,14 +1,16 @@
 <script>
   import { ClickOutside as vClickOutside, ElMessage, ElMessageBox } from 'element-plus';
-  import { defineProps, ref, reactive, computed, provide, getCurrentInstance, nextTick, onMounted, watch } from 'vue';
+  import { defineProps, ref, reactive, computed, provide, getCurrentInstance, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
   import FieldsPanel from '@/components/flowComponents/packages/formEditor/components/Panels/Fields';
   import CanvesPanel from '@/components/flowComponents/packages/formEditor/components/Panels/Canves';
   import ConfigPanel from '@/components/flowComponents/packages/formEditor/components/Panels/Config/index.vue';
+  import StructTreePanel from '@/components/flowComponents/packages/formEditor/components/Panels/StructTree.vue';
   import DeviceSwitch from '@/components/flowComponents/packages/formEditor/components/DeviceSwitch.vue';
   import erFormPreview from './preview.vue';
   import Icon from '@/components/flowComponents/packages/icon/index.vue';
   import hooks from '@/components/flowComponents/packages/hooks';
   import utils from '@/components/flowComponents/packages/utils';
+  import { collectFieldReferences, renameFieldKeyReferences, collectAllFields, findFieldKeyDuplicates } from '@/components/flowComponents/packages/utils/fieldRefs.js';
   import _ from 'lodash-es';
   import defaultProps from './defaultProps';
   import generatorData from './generatorData';
@@ -92,6 +94,8 @@
     data: {},
     validateStates: [],
     fields: [],
+    // Ctrl/Cmd+点击字段切换显示字段标识（FormLabelKey）
+    showKeyIds: new Set(),
     Namespace: 'formEditor',
     logic: {},
     dataSources: [],
@@ -129,17 +133,9 @@
       fn(state.validateStates.every((e) => !e.isWarning));
     }
   };
-  // const {
-  //   canUndo,
-  //   canRedo,
-  //   undo,
-  //   redo,
-  //   undoStack,
-  //   redoStack,
-  //   last
-  //   // stop,
-  //   // restart
-  // } = hooks.useHistory(state)
+  const { canUndo, canRedo, undo, redo, restart: restartHistory } = hooks.useHistory(state, () => {
+    setSelection(state.config);
+  });
   const { t, lang } = hooks.useI18n(props);
   const EReditorPreviewRef = ref('');
   const isShow = ref(true);
@@ -243,6 +239,30 @@ getDepartmentList()*/
       state.fields.splice(fieldIndex, 1);
     }
   };
+  const getFieldReferences = (node, keyOverride) => {
+    if (!node) return [];
+    if (keyOverride === undefined || keyOverride === null) {
+      return collectFieldReferences(state, node);
+    }
+    return collectFieldReferences(state, { key: keyOverride, id: node.id });
+  };
+  const renameFieldReferences = (oldKey, newKey) => renameFieldKeyReferences(state, oldKey, newKey);
+  const beforeDeleteField = (node) => {
+    const refs = getFieldReferences(node);
+    if (!refs.length) return Promise.resolve(true);
+    return ElMessageBox.confirm(
+      `字段「${node?.label || node?.key || node?.id}」被以下位置引用：\n${refs.join('\n')}\n\n删除后这些引用将失效，是否继续？`,
+      '字段引用提示',
+      {
+        type: 'warning',
+        confirmButtonText: '仍然删除',
+        cancelButtonText: '取消',
+        distinguishCancelAndClose: true,
+      }
+    )
+      .then(() => true)
+      .catch(() => false);
+  };
   const addFieldData = (node, isCopy = false) => {
     if (/^(radio|cascader|checkbox|select)$/.test(node.type)) {
       if (node.type === 'select') {
@@ -342,9 +362,7 @@ getDepartmentList()*/
       );
       const delFields = _.differenceBy(layoutFields, state.fields, 'id');
       utils.repairLayout(copyData, delFields);
-      // console.log(JSON.stringify(copyData, '', 2))
       utils.combinationData2(copyData, state.fields);
-      // console.log(JSON.stringify(copyData, '', 2))
       copyData.push(...addFields.map((e) => wrapElement(e, true, false, false, false)));
       // copyData.push(...addFields)
       fn && fn(copyData);
@@ -395,7 +413,6 @@ getDepartmentList()*/
     if (props.layoutType === 2) {
       syncLayout(platform, (newData) => {
         state.store = newData;
-        // console.log(JSON.stringify(newData, '', 2))
         state.store.forEach((e) => {
           utils.addContext(e, state.store);
         });
@@ -441,9 +458,7 @@ getDepartmentList()*/
     if (_.isEmpty(data)) return false;
     // stop()
     const newData = utils.combinationData1(_.cloneDeep(data));
-    // console.log(newData.list[0].columns[0].list[0][0].columns[0])
     isShow.value = false;
-    // console.log(data.list.slice(data.list.length - 1))
     state.store = newData.list || [];
     // state.store = data.list.slice(data.list.length - 1)
     state.config = newData.config || {};
@@ -456,6 +471,7 @@ getDepartmentList()*/
     state.store.forEach((e) => {
       utils.addContext(e, state.store);
     });
+    restartHistory();
     nextTick(() => {
       isShow.value = true;
       // setSelection(state.store[0])
@@ -483,6 +499,7 @@ getDepartmentList()*/
     state.store.forEach((e) => {
       utils.addContext(e, state.store);
     });
+    restartHistory();
     nextTick(() => {
       isShow.value = true;
       // restart()
@@ -558,15 +575,65 @@ getDepartmentList()*/
     }
   );
   const onClickOutside = () => {};
+  /** ====== 字段总览（Key 查重 + 引用统计）====== */
+  const fieldOverviewVisible = ref(false);
+  const fieldOverviewRows = ref([]);
+  const duplicateKeySet = ref(new Set());
+  const openFieldOverview = () => {
+    const all = collectAllFields(state).filter((f) => /^subform$/.test(f.type) === false);
+    const dup = findFieldKeyDuplicates(state);
+    duplicateKeySet.value = new Set(dup.keys());
+    fieldOverviewRows.value = all.map((f) => ({
+      ...f,
+      refCount: f.key ? getFieldReferences({ id: f.id, key: f.key }).length : 0,
+      isDup: dup.has(String(f.key ?? '').trim()),
+    }));
+    fieldOverviewVisible.value = true;
+  };
+  const copyOverviewKey = async (key) => {
+    try {
+      await navigator.clipboard.writeText(String(key ?? ''));
+      ElMessage.success(`已复制字段标识 ${key}`);
+    } catch {
+      ElMessage.warning('当前浏览器不支持自动复制，请手动选择文本复制');
+    }
+  };
+  /** ====== /字段总览 ====== */
+  /** ====== 结构树（树形总览 + 拖拽排序 + 点击定位）====== */
+  const structTreeVisible = ref(false);
+  /** ====== /结构树 ====== */
   const confirmClearAll = () => {
     if (!state.store?.length) {
       handleOperation(2);
       return;
     }
-    ElMessageBox.confirm('确认清空当前表单画布中的所有组件吗？此操作不可撤销。', '清空确认', { type: 'warning' })
+    ElMessageBox.confirm('确认清空当前表单画布中的所有组件吗？清空后可通过撤销恢复。', '清空确认', { type: 'warning' })
       .then(() => handleOperation(2))
       .catch(() => {});
   };
+  const isEditableTarget = (target) => {
+    if (!target) return false;
+    const tag = String(target.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+  };
+  const handleHistoryKeydown = (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (isEditableTarget(e.target)) return;
+    const key = String(e.key || '').toLowerCase();
+    if (key === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      if (canUndo.value) undo();
+    } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+      e.preventDefault();
+      if (canRedo.value) redo();
+    }
+  };
+  onMounted(() => {
+    window.addEventListener('keydown', handleHistoryKeydown);
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener('keydown', handleHistoryKeydown);
+  });
   provide('Everright', {
     state,
     setSelection,
@@ -580,6 +647,9 @@ getDepartmentList()*/
     fireEvent,
     getData,
     dictParentList,
+    getFieldReferences,
+    renameFieldReferences,
+    beforeDeleteField,
   });
   defineExpose({
     switchPlatform(platform) {
@@ -593,7 +663,6 @@ getDepartmentList()*/
 <template>
   <el-dialog v-model="state.previewVisible" destroy-on-close fullscreen :class="[ns.e('previewDialog')]" @closed="previewPlatform = pc">
     <template #header>
-      <DeviceSwitch v-if="false" :model-value="previewPlatform" @update:model-value="(val) => handleOperation(7, val)"/>
     </template>
     <el-scrollbar>
       <div v-loading="previewLoading" :class="[ns.e('previewDialogWrap'), previewPlatform === 'mobile' && ns.is('mobilePreview')]">
@@ -613,10 +682,29 @@ getDepartmentList()*/
             <el-tooltip v-if="isShowClear" content="清空画布" placement="bottom">
               <Icon :class="[ns.e('icon')]" icon="clear0" @click="confirmClearAll"/>
             </el-tooltip>
+            <el-tooltip content="撤销（Ctrl+Z）" placement="bottom">
+              <el-button link class="history-btn" :disabled="!canUndo" @click="undo">
+                <el-icon><RefreshLeft /></el-icon>
+              </el-button>
+            </el-tooltip>
+            <el-tooltip content="重做（Ctrl+Y / Ctrl+Shift+Z）" placement="bottom">
+              <el-button link class="history-btn" :disabled="!canRedo" @click="redo">
+                <el-icon><RefreshRight /></el-icon>
+              </el-button>
+            </el-tooltip>
+            <el-tooltip content="字段总览（标识查重与引用统计）" placement="bottom">
+              <el-button link class="history-btn" @click="openFieldOverview">
+                <el-icon><Tickets /></el-icon>
+              </el-button>
+            </el-tooltip>
+            <el-tooltip content="结构树（树形总览 / 拖拽排序 / 点击定位）" placement="bottom">
+              <el-button link class="history-btn" @click="structTreeVisible = true">
+                <el-icon><Menu /></el-icon>
+              </el-button>
+            </el-tooltip>
             <slot name="operation-left"></slot>
           </div>
           <div>
-            <DeviceSwitch v-if="false" :model-value="state.platform" @update:model-value="(val) => switchPlatform(val)"/>
           </div>
           <div class="flex items-center gap-1">
             <slot name="operation-right"></slot>
@@ -641,4 +729,29 @@ getDepartmentList()*/
       <ConfigPanel v-show="isFoldConfig" v-if="isShow && isShowConfig"/>
     </el-container>
   </el-container>
+  <!-- 字段总览：标识查重 + 引用统计 -->
+  <el-dialog v-model="fieldOverviewVisible" title="字段总览" width="680px" append-to-body>
+    <div v-if="duplicateKeySet.size" class="mb-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+      检测到 {{ duplicateKeySet.size }} 个重复字段标识：{{ Array.from(duplicateKeySet).join('、') }}。重复标识会导致条件分支、审批人规则取值错乱，请立即修改。
+    </div>
+    <el-table :data="fieldOverviewRows" size="small" max-height="420">
+      <el-table-column label="标题" prop="label" min-width="120" show-overflow-tooltip />
+      <el-table-column label="字段标识" min-width="150">
+        <template #default="{ row }">
+          <span class="inline-flex items-center gap-1" :class="row.isDup ? 'text-red-500 font-semibold' : ''">
+            {{ row.key || '(未设置)' }}
+            <el-icon v-if="row.key" class="cursor-pointer text-slate-400 hover:text-indigo-500" @click="copyOverviewKey(row.key)"><CopyDocument /></el-icon>
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column label="类型" prop="type" width="110" />
+      <el-table-column label="被引用" width="80">
+        <template #default="{ row }">
+          <span :class="row.refCount ? 'text-orange-500' : 'text-slate-400'">{{ row.refCount }}</span>
+        </template>
+      </el-table-column>
+    </el-table>
+  </el-dialog>
+  <!-- 结构树：树形总览 + 拖拽排序 + 点击定位 -->
+  <StructTreePanel v-model="structTreeVisible" />
 </template>

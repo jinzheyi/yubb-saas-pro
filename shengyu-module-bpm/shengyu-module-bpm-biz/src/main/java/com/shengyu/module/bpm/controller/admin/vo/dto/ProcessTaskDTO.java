@@ -47,6 +47,18 @@ public class ProcessTaskDTO {
     @Schema(description = "模型key列表")
     private List<String> businessKeyList;
 
+    @Schema(description = "流程分类ID（含子分类）")
+    private Long processCategoryId;
+
+    @Schema(description = "按分类解析出的流程ID列表（服务端内部使用）")
+    private List<Long> processIdList;
+
+    @Schema(description = "是否只看超时实例/任务")
+    private Boolean timeout;
+
+    @Schema(description = "是否只看触发器异常实例/任务")
+    private Boolean triggerError;
+
     public String getUserId() {
         return createId;
     }

@@ -94,4 +94,14 @@ public class BpmTriggerLog extends BpmBaseDO {
      * 解析后的参数快照（用于补偿重试）
      */
     private String resolvedParamsJson;
+
+    /**
+     * 幂等键：instanceId:nodeKey:taskId，保证同一节点任务只执行一次外部动作
+     */
+    private String idempotentKey;
+
+    /**
+     * 链路追踪 ID，用于串联实例/任务/触发器/审计
+     */
+    private String traceId;
 }

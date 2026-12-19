@@ -52,4 +52,14 @@ public class BpmAuditLog extends BpmBaseDO {
      * 变更后数据快照 JSON
      */
     private String afterJson;
+
+    /**
+     * 触发来源类型：OPERATION-运维人工干预 / TIMEOUT_AUTO-超时自动处理 / HOOK-生命周期钩子与处理器 / ALERT-监控告警
+     */
+    private String hookType;
+
+    /**
+     * 链路追踪 ID（SkyWalking TraceId 或 BPM 生成的短 traceId），用于串联实例/任务/触发器/审计
+     */
+    private String traceId;
 }

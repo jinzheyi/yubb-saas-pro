@@ -49,11 +49,11 @@
 
         <div v-loading="optionsRef.loading" class="form-picker__list">
           <div
-            v-for="item in filteredList"
+            v-for="item in formList"
             :key="item.id"
             class="form-option-card"
             :class="{ 'is-selected': localValue === item.id }"
-            @click="localValue = item.id"
+            @click="chooseItem(item)"
             @dblclick="handleDoubleClick(item)"
           >
             <div class="form-option-card__radio">
@@ -79,9 +79,21 @@
           </div>
 
           <el-empty
-            v-if="!optionsRef.loading && filteredList.length === 0"
+            v-if="!optionsRef.loading && formList.length === 0"
             description="暂无匹配的流程表单"
             :image-size="72"
+          />
+        </div>
+
+        <div v-if="total > PAGE_SIZE" class="form-picker__pager">
+          <el-pagination
+            v-model:current-page="pageNo"
+            :page-size="PAGE_SIZE"
+            :total="total"
+            layout="total, prev, pager, next"
+            small
+            background
+            @current-change="handlePageChange"
           />
         </div>
       </div>
@@ -105,8 +117,9 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, type PropType, ref, watch } from 'vue';
+  import { computed, nextTick, onMounted, type PropType, ref, watch } from 'vue';
   import { Close, Document, Plus, Search } from '@element-plus/icons-vue';
+  import { debounce } from 'lodash-es';
   import formtemplate from '@/api/bpm/formtemplate.ts';
   import { typeOptions_config } from '@/views/bpm/flow/form/data';
 
@@ -119,31 +132,67 @@
   });
   const emits = defineEmits(['update:modelValue']);
 
+  const PAGE_SIZE = 10;
+
   const localValue = ref<any>(undefined);
   const searchKeyword = ref('');
   const filterFormType = ref<string>('all');
+  const pageNo = ref(1);
+  const total = ref(0);
+  const formList = ref<any[]>([]);
+  const selectedItem = ref<any>(null);
 
   watch(
     () => props.modelValue,
     (val) => {
       localValue.value = val?.formId;
+      if (val?.formId && val.formId === selectedItem.value?.id) return;
+      selectedItem.value = val?.formId ? { id: val.formId, name: val.formName } : null;
     }
   );
 
-  const optionsRef = ref<{ list: any[]; loading: boolean }>({ list: [], loading: false });
+  const optionsRef = ref<{ loading: boolean }>({ loading: false });
 
   const loadFormTemplates = async () => {
     optionsRef.value.loading = true;
     try {
-      const res: any = await formtemplate.formTemplatePageApi({ page: 1, pageSize: 9999 });
-      optionsRef.value = {
-        loading: false,
-        list: res?.records || [],
-      };
+      const data: Record<string, any> = {};
+      const kw = searchKeyword.value.trim();
+      if (kw) data.name = kw;
+      if (filterFormType.value !== 'all') data.type = Number(filterFormType.value);
+      const res: any = await formtemplate.formTemplatePageApi({
+        page: pageNo.value,
+        pageSize: PAGE_SIZE,
+        data,
+      });
+      formList.value = res?.records || res?.list || [];
+      total.value = Number(res?.total ?? formList.value.length);
     } catch {
+      formList.value = [];
+      total.value = 0;
+    } finally {
       optionsRef.value.loading = false;
     }
   };
+
+  const reloadFirstPage = () => {
+    pageNo.value = 1;
+    loadFormTemplates();
+  };
+
+  const debouncedReload = debounce(reloadFirstPage, 300);
+  let suppressSearchWatch = false;
+
+  watch(searchKeyword, () => {
+    if (suppressSearchWatch) return;
+    debouncedReload();
+  });
+
+  watch(filterFormType, () => {
+    if (suppressSearchWatch) return;
+    debouncedReload.cancel();
+    reloadFirstPage();
+  });
 
   onMounted(loadFormTemplates);
 
@@ -155,40 +204,45 @@
     return tabs;
   });
 
-  const filteredList = computed(() => {
-    const kw = searchKeyword.value.trim().toLowerCase();
-    return (optionsRef.value.list || []).filter((item: any) => {
-      if (filterFormType.value !== 'all' && String(item.type) !== filterFormType.value) {
-        return false;
-      }
-      if (kw && !String(item.name || '').toLowerCase().includes(kw)) {
-        return false;
-      }
-      return true;
-    });
-  });
-
   const selected = computed(() => {
     const formId = props.modelValue?.formId;
-    return optionsRef.value.list.find((v) => v.id === formId);
+    if (selectedItem.value?.id === formId) return selectedItem.value;
+    return formList.value.find((v) => v.id === formId);
   });
 
   const selected_label = computed(() => selected.value?.name);
 
-  const pendingSelected = computed(() =>
-    optionsRef.value.list.find((v) => v.id === localValue.value)
-  );
+  const pendingSelected = computed(() => {
+    if (selectedItem.value?.id === localValue.value) return selectedItem.value;
+    return formList.value.find((v) => v.id === localValue.value);
+  });
 
   const visible = ref(false);
 
   const selectProcessForm = () => {
     visible.value = true;
     localValue.value = props.modelValue?.formId;
+    selectedItem.value = props.modelValue?.formId
+      ? { id: props.modelValue.formId, name: props.modelValue.formName }
+      : null;
+    suppressSearchWatch = true;
     searchKeyword.value = '';
     filterFormType.value = 'all';
-    if (!optionsRef.value.list.length) {
-      loadFormTemplates();
-    }
+    pageNo.value = 1;
+    debouncedReload.cancel();
+    loadFormTemplates();
+    nextTick(() => {
+      suppressSearchWatch = false;
+    });
+  };
+
+  const chooseItem = (item: any) => {
+    localValue.value = item.id;
+    selectedItem.value = item;
+  };
+
+  const handlePageChange = () => {
+    loadFormTemplates();
   };
 
   const delProcessForm = () => {
@@ -200,7 +254,7 @@
   };
 
   const handleDoubleClick = (item: any) => {
-    localValue.value = item.id;
+    chooseItem(item);
     submit();
   };
 
@@ -299,6 +353,11 @@
       min-height: 220px;
       overflow-y: auto;
       padding-right: 4px;
+    }
+
+    &__pager {
+      display: flex;
+      justify-content: flex-end;
     }
   }
 

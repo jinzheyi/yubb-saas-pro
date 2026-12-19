@@ -37,7 +37,6 @@
             </el-icon>
           </label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
-          <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
           <div class="ml-auto">
             <WindowZoomToggle v-model="isFullscreen" />
           </div>
@@ -87,59 +86,13 @@
                   </div>
                 </div>
               </template>
-              <template v-for="(conditionGroup, conditionGroupIdx) in route.conditionList" :key="conditionGroupIdx">
-                <div v-if="conditionGroupIdx === 0" class="tip">满足以下条件时进入当前分支</div>
-                <div v-else class="tip mt-[10px]">或满足</div>
-                <div class="condition-group-editor">
-                  <div class="header">
-                    <span>条件组 {{ conditionGroupIdx + 1 }}</span>
-                    <div @click="deleteConditionGroup(route, conditionGroupIdx)">
-                      <el-icon class="branch-delete-icon">
-                        <Delete />
-                      </el-icon>
-                    </div>
-                  </div>
+              <ConditionBuilder
+                v-model="route.conditionList"
+                mode="groups"
+                :form-structure="local_formStructure"
+                :options-provider="fieldValueOptions"
+              />
 
-                  <div class="main-content">
-                    <!-- 单个条件 -->
-                    <div class="condition-content-box cell-box">
-                      <div v-if="false">描述</div>
-                      <div>条件字段</div>
-                      <div>运算符</div>
-                      <div>值</div>
-                    </div>
-                    <div v-for="(condition, idx) in conditionGroup" :key="idx" class="condition-content">
-                      <div class="condition-relation">
-                        <span>{{ idx === 0 ? '当' : '且' }}</span>
-                        <div v-if="conditionGroup.length > 1" @click="deleteConditionList(conditionGroup, idx)">
-                          <el-icon class="branch-delete-icon">
-                            <Delete />
-                          </el-icon>
-                        </div>
-                      </div>
-                      <div class="condition-content">
-                        <div class="condition-content-box">
-                          <FlowFieldSelect
-                            v-model="condition.field"
-                            :form-structure="local_formStructure"
-                            placeholder="选择表单字段或输入自定义变量"
-                            @select-meta="(meta) => { condition.label = meta?.label || condition.field; }"
-                          />
-                          <el-select v-model="condition.operator" placeholder="请选择表达式">
-                            <el-option v-for="{ value, label } in operatorType" :key="label" :label="label" :value="value"/>
-                          </el-select>
-                          <el-input v-model="condition.value" placeholder="值" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="sub-content">
-                    <el-button link type="primary" icon="Plus" @click="addConditionList(conditionGroup, 'form')">添加条件</el-button>
-                  </div>
-                </div>
-              </template>
-
-              <el-button style="width: 100%" type="info" icon="Plus" text bg @click="addConditionGroup(route)"> 添加条件组</el-button>
             </el-card>
             <!--						<el-form-item label="选择要抄送的人员">
                         </el-form-item>
@@ -166,18 +119,21 @@
 </template>
 
 <script lang="jsx">
+  import { confirmDeleteNode } from '../utils/confirm.js';
   import addNode from './addNode.vue';
-  import FlowFieldSelect from '../components/FlowFieldSelect.vue';
+  import ConditionBuilder from '../components/ConditionBuilder.vue';
   import WindowZoomToggle from '../components/WindowZoomToggle.vue';
-  import { operatorType } from './config';
-  import { ElMessage } from 'element-plus';
+  import { extractFieldLabelMap } from '../utils/formFields';
+  import { resolveFieldValueOptions } from '../utils/fieldValueOptions';
+  import { ElMessage } from 'element-plus'
+  import { generateNodeKey } from '../utils/extendConfig.js';
   import { getNodeKey } from '@/utils/workflow';
   import { $log } from '@/utils';
 
   export default {
     components: {
       addNode,
-      FlowFieldSelect,
+      ConditionBuilder,
       WindowZoomToggle,
     },
     inject: ['getRootConfig', 'getProcessForm'],
@@ -193,13 +149,13 @@
     },
     data() {
       return {
-        operatorType: JSON.parse(JSON.stringify(operatorType)),
         nodeConfig: {},
         drawer: false,
         isEditTitle: false,
         form: {},
         local_formStructure: {},
         expressionFormList: [],
+        fieldLabelMap: {},
         validNodeList: [],
         isFullscreen: false,
       };
@@ -215,10 +171,14 @@
       this.getExpressionFormList();
     },
     methods: {
+    fieldValueOptions(fieldKey) {
+      return resolveFieldValueOptions(this.local_formStructure, fieldKey);
+    },
       getExpressionFormList() {
         const { formStructure } = this.getProcessForm();
         this.local_formStructure = formStructure || {};
         this.expressionFormList = formStructure?.fields || [];
+        this.fieldLabelMap = extractFieldLabelMap(formStructure || {});
       },
       queryValidNodeList() {
         const validNodeList = [];
@@ -284,7 +244,7 @@
       },
       save() {
         if (!this.form.nodeKey) {
-          return ElMessage.error('请填写nodeKey');
+          this.form.nodeKey = generateNodeKey(this.form.type);
         }
         this.$refs.ruleFormRef.validate((valid) => {
           if (valid) {
@@ -296,7 +256,7 @@
         });
       },
       delNode() {
-        this.$emit('update:modelValue', this.nodeConfig.childNode);
+        confirmDeleteNode(() => this.$emit('update:modelValue', this.nodeConfig.childNode));
       },
       addRouteNode() {
         const len = this.form.routeNodes.length + 1;
@@ -332,46 +292,56 @@
       saveRouteTitle(route) {
         route.local_isEdit = false;
       },
-      addConditionList(conditionList, type) {
-        conditionList.push({
-          label: '',
-          field: '',
-          operator: '==',
-          value: '',
-          type,
-        });
-      },
-      addConditionGroup(route) {
-        if (!route.conditionList) {
-          route.conditionList = [];
-        }
-        this.addConditionList(route.conditionList[route.conditionList.push([]) - 1], 'custom');
-      },
-      deleteConditionGroup(route, index) {
-        route.conditionList.splice(index, 1);
-      },
-      deleteConditionList(conditionList, index) {
-        conditionList.splice(index, 1);
-      },
       getCurrentItemLabel(conditionGroup, idx) {
         // const currentCondition = this.form.conditionList[conditionIdx]
         // const field = currentCondition[idx].field
         const field = conditionGroup[idx].field;
         const labelObj = this.expressionFormList.find((i) => i.key === field);
-        conditionGroup[idx].showLabel = labelObj.label;
+        conditionGroup[idx].showLabel = labelObj?.label || this.fieldLabelMap[field] || field;
         conditionGroup[idx].label = field;
       },
       getCurrentItemField(conditionGroup, idx) {
         // const currentCondition = this.form.conditionList[conditionIdx]
         conditionGroup[idx].field = conditionGroup[idx].label;
       },
+      escapeHtml(text) {
+        return String(text == null ? '' : text)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      },
       toText(nodeConfig) {
         const routeNodes = nodeConfig.routeNodes || [];
-        if (routeNodes.length > 0) {
-          return `${routeNodes.length}条动态路由`;
-          // return routeNodes.map(v => `路由至(${v.nodeName})`).join('，')
+        if (routeNodes.length === 0) {
+          return '<span class="placeholder">请设置路由节点</span>';
         }
-        return '<span class="placeholder">请设置路由节点</span>';
+        // 展示每条路由的跳转目标节点名称，运维在画布上即可看懂流转去向
+        const nodeNameMap = {};
+        const collectNames = (node) => {
+          if (!node || typeof node !== 'object') return;
+          const type = Number(node.type);
+          if (node.nodeKey && type >= 0) {
+            nodeNameMap[node.nodeKey] = node.nodeName || '';
+          }
+          if (Array.isArray(node.conditionNodes)) node.conditionNodes.forEach(collectNames);
+          if (Array.isArray(node.parallelNodes)) node.parallelNodes.forEach(collectNames);
+          if (Array.isArray(node.inclusiveNodes)) node.inclusiveNodes.forEach(collectNames);
+          if (node.childNode) collectNames(node.childNode);
+        };
+        try {
+          collectNames(this.getRootConfig ? this.getRootConfig() : null);
+        } catch (e) {
+          // ignore
+        }
+        const summary = routeNodes
+          .map((route, index) => {
+            const routeName = route.nodeName || `路由${index + 1}`;
+            const targetName = route.nodeKey ? nodeNameMap[route.nodeKey] || route.nodeKey : '未选择目标';
+            return `${this.escapeHtml(routeName)}→${this.escapeHtml(targetName)}`;
+          })
+          .join('；');
+        return `${routeNodes.length}条路由：${summary}`;
       },
     },
   };

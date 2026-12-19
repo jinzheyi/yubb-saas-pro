@@ -13,6 +13,7 @@
           <div class="summary-info">
             <div class="title">{{ flowInfo?.processName }}</div>
             <FlowStatusTag :status="flowInfo?.instanceState" />
+            <el-button link type="primary" size="small" class="ml-2" @click="openBasicInfoEdit">修改基础信息</el-button>
           </div>
           <div class="initiator-info">
             <FlowNodeAvatar :name="flowInfo?.createBy" />
@@ -81,6 +82,36 @@
         </div>
       </div>
     </div>
+
+    <el-dialog v-model="basicInfoVisible" title="修改流程基础信息" width="520px" append-to-body destroy-on-close>
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        title="仅影响之后新发起的实例"
+        description="已发起的流程实例名称与所属分类保持不变，不会被回溯修改；本次修改将记入运维干预审计日志。"
+        class="mb-3"
+      />
+      <el-form label-width="90px">
+        <el-form-item label="流程名称">
+          <el-input v-model="basicInfoForm.processName" maxlength="128" show-word-limit placeholder="请输入流程名称" />
+        </el-form-item>
+        <el-form-item label="所属分类">
+          <el-cascader
+            v-model="basicInfoForm.categoryId"
+            :options="categoryOptions"
+            :props="{ checkStrictly: true, emitPath: false, value: 'id', label: 'name', children: 'children' }"
+            clearable
+            style="width: 100%"
+            placeholder="请选择流程分类"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="basicInfoVisible = false">取消</el-button>
+        <el-button type="primary" :loading="basicInfoSaving" @click="submitBasicInfoEdit">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 <script setup lang="ts">
@@ -90,7 +121,8 @@ import {
 
 } from "@/api/bpm/processTask";
 import { formatTimestamp } from "@/utils/datetime";
-import { updateProcessForm, updateProcessModel } from './api'
+import { updateProcessForm, updateProcessModel, updateProcessInfo } from './api'
+import flowGroup from '@/api/bpm/group';
 import VerticalStep from "@/views/bpm/components/verticalStep.vue";
 import FlowDesignTab from './FlowDesign.vue';
 import ExtendSetTab from './ExtendSet.vue';
@@ -243,7 +275,6 @@ const setData = (item) => {
         v.local_content = _content?.opinion;
       });
       activeData.value = activeList;
-      console.log("审批记录1111", activeData.value);
 
       try {
         modelContentData.value = JSON.parse(data.modelContent || "{}");
@@ -253,7 +284,6 @@ const setData = (item) => {
           // package_modelContentConfig(modelContent_config, data.renderNodes || {});
         }
         modelContentConfig.value = modelContent_config || {};
-        window.modelContentConfig = modelContentConfig;
 
         /* 这里主要是表单设计的逻辑 start */
         let formContent = null;
@@ -348,7 +378,6 @@ const onSaveFormInfo = async () => {
     }
   } catch (error) {
     if (error !== 'cancel') {
-      console.log(error);
     }
   } finally {
     saveLoading.value = false;
@@ -387,7 +416,6 @@ const onSaveFormModel = async () => {
       }),
       processSetting
     }
-    console.log(111111,params);
     
     
     const res = await updateProcessModel(params)
@@ -397,7 +425,6 @@ const onSaveFormModel = async () => {
       message.error('操作失败')
     }
   } catch (error) {
-    console.log(error);
     
     saveModelLoading.value = false
   } finally {
@@ -406,6 +433,55 @@ const onSaveFormModel = async () => {
 }
 
 const openComment = async (visibleType, item) => {};
+
+// 修改流程基础信息（名称/分类，仅影响新发起实例）
+const basicInfoVisible = ref(false);
+const basicInfoSaving = ref(false);
+const basicInfoForm = ref<{ processName: string; categoryId: any }>({ processName: '', categoryId: undefined });
+const categoryOptions = ref<any[]>([]);
+
+const openBasicInfoEdit = async () => {
+  basicInfoForm.value = {
+    processName: flowInfo.value?.processName || '',
+    categoryId: flowInfo.value?.categoryId ?? undefined,
+  };
+  basicInfoVisible.value = true;
+  if (!categoryOptions.value.length) {
+    try {
+      const res: any = await flowGroup.flowGroupListAllApi({});
+      categoryOptions.value = Array.isArray(res) ? res : res?.data || res?.list || [];
+    } catch {
+      categoryOptions.value = [];
+    }
+  }
+};
+
+const submitBasicInfoEdit = async () => {
+  if (!basicInfoForm.value.processName || !basicInfoForm.value.processName.trim()) {
+    message.warning('请输入流程名称');
+    return;
+  }
+  basicInfoSaving.value = true;
+  try {
+    const ok = await updateProcessInfo({
+      instanceId: flowInfo.value.instanceId,
+      processName: basicInfoForm.value.processName.trim(),
+      categoryId: basicInfoForm.value.categoryId ?? null,
+    });
+    if (ok) {
+      message.success('基础信息已保存，仅影响之后新发起的实例');
+      basicInfoVisible.value = false;
+      flowInfo.value = { ...flowInfo.value, processName: basicInfoForm.value.processName.trim() };
+    } else {
+      message.error('保存失败');
+    }
+  } catch (e) {
+    // 接口错误已由拦截器提示
+  } finally {
+    basicInfoSaving.value = false;
+  }
+};
+
 defineExpose({
   setData,
 });

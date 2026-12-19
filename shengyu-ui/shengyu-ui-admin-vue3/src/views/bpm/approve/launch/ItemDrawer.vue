@@ -17,6 +17,18 @@
       </div>
     </template>
     <div v-if="validateForm.loading" v-loading="true" class="local_loading"></div>
+    <div class="launch-meta-row mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
+      <span class="shrink-0 text-[13px] font-medium text-slate-600">流程标题</span>
+      <el-input
+        v-model="launchTitle"
+        size="small"
+        maxlength="100"
+        clearable
+        placeholder="请输入流程标题（默认使用流程名称）"
+        class="launch-meta-row__title"
+      />
+      <el-checkbox v-model="launchUrgent" border size="small">加急</el-checkbox>
+    </div>
     <div class="info-wrap grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div class="lg:col-span-7">
         <el-divider content-position="left">{{ record.processName }}表单</el-divider>
@@ -80,7 +92,8 @@
 <script setup lang="ts">
   import model from '@/api/bpm/process';
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
-  import { ref, computed, reactive, nextTick } from 'vue';
+  import { clearDataSourceRuntimeContext } from '@/components/flowComponents/packages/hooks/use-options-source';
+  import { ref, computed, reactive, nextTick, watch } from 'vue';
   import { ElMessage } from 'element-plus';
   import UseSelect from '@/components/flowComponents/scWorkflow/select.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
@@ -91,11 +104,25 @@
   const isFullscreen = ref(false);
   const uploadFileApi = ref(getUploadUrl());
   const EReditorRef = ref();
+  // 流程标题 / 紧急程度
+  const launchTitle = ref('');
+  const launchUrgent = ref(false);
   type Props = {
     modelValue: boolean;
     record: { processId: string; processName: string; [key: string]: any };
   };
   const props = defineProps<Props>();
+  watch(
+    () => props.modelValue,
+    (open) => {
+      if (open) {
+        launchTitle.value = '';
+        launchUrgent.value = false;
+        // 发起单：实例尚未创建，清空数据源流程上下文（后端按发起人=当前登录用户解析 ${sys.startUserId}）
+        clearDataSourceRuntimeContext();
+      }
+    }
+  );
   const emit = defineEmits<{
     'update:modelValue': [bool: boolean]; // 具名元组语法
     update: [value: string];
@@ -190,6 +217,8 @@
             processForm: JSON.stringify(processForm), // 流程表单JSON内容 & local_value 保存
             assigneeMap: assigneeMap_,
             saveAsDraft,
+            title: launchTitle.value.trim() || undefined,
+            urgent: launchUrgent.value || undefined,
           })
           .then((res) => {
             ElMessage.success(saveAsDraft ? '已暂存至草稿箱' : '提交成功');
@@ -218,7 +247,6 @@
     return new_list.reduce((_list, config) => {
       // 条件分支
       if (Array.isArray(config.conditionNodes)) {
-        // console.log('条件节点', config)
         _list.push(config);
         if (Array.isArray(config.conditionNodes) && config.conditionNodes.length) {
           const _val = processChecked[config.nodeKey];
@@ -240,7 +268,6 @@
           }
         }
       } else {
-        // console.log(config.nodeName, 'nodeName 普通节点名称', config, data)
         // 0:发起人 1:审批人 2:抄送人 3:条件审批 4:条件分支 5:办理子流程 6:定时器在务 7:触发器在务 8:并行路由 9:包容路由 10:路由分支
         switch (+config.type) {
           case 0: {
@@ -353,11 +380,9 @@
       model.processDetailApi(props.record.processId).then((res: any) => {
       let modelContent_config = {};
       try {
-        console.log(JSON.parse(res.modelContent), 'modelContent');
         const modelContent = JSON.parse(res.modelContent);
         modelContent_config = modelContent.nodeConfig ?? modelContent.childNode;
       } catch (e) {}
-      console.log(modelContent_config, 'modelContent_config');
       modelContentConfig.value = modelContent_config;
       cur_processForm_str = res.processForm || '{}';
       // const x = JSON.parse(cur_processForm_str)
@@ -368,7 +393,6 @@
       const { formStructure } = JSON.parse(cur_processForm_str);
       const formConfig = modelContent_config?.extendConfig?.formConfig || [];
       cur_formStructure = formStructure; // 存储一份
-      console.log(cur_formStructure, 'cur_formStructure');
       let newFields = cur_formStructure.fields;
       // let newFieldsList = cur_formStructure.list
       let idx = 0;
@@ -430,6 +454,12 @@
   }
 </style>
 <style scoped lang="scss">
+  .launch-meta-row {
+    &__title {
+      flex: 1 1 240px;
+      max-width: 420px;
+    }
+  }
   .info-wrap {
     //display: flex;
     .form-wrap {

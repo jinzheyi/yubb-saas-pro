@@ -62,8 +62,32 @@
     const fields = formStructure?.fields || [];
     if (!fields.length) {
       return ElMessage({
-        message: '请设计您的表单模板内容',
+        message: '表单内容为空或结构校验未通过：请检查是否存在重复/为空的字段标识（Key），修正后再保存',
         type: 'error',
+      });
+    }
+    // 保存前字段校验：明确报出具体字段名与原因，避免只返回 {} 导致提示误导
+    const keyOwner = new Map();
+    const invalid = [];
+    fields.forEach((f, idx) => {
+      const key = f?.key || f?.id;
+      const label = f?.label || key || `第${idx + 1}个字段`;
+      if (!key) {
+        invalid.push(`字段「${label}」缺少字段标识`);
+        return;
+      }
+      if (keyOwner.has(key)) {
+        invalid.push(`字段「${label}」与「${keyOwner.get(key)}」标识重复（${key}）`);
+      } else {
+        keyOwner.set(key, label);
+      }
+    });
+    if (invalid.length) {
+      return ElMessage({
+        message: `表单字段校验未通过：${invalid.slice(0, 5).join('；')}${invalid.length > 5 ? ` 等共 ${invalid.length} 项` : ''}`,
+        type: 'error',
+        duration: 6000,
+        showClose: true,
       });
     }
     const content = JSON.stringify(formStructure);

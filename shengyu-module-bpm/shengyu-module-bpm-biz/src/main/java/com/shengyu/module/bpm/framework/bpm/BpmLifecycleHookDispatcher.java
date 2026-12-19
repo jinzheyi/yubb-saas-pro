@@ -5,13 +5,16 @@ import com.shengyu.framework.bpm.common.enums.InstanceEventType;
 import com.shengyu.framework.bpm.core.BpmEngine;
 import com.shengyu.framework.bpm.core.core.BpmContext;
 import com.shengyu.framework.bpm.core.entity.BpmExtInstance;
+import com.shengyu.framework.bpm.core.entity.BpmHisInstance;
 import com.shengyu.framework.bpm.core.entity.BpmInstance;
 import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
 import com.shengyu.framework.bpm.core.entity.BpmProcessForm;
 import com.shengyu.framework.bpm.core.model.BpmProcessSetting;
 import com.shengyu.framework.bpm.core.spi.BpmLifecycleHookSpi;
+import com.shengyu.framework.bpm.core.spring.event.FlowEvent;
 import com.shengyu.framework.bpm.core.spring.event.InstanceEvent;
 import com.shengyu.framework.common.exception.ServiceException;
+import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessFormExtMapper;
 import com.shengyu.module.bpm.service.IBpmProcessConfigureService;
@@ -26,6 +29,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 流程全局生命周期业务钩子调度器：
@@ -38,6 +43,11 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
 
     @Resource
     private FlowTaskTrigger flowTaskTrigger;
+
+    /**
+     * 已由发起主链路在表单落库后同步触发 onStart 的实例，避免异步事件重复执行
+     */
+    private final Set<Long> startDispatched = ConcurrentHashMap.newKeySet();
 
     @Lazy
     @Autowired(required = false)
@@ -79,7 +89,9 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
         if (loginUser != null) {
             vars.putIfAbsent("startUserId", String.valueOf(loginUser.getId()));
             if (loginUser.getNickname() != null) {
+                // 双命名兼容：startUserName 历史裸变量，startUserNickname 与 ${sys.startUserNickname} 统一
                 vars.putIfAbsent("startUserName", loginUser.getNickname());
+                vars.putIfAbsent("startUserNickname", loginUser.getNickname());
             }
         }
         if (extraVars != null) {
@@ -104,9 +116,47 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
         }
     }
 
+    /**
+     * 发起主链路在表单落库后同步触发 onStart（保证钩子内可读到表单字段；block 模式失败可阻断发起）
+     */
+    public void executeOnStart(Long instanceId) {
+        if (instanceId == null || bpmEngine == null) {
+            return;
+        }
+        BpmHisInstance his = bpmEngine.queryService().getHistInstance(instanceId);
+        if (his == null) {
+            his = new BpmHisInstance();
+            his.setId(instanceId);
+        }
+        final BpmHisInstance target = his;
+        Long tenantId = target.getTenantId() != null ? target.getTenantId() : TenantContextHolder.getTenantId();
+        Runnable run = () -> dispatchInstanceHooks(target, "onStart");
+        startDispatched.add(instanceId);
+        if (tenantId != null) {
+            TenantUtils.execute(tenantId, run);
+        } else {
+            run.run();
+        }
+    }
+
+    /**
+     * 兼容通过 FlowEvent 内嵌 InstanceEvent 发布的场景（如删除实例、强制完成）
+     */
+    @EventListener
+    public void onFlowEvent(FlowEvent event) {
+        if (event == null || event.getInstanceEvent() == null) {
+            return;
+        }
+        onInstanceEvent(event.getInstanceEvent());
+    }
+
     @EventListener
     public void onInstanceEvent(InstanceEvent event) {
         if (event == null || event.getEventType() == null || event.getBpmInstance() == null || bpmEngine == null) {
+            return;
+        }
+        // 发起事件若已在表单落库后同步执行过，则跳过异步重复执行
+        if (event.getEventType() == InstanceEventType.start && startDispatched.remove(event.getBpmInstance().getId())) {
             return;
         }
         String phase = mapPhase(event.getEventType());
@@ -167,13 +217,28 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
             vars.putIfAbsent("instanceId", instance.getId());
             vars.putIfAbsent("processId", instance.getProcessId());
             vars.putIfAbsent("startUserId", instance.getCreateId());
+            // 双命名兼容：startUserName 历史裸变量，startUserNickname 与 ${sys.startUserNickname} 统一
             vars.putIfAbsent("startUserName", instance.getCreateBy());
+            vars.putIfAbsent("startUserNickname", instance.getCreateBy());
 
             for (Map<String, Object> hook : sortHooks((List<?>) rawList)) {
-                boolean throwOnErr = "block".equals(hook.get("onError"));
-                flowTaskTrigger.executeHookItem(
-                        instance.getId(), null, "lifecycle_" + phase, "生命周期钩子:" + phase, hook, vars, throwOnErr);
+                // syncMode：block=失败即中断后续钩子并向上抛出（onStart 可阻断发起）；async=失败记录重试台账继续；ignore=失败仅记录
+                String syncMode = hook.get("syncMode") != null ? String.valueOf(hook.get("syncMode")) : "async";
+                boolean throwOnErr = "block".equals(syncMode) || "block".equals(hook.get("onError"));
+                try {
+                    flowTaskTrigger.executeHookItem(
+                            instance.getId(), null, "lifecycle_" + phase, "生命周期钩子:" + phase, hook, vars, throwOnErr);
+                } catch (RuntimeException e) {
+                    log.error("[BpmLifecycleHookDispatcher] 生命周期钩子执行失败, instanceId={}, phase={}, syncMode={}",
+                            instance.getId(), phase, syncMode, e);
+                    if ("block".equals(syncMode)) {
+                        throw e;
+                    }
+                }
             }
+        } catch (RuntimeException e) {
+            // block 模式需要让调用方感知失败（同步 onStart 时回滚发起；异步事件时由 Spring 记录）
+            throw e;
         } catch (Exception e) {
             log.error("[BpmLifecycleHookDispatcher] 执行实例钩子异常, instanceId={}, phase={}", instance.getId(), phase, e);
         }
@@ -200,7 +265,9 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
         if (eventType == InstanceEventType.rejectComplete
                 || eventType == InstanceEventType.revokeComplete
                 || eventType == InstanceEventType.timeoutComplete
-                || eventType == InstanceEventType.autoReject) {
+                || eventType == InstanceEventType.autoReject
+                || eventType == InstanceEventType.forceComplete
+                || eventType == InstanceEventType.remove) {
             return "onTerminate";
         }
         return null;

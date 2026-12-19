@@ -22,7 +22,9 @@ const wrapElement = (element, fn) => {
 			node.id = +new Date() + ''
 		}
 		if (!node.key) {
-			node.key = `${node.type}${node.id}`
+			// 字段 Key 语义化：类型前缀 + 短唯一后缀（如 input_482913），比随机长串更易读、便于条件配置
+			const suffix = String(node.id).replace(/\D/g, '').slice(-6) || nanoid().slice(0, 6)
+			node.key = `${node.type}_${suffix}`
 		}
 		if (/^(grid|tabs|collapse|table|divider)$/.test(node.type)) {
 			node.style = {
@@ -95,7 +97,9 @@ const disassemblyData1 = data => {
 		config: data.config,
 		fields: processField(data.list),
 		data: data.data,
-		logic: data.logic
+		logic: data.logic,
+		dataSources: data.dataSources || [],
+		jsEnhance: data.jsEnhance || { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' }
 	}
 	return result
 }
@@ -105,7 +109,9 @@ const combinationData1 = data => {
 		config: data.config,
 		data: data.data,
 		fields: data.fields,
-		logic: data.logic
+		logic: data.logic,
+		dataSources: data.dataSources || [],
+		jsEnhance: data.jsEnhance || { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' }
 	}
 	const fn = (nodes, node, currentIndex) => {
 		const nodeId = _.isObject(node) ? node.id : node

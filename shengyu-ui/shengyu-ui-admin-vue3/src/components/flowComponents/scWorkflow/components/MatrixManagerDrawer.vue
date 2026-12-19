@@ -59,11 +59,13 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="250" fixed="right">
+      <el-table-column label="操作" width="360" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" size="small" @click="openEdit(row.id)">二维表编辑/试算</el-button>
           <el-button link type="success" size="small" @click="openClone(row.id)">克隆</el-button>
           <el-button link type="info" size="small" @click="viewRefs(row)">引用</el-button>
+          <el-button link type="warning" size="small" @click="openVersions(row)">版本</el-button>
+          <el-button link type="warning" size="small" @click="openHitLogs(row)">命中日志</el-button>
           <el-button link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
@@ -102,6 +104,52 @@
         </div>
       </div>
     </el-dialog>
+
+    <el-dialog v-model="versionVisible" width="760px" append-to-body :title="`版本历史：${versionMatrixName}`">
+      <el-table v-loading="versionLoading" :data="versionList" border stripe max-height="380">
+        <el-table-column prop="versionNo" label="版本" width="70" align="center" />
+        <el-table-column prop="changeSummary" label="变更说明" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="creatorName" label="操作人" width="110" />
+        <el-table-column prop="createTime" label="时间" width="170" />
+        <el-table-column label="操作" width="130" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="viewVersion(row)">查看快照</el-button>
+            <el-button link type="warning" size="small" @click="rollbackVersion(row)">回滚</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-alert
+        v-if="versionPreview"
+        class="mt-3"
+        type="info"
+        :closable="true"
+        :title="`版本 v${versionPreview.versionNo} 快照（${(versionPreview.snapshot?.rows || []).length} 条规则行）`"
+        @close="versionPreview = null"
+      />
+      <el-empty v-if="!versionLoading && !versionList.length" description="暂无历史版本" :image-size="50" />
+    </el-dialog>
+
+    <el-dialog v-model="hitVisible" width="900px" append-to-body :title="`命中日志：${hitMatrixName || '全部矩阵'}`">
+      <div class="mb-3 flex items-center justify-between">
+        <span class="text-xs text-slate-500">记录每次矩阵解析命中的规则行、审批人与耗时，便于排查“为什么路由到这个人”</span>
+        <el-button size="small" @click="loadHitLogs">刷新</el-button>
+      </div>
+      <el-table v-loading="hitLoading" :data="hitList" border stripe max-height="440" size="small">
+        <el-table-column prop="createTime" label="时间" width="160" />
+        <el-table-column prop="matrixCode" label="矩阵" width="130" show-overflow-tooltip />
+        <el-table-column prop="targetOutputKey" label="结果列" width="100" show-overflow-tooltip />
+        <el-table-column label="结果" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.matched === 1 ? 'success' : 'warning'">{{ row.matched === 1 ? '命中' : '未命中' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="rowPriority" label="行优先级" width="82" align="center" />
+        <el-table-column prop="actorIds" label="审批人ID" min-width="110" show-overflow-tooltip />
+        <el-table-column prop="durationMs" label="耗时(ms)" width="80" align="center" />
+        <el-table-column prop="errorMsg" label="说明" min-width="160" show-overflow-tooltip />
+      </el-table>
+      <el-empty v-if="!hitLoading && !hitList.length" description="暂无命中记录" :image-size="50" />
+    </el-dialog>
   </el-drawer>
 </template>
 
@@ -128,6 +176,19 @@ const refVisible = ref(false);
 const refLoading = ref(false);
 const refMatrixName = ref('');
 const refList = ref<any[]>([]);
+
+const versionVisible = ref(false);
+const versionLoading = ref(false);
+const versionMatrixName = ref('');
+const versionMatrixId = ref<number | undefined>(undefined);
+const versionList = ref<any[]>([]);
+const versionPreview = ref<any>(null);
+
+const hitVisible = ref(false);
+const hitLoading = ref(false);
+const hitMatrixName = ref('');
+const hitMatrixCode = ref('');
+const hitList = ref<any[]>([]);
 
 const DIM_NAME_MAP: Record<string, string> = {
   startDeptId: '发起人部门',
@@ -190,6 +251,56 @@ const openClone = (id: number) => {
   editingId.value = undefined;
   cloningId.value = id;
   editorVisible.value = true;
+};
+
+const openVersions = async (row: any) => {
+  versionMatrixId.value = row.id;
+  versionMatrixName.value = `${row.matrixName} (${row.matrixCode})`;
+  versionPreview.value = null;
+  versionVisible.value = true;
+  versionLoading.value = true;
+  try {
+    versionList.value = (await defHttp.get({ url: '/bpm/matrix/versions', params: { matrixId: row.id } })) || [];
+  } finally {
+    versionLoading.value = false;
+  }
+};
+
+const viewVersion = async (row: any) => {
+  versionPreview.value = await defHttp.get({ url: `/bpm/matrix/version/${row.id}` });
+};
+
+const rollbackVersion = async (row: any) => {
+  await ElMessageBox.confirm(
+    `确认将矩阵回滚到版本 v${row.versionNo} 吗？回滚会生成一个新版本，历史版本不会丢失。`,
+    '回滚确认',
+    { type: 'warning' }
+  );
+  await defHttp.post({ url: `/bpm/matrix/rollback/${row.id}` });
+  ElMessage.success('已回滚并生成新版本');
+  if (versionMatrixId.value) {
+    versionList.value = (await defHttp.get({ url: '/bpm/matrix/versions', params: { matrixId: versionMatrixId.value } })) || [];
+  }
+  loadList();
+};
+
+const loadHitLogs = async () => {
+  hitLoading.value = true;
+  try {
+    hitList.value = (await defHttp.get({
+      url: '/bpm/matrix/hit-logs',
+      params: { matrixCode: hitMatrixCode.value || undefined, limit: 100 },
+    })) || [];
+  } finally {
+    hitLoading.value = false;
+  }
+};
+
+const openHitLogs = async (row: any) => {
+  hitMatrixCode.value = row.matrixCode;
+  hitMatrixName.value = `${row.matrixName} (${row.matrixCode})`;
+  hitVisible.value = true;
+  await loadHitLogs();
 };
 
 const handleDelete = async (row: any) => {

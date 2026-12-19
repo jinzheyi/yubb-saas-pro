@@ -6,6 +6,9 @@
   import { useRoute } from 'vue-router';
   import { flowIconPrefix, ImageArr } from '@/utils/index';
   import SelectProcessForm from './SelectProcessForm.vue';
+  import CodeField from '@/components/flowComponents/scWorkflow/components/CodeField.vue';
+  import { CODE_FIELD_HELP, generateCode, validateCodeFormat } from '@/components/flowComponents/scWorkflow/utils/codeField.js';
+  import { processCheckKeyApi } from '@/api/bpm/process';
   const props = defineProps({
     from: {
       type: String,
@@ -30,8 +33,9 @@
         required: true,
         // message: '请输入唯一标识',
         validator(rule, value, callback) {
-          if (!value) callback('请输入唯一标识');
-          // if (!/^[a-zA-Z0-9]+$/g.test(value)) callback('仅支持字母和数字');
+          if (!value) callback('请输入流程标识');
+          const err = validateCodeFormat(value);
+          if (err) callback(`流程标识${err}`);
           callback();
         },
         trigger: 'blur',
@@ -147,9 +151,27 @@
   onMounted(() => {
     getGroupList();
     if (!route.query.processId && !flowInfo.processKey) {
-      flowInfo.processKey = `FLOW_${Date.now().toString().slice(-6)}`;
+      flowInfo.processKey = generateCode('flow');
     }
   });
+
+  // 「恢复自动」时重新生成标识
+  const onProcessKeyChange = (val) => {
+    if (!val && !route.query.processId) {
+      flowInfo.processKey = generateCode('flow');
+      formRef.value?.clearValidate?.('processKey');
+    }
+  };
+
+  // 唯一性由后端保存时强校验，这里提前给出提示（返回中文原因，空串表示可用）
+  const checkProcessKeyUnique = async (key) => {
+    try {
+      const used = await processCheckKeyApi(key, route.query.processId);
+      return used ? '该流程标识已被其它流程使用，请更换' : '';
+    } catch {
+      return '';
+    }
+  };
 
   defineExpose({
     formRef,
@@ -183,9 +205,6 @@
             </template>
           </el-popover>
         </el-form-item>
-        <el-form-item label="唯一标识 key" prop="processKey">
-          <el-input v-model="flowInfo.processKey" clearable maxlength="100"/>
-        </el-form-item>
         <el-form-item label="名称" prop="processName">
           <el-input v-model="flowInfo.processName" clearable maxlength="15"/>
         </el-form-item>
@@ -194,8 +213,13 @@
           <!-- <el-input class="hidden" :model-value="flowInfo.businessForm.formId" />
           <el-input class="hidden" :model-value="flowInfo.businessForm.formName" /> -->
         </el-form-item>
-        <el-form-item label="说明" prop="remark">
-          <el-input v-model="flowInfo.remark" type="textarea" clearable/>
+        <el-form-item label="变更说明" prop="remark">
+          <el-input
+            v-model="flowInfo.remark"
+            type="textarea"
+            clearable
+            placeholder="本次修改说明（保存后记录到版本备注，便于在历史版本中查看与对比）"
+          />
         </el-form-item>
         <el-form-item label="分组" prop="categoryId">
           <el-cascader
@@ -206,22 +230,6 @@
           <!-- <el-select v-model="flowInfo.categoryId">
             <el-option v-for="item in options" :key="item.id" :label="item.name" :value="item.id" />
           </el-select> -->
-        </el-form-item>
-        <el-form-item v-if="false" label="谁可以发起该流程（不选择，默认全员）" prop="谁可以发起该流程">
-          <div class="add-btn" @click="selectHandle(1, nodeRoleList, 'nodeRoleList')">
-            <el-icon :size="18"><Plus /></el-icon>
-          </div>
-          <div class="tags-list" style="margin-top: 15px; width: 100%">
-            <el-tag
-              v-for="(role, index) in nodeRoleList"
-              :key="role.id"
-              type="info"
-              closable
-              style="margin-right: 8px"
-              @close="delRole(index, 'nodeRoleList')"
-              >{{ role.name }}</el-tag
-            >
-          </div>
         </el-form-item>
         <el-form-item label="管理员" prop="管理员">
           <div class="add-btn" @click="selectHandle(1, flowInfo.processPermissionList, 'nodeRoleManageList')">
@@ -239,6 +247,29 @@
             </el-tag>
           </div>
         </el-form-item>
+        <el-collapse class="advanced-collapse">
+          <el-collapse-item name="advanced">
+            <template #title>
+              <span class="advanced-title">高级设置（仅实施顾问）</span>
+            </template>
+            <el-form-item prop="processKey">
+              <template #label>
+                <span class="inline-flex items-center gap-1">
+                  <span>流程标识</span>
+                  <span class="text-xs font-normal text-slate-400">（系统自动生成，一般无需修改）</span>
+                </span>
+              </template>
+              <CodeField
+                v-model="flowInfo.processKey"
+                allow-custom
+                auto-prefix="flow"
+                :help="CODE_FIELD_HELP.processKey"
+                :check-unique="checkProcessKeyUnique"
+                @change="onProcessKeyChange"
+              />
+            </el-form-item>
+          </el-collapse-item>
+        </el-collapse>
       </el-form>
     </div>
     <use-select v-if="selectVisible" ref="useSelectRef" @closed="selectVisible = false" @update:selected="selectContentEv"/>
@@ -343,5 +374,15 @@
     display: flex;
     justify-content: center;
     align-items: center;
+  }
+
+  .advanced-collapse {
+    margin-top: 12px;
+    border: none;
+
+    .advanced-title {
+      font-size: 13px;
+      color: var(--el-text-color-secondary);
+    }
   }
 </style>

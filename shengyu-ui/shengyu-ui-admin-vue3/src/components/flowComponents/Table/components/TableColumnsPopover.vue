@@ -107,7 +107,6 @@
           }
         }
         const res = checkedOptions.concat(fixed);
-        // console.log(res.map(v => v.prop), 'checkedList ............. checkedOptions', checkedOptions)
         state.checkedList = res.map((v) => v.prop);
         state.checkedOptions = res;
         return res;
@@ -134,7 +133,6 @@
         await YourFetchApi(query)
         this.$message.success('message.saveSuccess')
       } catch (error) {
-        console.log(error)
       } finally {
         state.loading = false
         state.visible = false

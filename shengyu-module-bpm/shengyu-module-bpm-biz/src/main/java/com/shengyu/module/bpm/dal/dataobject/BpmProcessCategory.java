@@ -36,4 +36,9 @@ public class BpmProcessCategory extends BpmBaseDO {
 	 */
 	private Integer sort;
 
+	/**
+	 * 分组管理员用户ID列表（逗号分隔；为空表示不限制，设置后仅管理员与超级管理员可维护该分组下的流程）
+	 */
+	private String adminIds;
+
 }

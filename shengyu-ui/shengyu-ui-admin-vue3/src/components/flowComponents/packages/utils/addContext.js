@@ -54,7 +54,6 @@ const findNode = (node, dir, key, fn, ignore = false) => {
         if (index) {
           passArr[0].list = passArr[0].list.concat(e.list);
           addContext(passArr[0], passArr[0].context.parent);
-          // console.log(passArr[0], passArr[0].context.parent)
           e.list = [];
         }
       });
@@ -127,10 +126,6 @@ const getValidNode = (node) => {
     const offsety = [row, row + (rowspan > 1 ? rowspan - 1 : 0)];
     const status = node.context.col >= offsetx[0] && node.context.col <= offsetx[1] && node.context.row >= offsety[0] && node.context.row <= offsety[1];
     // if (status) {
-    //   console.log(offsetx)
-    //   console.log(offsety)
-    //   console.log(col)
-    //   console.log(row)
     // }
     return status;
   })[0];
@@ -308,7 +303,6 @@ const appendNodes = (node, dir, key) => {
   }
 };
 export const addContext = (node, parent, fn) => {
-  // console.log(node)
   // if (isAddId) {
   //   node.id = nanoid()
   //   node.key = `${node.type}_${nanoid()}`
@@ -541,13 +535,17 @@ export const addContext = (node, parent, fn) => {
       const index = arr.indexOf(node);
       const newNode = reactive(_.cloneDeep(toRaw(node)));
       delete newNode.context;
-      // newNode.id = nanoid()
-      newNode.id = new Date().getTime();
-      newNode.key = `${newNode.type}${newNode.id}`;
-      addContext(newNode, parent, (node) => {
-        // node.id = nanoid()
-        node.id = new Date().getTime();
-        node.key = `${node.type}${node.id}copy`;
+      // 复制节点及其子节点必须生成唯一 id 与语义化 key，避免同一毫秒内复制导致 id/key 冲突
+      const genId = (seq) => `${Date.now()}${String(seq).padStart(2, '0')}${String(Math.floor(Math.random() * 900 + 100))}`;
+      const genKey = (type) => `${type}_${String(nanoid()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toLowerCase()}`;
+      let seq = 0;
+      newNode.id = genId(seq);
+      newNode.key = genKey(newNode.type);
+      addContext(newNode, parent, (child) => {
+        if (child === newNode) return;
+        seq += 1;
+        child.id = genId(seq);
+        child.key = genKey(child.type);
       });
       arr.splice(index + 1, 0, newNode);
     },

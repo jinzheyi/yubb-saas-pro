@@ -12,6 +12,7 @@ import LayoutInlineLayout from './InlineLayout'
 import LayoutSubformLayout from './SubformLayout'
 import Selection from '@/components/flowComponents/packages/formEditor/components/Selection/selectElement.jsx'
 import ControlInsertionPlugin from './ControlInsertionPlugin'
+import FormLabelKey from '@/components/flowComponents/packages/formEditor/components/FormLabelKey'
 const dragGableWrap = defineComponent({
 	name: 'CustomDragGable',
 	components: {
@@ -148,7 +149,6 @@ export default defineComponent({
 						let TypeComponent = ''
 						if (unref(isEditModel) || _.get(state.fieldsLogicState.get(element), 'visible', undefined) !== 0) {
 							const typeProps = hooks.useProps(state, element, unref(isPc))
-							// console.log(typeProps, 'typeProps')
 							TypeComponent = load.findComponent('FormTypes', element.type)
 							const params = {
 								data: element,
@@ -163,7 +163,10 @@ export default defineComponent({
 									// <Selection hasWidthScale hasCopy hasDel hasDrag hasMask data={element} parent={props.data}>
 									<Selection hasWidthScale hasCopy hasDel hasDrag hasMask {...params}>
 										{element.type !== 'divider' ? (
-											<el-form-item {...typeProps.value}>
+											<el-form-item
+												{...typeProps.value}
+												v-slots={element?.options?.isShowLabel === false ? undefined : { label: () => <FormLabelKey node={element} /> }}
+											>
 												<TypeComponent data={element} params={typeProps.value}></TypeComponent>
 											</el-form-item>
 										) : (

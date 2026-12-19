@@ -47,5 +47,11 @@ public class BpmProcessInstanceMonitorDTO {
     @Schema(description = "业务数据  ")
     protected String businessData;
 
+    @Schema(description = "是否只看存在触发器执行异常（失败待重试/彻底失败）的流程实例")
+    private Boolean triggerError;
+
+    @Schema(description = "是否只看超时实例（已超时终止，或审批中且已超过期望完成时间）")
+    private Boolean timeout;
+
 }
 

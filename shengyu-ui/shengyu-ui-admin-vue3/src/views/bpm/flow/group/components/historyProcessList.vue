@@ -17,9 +17,9 @@
 			</template>
 
 			<template #actionSlot="scope">
-				<el-tooltip content="签出" placement="bottom" effect="light">
+				<el-tooltip content="启用此版本（当前生效版本将转为历史版本）" placement="bottom" effect="light">
 					<span>
-						<el-popconfirm title="确定签出 ?" @confirm="checkoutHistoryEv(scope.row)">
+						<el-popconfirm title="确定启用此版本吗？当前生效版本将转为历史版本" @confirm="checkoutHistoryEv(scope.row)">
 							<template #reference>
 								<el-icon class="ibt0"><Cherry /></el-icon>
 							</template>
@@ -32,18 +32,67 @@
 						<View />
 					</el-icon>
 				</el-tooltip>
+				<el-divider direction="vertical"/>
+				<el-tooltip content="与当前生效版本对比" placement="bottom" effect="light">
+					<el-icon class="ibt0" @click="compareWithCurrentEv(scope.row)">
+						<DocumentCopy />
+					</el-icon>
+				</el-tooltip>
 			</template>
 		</LeTable>
+		<el-dialog
+			v-model="diffVisible"
+			class="le-dialog"
+			title="版本差异对比"
+			width="920px"
+			append-to-body
+			destroy-on-close
+		>
+			<div v-loading="diffLoading" class="version-diff">
+				<el-alert
+					v-if="!diffLoading"
+					:type="diffData.rows.length ? 'info' : 'success'"
+					:closable="false"
+					show-icon
+					:title="diffTitle"
+				/>
+				<el-table v-if="diffData.rows.length" :data="diffData.rows" border size="small" class="mt-3">
+					<el-table-column prop="nodeName" label="节点" width="180" />
+					<el-table-column label="变更类型" width="100" align="center">
+						<template #default="{ row }">
+							<el-tag
+								size="small"
+								:type="row.changeType === 'added' ? 'success' : row.changeType === 'removed' ? 'danger' : 'warning'"
+							>
+								{{ row.changeType === 'added' ? '新增' : row.changeType === 'removed' ? '删除' : '修改' }}
+							</el-tag>
+						</template>
+					</el-table-column>
+					<el-table-column label="变更明细">
+						<template #default="{ row }">
+							<div v-for="(chg, idx) in row.changes" :key="idx" class="diff-line">
+								<span class="diff-field">{{ chg.label }}：</span>
+								<span class="diff-before">{{ chg.before }}</span>
+								<span class="diff-arrow">→</span>
+								<span class="diff-after">{{ chg.after }}</span>
+							</div>
+						</template>
+					</el-table-column>
+				</el-table>
+			</div>
+		</el-dialog>
 	</el-dialog>
 </template>
 
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import process from '@/api/bpm/process'
 import { useTablePage } from '@/hooks/useTablePage'
 import { flowIconPrefix } from '@/utils/index'
 import { ElMessage } from 'element-plus'
+import { DocumentCopy } from '@element-plus/icons-vue'
 import router from '@/router'
+import { buildProcessDiff, formatProcessDiffText } from '@/views/bpm/flow/processMonitor/processDiff.js'
 const props = defineProps({
 	modelValue: {
 		type: Boolean,
@@ -141,11 +190,11 @@ const { searchData, tableOpts, activeColumns, updateParams } = useTablePage(
 	}
 )
 
-// 签出按钮操作
+// 启用历史版本（回滚为当前生效版本）
 const checkoutHistoryEv = async row => {
 	try {
 		await process.checkoutHistoryApi(row.id)
-		ElMessage({ message: '签出成功', type: 'success' })
+		ElMessage({ message: '已启用该版本', type: 'success' })
 		closeDialog()
 		$myEmit('successFn')
 	} catch (e) {}
@@ -154,6 +203,32 @@ const checkoutHistoryEv = async row => {
 const previewHistoryEv = async (row) => {
 	const _path = { main: 'index', business: 'business', child: 'child' }[props.item.processType] || 'index'
 	router.push(`/bpm/create?type=${_path}&view=1&id=${row.id}`)
+}
+
+// 与当前生效版本对比（节点级结构 diff）
+const diffVisible = ref(false)
+const diffLoading = ref(false)
+const diffTitle = ref('')
+const diffData = ref({ rows: [], summary: { added: 0, changed: 0, removed: 0 } })
+const compareWithCurrentEv = async (row) => {
+	diffVisible.value = true
+	diffLoading.value = true
+	diffData.value = { rows: [], summary: { added: 0, changed: 0, removed: 0 } }
+	try {
+		const [historyDetail, currentDetail] = await Promise.all([
+			process.processDetailApi(row.id),
+			process.processDetailApi(props.item.processId)
+		])
+		const historyModel = historyDetail?.modelContent || historyDetail?.data?.modelContent
+		const currentModel = currentDetail?.modelContent || currentDetail?.data?.modelContent
+		const diff = buildProcessDiff(historyModel, currentModel)
+		diffData.value = diff
+		diffTitle.value = `V${row.processVersion} → 当前生效版本：${formatProcessDiffText(diff)}`
+	} catch (e) {
+		diffTitle.value = '对比失败，请稍后重试'
+	} finally {
+		diffLoading.value = false
+	}
 }
 // 弹窗显隐
 const visibleDialog = computed({
@@ -168,7 +243,6 @@ const visibleDialog = computed({
 watch(
 	() => visibleDialog.value,
 	val => {
-		console.log(val)
 		if (val) {
 			queryList()
 		}
@@ -192,6 +266,27 @@ export default {
 		.toolBarWrap {
 			display: none;
 		}
+	}
+}
+
+.version-diff {
+	.diff-line {
+		line-height: 22px;
+		font-size: 12.5px;
+	}
+	.diff-field {
+		color: var(--el-text-color-secondary);
+	}
+	.diff-before {
+		color: var(--el-color-danger);
+		text-decoration: line-through;
+	}
+	.diff-arrow {
+		margin: 0 6px;
+		color: var(--el-text-color-secondary);
+	}
+	.diff-after {
+		color: var(--el-color-success);
 	}
 }
 </style>

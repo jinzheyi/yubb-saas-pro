@@ -9,7 +9,7 @@
       <div class="flex items-center justify-between pr-4">
         <div class="flex items-center gap-1.5">
           <span class="text-base font-semibold text-slate-800">表单数据联动与 JS 增强</span>
-          <FieldHelpTip content="可配置表单加载或字段变更时自动调用数据源并回填字段；复杂定制可使用安全沙箱 JS 增强。" />
+          <FieldHelpTip content="可配置表单加载或字段变更时自动调用数据源并回填字段；复杂定制可由管理员使用「脚本扩展」（已屏蔽 window/fetch 等宿主对象）。" />
         </div>
         <WindowZoomToggle v-model="isFullscreen" />
       </div>
@@ -73,39 +73,19 @@
                   <div class="flex items-center justify-between">
                     <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
                       <span>入参映射（传给数据源）</span>
-                      <FieldHelpTip content="将当前表单字段、当前登录人信息或固定值映射为数据源的查询参数。" />
+                      <FieldHelpTip :content="CODE_FIELD_HELP.paramKey" />
                     </span>
-                    <el-button link type="primary" size="small" :icon="Plus" @click="rule.paramRows.push({ targetKey: '', sourceType: 'form', sourceValue: '' })">添加</el-button>
                   </div>
-                  <div v-if="!rule.paramRows.length" class="text-xs text-slate-400 py-1">无需入参，或点击右上角「添加」</div>
-                  <div v-for="(p, pIdx) in rule.paramRows" :key="pIdx" class="flex items-center gap-1.5">
-                    <el-input v-model="p.targetKey" placeholder="参数名" size="small" style="width: 115px" />
-                    <span class="text-slate-400">←</span>
-                    <el-select v-model="p.sourceType" size="small" style="width: 96px" @change="p.sourceValue = ''">
-                      <el-option label="表单字段" value="form" />
-                      <el-option label="系统变量" value="system" />
-                      <el-option label="固定值" value="fixed" />
-                    </el-select>
-                    <el-select
-                      v-if="p.sourceType === 'form'"
-                      v-model="p.sourceValue"
-                      filterable
-                      allow-create
-                      default-first-option
-                      placeholder="选字段或自填"
-                      size="small"
-                      class="flex-1"
-                    >
-                      <el-option v-for="f in formFields" :key="f.key" :label="`${f.label} (${f.key})`" :value="f.key" />
-                    </el-select>
-                    <el-select v-else-if="p.sourceType === 'system'" v-model="p.sourceValue" placeholder="系统变量" size="small" class="flex-1">
-                      <el-option label="当前用户ID (${user.id})" value="${user.id}" />
-                      <el-option label="当前用户姓名 (${user.nickname})" value="${user.nickname}" />
-                      <el-option label="当前部门ID (${user.deptId})" value="${user.deptId}" />
-                    </el-select>
-                    <el-input v-else v-model="p.sourceValue" placeholder="固定值" size="small" class="flex-1" />
-                    <el-button link type="danger" size="small" :icon="Delete" @click="rule.paramRows.splice(pIdx, 1)" />
-                  </div>
+                  <ParamMappingEditor
+                    v-model="rule.paramRows"
+                    :form-structure="erFormStructure"
+                    :param-options="dsParamOptions(rule.dsCode)"
+                    :param-help="CODE_FIELD_HELP.paramKey"
+                    :system-vars="ER_SYSTEM_VARS"
+                    size="small"
+                    add-text="添加入参"
+                    empty-text="无需入参，或点击「添加入参」"
+                  />
                 </div>
               </el-col>
 
@@ -116,25 +96,14 @@
                       <span>出参回填（写回表单字段）</span>
                       <FieldHelpTip content="将数据源返回的 JSON 字段值自动回填到指定表单字段中。" />
                     </span>
-                    <el-button link type="primary" size="small" :icon="Plus" @click="rule.resultRows.push({ sourceKey: '', targetField: '' })">添加</el-button>
                   </div>
-                  <div v-if="!rule.resultRows.length" class="text-xs text-slate-400 py-1">暂未配置回填，点击右上角「添加」</div>
-                  <div v-for="(r, rIdx) in rule.resultRows" :key="rIdx" class="flex items-center gap-1.5">
-                    <el-input v-model="r.sourceKey" placeholder="返回字段名(如 availableDays)" size="small" style="width: 165px" />
-                    <span class="text-slate-400">→</span>
-                    <el-select
-                      v-model="r.targetField"
-                      filterable
-                      allow-create
-                      default-first-option
-                      placeholder="选择回填字段或自填"
-                      size="small"
-                      class="flex-1"
-                    >
-                      <el-option v-for="f in formFields" :key="f.key" :label="`${f.label} (${f.key})`" :value="f.key" />
-                    </el-select>
-                    <el-button link type="danger" size="small" :icon="Delete" @click="rule.resultRows.splice(rIdx, 1)" />
-                  </div>
+                  <OutputMappingEditor
+                    v-model="rule.resultRows"
+                    :form-structure="erFormStructure"
+                    size="small"
+                    add-text="添加回填"
+                    empty-text="暂未配置回填，点击「添加回填」"
+                  />
                 </div>
               </el-col>
             </el-row>
@@ -143,7 +112,7 @@
       </el-tab-pane>
 
       <!-- Tab 2: JS 增强沙箱 -->
-      <el-tab-pane label="JS 增强脚本" name="jsEnhance">
+      <el-tab-pane label="脚本扩展（管理员）" name="jsEnhance">
         <div class="mb-3 flex items-center justify-between rounded-lg bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-700">
           <div>
             <span>安全沙箱上下文 <code>ctx</code>：</span>
@@ -186,13 +155,13 @@
       <!-- Tab 3: 动态数据源注册中心 -->
       <el-tab-pane label="数据源注册中心" name="registry">
         <div class="mb-3 flex items-center justify-between">
-          <span class="text-xs text-slate-500">统一管理租户级动态数据源（Bean / HTTP / 只读 SQL / 字典），供表单与流程共享。</span>
+          <span class="text-xs text-slate-500">统一管理租户级动态数据源（字典 / 只读 SQL / HTTP 接口 / 后端服务），供表单与流程共用。</span>
           <el-button type="primary" size="small" :icon="Plus" @click="openDsForm()">新增数据源</el-button>
         </div>
 
         <el-table v-loading="dsLoading" :data="simpleDsList" border size="small" max-height="380">
-          <el-table-column prop="dsCode" label="编码" min-width="140" />
-          <el-table-column prop="dsName" label="名称" min-width="140" />
+          <el-table-column prop="dsName" label="名称" min-width="150" />
+          <el-table-column prop="dsCode" label="编码" min-width="150" />
           <el-table-column prop="dsType" label="类型" width="120" />
           <el-table-column prop="remark" label="说明" min-width="160" show-overflow-tooltip />
           <el-table-column label="操作" width="160" align="center">
@@ -219,47 +188,8 @@
       <el-button type="primary" @click="saveFormEnhance">保存配置</el-button>
     </template>
 
-    <!-- 数据源编辑弹窗 -->
-    <el-dialog v-model="dsDialogVisible" :fullscreen="dsFullscreen" width="600px" append-to-body>
-      <template #header>
-        <div class="flex items-center justify-between pr-6">
-          <span class="text-base font-semibold text-slate-800">{{ dsForm.id ? '编辑数据源' : '新增数据源' }}</span>
-          <WindowZoomToggle v-model="dsFullscreen" />
-        </div>
-      </template>
-      <el-form :model="dsForm" label-width="105px">
-        <el-form-item label="数据源编码" required>
-          <el-input v-model="dsForm.dsCode" placeholder="如 hr_leave_balance" />
-        </el-form-item>
-        <el-form-item label="数据源名称" required>
-          <el-input v-model="dsForm.dsName" placeholder="如 查询员工假期余额" />
-        </el-form-item>
-        <el-form-item label="数据源类型" required>
-          <el-select v-model="dsForm.dsType" style="width: 100%">
-            <el-option label="字典数据 (DICT)" value="DICT" />
-            <el-option label="只读 SQL (SQL_QUERY)" value="SQL_QUERY" />
-            <el-option label="HTTP 接口 (HTTP_API)" value="HTTP_API" />
-            <el-option label="Spring Bean (SPRING_BEAN)" value="SPRING_BEAN" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="配置 JSON" required>
-          <el-input
-            v-model="dsForm.configJson"
-            type="textarea"
-            :rows="4"
-            placeholder='DICT: {"dictType":"bpm_leave_type"} | SQL_QUERY: {"sql":"SELECT ... WHERE id=:userId","singleRow":true}'
-          />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="dsForm.remark" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="quickTestDs(dsForm)">在线试跑</el-button>
-        <el-button @click="dsDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitDsForm">保存</el-button>
-      </template>
-    </el-dialog>
+    <!-- 数据源编辑弹窗（与「流程模型管理 - 数据源」共用同一组件） -->
+    <DataSourceEditDialog v-model="dsDialogVisible" :row="editingDsRow" @saved="loadDataSources" />
   </el-drawer>
 </template>
 
@@ -267,19 +197,31 @@
   import { computed, inject, reactive, ref } from 'vue';
   import { Delete, Plus } from '@element-plus/icons-vue';
   import { ElMessage } from 'element-plus';
-  import bpmDataSourceApi, { type BpmDataSourceVO } from '@/api/bpm/datasource';
+  import bpmDataSourceApi from '@/api/bpm/datasource';
   import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
   import FieldHelpTip from '@/components/flowComponents/scWorkflow/components/FieldHelpTip.vue';
+  import ParamMappingEditor from '@/components/flowComponents/scWorkflow/components/ParamMappingEditor.vue';
+  import OutputMappingEditor from '@/components/flowComponents/scWorkflow/components/OutputMappingEditor.vue';
+  import DataSourceEditDialog from '@/components/flowComponents/scWorkflow/components/DataSourceEditDialog.vue';
+  import { CODE_FIELD_HELP, extractDataSourceParams } from '@/components/flowComponents/scWorkflow/utils/codeField.js';
 
   const ER: any = inject('Everright');
 
+  /** 表单联动的系统变量（保存时以 ${user.xxx} 形式写入 paramMapping） */
+  const ER_SYSTEM_VARS = [
+    { label: '当前用户ID', value: '${user.id}' },
+    { label: '当前用户姓名', value: '${user.nickname}' },
+    { label: '当前部门ID', value: '${user.deptId}' },
+  ];
+
   const isFullscreen = ref(false);
-  const dsFullscreen = ref(false);
   const drawerVisible = ref(false);
   const activeTab = ref('dataSources');
   const dsLoading = ref(false);
   const simpleDsList = ref<any[]>([]);
   const testOutput = ref<string | null>(null);
+  const dsDialogVisible = ref(false);
+  const editingDsRow = ref<any>(null);
 
   const localDataSources = ref<any[]>([]);
   const localJsEnhance = reactive({
@@ -289,21 +231,20 @@
     beforeSubmit: '',
   });
 
-  const dsDialogVisible = ref(false);
-  const dsForm = reactive<BpmDataSourceVO>({
-    dsCode: '',
-    dsName: '',
-    dsType: 'DICT',
-    configJson: '{"dictType": ""}',
-    remark: '',
-  });
-
   const formFields = computed(() =>
     (ER?.state?.fields || []).map((f: any) => ({
       key: f.key || f.id,
       label: f.label || f.key,
     }))
   );
+
+  /** FlowFieldSelect 需要表单结构：用字段列表拼一个最小结构（fields 列表） */
+  const erFormStructure = computed(() => ({
+    fields: (ER?.state?.fields || []).map((f: any) => ({ key: f.key || f.id, label: f.label || f.key, type: f.type })),
+  }));
+
+  const dsParamOptions = (dsCode?: string) =>
+    extractDataSourceParams((simpleDsList.value || []).find((d) => d.dsCode === dsCode));
 
   const loadDataSources = async () => {
     dsLoading.value = true;
@@ -317,15 +258,16 @@
     }
   };
 
+  /** 旧格式 {参数名: "${form.key}" | "${user.id}" | 固定值"} → 统一映射行 */
   const paramObjToRows = (obj: Record<string, any> = {}) => {
     return Object.entries(obj).map(([targetKey, rawVal]) => {
       const str = String(rawVal ?? '');
       const formMatch = str.match(/^\$\{form\.([^}]+)\}$/);
       if (formMatch) {
-        return { targetKey, sourceType: 'form', sourceValue: formMatch[1] };
+        return { targetKey, sourceType: 'formField', sourceValue: formMatch[1] };
       }
       if (str.startsWith('${user.')) {
-        return { targetKey, sourceType: 'system', sourceValue: str };
+        return { targetKey, sourceType: 'systemVar', sourceValue: str };
       }
       return { targetKey, sourceType: 'fixed', sourceValue: str };
     });
@@ -372,7 +314,7 @@
       const paramMapping: Record<string, string> = {};
       (r.paramRows || []).forEach((p: any) => {
         if (!p.targetKey) return;
-        if (p.sourceType === 'form' && p.sourceValue) {
+        if (p.sourceType === 'formField' && p.sourceValue) {
           paramMapping[p.targetKey] = `\${form.${p.sourceValue}}`;
         } else {
           paramMapping[p.targetKey] = p.sourceValue ?? '';
@@ -404,34 +346,8 @@
   };
 
   const openDsForm = (row?: any) => {
-    if (row) {
-      Object.assign(dsForm, row);
-    } else {
-      Object.assign(dsForm, {
-        id: undefined,
-        dsCode: '',
-        dsName: '',
-        dsType: 'DICT',
-        configJson: '{"dictType": ""}',
-        remark: '',
-      });
-    }
+    editingDsRow.value = row || null;
     dsDialogVisible.value = true;
-  };
-
-  const submitDsForm = async () => {
-    if (!dsForm.dsCode || !dsForm.dsName) {
-      ElMessage.warning('请填写数据源编码与名称');
-      return;
-    }
-    if (dsForm.id) {
-      await bpmDataSourceApi.update({ ...dsForm });
-    } else {
-      await bpmDataSourceApi.create({ ...dsForm });
-    }
-    ElMessage.success('数据源保存成功');
-    dsDialogVisible.value = false;
-    loadDataSources();
   };
 
   const deleteDs = async (id: number) => {

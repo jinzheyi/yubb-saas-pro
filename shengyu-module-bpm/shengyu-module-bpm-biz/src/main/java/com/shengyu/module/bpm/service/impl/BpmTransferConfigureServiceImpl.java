@@ -57,6 +57,8 @@ public class BpmTransferConfigureServiceImpl extends
     @Lazy
     @Resource
     private IBpmProcessTaskService processTaskService;
+    @Resource
+    private com.shengyu.module.bpm.dal.mysql.BpmProcessExtMapper bpmProcessExtMapper;
 
     @Override
     public TaskTransferConfigureVO getInfoByUserId(String userId) {
@@ -133,10 +135,19 @@ public class BpmTransferConfigureServiceImpl extends
 
     @Override
     public TaskTransferVO getTaskTransfer(String userId) {
+        return getTaskTransfer(userId, null);
+    }
+
+    @Override
+    public TaskTransferVO getTaskTransfer(String userId, Long processId) {
         BpmTransferConfigure flwTransferConfigure = baseMapper.selectBpmTransferConfigureByUserId(
           userId, DateUtils.toDate(LocalDateTime.now()), 1);
         // 如果没有找到有效配置，返回null
         if (flwTransferConfigure == null) {
+            return null;
+        }
+        // 生效流程范围过滤：为空/null 表示全部流程；配置了范围则必须命中当前流程
+        if (!matchesProcessScope(flwTransferConfigure.getProcessScope(), processId)) {
             return null;
         }
         AdminUserRespDTO user = bpmSystemUserHelper.getUser(flwTransferConfigure.getTransferId());
@@ -147,6 +158,34 @@ public class BpmTransferConfigureServiceImpl extends
         vo.setId(String.valueOf(user.getId()));
         vo.setUsername(user.getNickname());
         return vo;
+    }
+
+    /**
+     * 判断代理配置的生效流程范围（逗号分隔的 processKey，兼容 JSON 数组格式）是否包含当前流程。
+     */
+    private boolean matchesProcessScope(String processScope, Long processId) {
+        if (StrUtil.isBlank(processScope)) {
+            return true;
+        }
+        if (processId == null) {
+            // 配置了范围但无法确定当前流程，按不匹配处理，避免越权代理
+            return false;
+        }
+        com.shengyu.framework.bpm.core.entity.BpmProcess process = bpmProcessExtMapper.selectById(processId);
+        if (process == null || StrUtil.isBlank(process.getProcessKey())) {
+            return false;
+        }
+        String normalized = processScope.trim();
+        if (normalized.startsWith("[")) {
+            normalized = normalized.replaceAll("[\\[\\]\"]", "");
+        }
+        String currentKey = process.getProcessKey().trim();
+        for (String key : normalized.split(",")) {
+            if (StrUtil.isNotBlank(key) && key.trim().equalsIgnoreCase(currentKey)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

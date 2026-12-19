@@ -6,6 +6,7 @@
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
   import { useUserStore } from '@/store/modules/user';
   import dayjs from 'dayjs';
+  import { pagePrintTemplateApi } from '@/api/bpm/printTemplate';
   const user = useUserStore();
   // import type { PropType } from 'vue'
   // 若有需要自行编辑 QR Code ...
@@ -44,6 +45,50 @@
 
   const $myEmit = defineEmits(['update:modelValue']);
 
+  // 套打模板（${fieldKey} 占位符 + 系统变量渲染后打印/另存 PDF）
+  const printTemplates = ref([]);
+  const selectedTemplateId = ref('');
+  const renderedTemplateHtml = ref('');
+  const loadPrintTemplates = async () => {
+    try {
+      const res = await pagePrintTemplateApi({ pageNo: 1, pageSize: 100 });
+      printTemplates.value = (res?.records || []).filter((t) => t.status === 0);
+    } catch (e) {
+      printTemplates.value = [];
+    }
+  };
+  const renderTemplate = (content) => {
+    const formData = props.opts?.formData || {};
+    const sys = {
+      processName: props.currentTaskRow?.processName || '',
+      createBy: props.currentTaskRow?.createBy || '',
+      createTime: formatPrintTime(props.currentTaskRow?.createTime),
+      processNo: props.currentTaskRow?.instanceId != null ? String(props.currentTaskRow.instanceId) : '',
+      instanceId: props.currentTaskRow?.instanceId != null ? String(props.currentTaskRow.instanceId) : '',
+    };
+    return String(content || '').replace(/\$\{([^}]+)\}/g, (match, key) => {
+      const k = String(key).trim();
+      if (sys[k] !== undefined && sys[k] !== '') return sys[k];
+      const v = formData[k];
+      if (v === undefined || v === null) return '';
+      return String(v);
+    });
+  };
+  watch(selectedTemplateId, (id) => {
+    const tpl = printTemplates.value.find((t) => String(t.id) === String(id));
+    renderedTemplateHtml.value = tpl ? renderTemplate(tpl.content) : '';
+  });
+  const submitTemplateForm = () => {
+    if (!renderedTemplateHtml.value) return;
+    printJS({
+      printable: 'printJS-template-form',
+      type: 'html',
+      scanStyles: true,
+      targetStyles: ['*'],
+      style: `@page { size: A4; margin: 12mm; }`,
+    });
+  };
+
   const visibleDialog = computed({
     get() {
       return props.modelValue;
@@ -59,6 +104,7 @@
     (bool) => {
       if (bool) {
         if (time) clearInterval(time);
+        loadPrintTemplates();
         nextTick(() => {
           const { formStructure = { fields: [], list: [] }, formData = {} } = props.opts || {};
           const _formStructure = { ...formStructure };
@@ -127,12 +173,32 @@
     $myEmit('update:modelValue', false);
   };
   const qrUrl = computed(() => {
-    return `${location.origin}/#/approve/detail?id=${props.currentTaskRow?.instanceId}`;
+    // 详情统一收敛到流程中心抽屉，扫码后按 instanceId 直接打开详情
+    const base = import.meta.env.VITE_BASE_PATH || '/';
+    const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+    const instanceId = encodeURIComponent(String(props.currentTaskRow?.instanceId || ''));
+    return `${location.origin}${normalizedBase}bpm/center?instanceId=${instanceId}`;
   });
 </script>
 
 <template>
   <el-dialog v-model="visibleDialog" class="le-dialog self-position" title="打印 / 导出 PDF 预览" width="780" destroy-on-close :close-on-click-modal="false">
+    <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
+      <span class="text-[13px] text-slate-600">套打模板：</span>
+      <el-select v-model="selectedTemplateId" clearable placeholder="不套打（按表单版式打印）" style="width: 260px" size="small">
+        <el-option v-for="t in printTemplates" :key="t.id" :value="t.id" :label="t.name" />
+      </el-select>
+      <el-button v-if="selectedTemplateId && renderedTemplateHtml" type="primary" size="small" @click="submitTemplateForm">
+        套打打印 / 导出 PDF
+      </el-button>
+      <span class="text-xs text-slate-400">浏览器打印对话框中可选择「另存为 PDF」</span>
+    </div>
+    <div
+      v-if="selectedTemplateId && renderedTemplateHtml"
+      id="printJS-template-form"
+      class="mb-4 rounded-lg border border-slate-200 p-4 text-[14px] leading-7"
+      v-html="renderedTemplateHtml"
+    ></div>
     <div id="printJS-form" class="w-full text-[15px] text-slate-800">
       <div class="mb-[20px] text-center text-[22px] font-semibold">{{ currentTaskRow?.processName || '业务审批单' }}</div>
 

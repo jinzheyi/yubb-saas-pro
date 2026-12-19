@@ -27,7 +27,7 @@ public class BpmProcessApprovalServiceImpl extends
   BaseServiceImpl<BpmProcessApprovalMapper, BpmProcessApproval> implements
   IBpmProcessApprovalService {
 
-    private BpmEngine flowLongEngine;
+    private BpmEngine bpmEngine;
 
     @Override
     public Page<BpmProcessApproval> page(Page<BpmProcessApproval> page, BpmProcessApproval flwProcessApproval) {
@@ -47,7 +47,7 @@ public class BpmProcessApprovalServiceImpl extends
         fpa.setType(type);
         if (null != taskId) {
             // 任务节点信息记录
-            BpmTask flwTask = flowLongEngine.queryService().getTask(taskId);
+            BpmTask flwTask = bpmEngine.queryService().getTask(taskId);
             if (null != flwTask) {
                 fpa.setTenantId(flwTask.getTenantId());
                 fpa.setTaskId(flwTask.getId());

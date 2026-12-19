@@ -1,26 +1,113 @@
 <template>
   <div class="process-monitor-page">
+    <!-- 积压告警 -->
+    <el-alert
+      v-for="(alert, idx) in monitorAlerts"
+      :key="idx"
+      :title="alert.message"
+      :type="alert.level === 'error' ? 'error' : 'warning'"
+      show-icon
+      :closable="false"
+      class="monitor-alert-banner"
+    />
+
     <!-- SLA & 健康度统计条 -->
     <div class="monitor-metrics-strip">
       <div class="metric-card" :class="{ active: activeMetricFilter === 'running' }" @click="filterByMetric('running', [0])">
-        <div class="metric-label">运行中实例</div>
+        <div class="metric-label">
+          运行中实例
+          <el-tooltip :content="METRIC_TIPS.running" placement="top">
+            <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
+          </el-tooltip>
+        </div>
         <div class="metric-value primary">{{ metrics.runningCount }}</div>
-        <div class="metric-sub">点击筛选审批中</div>
+        <div class="metric-sub">在途逾期 {{ metrics.runningOverdueCount }} 个 · 点击筛选审批中</div>
       </div>
       <div class="metric-card" :class="{ active: activeMetricFilter === 'timeout' }" @click="filterByMetric('timeout', [4])">
-        <div class="metric-label">超时/逾期实例</div>
+        <div class="metric-label">
+          超时/逾期实例
+          <el-tooltip :content="METRIC_TIPS.timeout" placement="top">
+            <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
+          </el-tooltip>
+        </div>
         <div class="metric-value warning">{{ metrics.timeoutCount }}</div>
-        <div class="metric-sub">含超时结束与在途逾期</div>
+        <div class="metric-sub">超时结束 {{ metrics.timeoutClosedCount }} · 在途逾期 {{ metrics.runningOverdueCount }}</div>
       </div>
       <div class="metric-card" :class="{ active: activeMetricFilter === 'trigger' }" @click="filterByMetric('trigger', [])">
-        <div class="metric-label">触发器异常/待重试</div>
+        <div class="metric-label">
+          触发器异常/待重试
+          <el-tooltip :content="`${METRIC_TIPS.triggerError} ${METRIC_TIPS.triggerSuccessRate}`" placement="top">
+            <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
+          </el-tooltip>
+        </div>
         <div class="metric-value danger">{{ metrics.triggerErrorCount }}</div>
-        <div class="metric-sub">需关注 Webhook / Bean 回调</div>
+        <div class="metric-sub">成功率 {{ formatRate(metrics.triggerSuccessRate) }} · 死信 {{ metrics.triggerDeadLetterCount }} 条</div>
       </div>
       <div class="metric-card" :class="{ active: activeMetricFilter === 'completed' }" @click="filterByMetric('completed', [1])">
-        <div class="metric-label">已办结 · 平均耗时</div>
-        <div class="metric-value success">{{ metrics.completedCount }} <span class="metric-unit">/ {{ metrics.avgDurationMinutes }} 分钟</span></div>
+        <div class="metric-label">
+          已办结 · 平均耗时
+          <el-tooltip :content="`${METRIC_TIPS.completed} ${METRIC_TIPS.avgDuration}`" placement="top">
+            <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
+          </el-tooltip>
+        </div>
+        <div class="metric-value success">{{ metrics.completedCount }} <span class="metric-unit">/ {{ formatDurationMinutes(metrics.avgDurationMinutes) }}</span></div>
         <div class="metric-sub">点击查看已通过实例</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">
+          自动通过率
+          <el-tooltip :content="METRIC_TIPS.autoPassRate" placement="top">
+            <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
+          </el-tooltip>
+        </div>
+        <div class="metric-value primary">{{ formatRate(metrics.autoPassRate) }}</div>
+        <div class="metric-sub">自动通过 {{ metrics.autoPassCount }} / 已办结任务 {{ metrics.handledTaskCount }}</div>
+      </div>
+    </div>
+
+    <!-- 7 日趋势 + 节点耗时入口 -->
+    <div class="monitor-insight-row">
+      <div class="insight-card trend-card">
+        <div class="insight-header">
+          <span class="insight-title">
+            近 7 日趋势
+            <el-tooltip :content="METRIC_TIPS.trend" placement="top">
+              <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </span>
+          <span class="trend-legend">
+            <i class="legend-dot started"></i>发起
+            <i class="legend-dot completed"></i>办结
+          </span>
+        </div>
+        <div v-if="trendBars.length" class="trend-bars">
+          <div
+            v-for="item in trendBars"
+            :key="item.date"
+            class="trend-col"
+            :title="`${item.date}：发起 ${item.startedCount}，办结 ${item.completedCount}，拒绝 ${item.rejectedCount}，超时 ${item.timeoutCount}`"
+          >
+            <div class="trend-bar-pair">
+              <div class="trend-bar started" :style="{ height: item.startedHeight + '%' }"></div>
+              <div class="trend-bar completed" :style="{ height: item.completedHeight + '%' }"></div>
+            </div>
+            <div class="trend-date">{{ item.shortDate }}</div>
+          </div>
+        </div>
+        <el-empty v-else description="暂无趋势数据" :image-size="48" />
+      </div>
+      <div class="insight-card node-card">
+        <div class="insight-header">
+          <span class="insight-title">节点耗时 / 瓶颈分析</span>
+          <el-button type="primary" link @click="openNodeDuration">查看详情</el-button>
+        </div>
+        <div v-if="topNodeDurations.length" class="node-top-list">
+          <div v-for="(item, idx) in topNodeDurations" :key="item.nodeKey || idx" class="node-top-item">
+            <span class="node-top-name">{{ item.nodeName || item.nodeKey }}</span>
+            <span class="node-top-meta">{{ item.taskCount }} 次 · 平均 {{ formatDurationMinutes(item.avgDurationMinutes) }} · 最大 {{ formatDurationMinutes(item.maxDurationMinutes) }}</span>
+          </div>
+        </div>
+        <el-empty v-else description="暂无节点耗时数据" :image-size="48" />
       </div>
     </div>
 
@@ -51,6 +138,8 @@
                 <el-dropdown-item command="cc">抄送</el-dropdown-item>
                 <el-dropdown-item command="variable">流程变量</el-dropdown-item>
                 <el-dropdown-item command="audit">干预审计</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="urge">督办提醒</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="forceArchive">强制归档</el-dropdown-item>
                 <el-dropdown-item v-if="Number(record.instanceState) === 0" command="terminate" divided>终止</el-dropdown-item>
                 <el-dropdown-item v-if="Number(record.instanceState) === 0" command="destroy">作废</el-dropdown-item>
                 <el-dropdown-item v-if="[2, 3, 4, 5].includes(Number(record.instanceState))" command="resume" divided>唤醒</el-dropdown-item>
@@ -104,11 +193,29 @@
           <div class="audit-card">
             <div class="audit-header">
               <el-tag size="small" type="warning">{{ ACTION_LABEL_MAP[item.actionType] || item.actionType }}</el-tag>
+              <el-tag size="small" type="info" effect="plain">{{ HOOK_TYPE_LABEL_MAP[item.hookType] || '运维干预' }}</el-tag>
               <span class="audit-operator">操作人：{{ item.operatorName || item.operatorId || '系统' }}</span>
+              <span v-if="item.traceId" class="audit-trace">
+                traceId：{{ item.traceId }}
+                <el-button link type="primary" size="small" @click="openTraceChain(item.traceId)">查看同链路</el-button>
+              </span>
             </div>
             <div v-if="item.reason" class="audit-reason">原因：{{ item.reason }}</div>
+            <div v-if="item.diff && item.diff.length" class="audit-diff-table">
+              <el-table :data="item.diff" size="small" border max-height="260">
+                <el-table-column prop="field" label="字段" width="150" show-overflow-tooltip />
+                <el-table-column prop="before" label="变更前" show-overflow-tooltip />
+                <el-table-column prop="after" label="变更后" show-overflow-tooltip />
+                <el-table-column label="状态" width="76" align="center">
+                  <template #default="{ row }">
+                    <el-tag v-if="row.changed" size="small" type="warning">变更</el-tag>
+                    <span v-else class="audit-unchanged">未变</span>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
             <details v-if="item.beforeJson || item.afterJson" class="audit-diff">
-              <summary>查看变更快照</summary>
+              <summary>查看原始快照</summary>
               <div v-if="item.beforeJson" class="diff-block"><strong>变更前：</strong><pre>{{ item.beforeJson }}</pre></div>
               <div v-if="item.afterJson" class="diff-block"><strong>变更后：</strong><pre>{{ item.afterJson }}</pre></div>
             </details>
@@ -117,30 +224,121 @@
       </el-timeline>
       <el-empty v-else description="暂无运维干预审计记录" />
     </el-dialog>
+
+    <!-- 节点耗时/瓶颈分析弹窗 -->
+    <el-dialog v-model="nodeDurationVisible" title="节点耗时 / 瓶颈分析" width="760px" destroy-on-close>
+      <div class="node-duration-toolbar">
+        <el-radio-group v-model="nodeDurationDays" size="small" @change="loadNodeDuration">
+          <el-radio-button :label="7">近 7 日</el-radio-button>
+          <el-radio-button :label="30">近 30 日</el-radio-button>
+          <el-radio-button :label="90">近 90 日</el-radio-button>
+        </el-radio-group>
+        <span class="node-duration-tip">{{ METRIC_TIPS.nodeDuration }}</span>
+      </div>
+      <el-table v-loading="nodeDurationLoading" :data="nodeDurationList" size="small" border max-height="420">
+        <el-table-column type="index" label="#" width="50" align="center" />
+        <el-table-column prop="nodeName" label="节点名称" min-width="160" show-overflow-tooltip>
+          <template #default="{ row, $index }">
+            <span>{{ row.nodeName || row.nodeKey }}</span>
+            <el-tag v-if="$index === 0 && nodeDurationList.length > 1" size="small" type="danger" class="ml-2">瓶颈</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="taskCount" label="任务数" width="80" align="center" />
+        <el-table-column label="平均耗时" width="130" align="right">
+          <template #default="{ row }">{{ formatDurationMinutes(row.avgDurationMinutes) }}</template>
+        </el-table-column>
+        <el-table-column label="最大耗时" width="130" align="right">
+          <template #default="{ row }">{{ formatDurationMinutes(row.maxDurationMinutes) }}</template>
+        </el-table-column>
+        <el-table-column label="最小耗时" width="130" align="right">
+          <template #default="{ row }">{{ formatDurationMinutes(row.minDurationMinutes) }}</template>
+        </el-table-column>
+      </el-table>
+      <el-empty v-if="!nodeDurationLoading && !nodeDurationList.length" description="所选时间范围内暂无已办结节点任务" :image-size="60" />
+    </el-dialog>
+
+    <!-- 按 traceId 查看同链路日志弹窗 -->
+    <el-dialog v-model="traceVisible" :title="`链路追踪 - ${traceId}`" width="820px" destroy-on-close>
+      <div v-loading="traceLoading">
+        <div class="trace-section-title">审计日志（{{ traceData.auditLogs.length }}）</div>
+        <el-timeline v-if="traceData.auditLogs.length">
+          <el-timeline-item v-for="item in traceData.auditLogs" :key="'a' + item.id" :timestamp="item.createTime" placement="top">
+            <el-tag size="small" type="warning">{{ ACTION_LABEL_MAP[item.actionType] || item.actionType }}</el-tag>
+            <span class="audit-operator"> 操作人：{{ item.operatorName || item.operatorId || '系统' }}</span>
+            <span v-if="item.reason" class="trace-reason"> 原因：{{ item.reason }}</span>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty v-else description="该链路暂无审计日志" :image-size="48" />
+        <div class="trace-section-title">触发器执行日志（{{ traceData.triggerLogs.length }}）</div>
+        <el-table v-if="traceData.triggerLogs.length" :data="traceData.triggerLogs" size="small" border max-height="260">
+          <el-table-column prop="nodeName" label="节点" width="130" show-overflow-tooltip />
+          <el-table-column prop="actionCode" label="动作" width="120" show-overflow-tooltip />
+          <el-table-column label="状态" width="90" align="center">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.execStatus === 1 ? 'success' : row.execStatus === 3 ? 'danger' : 'warning'">
+                {{ TRIGGER_STATUS_MAP[row.execStatus] || row.execStatus }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="retryCount" label="重试" width="70" align="center" />
+          <el-table-column prop="createTime" label="时间" width="170" />
+          <el-table-column prop="errorMsg" label="异常信息" show-overflow-tooltip />
+        </el-table>
+        <el-empty v-else description="该链路暂无触发器日志" :image-size="48" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
-<script lang="ts" name="processMonitor" setup>
+<script lang="ts" setup>
+  defineOptions({ name: 'BpmMonitor' })
   import { BasicTable, TableAction } from '@/components/BpmTable';
   import { useModal } from '@/components/Modal';
   import { useListPage } from '@/hooks/system/useListPage';
   import { searchFormSchema, columnsList } from './data';
+  import { buildAuditDiff } from './auditDiff';
   import { getDictItems } from '@/api/common/api';
   import { ElMessage, ElMessageBox } from 'element-plus';
   import { ArrowDown } from '@element-plus/icons-vue';
   import {
     list,
     getMonitorMetrics,
+    getMonitorTrend,
+    getNodeDuration,
+    getTraceChain,
     getMonitorAuditLogs,
     getInstanceVariables,
     terminateInstance,
+    forceArchiveInstance,
+    urgeInstance,
     resumeInstance,
     destroyInstance,
     removeInstances,
   } from './api';
+  import {
+    METRIC_TIPS,
+    formatDurationMinutes,
+    formatRate,
+    buildTrendBars,
+    buildMonitorAlerts,
+    sortNodeDurations,
+  } from './monitorMetrics';
   import { useListCacheStore } from '@/store/modules/listCache';
   import { useListCache } from '@/hooks/system/useListCache';
-  import { onMounted, ref } from 'vue';
+  import { computed, onDeactivated, onMounted, ref } from 'vue';
+
+  // 页面切走/隐藏时关闭全部弹层，防止 keep-alive 缓存下 teleport 残留遮挡新页面
+  onDeactivated(() => {
+    makeCopyVisible.value = false
+    deliverToVisible.value = false
+    rollbackVisible.value = false
+    detailVisible.value = false
+    variableVisible.value = false
+    auditVisible.value = false
+    nodeDurationVisible.value = false
+    traceVisible.value = false
+  })
+
   import useTaskProcessStore from '@/store/modules/taskProcess';
   import ProcessEditorModal from './processEditorModal.vue'
   import makeCopyDialog from '@/views/bpm/approve/components/makeCopyDialog.vue';
@@ -150,7 +348,6 @@
   const listCacheStore = useListCacheStore();
   const taskProcessInfo = useTaskProcessStore();
 
-  const dictList:any = []
   const makeCopyVisible = ref(false)
   const deliverToVisible = ref(false)
   const rollbackVisible = ref(false)
@@ -160,6 +357,8 @@
   //注册model
   const [registerModal, { openModal }] = useModal();
 
+  const activeMetricFilter = ref('');
+
   //注册table数据
   const { tableContext } = useListPage({
     tableProps: {
@@ -167,7 +366,7 @@
       api: list,
       showTableSetting: false,
       beforeFetch: (params) => {
-        const { processName, currentNodeName, instanceId, instanceState, businessData, pageNo, pageSize } = params;
+        const { processName, currentNodeName, instanceId, instanceState, businessData, createId, beginTime, endTime, processCategoryId, processId, timeoutFilter, pageNo, pageSize } = params;
         params.column = ''
         params.order = ''
         params.data = {}
@@ -178,8 +377,21 @@
         queryParam.data.businessData = businessData
         queryParam.data.currentNodeName = currentNodeName
         queryParam.data.instanceId = instanceId
+        queryParam.data.createId = createId
+        queryParam.data.beginTime = beginTime
+        queryParam.data.endTime = endTime
+        queryParam.data.processCategoryId = processCategoryId
+        queryParam.data.processId = processId
         // queryParam.data.completed = completed
         queryParam.data.instanceState = instanceState ? instanceState.split(',') : []
+        // 指标卡“触发器异常/待重试”下钻：只筛选存在失败触发器日志的实例
+        if (activeMetricFilter.value === 'trigger') {
+          queryParam.data.triggerError = true;
+        }
+        // 超时筛选：已超时终止或审批中已超过期望完成时间
+        if (activeMetricFilter.value === 'timeout' || timeoutFilter === '1') {
+          queryParam.data.timeout = true;
+        }
         return queryParam;
       },
       columns: columnsList,
@@ -209,9 +421,6 @@
   }
   const handleState = (state) => {
     const key = String(state ?? '');
-    if (dictList.value && dictList.value.length > 0) {
-      return dictList.value.find((e) => String(e.value) === key)?.title || INSTANCE_STATE_MAP[key] || key;
-    }
     return INSTANCE_STATE_MAP[key] || key;
   }
 
@@ -278,12 +487,37 @@
   }
   const metrics = ref({
     runningCount: 0,
+    runningOverdueCount: 0,
+    timeoutClosedCount: 0,
     timeoutCount: 0,
     triggerErrorCount: 0,
+    triggerTotalCount: 0,
+    triggerSuccessCount: 0,
+    triggerSuccessRate: 100,
+    triggerDeadLetterCount: 0,
     completedCount: 0,
     avgDurationMinutes: 0,
+    autoPassCount: 0,
+    handledTaskCount: 0,
+    autoPassRate: 0,
   });
-  const activeMetricFilter = ref('');
+  const monitorAlerts = computed(() => buildMonitorAlerts(metrics.value));
+  const trend = ref<any[]>([]);
+  const trendBars = computed(() => buildTrendBars(trend.value));
+  const nodeDurationVisible = ref(false);
+  const nodeDurationLoading = ref(false);
+  const nodeDurationDays = ref(30);
+  const nodeDurationList = ref<any[]>([]);
+  const topNodeDurations = computed(() => sortNodeDurations(nodeDurationList.value).slice(0, 3));
+  const traceVisible = ref(false);
+  const traceLoading = ref(false);
+  const traceId = ref('');
+  const traceData = ref<{ auditLogs: any[]; triggerLogs: any[]; instanceIds: any[]; taskIds: any[] }>({
+    auditLogs: [],
+    triggerLogs: [],
+    instanceIds: [],
+    taskIds: [],
+  });
   const detailVisible = ref(false);
   const detailRecord = ref<any>(null);
   const variableVisible = ref(false);
@@ -293,13 +527,31 @@
   const ACTION_LABEL_MAP: Record<string, string> = {
     MONITOR_EDIT_FORM: '修改表单数据',
     MONITOR_EDIT_MODEL: '修改流程模型',
+    MONITOR_EDIT_INFO: '修改流程基础信息',
     MONITOR_JUMP: '强制跳转节点',
     MONITOR_TRANSFER: '运维转交任务',
+    MONITOR_FORCE_ARCHIVE: '强制归档实例（自动通过全部在途任务）',
     MONITOR_TERMINATE: '强制终止实例',
     MONITOR_RESUME: '唤醒恢复实例',
     MONITOR_DESTROY: '作废实例',
     MONITOR_REMOVE: '删除实例',
     MONITOR_CC: '运维抄送',
+    MONITOR_ALERT: '监控告警',
+    TIMEOUT_ESCALATE: '超时自动升级主管',
+    TIMEOUT_TRANSFER: '超时自动转办',
+    TIMEOUT_NO_TARGET: '超时自动处理无目标',
+  };
+  const HOOK_TYPE_LABEL_MAP: Record<string, string> = {
+    OPERATION: '运维干预',
+    TIMEOUT_AUTO: '超时自动处理',
+    HOOK: '钩子/处理器',
+    ALERT: '监控告警',
+  };
+  const TRIGGER_STATUS_MAP: Record<string, string> = {
+    '0': '执行中',
+    '1': '成功',
+    '2': '失败待重试',
+    '3': '彻底失败',
   };
 
   const loadMetrics = async () => {
@@ -308,10 +560,19 @@
       if (res) {
         metrics.value = {
           runningCount: res.runningCount ?? 0,
+          runningOverdueCount: res.runningOverdueCount ?? 0,
+          timeoutClosedCount: res.timeoutClosedCount ?? 0,
           timeoutCount: res.timeoutCount ?? 0,
           triggerErrorCount: res.triggerErrorCount ?? 0,
+          triggerTotalCount: res.triggerTotalCount ?? 0,
+          triggerSuccessCount: res.triggerSuccessCount ?? 0,
+          triggerSuccessRate: res.triggerSuccessRate ?? 100,
+          triggerDeadLetterCount: res.triggerDeadLetterCount ?? 0,
           completedCount: res.completedCount ?? 0,
           avgDurationMinutes: res.avgDurationMinutes ?? 0,
+          autoPassCount: res.autoPassCount ?? 0,
+          handledTaskCount: res.handledTaskCount ?? 0,
+          autoPassRate: res.autoPassRate ?? 0,
         };
       }
     } catch (e) {
@@ -319,20 +580,70 @@
     }
   };
 
+  const loadTrend = async () => {
+    try {
+      const res = await getMonitorTrend(7);
+      trend.value = Array.isArray(res) ? res : [];
+    } catch (e) {
+      console.warn('获取流程趋势数据失败', e);
+    }
+  };
+
+  const loadNodeDuration = async () => {
+    nodeDurationLoading.value = true;
+    try {
+      const res = await getNodeDuration(nodeDurationDays.value);
+      nodeDurationList.value = sortNodeDurations(Array.isArray(res) ? res : []);
+    } catch (e) {
+      console.warn('获取节点耗时分析失败', e);
+      nodeDurationList.value = [];
+    } finally {
+      nodeDurationLoading.value = false;
+    }
+  };
+
+  const openNodeDuration = async () => {
+    nodeDurationVisible.value = true;
+    await loadNodeDuration();
+  };
+
+  const openTraceChain = async (tid: string) => {
+    if (!tid) return;
+    traceId.value = tid;
+    traceVisible.value = true;
+    traceLoading.value = true;
+    traceData.value = { auditLogs: [], triggerLogs: [], instanceIds: [], taskIds: [] };
+    try {
+      const res = await getTraceChain(tid);
+      traceData.value = {
+        auditLogs: res?.auditLogs || [],
+        triggerLogs: res?.triggerLogs || [],
+        instanceIds: res?.instanceIds || [],
+        taskIds: res?.taskIds || [],
+      };
+    } catch (e) {
+      console.warn('获取链路日志失败', e);
+    } finally {
+      traceLoading.value = false;
+    }
+  };
+
   const filterByMetric = async (key: string, states: number[]) => {
     if (activeMetricFilter.value === key) {
       activeMetricFilter.value = '';
-      await getForm().setFieldsValue({ instanceState: undefined });
+      await getForm().setFieldsValue({ instanceState: undefined, timeoutFilter: undefined });
       reload();
       return;
     }
     activeMetricFilter.value = key;
-    if (states.length > 0) {
-      await getForm().setFieldsValue({ instanceState: states });
-      reload();
+    if (key === 'timeout') {
+      // 超时口径与指标卡一致：已超时终止 + 审批中且已超过期望完成时间
+      await getForm().setFieldsValue({ instanceState: undefined, timeoutFilter: '1' });
     } else {
-      reload();
+      // 切换到“触发器异常”时清空状态条件，其他指标则按状态筛选
+      await getForm().setFieldsValue({ instanceState: states.length > 0 ? states : undefined, timeoutFilter: undefined });
     }
+    reload();
   };
 
   const onViewDetail = (record) => {
@@ -348,8 +659,45 @@
 
   const onViewAuditLogs = async (record) => {
     const res = await getMonitorAuditLogs(record.instanceId);
-    auditLogs.value = res || [];
+    auditLogs.value = (res || []).map((item: any) => ({
+      ...item,
+      diff: buildAuditDiff(item.beforeJson, item.afterJson)
+    }));
     auditVisible.value = true;
+  };
+
+  const onUrge = async (record) => {
+    try {
+      await ElMessageBox.confirm(
+        `将向「${record.processName || '该流程'}」当前全部待办人发送催办提醒，确认督办？`,
+        '督办提醒',
+        { confirmButtonText: '确认督办', cancelButtonText: '取消', type: 'warning' }
+      );
+      await urgeInstance(record.instanceId);
+      ElMessage.success('督办提醒已发送');
+    } catch (e) {
+      if (e !== 'cancel') console.error(e);
+    }
+  };
+
+  const onForceArchive = async (record) => {
+    try {
+      const { value: reason } = await ElMessageBox.prompt(
+        '强制归档将自动通过该流程的全部在途任务并正常结束归档，仅作为运维兜底手段，请谨慎操作。',
+        '强制归档流程',
+        {
+          confirmButtonText: '确认归档',
+          cancelButtonText: '取消',
+          inputPlaceholder: '请输入归档原因（必填，将记入干预审计）',
+          inputValidator: (val) => (val && val.trim().length > 0 ? true : '请输入归档原因'),
+        }
+      );
+      await forceArchiveInstance(record.instanceId, reason.trim());
+      ElMessage.success('流程实例已强制归档');
+      handleSuccess();
+    } catch (e) {
+      if (e !== 'cancel') console.error(e);
+    }
   };
 
   const onTerminate = async (record) => {
@@ -416,6 +764,8 @@
   function handleSuccess() {
     reload();
     loadMetrics();
+    loadTrend();
+    loadNodeDuration();
   }
 
   const onMakeCopy = (record) => {
@@ -474,6 +824,8 @@
     if (cmd === 'cc') onMakeCopy(record);
     else if (cmd === 'variable') onViewVariables(record);
     else if (cmd === 'audit') onViewAuditLogs(record);
+    else if (cmd === 'urge') onUrge(record);
+    else if (cmd === 'forceArchive') onForceArchive(record);
     else if (cmd === 'terminate') onTerminate(record);
     else if (cmd === 'destroy') onDestroy(record);
     else if (cmd === 'resume') onResume(record);
@@ -483,6 +835,8 @@
   onMounted(async () => {
     restoreCache();
     loadMetrics();
+    loadTrend();
+    loadNodeDuration();
   })
 
 
@@ -496,9 +850,12 @@
     gap: 6px;
     flex-wrap: nowrap;
   }
+  .monitor-alert-banner {
+    margin-bottom: 10px;
+  }
   .monitor-metrics-strip {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 12px;
 
@@ -521,9 +878,22 @@
       }
 
       .metric-label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
         font-size: 13px;
         color: #6b7280;
         margin-bottom: 6px;
+      }
+
+      .metric-tip {
+        color: #9ca3af;
+        cursor: help;
+        font-size: 14px;
+
+        &:hover {
+          color: #3b82f6;
+        }
       }
 
       .metric-value {
@@ -550,6 +920,123 @@
       }
     }
   }
+
+  .monitor-insight-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+
+    .insight-card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 12px 16px;
+      min-height: 150px;
+    }
+
+    .insight-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .insight-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+    }
+
+    .trend-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #6b7280;
+
+      .legend-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        margin-left: 6px;
+
+        &.started { background: #93c5fd; }
+        &.completed { background: #34d399; }
+      }
+    }
+
+    .trend-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 100px;
+      padding-top: 4px;
+
+      .trend-col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 100%;
+      }
+
+      .trend-bar-pair {
+        flex: 1;
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        width: 100%;
+        justify-content: center;
+      }
+
+      .trend-bar {
+        width: 12px;
+        border-radius: 3px 3px 0 0;
+        min-height: 2px;
+        transition: height 0.3s ease;
+
+        &.started { background: #93c5fd; }
+        &.completed { background: #34d399; }
+      }
+
+      .trend-date {
+        font-size: 11px;
+        color: #9ca3af;
+        margin-top: 4px;
+      }
+    }
+
+    .node-top-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+
+      .node-top-item {
+        display: flex;
+        flex-direction: column;
+        padding: 6px 10px;
+        background: #f9fafb;
+        border-radius: 6px;
+
+        .node-top-name {
+          font-size: 13px;
+          font-weight: 500;
+          color: #374151;
+        }
+
+        .node-top-meta {
+          font-size: 12px;
+          color: #6b7280;
+          margin-top: 2px;
+        }
+      }
+    }
+  }
 }
 
 .json-preview-box {
@@ -572,6 +1059,7 @@
   .audit-header {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 6px;
   }
@@ -580,6 +1068,13 @@
     font-size: 13px;
     color: #374151;
     font-weight: 500;
+  }
+
+  .audit-trace {
+    margin-left: auto;
+    font-size: 12px;
+    color: #6b7280;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   .audit-reason {
@@ -600,5 +1095,29 @@
       margin: 4px 0;
     }
   }
+}
+
+.node-duration-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+
+  .node-duration-tip {
+    font-size: 12px;
+    color: #9ca3af;
+  }
+}
+
+.trace-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  margin: 8px 0;
+}
+
+.trace-reason {
+  font-size: 12px;
+  color: #6b7280;
 }
 </style>

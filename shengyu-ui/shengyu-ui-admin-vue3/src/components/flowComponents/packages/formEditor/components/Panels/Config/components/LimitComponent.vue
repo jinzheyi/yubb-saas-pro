@@ -19,7 +19,6 @@
   //   }
   // })
   // watch(target, (e) => {
-  //   console.log(JSON.stringify(e))
   // })
 </script>
 <template>

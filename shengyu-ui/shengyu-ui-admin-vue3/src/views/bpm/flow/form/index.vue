@@ -38,7 +38,6 @@
           <template #default="{ node, data }">
             <span class="custom-tree-node">
               <span class="label">{{ node.label }}</span>
-              <!--<span v-if="false" class="code">{{ data.code }}</span>-->
               <span v-if="node.label !== treeParentName" class="do">
                 <el-icon :style="{ color: 'var(--el-color-primary)' }" size="24" @click.stop="addHandler('table')"><Plus /></el-icon>
                 <el-icon :style="{ color: 'var(--el-color-primary)' }" size="24" @click.stop="dicEdit(data)"><Edit /></el-icon>
@@ -75,6 +74,18 @@
             <el-tag v-if="scope.row.status === 3">已绑定</el-tag>
             <el-switch v-else v-model="scope.row.status" :active-value="1" :inactive-value="0" @change="handleStatusChange(scope.row)"/>
           </template>
+        </template>
+
+        <template #refSlot="scope">
+          <el-tag
+            v-if="scope?.row"
+            :type="scope.row.refCount > 0 ? 'warning' : 'info'"
+            :effect="scope.row.refCount > 0 ? 'light' : 'plain'"
+            class="cursor-pointer"
+            @click="openUsage(scope.row)"
+          >
+            {{ scope.row.refCount > 0 ? `被引用 ${scope.row.refCount} 处` : '未被引用' }}
+          </el-tag>
         </template>
 
         <template #actionSlot="scope">
@@ -135,12 +146,33 @@
 
     <!-- 表单预览Dialog -->
     <form-detail v-if="visiblePreview" v-model="visiblePreview" :template-id="String(previewTemplateId)" />
+
+    <!-- 表单模板引用位置 -->
+    <el-dialog v-model="usageVisible" :title="`引用位置 - ${usageTemplateName}`" width="720px" append-to-body>
+      <div v-loading="usageLoading">
+        <el-empty v-if="!usageLoading && usageList.length === 0" description="该表单模板暂未被任何流程引用" />
+        <el-table v-else :data="usageList" size="small" border>
+          <el-table-column prop="processName" label="流程名称" min-width="160" />
+          <el-table-column prop="processVersion" label="版本" width="80">
+            <template #default="{ row }">V{{ row.processVersion ?? '-' }}</template>
+          </el-table-column>
+          <el-table-column prop="location" label="引用位置" min-width="200" />
+        </el-table>
+      </div>
+    </el-dialog>
   </div>
 </template>
 <script lang="tsx" setup>
+  defineOptions({ name: 'BpmForm' })
   import formCategory from '@/api/bpm/formcategory';
   import formtemplate from '@/api/bpm/formtemplate';
-  import { computed, nextTick, ref, watch } from 'vue';
+  import { computed, nextTick, onDeactivated, ref, watch } from 'vue';
+
+  // 页面切走/隐藏时关闭全部弹层，防止 keep-alive 缓存下 teleport 残留遮挡新页面
+  onDeactivated(() => {
+    usageVisible.value = false
+  })
+
   import { ElMessage, ElTree, ElMessageBox } from 'element-plus';
   import { Plus, Delete, Refresh, Edit, View, CopyDocument } from '@element-plus/icons-vue';
   import { useTablePage } from '@/hooks/useTablePage';
@@ -156,6 +188,24 @@
   const visibleDesignForm = ref(false); // 弹窗显示隐藏
   const visiblePreview = ref(false);
   const previewTemplateId = ref('');
+  const usageVisible = ref(false);
+  const usageLoading = ref(false);
+  const usageList = ref<any[]>([]);
+  const usageTemplateName = ref('');
+  const openUsage = async (row: any) => {
+    usageTemplateName.value = row?.name || '';
+    usageList.value = [];
+    usageVisible.value = true;
+    usageLoading.value = true;
+    try {
+      const res = await formtemplate.formTemplateUsageApi(row.id);
+      usageList.value = Array.isArray(res?.references) ? res.references : [];
+    } catch {
+      usageList.value = [];
+    } finally {
+      usageLoading.value = false;
+    }
+  };
   const previewTemplateEv = (row: any) => {
     previewTemplateId.value = row.id;
     visiblePreview.value = true;
@@ -352,7 +402,7 @@
     {
       prop: 'code',
       label: '编码',
-      minWidth: 200,
+      minWidth: 160,
     },
     {
       prop: 'type',
@@ -373,7 +423,15 @@
     {
       prop: 'remark',
       label: '备注',
-      minWidth: 100,
+      minWidth: 90,
+    },
+    {
+      prop: 'refCount',
+      label: '引用情况',
+      minWidth: 120,
+      slots: {
+        default: 'refSlot',
+      },
     },
     {
       prop: 'sort',
@@ -384,6 +442,8 @@
       prop: 'action',
       label: '操作',
       width: 170,
+      minWidth: 170,
+      fixed: 'right',
       align: 'right',
       slots: {
         default: 'actionSlot',
@@ -473,7 +533,6 @@
   const submitHandler = async (params) => {
     try {
       formOptions.value.formConfig.submitLoading = true;
-      console.log('------activeData----', activeData.value);
       params.status = params.status ? 1 : 0;
       if (activeData.value.id) {
         params.id = activeData.value.id;
@@ -496,7 +555,6 @@
     try {
       formTemplateOptions.value.formConfig.submitLoading = true;
       params.status = params.status ? 1 : 0;
-      console.log('------activeDataTemplate-----', activeDataTemplate);
       params.id = activeDataTemplate.value.id ? activeDataTemplate.value.id : null;
       await formtemplate.formTemplateAddOrEditSaveApi(params);
       ElMessage.success(`${isCreate.value ? '新增' : '修改'}成功~`);

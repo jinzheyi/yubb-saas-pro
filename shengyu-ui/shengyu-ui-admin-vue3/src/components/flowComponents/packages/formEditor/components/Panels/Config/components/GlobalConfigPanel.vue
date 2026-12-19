@@ -206,7 +206,7 @@
     <PanelsConfigComponentsLogicComponent />
     <div class="mt-2.5 flex gap-2">
       <el-button class="flex-1" plain type="primary" @click="enhanceModalRef?.open('dataSources')">数据联动</el-button>
-      <el-button class="flex-1" plain type="success" @click="enhanceModalRef?.open('jsEnhance')">JS 增强</el-button>
+      <el-button class="flex-1" plain type="success" @click="enhanceModalRef?.open('jsEnhance')">脚本扩展</el-button>
     </div>
     <DataSourceEnhanceModal ref="enhanceModalRef" />
   </div>

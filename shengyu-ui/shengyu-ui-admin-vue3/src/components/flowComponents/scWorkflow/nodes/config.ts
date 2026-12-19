@@ -97,8 +97,16 @@ export const setTypeOptions = [
 		value: 6
 	},
 	{
+		label: '部门',
+		value: 7
+	},
+	{
 		label: '审批矩阵',
 		value: 9
+	},
+	{
+		label: '表单人员字段',
+		value: 10
 	}
 ]
 export const setTypeOptions_config = setTypeOptions.reduce((res: { [key: string]: any }, { label, value }) => {
@@ -161,6 +169,10 @@ export const examineModeOptions = [
 	{
 		label: '或签 (有一人审批通过即可)',
 		value: 3
+	},
+	{
+		label: '票签 (按权重投票，同意权重达到阈值即通过)',
+		value: 4
 	}
 ]
 
@@ -247,3 +259,9 @@ export const operatorType = [
 		value: 'notinclude'
 	}
 ]
+
+// 操作符文案（安全取文案，避免旧数据/异常值导致 find(...).label 崩溃）
+export const getOperatorLabel = (value: any) => {
+	const found = operatorType.find((i) => i.value === value);
+	return found ? found.label : value ? String(value) : '';
+};

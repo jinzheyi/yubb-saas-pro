@@ -38,7 +38,6 @@
             >{{ form.nodeName }}<el-icon class="node-wrap-drawer__title-edit"><edit /></el-icon
           ></label>
           <el-input v-show="isEditTitle" ref="nodeTitle" v-model="form.nodeName" clearable class="w-40" @blur="saveTitle" @keyup.enter="saveTitle"/>
-          <el-input v-model="form.nodeKey" clearable class="w-40 pl-1.5" placeholder="请填写nodeKey"/>
           <div class="ml-auto">
             <WindowZoomToggle v-model="isFullscreen" />
           </div>
@@ -81,7 +80,7 @@
             </el-form-item>
 
             <el-form-item label="触发动作">
-              <el-select v-model="triggerConfig.actionCode" placeholder="请选择触发器动作" style="width: 100%">
+              <el-select v-model="triggerConfig.actionCode" placeholder="请选择触发器动作" style="width: 100%" @change="onActionCodeChange">
                 <el-option v-for="act in triggerActions" :key="act.actionCode" :label="act.actionName" :value="act.actionCode">
                   <div class="flex items-center justify-between">
                     <span>{{ act.actionName }}</span>
@@ -92,7 +91,13 @@
             </el-form-item>
 
             <template v-if="triggerConfig.actionCode === 'datasource'">
-              <el-form-item label="绑定数据源">
+              <el-form-item>
+                <template #label>
+                  <span class="inline-flex items-center gap-1">
+                    <span>绑定数据源</span>
+                    <FieldHelpTip content="选择数据源注册中心里已启用的数据源（字典 / 只读SQL / 外部HTTP / 后端服务），触发器执行时按「参数映射」传参调用并把结果映射为出参。数据源配置里的入参默认值（系统变量/固定值）此处自动生效、无需重复传；流程上下文变量（发起人 ${sys.startUserId} 等）会按当前实例解析。可在「数据源管理」里先试跑验证。" />
+                  </span>
+                </template>
                 <el-select v-model="triggerConfig.dsCode" filterable placeholder="请选择已注册数据源" style="width: 100%">
                   <el-option v-for="ds in dataSourceList" :key="ds.dsCode" :label="`${ds.dsName} (${ds.dsCode})`" :value="ds.dsCode" />
                 </el-select>
@@ -100,11 +105,19 @@
             </template>
 
             <template v-if="triggerConfig.actionCode === 'spring_bean'">
-              <el-form-item label="Spring Bean 与方法名">
-                <div class="flex w-full gap-2">
-                  <el-input v-model="triggerConfig.beanName" placeholder="beanName" />
-                  <el-input v-model="triggerConfig.methodName" placeholder="methodName" />
-                </div>
+              <el-form-item>
+                <template #label>
+                  <span class="inline-flex items-center gap-1">
+                    <span>已注册服务</span>
+                    <FieldHelpTip :content="CODE_FIELD_HELP.beanName" />
+                  </span>
+                </template>
+                <BeanMethodSelect
+                  :bean-name="triggerConfig.beanName"
+                  :method-name="triggerConfig.methodName"
+                  @update:bean-name="(v) => (triggerConfig.beanName = v)"
+                  @update:method-name="(v) => (triggerConfig.methodName = v)"
+                />
               </el-form-item>
             </template>
 
@@ -120,40 +133,33 @@
               </el-form-item>
             </template>
 
+            <template v-if="triggerConfig.actionCode === 'system_log'">
+              <el-alert
+                type="info"
+                :closable="false"
+                show-icon
+                title="无需额外配置"
+                description="执行到该节点时，系统自动写入一条流程节点审计日志（包含流程实例、当前节点、触发时间与操作人），用于流程留痕与审计追溯。"
+              />
+            </template>
+
             <el-form-item>
               <template #label>
                 <span>参数映射（将表单/系统变量传递给动作）</span>
-                <FieldHelpTip content="将主表单字段、明细表字段或系统变量（实例ID/发起人）映射为触发器动作的入参字段。" />
+                <FieldHelpTip content="把值传给触发器动作的入参：左侧=动作入参名（数据源动作=「入参定义」里登记的参数名，可选可手输），右侧=取值来源三选一：表单字段（按字段标识取填写值）/ 系统变量（实例ID、发起人、当前审批人等，执行时取流程真实值）/ 固定值。数据源里已配默认值（系统变量/固定值）的参数可以不映射，执行时自动生效。" />
               </template>
-              <div class="w-full space-y-2">
-                <div v-for="(row, idx) in triggerConfig.paramMappings" :key="idx" class="flex items-center gap-2">
-                  <el-input v-model="row.targetKey" placeholder="目标参数名" style="width: 130px" />
-                  <el-select v-model="row.sourceType" style="width: 115px" @change="row.sourceValue = ''">
-                    <el-option label="表单字段" value="formField" />
-                    <el-option label="系统变量" value="systemVar" />
-                    <el-option label="固定值" value="fixed" />
-                  </el-select>
-                  <FlowFieldSelect
-                    v-if="row.sourceType === 'formField'"
-                    v-model="row.sourceValue"
-                    :form-structure="local_formStructure"
-                    placeholder="选择表单字段或输入自定义变量"
-                    class="flex-1"
-                  />
-                  <el-select v-else-if="row.sourceType === 'systemVar'" v-model="row.sourceValue" placeholder="选择系统变量" class="flex-1">
-                    <el-option label="流程实例ID" value="instanceId" />
-                    <el-option label="发起人ID" value="startUserId" />
-                    <el-option label="发起人姓名" value="startUserName" />
-                  </el-select>
-                  <el-input v-else v-model="row.sourceValue" placeholder="固定值" class="flex-1" />
-                  <el-button link type="danger" icon="Delete" @click="triggerConfig.paramMappings.splice(idx, 1)" />
-                </div>
-                <el-button link type="primary" icon="Plus" @click="addParamMapping">添加参数映射</el-button>
-              </div>
+              <ParamMappingEditor
+                v-model="triggerConfig.paramMappings"
+                :form-structure="local_formStructure"
+                :param-options="triggerParamOptions"
+                :allow-custom-param="triggerConfig.actionCode !== 'datasource'"
+                :param-help="CODE_FIELD_HELP.paramKey"
+                :param-placeholder="triggerConfig.actionCode === 'datasource' ? '选择数据源参数' : '接口参数名'"
+              />
             </el-form-item>
 
             <el-collapse class="mt-2">
-              <el-collapse-item title="高级 / 开发者兼容模式（可选）" name="advanced">
+              <el-collapse-item title="高级 / 开发者兼容模式（仅实施顾问，普通配置请忽略）" name="advanced">
                 <el-form-item label="自定义 TaskTrigger 实现类（留空走动作注册中心）">
                   <el-input v-model="form.extendConfig.trigger" placeholder="可选，自定义 TaskTrigger 实现类全限定名" clearable />
                 </el-form-item>
@@ -175,14 +181,19 @@
 </template>
 
 <script>
+  import { confirmDeleteNode } from '../utils/confirm.js';
   import addNode from './addNode.vue';
   import FlowFieldSelect from '../components/FlowFieldSelect.vue';
   import FieldHelpTip from '../components/FieldHelpTip.vue';
+  import BeanMethodSelect from '../components/BeanMethodSelect.vue';
+  import ParamMappingEditor from '../components/ParamMappingEditor.vue';
+  import { CODE_FIELD_HELP, extractDataSourceParams } from '../utils/codeField.js';
   import WindowZoomToggle from '../components/WindowZoomToggle.vue';
   import { delayProcessSelfOptions } from './config';
   import { ElMessage } from 'element-plus';
   import processApi from '@/api/bpm/process';
   import bpmDataSourceApi from '@/api/bpm/datasource';
+  import { patchExtendConfig, generateNodeKey } from '../utils/extendConfig.js';
   const mapTip = {
     d: '天',
     h: '小时',
@@ -194,6 +205,8 @@
       FlowFieldSelect,
       FieldHelpTip,
       WindowZoomToggle,
+      BeanMethodSelect,
+      ParamMappingEditor,
     },
     inject: {
       getProcessForm: { default: () => () => ({ formStructure: { fields: [] } }) },
@@ -241,10 +254,19 @@
           paramMappings: [],
         },
         dataSourceList: [],
+        CODE_FIELD_HELP,
         formFields: [],
         local_formStructure: {},
         isFullscreen: false,
       };
+    },
+    computed: {
+      // 数据源动作：参数名从数据源配置中自动识别，供下拉选择
+      triggerParamOptions() {
+        if (this.triggerConfig.actionCode !== 'datasource') return [];
+        const ds = this.dataSourceList.find((d) => d.dsCode === this.triggerConfig.dsCode);
+        return extractDataSourceParams(ds);
+      },
     },
     watch: {
       modelValue() {
@@ -253,34 +275,27 @@
     },
     mounted() {
       this.nodeConfig = this.modelValue;
-      const { delayType, triggerType } = this.nodeConfig;
-
-      // 检查 extendConfig 是否存在，如果不存在则初始化
-      if (!this.nodeConfig.hasOwnProperty('extendConfig')) {
-        this.nodeConfig.extendConfig = {
-          time: '', // 立即执行 time不用设置
-          args: '',
-          trigger: '',
-        };
-        return;
-      }
-      if (triggerType === '1') return;
-      const timeStr = this.nodeConfig?.extendConfig?.time;
-      if (delayType === '1' && typeof timeStr === 'string' && timeStr.includes(':')) {
-        const extendConfig = timeStr.split(':');
-        this.fixedDuration = extendConfig[0] || 1;
-        this.fixedDurationType = extendConfig[1] || 'm';
-      }
-      if (delayType === '2' && timeStr) {
-        this.automaticComputed = timeStr;
-      }
     },
     methods: {
+      syncTimeFromNodeConfig() {
+        const { delayType } = this.nodeConfig || {};
+        const timeStr = this.nodeConfig?.extendConfig?.time;
+        if (delayType === '1' && typeof timeStr === 'string' && timeStr.includes(':')) {
+          const parts = timeStr.split(':');
+          this.fixedDuration = parts[0] || 1;
+          this.fixedDurationType = parts[1] || 'm';
+        }
+        if (delayType === '2') {
+          this.automaticComputed = timeStr || '';
+        }
+      },
       show() {
         if (this.disabled) return;
         this.form = JSON.parse(JSON.stringify(this.nodeConfig));
-        if (!this.form.extendConfig) {
-          this.form.extendConfig = { time: '', args: '', trigger: '' };
+        patchExtendConfig(this.form, {});
+        this.syncTimeFromNodeConfig();
+        if (this.form.triggerType === '2' && this.form.delayType === '1' && (!this.fixedDuration || this.fixedDuration <= 0)) {
+          this.fixedDuration = 1;
         }
         const savedCfg = this.form.extendConfig.triggerConfig;
         this.triggerConfig = {
@@ -306,12 +321,19 @@
         }).catch(() => {});
         this.drawer = true;
       },
-      addParamMapping() {
-        this.triggerConfig.paramMappings.push({
-          targetKey: '',
-          sourceType: 'formField',
-          sourceValue: '',
-        });
+      onActionCodeChange(code) {
+        // 切换动作类型时清理不再适用的专属参数，避免旧入参串到新动作上
+        const next = {
+          execMode: this.triggerConfig.execMode,
+          actionCode: code,
+          dsCode: '',
+          beanName: '',
+          methodName: '',
+          method: code === 'http_webhook' ? 'POST' : this.triggerConfig.method,
+          url: '',
+          paramMappings: [],
+        };
+        this.triggerConfig = next;
       },
       editTitle(refName) {
         if (this.disabled) return;
@@ -330,33 +352,56 @@
       },
       save() {
         if (!this.form.nodeKey) {
-          return ElMessage.error('请填写nodeKey');
+          this.form.nodeKey = generateNodeKey(this.form.type);
         }
         if (this.form.triggerType === '2' && this.form.delayType === '1' && !Number(this.fixedDuration)) {
           return ElMessage.warning('等待时间数值最小为1');
         }
+        if (this.form.triggerType === '2' && this.form.delayType === '2' && !this.automaticComputed) {
+          return ElMessage.warning('请选择自动计算的触发时刻');
+        }
         if (this.triggerConfig.actionCode === 'http_webhook' && !this.triggerConfig.url?.trim() && !this.form.extendConfig?.args) {
           return ElMessage.warning('请输入 Webhook 回调接口 URL');
         }
-        this.form.extendConfig.time =
-          this.form.triggerType === '2' ? (this.form.delayType === '1' ? `${this.fixedDuration}:${this.fixedDurationType}` : `${this.automaticComputed}`) : '';
-        this.form.extendConfig.triggerConfig = JSON.parse(JSON.stringify(this.triggerConfig));
+        if (this.triggerConfig.actionCode === 'datasource' && !this.triggerConfig.dsCode) {
+          return ElMessage.warning('请选择要调用的数据源');
+        }
+        if (this.triggerConfig.actionCode === 'spring_bean' && (!this.triggerConfig.beanName || !this.triggerConfig.methodName)) {
+          return ElMessage.warning('请填写后端 Bean 名称与方法名');
+        }
+        const timeValue =
+          this.form.triggerType === '2'
+            ? this.form.delayType === '1'
+              ? `${this.fixedDuration}:${this.fixedDurationType}`
+              : `${this.automaticComputed}`
+            : '';
+        // 只更新自己负责的两个键，保留 extendConfig 上的其它配置
+        patchExtendConfig(this.form, {
+          time: timeValue,
+          triggerConfig: JSON.parse(JSON.stringify(this.triggerConfig)),
+        });
         this.$emit('update:modelValue', this.form);
         this.drawer = false;
       },
       delNode() {
-        this.$emit('update:modelValue', this.nodeConfig.childNode);
+        confirmDeleteNode(() => this.$emit('update:modelValue', this.nodeConfig.childNode));
       },
       toText(nodeConfig) {
         const { triggerType, delayType } = nodeConfig;
         if (triggerType === '1') {
           return `立即执行`;
         } else if (triggerType === '2') {
+          const timeStr = nodeConfig?.extendConfig?.time || '';
+          const parts = String(timeStr).split(':');
           if (delayType === '1') {
-            return `延迟执行，等待${this.fixedDuration}${mapTip[this.fixedDurationType]}`;
+            const num = parts[0];
+            const unit = parts[1] || 'm';
+            if (!num) return '延迟执行（等待时间未设置）';
+            return `延迟执行，等待${num}${mapTip[unit] || unit}`;
           } else if (delayType === '2') {
             const tip = `延迟执行，至当天`;
-            return !this.automaticComputed ? tip : `${tip}${this.automaticComputed}`;
+            const time = nodeConfig?.extendConfig?.time;
+            return !time ? tip : `${tip}${time}`;
           }
         } else {
           return false;

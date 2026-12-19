@@ -22,13 +22,15 @@
         <el-form label-width="96px" :model="editorForm">
           <div class="grid grid-cols-3 gap-4">
             <el-form-item required>
-              <template #label>
-                <span class="inline-flex items-center gap-1">
-                  <span>矩阵编码</span>
-                  <FieldHelpTip content="唯一英文标识（如 expense_matrix），用于在审批节点中选择引用，创建后不可修改。" />
-                </span>
-              </template>
-              <el-input v-model="editorForm.matrixCode" placeholder="如：expense_matrix" :disabled="!!editorForm.id" />
+              <template #label><span>矩阵编码</span></template>
+              <CodeField
+                v-model="editorForm.matrixCode"
+                :allow-custom="!editorForm.id"
+                :readonly="!!editorForm.id"
+                :disabled="!!editorForm.id"
+                auto-prefix="matrix"
+                :help="CODE_FIELD_HELP.matrixCode"
+              />
             </el-form-item>
             <el-form-item label="矩阵名称" required>
               <el-input v-model="editorForm.matrixName" placeholder="如：费用报销审批矩阵" />
@@ -49,19 +51,22 @@
               <template #label>
                 <span class="inline-flex items-center gap-1">
                   <span>条件列</span>
-                  <FieldHelpTip content="决策矩阵的输入条件列（行匹配依据）。支持组织维度、金额区间或当前表单字段，也可直接输入自定义字段Key回车添加。" />
+                  <FieldHelpTip content="决策矩阵的输入条件列（行匹配依据）。支持组织维度、金额区间或当前表单字段，从下拉中选择即可。" />
                 </span>
               </template>
               <el-select
                 v-model="editorForm.dimensions"
                 multiple
                 filterable
-                allow-create
-                default-first-option
-                placeholder="选择或输入条件维度Key"
+                placeholder="选择条件维度"
                 style="width: 100%"
               >
-                <el-option v-for="opt in dimensionOptions" :key="opt.key" :label="`${opt.label} (${opt.key})`" :value="opt.key" />
+                <el-option v-for="opt in dimensionOptions" :key="opt.key" :label="opt.label" :value="opt.key">
+                  <div class="flex items-center justify-between gap-3">
+                    <span>{{ opt.label }}</span>
+                    <span class="text-xs text-slate-400">{{ opt.key }}</span>
+                  </div>
+                </el-option>
               </el-select>
             </el-form-item>
 
@@ -80,15 +85,15 @@
                   type="success"
                   @close="removeOutputCol(idx)"
                 >
-                  {{ col.label }} ({{ col.key }})
+                  {{ col.label }}
                 </el-tag>
                 <el-popover placement="bottom" :width="280" trigger="click">
                   <template #reference>
                     <el-button size="small" type="primary" plain>+ 新增结果列</el-button>
                   </template>
                   <div class="space-y-2.5 p-1">
-                    <el-input v-model="newOutputCol.key" placeholder="列英文Key（如 financeOwner）" size="small" />
-                    <el-input v-model="newOutputCol.label" placeholder="列名称（如 财务负责人）" size="small" />
+                    <el-input v-model="newOutputCol.label" placeholder="列名称（如 财务负责人）" size="small" maxlength="20" @keyup.enter="addOutputCol" />
+                    <div class="text-xs leading-5 text-slate-400">{{ CODE_FIELD_HELP.outputColKey }}</div>
                     <el-button type="primary" size="small" class="w-full" @click="addOutputCol">确认添加</el-button>
                   </div>
                 </el-popover>
@@ -266,8 +271,11 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="110" align="center" fixed="right">
+          <el-table-column label="操作" width="176" align="center" fixed="right">
             <template #default="{ row, $index }">
+              <el-button link type="warning" size="small" @click="openOrDialog(row, $index)">
+                或组{{ (row.conditions?._or || []).length ? `(${(row.conditions._or || []).length})` : '' }}
+              </el-button>
               <el-button link type="primary" size="small" @click="duplicateRow($index)">复制</el-button>
               <el-button link type="danger" size="small" @click="editorForm.rows.splice($index, 1)">删除</el-button>
             </template>
@@ -310,6 +318,48 @@
       </div>
     </div>
 
+    <el-dialog v-model="orDialogVisible" title="或条件组（组间为「或」，组内为「且」）" width="700px" append-to-body>
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        title="规则行命中 = 普通条件列全部满足 且 至少一个或条件组满足；未配置或条件组时只看普通条件列。"
+      />
+      <div v-for="(group, gi) in orGroups" :key="gi" class="mb-3 rounded border border-slate-200 p-3">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-[13px] font-medium text-slate-700">或条件组 {{ gi + 1 }}</span>
+          <el-button link type="danger" size="small" @click="orGroups.splice(gi, 1)">删除该组</el-button>
+        </div>
+        <div v-for="(cond, ci) in group" :key="ci" class="mb-2 flex items-center gap-2">
+          <el-select v-model="cond.field" placeholder="条件列" size="small" style="width: 150px">
+            <el-option v-for="dim in editorForm.dimensions" :key="dim" :label="getDimLabel(dim)" :value="dim" />
+          </el-select>
+          <el-select v-model="cond.op" size="small" style="width: 108px">
+            <el-option label="等于" value="eq" />
+            <el-option label="不等于" value="ne" />
+            <el-option label="包含于" value="in" />
+            <el-option label="大于等于" value="gte" />
+            <el-option label="大于" value="gt" />
+            <el-option label="小于等于" value="lte" />
+            <el-option label="小于" value="lt" />
+            <el-option label="包含" value="contains" />
+          </el-select>
+          <el-input v-model="cond.value" placeholder="值（in 用逗号分隔）" size="small" style="flex: 1" />
+          <el-button link type="danger" size="small" @click="group.splice(ci, 1)">删</el-button>
+        </div>
+        <el-button link type="primary" size="small" @click="group.push({ field: '', op: 'eq', value: '' })">
+          + 组内条件（且）
+        </el-button>
+      </div>
+      <el-button type="primary" plain size="small" @click="orGroups.push([{ field: '', op: 'eq', value: '' }])">
+        + 添加或条件组
+      </el-button>
+      <template #footer>
+        <el-button @click="orDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="applyOrGroups">确定</el-button>
+      </template>
+    </el-dialog>
     <template #footer>
       <el-button @click="$emit('update:modelValue', false)">取消</el-button>
       <el-button type="primary" :loading="saving" @click="saveEditor">保存矩阵</el-button>
@@ -326,6 +376,8 @@ import { getSimpleDeptList } from '@/api/system/dept';
 import { getSimpleRoleList } from '@/api/system/role';
 import FieldHelpTip from './FieldHelpTip.vue';
 import WindowZoomToggle from './WindowZoomToggle.vue';
+import CodeField from './CodeField.vue';
+import { CODE_FIELD_HELP, deriveCodeFromName, generateCode } from '../utils/codeField.js';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -346,6 +398,58 @@ const simVars = reactive<Record<string, any>>({});
 const simOutputKey = ref('');
 const simResult = ref<any>(null);
 const newOutputCol = reactive({ key: '', label: '' });
+const orDialogVisible = ref(false);
+const orRowIndex = ref(-1);
+const orGroups = ref<Array<Array<{ field: string; op: string; value: string }>>>([]);
+
+const openOrDialog = (row: any, index: number) => {
+  orRowIndex.value = index;
+  const raw = row?.conditions?._or;
+  const groups: Array<Array<{ field: string; op: string; value: string }>> = [];
+  if (Array.isArray(raw)) {
+    raw.forEach((g: any) => {
+      if (!g || typeof g !== 'object') return;
+      const conds: Array<{ field: string; op: string; value: string }> = [];
+      Object.entries(g).forEach(([field, spec]: [string, any]) => {
+        if (spec && typeof spec === 'object' && !Array.isArray(spec)) {
+          conds.push({ field, op: spec.op || 'eq', value: spec.value != null ? String(spec.value) : '' });
+        } else {
+          conds.push({ field, op: 'eq', value: spec != null ? String(spec) : '' });
+        }
+      });
+      groups.push(conds);
+    });
+  }
+  orGroups.value = groups.length ? groups : [];
+  orDialogVisible.value = true;
+};
+
+const applyOrGroups = () => {
+  const target = editorForm.rows[orRowIndex.value];
+  if (!target) {
+    orDialogVisible.value = false;
+    return;
+  }
+  const built: Array<Record<string, any>> = [];
+  orGroups.value.forEach((group) => {
+    const map: Record<string, any> = {};
+    group.forEach((cond) => {
+      if (!cond.field || String(cond.value ?? '').trim() === '') return;
+      map[cond.field] = cond.op && cond.op !== 'eq'
+        ? { op: cond.op, value: String(cond.value).trim() }
+        : String(cond.value).trim();
+    });
+    if (Object.keys(map).length) built.push(map);
+  });
+  if (built.length) {
+    target.conditions = { ...(target.conditions || {}), _or: built };
+  } else if (target.conditions) {
+    const next = { ...target.conditions };
+    delete next._or;
+    target.conditions = next;
+  }
+  orDialogVisible.value = false;
+};
 
 const ENTERPRISE_PRESETS = [
   { key: 'startDeptId', label: '发起人部门', type: 'dept' },
@@ -514,21 +618,24 @@ const editorForm = reactive<{
 });
 
 const addOutputCol = () => {
-  const key = newOutputCol.key.trim();
-  const label = newOutputCol.label.trim() || key;
-  if (!key) {
-    ElMessage.warning('请填写列英文 Key');
+  const label = newOutputCol.label.trim();
+  if (!label) {
+    ElMessage.warning('请填写结果列名称');
     return;
   }
-  if (editorForm.outputs.some((o) => o.key === key)) {
-    ElMessage.warning('结果列 Key 已存在');
+  if (editorForm.outputs.some((o) => o.label === label)) {
+    ElMessage.warning('已有同名结果列');
     return;
+  }
+  // 英文 Key 由系统生成，运维只需填写中文名称
+  let key = deriveCodeFromName(label, 'col_');
+  while (editorForm.outputs.some((o) => o.key === key)) {
+    key = generateCode('col');
   }
   editorForm.outputs.push({ key, label });
   editorForm.rows.forEach((r) => {
     if (!r.outputs[key]) r.outputs[key] = [];
   });
-  newOutputCol.key = '';
   newOutputCol.label = '';
 };
 
@@ -594,7 +701,7 @@ watch(
       });
     } else {
       editorForm.id = undefined;
-      editorForm.matrixCode = '';
+      editorForm.matrixCode = generateCode('matrix');
       editorForm.matrixName = '';
       editorForm.status = 0;
       editorForm.dimensions = props.formFields?.length ? [props.formFields[0].key] : ['startDeptId', 'amount'];

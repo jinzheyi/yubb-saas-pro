@@ -64,7 +64,21 @@ export default {
 		const slots = useSlots()
 		const isWarning = ref(false)
 		const isField = utils.checkIsField(props.data)
+		// Ctrl/Cmd + 点击字段：切换显示字段标识（遮罩层拦截，借鉴 form-create FormLabel）
+		const toggleKeyDisplay = e => {
+			if (!isField || !unref(isEditModel)) return false
+			if (!(e.ctrlKey || e.metaKey)) return false
+			const ids = ER.state.showKeyIds || (ER.state.showKeyIds = new Set())
+			const keyId = props.data.id
+			if (ids.has(keyId)) {
+				ids.delete(keyId)
+			} else {
+				ids.add(keyId)
+			}
+			return true
+		}
 		const handleClick = e => {
+			if (toggleKeyDisplay(e)) return false
 			setSelection(props.data)
 		}
 		if (props.data.type && isField) {
@@ -150,27 +164,38 @@ export default {
 		const handleAction = type => {
 			const index = type !== 5 && props.parent.indexOf(props.data)
 			switch (type) {
-				case 1:
+				case 1: {
 					if (ER.props.delHandle(props.data) === false) return false
-					props.data.context.delete()
-					utils.deepTraversal(props.data, node => {
-						if (utils.checkIsField(node)) {
-							ER.delField(node)
+					const doDelete = () => {
+						const curIndex = props.parent.indexOf(props.data)
+						props.data.context.delete()
+						utils.deepTraversal(props.data, node => {
+							if (utils.checkIsField(node)) {
+								ER.delField(node)
+							}
+						})
+						if (/^(radio|checkbox|select)$/.test(props.data.type)) {
+							delete state.data[props.data.options.dataKey]
 						}
-					})
-					if (/^(radio|checkbox|select)$/.test(props.data.type)) {
-						delete state.data[props.data.options.dataKey]
-					}
-					if (props.parent.length > 0) {
-						if (index === props.parent.length) {
-							setSelection(props.parent[index - 1])
+						if (props.parent.length > 0) {
+							if (curIndex === props.parent.length) {
+								setSelection(props.parent[curIndex - 1])
+							} else {
+								setSelection(props.parent[curIndex])
+							}
 						} else {
-							setSelection(props.parent[index])
+							setSelection('root')
 						}
+					}
+					if (ER.beforeDeleteField) {
+						Promise.resolve(ER.beforeDeleteField(props.data)).then(ok => {
+							if (ok !== false) doDelete()
+						})
 					} else {
-						setSelection('root')
+						doDelete()
 					}
 					break
+				}
 				case 2:
 					if (ER.props.copyHandle(props.data) === false) return false
 					props.data.context.copy()
@@ -216,7 +241,6 @@ export default {
 				e.stopPropagation()
 			})
 			hoverEl.addEventListener('mouseout', e => {
-				// console.log(elementRef.value.contains(e.target))
 				if (isShowCell.value) return false
 				isHover.value = false
 				e.stopPropagation()
@@ -263,7 +287,7 @@ export default {
 		const Selected = computed(() => {
 			return target.value.id === props.data.id && ns.is('Selected')
 		})
-		const maskNode = <div class={[ns.e('mask')]}></div>
+		const maskNode = <div class={[ns.e('mask')]} title={isField ? 'Ctrl/Cmd+点击切换显示字段标识' : ''}></div>
 		const isShowCopy = computed(() =>
 			isInlineChildren ? props.hasCopy && props.data.context.parent.columns.length < ER.props.inlineMax : props.hasCopy
 		)
@@ -275,6 +299,7 @@ export default {
 				<TagComponent
 					class={id.value}
 					{...useAttrs()}
+					data-er-id={props.data?.id}
 					class={[
 						ns.b(),
 						unref(isEditModel) && ER.props.dragMode === 'full' && props.hasDrag && 'ER-handle',

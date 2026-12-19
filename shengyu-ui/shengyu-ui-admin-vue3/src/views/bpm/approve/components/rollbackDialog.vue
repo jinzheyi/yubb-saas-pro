@@ -10,9 +10,8 @@
       <el-form-item label="回退原因" prop="content">
         <el-input v-model="form.content" type="textarea" placeholder="请输入回退原因" maxlength="64" show-word-limit/>
       </el-form-item>
-      <el-form-item v-if="false" prop="attachment" label="附件" class="example-img-box">
-        <!--'.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls', '.zip', '.csv', '.pdf', '.png', '.jpg'  因前端不支持图片以外格式,所以注释 -->
-        <FileUpload v-model="form.attachment" source="project" return="array" :limit="5" :file-size="10" :accept="['.png', '.jpg']" @success="clearValidate" />
+      <el-form-item prop="fileArgs" label="附件">
+        <ApprovalFileUpload v-model="form.fileArgs" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -26,7 +25,7 @@
 
 <script setup>
   import { computed, onMounted, reactive, ref } from 'vue';
-  import FileUpload from '@/components/flowComponents/FileUpload.vue';
+  import ApprovalFileUpload from '@/views/bpm/approve/components/ApprovalFileUpload.vue';
   import { processPreviousNodeNameApi, processTaskJumpApi } from '@/api/bpm/processTask';
   import { ElMessage } from 'element-plus';
   import { debounce } from 'lodash-es';
@@ -45,7 +44,7 @@
   const form = reactive({
     nodeKey: '',
     content: '',
-    // attachment: []
+    fileArgs: [],
   });
   const formRef = ref(null);
   const uploadLoading = ref(false);

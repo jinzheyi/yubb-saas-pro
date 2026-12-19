@@ -1,7 +1,8 @@
 <script>
-  import { ElMessage } from 'element-plus';
+  import { ElMessage, ElMessageBox } from 'element-plus';
   import { ref, computed, reactive, watchEffect, watch, unref, provide, onMounted, inject } from 'vue';
   import utils from '@/components/flowComponents/packages/utils';
+  import { evalArithmetic } from '@/components/flowComponents/packages/utils/arithmetic.js';
   import hooks from '@/components/flowComponents/packages/hooks';
   import PanelsConfigComponentsCheckboxComponent from './CheckboxComponent.vue';
   import PanelsConfigComponentsCollapseComponent from './CollapseComponent.vue';
@@ -15,6 +16,10 @@
   import PanelsConfigComponentsDataComponent3 from './DataComponent3.vue';
   import PanelsConfigComponentsSubformDefaultValue from './SubformDefaultValue.vue';
   import Icon from '@/components/flowComponents/packages/icon';
+  import { CopyDocument, QuestionFilled, MagicStick } from '@element-plus/icons-vue';
+  import { CODE_FIELD_HELP, validateCodeFormat } from '@/components/flowComponents/scWorkflow/utils/codeField.js';
+  import { collectAllFields, findFieldKeyDuplicates } from '@/components/flowComponents/packages/utils/fieldRefs.js';
+  import { nanoid } from '@/components/flowComponents/packages/utils/nanoid';
   import _ from 'lodash-es';
   export default {
     name: 'ConfigPropsPanel',
@@ -351,8 +356,13 @@
   const handleTypeListener = ({ property, data }) => {
     switch (property) {
       case 'width':
-        // eslint-disable-next-line
-        const val = Number((eval(data.value) * 100).toFixed(2));
+        // 仅求值简单四则运算算式，禁止 eval / 任意代码执行（见 utils/arithmetic.js）
+        const ratio = evalArithmetic(data.value);
+        if (!Number.isFinite(ratio)) {
+          ElMessage.warning('宽度比例仅支持数字或简单四则运算表达式');
+          return;
+        }
+        const val = Number((ratio * 100).toFixed(2));
         utils.syncWidthByPlatform(target.value, state.platform, false, val);
         break;
       case 'type':
@@ -382,6 +392,126 @@
   onMounted(() => {
     titleRef.value && titleRef.value.focus();
   });
+  const keyInputOld = ref('');
+  const keyPlaceholder = '如：leaveDays';
+  /** 字段标识格式：字母开头，字母 / 数字 / 下划线 */
+  const FIELD_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
+  const copyFieldKey = async () => {
+    try {
+      await navigator.clipboard.writeText(String(target.value?.key ?? ''));
+      ElMessage.success('已复制字段标识');
+    } catch {
+      ElMessage.warning('当前浏览器不支持自动复制，请手动选择文本复制');
+    }
+  };
+  const fieldReferences = computed(() => {
+    const cur = target.value;
+    if (!cur || !ER?.getFieldReferences) return [];
+    return ER.getFieldReferences(cur);
+  });
+  /** 当前 key 与画布其它字段冲突时的实时提示 */
+  const keyDuplicateHint = computed(() => {
+    const cur = target.value;
+    const k = String(cur?.key ?? '').trim();
+    if (!k) return '';
+    const info = checkKeyDuplicate(k);
+    return info ? `⚠ 字段标识重复：${info}` : '';
+  });
+  const onKeyFocus = () => {
+    keyInputOld.value = target.value?.key ?? '';
+  };
+  /** 全画布（含明细/子表单子字段）查重：不允许与其它字段共用 key */
+  const checkKeyDuplicate = (candidateKey) => {
+    const dup = findFieldKeyDuplicates(ER?.state || {});
+    const list = dup.get(String(candidateKey).trim());
+    if (!list) return null;
+    const others = list.filter((f) => f.id !== target.value?.id);
+    if (!others.length) return null;
+    return others.map((f) => `「${f.label || f.type}」(key: ${f.key})`).join('、');
+  };
+  const applyGeneratedKey = () => {
+    const cur = target.value;
+    if (!cur) return;
+    const oldKey = keyInputOld.value || cur.key || '';
+    const newKey = `${cur.type}_${String(nanoid()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toLowerCase()}`;
+    cur.key = newKey;
+    const refs = ER?.getFieldReferences ? ER.getFieldReferences(cur, oldKey) : [];
+    if (!refs.length) {
+      ElMessage.success(`已生成字段标识：${newKey}`);
+      return;
+    }
+    ElMessageBox.confirm(
+      `字段标识已由「${oldKey}」重置为「${newKey}」，检测到以下引用：\n${refs.join('\n')}\n\n是否同步更新这些引用为新标识？`,
+      '字段引用同步',
+      {
+        type: 'warning',
+        confirmButtonText: '同步更新',
+        cancelButtonText: '还原标识',
+        distinguishCancelAndClose: true,
+      }
+    )
+      .then(() => {
+        const count = ER?.renameFieldReferences ? ER.renameFieldReferences(oldKey, newKey) : 0;
+        ElMessage.success(`已生成字段标识：${newKey}，并同步更新 ${count} 处引用`);
+      })
+      .catch((action) => {
+        if (action !== 'close') cur.key = oldKey;
+      });
+    keyInputOld.value = newKey;
+  };
+  const onKeyBlur = () => {
+    const cur = target.value;
+    if (!cur) return;
+    const oldKey = keyInputOld.value;
+    const newKey = cur.key;
+    if (oldKey === newKey) return;
+    if (!newKey || !String(newKey).trim()) {
+      cur.key = oldKey;
+      ElMessage.warning('字段标识不能为空');
+      return;
+    }
+    // 统一按编码规则校验，并自动去除首尾空格
+    const normalized = String(newKey).trim();
+    const err = validateCodeFormat(normalized) || (!FIELD_KEY_PATTERN.test(normalized) ? '字段标识只能使用字母、数字和下划线' : '');
+    if (err) {
+      cur.key = oldKey;
+      ElMessage.warning(`字段标识${err}`);
+      return;
+    }
+    cur.key = normalized;
+    const dupInfo = checkKeyDuplicate(normalized);
+    if (dupInfo) {
+      cur.key = oldKey;
+      ElMessage.warning(`字段标识「${normalized}」与画布中其它字段重复：${dupInfo}，请换一个`);
+      return;
+    }
+    const refs = ER?.getFieldReferences ? ER.getFieldReferences(cur, oldKey) : [];
+    if (!refs.length) return;
+    ElMessageBox.confirm(
+      `字段标识已由「${oldKey}」修改为「${newKey}」，检测到以下引用：\n${refs.join('\n')}\n\n是否同步更新这些引用为新标识？`,
+      '字段引用同步',
+      {
+        type: 'warning',
+        confirmButtonText: '同步更新',
+        cancelButtonText: '还原标识',
+        distinguishCancelAndClose: true,
+      }
+    )
+      .then(() => {
+        const count = ER?.renameFieldReferences ? ER.renameFieldReferences(oldKey, newKey) : 0;
+        ElMessage.success(`已同步更新 ${count} 处引用`);
+      })
+      .catch(() => {
+        cur.key = oldKey;
+      });
+  };
+  const onValidateFormatChange = (val) => {
+    const cur = target.value;
+    if (!cur || !cur.options) return;
+    if (val !== 'regex') {
+      delete cur.options.validatePattern;
+    }
+  };
 </script>
 <template>
   <div :class="ns.b()">
@@ -391,8 +521,41 @@
     <!--      </el-tag>-->
     <!--    </el-form-item>-->
     <!-- 字段标识 -->
-    <el-form-item v-if="isSelectField" v-bind="utils.addTestId('configPanel:id')" :label="t('er.config.propsPanel.id')" prop="key">
-      <el-input v-model="target.key" />
+    <el-form-item v-if="isSelectField" v-bind="utils.addTestId('configPanel:id')" prop="key">
+      <template #label>
+        <span class="inline-flex items-center gap-1">
+          <span>{{ t('er.config.propsPanel.id') }}</span>
+          <el-tooltip :content="CODE_FIELD_HELP.fieldKey" placement="top" :max-width="320">
+            <el-icon class="cursor-help text-[14px] text-slate-400 hover:text-indigo-500"><QuestionFilled /></el-icon>
+          </el-tooltip>
+        </span>
+      </template>
+      <div class="w-full">
+        <el-input
+          v-model="target.key"
+          :placeholder="keyPlaceholder"
+          @focus="onKeyFocus"
+          @blur="onKeyBlur"
+        >
+          <template #suffix>
+            <el-tooltip content="重新生成字段标识（类型_随机后缀）" placement="top">
+              <el-icon class="cursor-pointer text-slate-400 hover:text-indigo-500" @click="applyGeneratedKey"><MagicStick /></el-icon>
+            </el-tooltip>
+            <el-tooltip v-if="target.key" content="复制字段标识" placement="top">
+              <el-icon class="cursor-pointer text-slate-400 hover:text-indigo-500" @click="copyFieldKey"><CopyDocument /></el-icon>
+            </el-tooltip>
+          </template>
+        </el-input>
+        <div class="mt-1 text-xs leading-5 text-slate-400">
+          建议用有含义的英文名（字母开头，可用字母 / 数字 / 下划线），例如 amount、leaveDays。它会被条件分支、审批人、触发器、套打模板引用。
+        </div>
+        <div v-if="fieldReferences.length" class="text-xs leading-5 text-orange-500">
+          被引用：{{ fieldReferences.join('；') }}
+        </div>
+        <div v-if="keyDuplicateHint" class="text-xs leading-5 text-red-500">
+          {{ keyDuplicateHint }}
+        </div>
+      </div>
     </el-form-item>
     <!-- 标题 -->
     <PanelsConfigComponentsCollapseComponent
@@ -795,6 +958,43 @@
       field="required"
       v-bind="utils.addTestId('configPanel:required')"
     />
+    <!-- 格式校验增强：常用格式 + 自定义正则 + 自定义错误文案 -->
+    <PanelsConfigComponentsTypeComponent
+      v-if="isSelectField && !checkTypeBySelected(['rate', 'switch', 'slider', 'divider', 'uploadfile', 'signature', 'subform'], 'validateFormat')"
+      :layout-type="0"
+      label="格式校验"
+    >
+      <div class="flex w-full flex-col gap-2">
+        <el-select
+          v-model="target.options.validateFormat"
+          clearable
+          placeholder="请选择格式校验（留空不校验）"
+          style="width: 100%"
+          @change="onValidateFormatChange"
+        >
+          <el-option label="手机号" value="phone" />
+          <el-option label="邮箱" value="email" />
+          <el-option label="身份证号" value="idCard" />
+          <el-option label="网址（http/https）" value="url" />
+          <el-option label="纯数字" value="number" />
+          <el-option label="中文" value="chinese" />
+          <el-option label="自定义正则" value="regex" />
+        </el-select>
+        <el-input
+          v-if="target.options.validateFormat === 'regex'"
+          v-model="target.options.validatePattern"
+          clearable
+          placeholder="请输入正则表达式（如 ^[A-Z]{2}[0-9]{6}$）"
+        />
+        <el-input
+          v-if="target.options.validateFormat"
+          v-model="target.options.validateMessage"
+          clearable
+          maxlength="100"
+          placeholder="自定义错误文案（留空使用默认提示）"
+        />
+      </div>
+    </PanelsConfigComponentsTypeComponent>
     <PanelsConfigComponentsTypeComponent
       v-if="isSelectGrid"
       property="justify"

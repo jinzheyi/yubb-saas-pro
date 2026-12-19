@@ -60,6 +60,12 @@ public class FileServiceImpl implements FileService {
     @Resource
     private FileMapper fileMapper;
 
+    @Resource
+    private com.shengyu.module.infra.framework.file.config.FileUploadValidator fileUploadValidator;
+
+    @Resource
+    private com.shengyu.module.infra.framework.file.config.FileUploadProperties fileUploadProperties;
+
     @Override
     public PageResult<FileDO> getFilePage(FilePageReqVO pageReqVO) {
         return fileMapper.selectPage(pageReqVO);
@@ -68,6 +74,11 @@ public class FileServiceImpl implements FileService {
     @Override
     @SneakyThrows
     public String createFile(byte[] content, String name, String directory, String type) {
+        // 1.0 服务端安全校验：文件大小与扩展名，同时去除文件名中的路径部分
+        if (StrUtil.isNotBlank(name)) {
+            name = FileUtil.getName(name);
+        }
+        fileUploadValidator.validate(content, name);
         // 1.1 处理 type 为空的情况
         if (StrUtil.isEmpty(type)) {
             type = FileTypeUtils.getMineType(content, name);
@@ -222,6 +233,16 @@ public class FileServiceImpl implements FileService {
 
     @Override
     public byte[] getFileContent(Long configId, String path) throws Exception {
+        // 安全校验：只允许读取已在文件表中登记的路径，防止通过构造路径读取任意文件
+        if (fileUploadProperties.isValidateDownloadPath()) {
+            if (StrUtil.contains(path, "..") || path.startsWith("/") || path.startsWith("\\")) {
+                return null;
+            }
+            FileDO file = fileMapper.selectByPath(path);
+            if (file == null || !java.util.Objects.equals(file.getConfigId(), configId)) {
+                return null;
+            }
+        }
         FileClient client = fileConfigService.getFileClient(configId);
         Assert.notNull(client, "客户端({}) 不能为空", configId);
         return client.getContent(path);

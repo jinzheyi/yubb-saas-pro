@@ -60,7 +60,6 @@ export const renderFormItem = (opts: RenderFormItemOpts) => {
 	}
 	// 优化后的 change事件
 	const formatterChange = async () => {
-		// console.log(params[prop], `value, params.${prop}, options`, _options)
 		if (change) {
 			return change(params[prop], _options, params)
 		}

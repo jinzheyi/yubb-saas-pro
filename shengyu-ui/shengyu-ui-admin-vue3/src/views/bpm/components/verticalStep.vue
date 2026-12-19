@@ -31,15 +31,66 @@
           </div>
           <div class="step-subtitle">{{ step.title == '结束' ? '' : '审批结果:' }} {{ step.deleteReason }}</div>
           <div class="step-desc">{{ step.title == '结束' ? '' : '审批意见:' }} {{ step.desc }}</div>
+          <div class="step-files" v-if="step.subFormSnapshot">
+            <span class="step-files-label">节点补充表单：</span>
+            <el-link type="primary" :underline="false" @click="openSubForm(step)">
+              查看{{ step.subFormName ? `「${step.subFormName}」` : '' }}填报内容
+            </el-link>
+          </div>
+          <div class="step-files" v-if="step.fileArgs && step.fileArgs.length">
+            <span class="step-files-label">附件：</span>
+            <a
+              v-for="(file, fIdx) in step.fileArgs"
+              :key="fIdx"
+              class="step-file-link"
+              :href="file.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="file.fileName"
+            >{{ file.fileName || `附件${fIdx + 1}` }}</a>
+          </div>
         </slot>
       </div>
     </div>
     <el-button type="primary" class="goProcessDetails" v-if="showGoProcessDetails" @click="goProcessDetails">流程详情</el-button>
+
+    <el-dialog
+      v-model="subFormVisible"
+      :title="`节点补充表单${subFormTitle ? '：' + subFormTitle : ''}`"
+      width="720px"
+      append-to-body
+      destroy-on-close
+    >
+      <template v-if="subFormSnapshots.length">
+        <div
+          v-for="(snap, sIdx) in subFormSnapshots"
+          :key="sIdx"
+          class="mb-4 rounded-lg border border-slate-200 p-3"
+        >
+          <div class="mb-2 flex items-center gap-2 border-b border-slate-100 pb-2">
+            <el-tag size="small" type="info">补充表单 {{ sIdx + 1 }}/{{ subFormSnapshots.length }}</el-tag>
+            <span class="text-[13px] font-semibold text-slate-700">{{ snap.templateName }}</span>
+          </div>
+          <div v-if="snap.formStructure" class="subform-snapshot-preview">
+            <er-form-preview
+              :ref="(el) => setSnapRef(sIdx, el)"
+              :is-show-complete-button="false"
+              :file-upload-u-r-i="uploadFileApi"
+            />
+          </div>
+          <el-empty v-else description="子表单快照内容为空或解析失败" :image-size="60" />
+        </div>
+      </template>
+      <el-empty v-else description="子表单快照内容为空或解析失败" />
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-  import { defineProps, computed, onMounted, ref } from 'vue';
+  import { defineProps, computed, onMounted, ref, nextTick } from 'vue';
+  import { ElMessage } from 'element-plus';
+  import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
+  import { getUploadUrl } from '@/utils/upload';
   import dayjs from 'dayjs';
   import duration from 'dayjs/plugin/duration';
   import { useRouter } from 'vue-router';
@@ -84,6 +135,66 @@
   });
 
   const totalDuration = ref('');
+  const uploadFileApi = ref(getUploadUrl());
+  const subFormVisible = ref(false);
+  const subFormTitle = ref('');
+  const subFormSnapshots = ref([]);
+  const snapRefs = ref([]);
+  const setSnapRef = (idx, el) => {
+    if (el) snapRefs.value[idx] = el;
+  };
+
+  // 解析子表单快照（兼容多挂载 {subForms:[...]} 与旧单挂载 {templateId,formData}）
+  function parseSubFormSnapshotList(snapshot) {
+    if (!snapshot) return [];
+    try {
+      const raw = typeof snapshot === 'string' ? JSON.parse(snapshot) : snapshot;
+      if (Array.isArray(raw?.subForms)) {
+        return raw.subForms.map((sf) => ({
+          templateId: sf?.templateId || '',
+          templateName: sf?.templateName || '',
+          formStructure: sf?.formStructure || null,
+          formData: sf?.formData || {},
+        }));
+      }
+      if (raw && (raw.templateId || raw.formData)) {
+        return [
+          {
+            templateId: raw.templateId || '',
+            templateName: raw.templateName || '',
+            formStructure: raw.formStructure || null,
+            formData: raw.formData || {},
+          },
+        ];
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function parseSubFormName(snapshot) {
+    const list = parseSubFormSnapshotList(snapshot);
+    if (!list.length) return '';
+    return list.map((x) => x.templateName).filter(Boolean).join('、');
+  }
+
+  function openSubForm(step) {
+    const list = parseSubFormSnapshotList(step.subFormSnapshot);
+    if (!list.length) {
+      ElMessage.warning('子表单快照解析失败，无法预览');
+      return;
+    }
+    subFormTitle.value = list.map((x) => x.templateName).filter(Boolean).join('、');
+    subFormSnapshots.value = list;
+    snapRefs.value = [];
+    subFormVisible.value = true;
+    nextTick(() => {
+      list.forEach((snap, idx) => {
+        snapRefs.value[idx]?.setData?.(snap.formStructure, snap.formData);
+      });
+    });
+  }
 
   const approvalSteps = computed(() => {
     return props.steps.map((item) => {
@@ -106,6 +217,9 @@
         title: item.taskName,
         subtitle: item.type == '-1' ? item.content?.nodeUserList?.map(e => e.name) || '' : item.createBy || '',
         desc: item.taskName == '发起人' ? '提交申请' : item.content?.opinion ? item.content.opinion : '',
+        fileArgs: item.content?.fileArgs || [],
+        subFormSnapshot: item.content?.subFormSnapshot || '',
+        subFormName: parseSubFormName(item.content?.subFormSnapshot),
         deleteReason: TypeMap[item.type],
         cc: cc,
         type: item.type,
@@ -149,10 +263,6 @@
         }
       });
     }
-    console.log(1111,props.steps);
-    
-    console.log(1111,approvalSteps.value);
-    
   });
 </script>
 
@@ -267,6 +377,19 @@
   .step-desc {
     color: #999;
     font-size: 14px;
+  }
+
+  .step-files {
+    margin-top: 4px;
+    font-size: 13px;
+    color: #999;
+  }
+
+  .step-file-link {
+    margin-right: 10px;
+    color: #4899d0;
+    text-decoration: underline;
+    word-break: break-all;
   }
 
   .last-item .step-line {

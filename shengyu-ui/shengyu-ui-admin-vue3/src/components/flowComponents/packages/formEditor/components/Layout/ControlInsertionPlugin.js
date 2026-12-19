@@ -193,8 +193,6 @@ const setStates = (newTarget, ev, ER) => {
   const colIndex = utils.index(newTarget);
   const rows = targetContainer.parentNode.children;
   const rowIndex = utils.index(targetContainer);
-  // console.log(ER.props.layoutType === 1)
-  // console.log(targetContainer)
   if (/^(2|4)$/.test(direction)) {
     if (targetList.length === ER.props.inlineMax && !el.contains(dragEl)) {
       return false;
@@ -258,7 +256,6 @@ const setStates = (newTarget, ev, ER) => {
       }
       break;
     case 5:
-      // console.log('上')
       if (targetList.length === ER.props.inlineMax && !el.contains(dragEl)) {
         return false;
       }
@@ -270,7 +267,6 @@ const setStates = (newTarget, ev, ER) => {
       }
       break;
     case 6:
-      // console.log('下')
       if (targetList.length === ER.props.inlineMax && !el.contains(dragEl)) {
         return false;
       }
@@ -391,7 +387,6 @@ function ControlInsertionPlugin(ER) {
         return false;
       }
       if (target.dataset.layoutType === 'subform') {
-        // console.log(utils)
         if (!utils.checkIsField(dragNode) || dragNode.type === 'subform') {
           return false;
         }

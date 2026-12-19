@@ -1,5 +1,6 @@
 package com.shengyu.module.bpm.controller.admin;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import javax.validation.groups.Default;
 import com.shengyu.framework.common.pojo.CommonResult;
@@ -42,12 +43,14 @@ public class ProcessController extends ApiController {
     private IBpmProcessService flwProcessService;
     @Operation(summary ="历史分页列表")
     //@RequiresPermissions("flw:process:page")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
     @PostMapping("/page-history")
     public CommonResult<Page<BpmProcess>> getPageHistory(@RequestBody PageParam<BpmProcessHistoryDTO> dto) {
         return CommonResult.success(flwProcessService.pageHistory(dto.page(), dto.getData()));
     }
     @Operation(summary ="获取所有分类流程定义列表")
     //@RequiresPermissions("flw:process:listCategory")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
     @PostMapping("/list-category")
     public CommonResult<List<BpmProcessCategoryVO>> listCategory(@RequestBody(required = false) ListCategoryDTO dto) {
         return CommonResult.success(flwProcessService.listCategoryAll(dto != null ? dto : new ListCategoryDTO()));
@@ -64,6 +67,13 @@ public class ProcessController extends ApiController {
     public CommonResult<List<BpmProcess>> listChildTop10(@RequestParam(required = false) @Parameter(description = "keyword", name = "关键词") String keyword) {
         return CommonResult.success(flwProcessService.listChildTop10(keyword));
     }
+    @Operation(summary ="校验流程标识是否可用（true 表示已被占用）")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
+    @GetMapping("/check-key")
+    public CommonResult<Boolean> checkProcessKey(@RequestParam("processKey") String processKey,
+                                                  @RequestParam(value = "id", required = false) Long id) {
+        return CommonResult.success(flwProcessService.existsProcessKey(processKey, id));
+    }
     @Operation(summary ="发起流程")
     //@RequiresPermissions("flw:process:launch")
     @PostMapping("/launch")
@@ -72,12 +82,14 @@ public class ProcessController extends ApiController {
     }
     @Operation(summary ="根据 id 获取模型")
     //@RequiresPermissions("flw:process:nodeModel")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
     @PostMapping("/node-model")
     public CommonResult<String> nodeModel(@RequestParam @Parameter(description = "id", name = "流程ID") Long id) {
         return CommonResult.success(flwProcessService.getNodeModelById(id));
     }
     @Operation(summary ="查询 id 信息")
     //@RequiresPermissions("flw:process:get")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
     @GetMapping("/get")
     public CommonResult<BpmProcessDTO> get(@RequestParam @Parameter(description = "id", name = "流程ID") Long id) {
         return CommonResult.success(flwProcessService.getDtoById(id));
@@ -90,30 +102,35 @@ public class ProcessController extends ApiController {
     }
     @Operation(summary ="查询 id 克隆流程定义信息")
     //@RequiresPermissions("flw:process:clone")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @GetMapping("/clone")
     public CommonResult<Boolean> clone(@RequestParam @Parameter(description = "id", name = "流程ID") Long id) {
         return CommonResult.success(flwProcessService.cloneById(id));
     }
     @Operation(summary ="创建添加")
     //@RequiresPermissions("flw:process:create")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/create")
     public CommonResult<Long> create(@Validated @RequestBody BpmProcessDTO dto) {
         return CommonResult.success(flwProcessService.saveDto(dto));
     }
     @Operation(summary ="根据流程定义ID删除流程定义相关信息")
     //@RequiresPermissions("flw:process:delete")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/delete")
     public CommonResult<Boolean> delete(@RequestParam @Parameter(description = "id", name = "主键ID") Long id) {
         return CommonResult.success(flwProcessService.removeProcessInfo(id));
     }
     @Operation(summary ="流程排序")
     //@RequiresPermissions("flw:process:sort")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/sort")
     public CommonResult<Boolean> sort(@Validated(Default.class) @RequestBody List<FlwCategorySortDTO> dtoList) {
         return CommonResult.success(flwProcessService.sort(dtoList));
     }
     @Operation(summary ="根据流程定义ID更新流程状态")
     //@RequiresPermissions("flw:process:updateSate")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/update-state-{id}")
     public CommonResult<Boolean> updateSate(@PathVariable("id") @Parameter(description = "id", name = "主键ID") Long id,
       @RequestParam @Parameter(description = "state", name = "流程状态 0，不可用 1，可用") Integer state) {
@@ -121,6 +138,7 @@ public class ProcessController extends ApiController {
     }
     @Operation(summary ="根据指定ID签出历史流程")
     //@RequiresPermissions("flw:process:checkout")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/checkout")
     public CommonResult<Boolean> checkout(@RequestParam @Parameter(description = "id", name = "流程ID") Long id) {
         return CommonResult.success(flwProcessService.checkoutById(id));

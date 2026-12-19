@@ -13,7 +13,6 @@
 <script setup>
   const props = defineProps(['data', 'params']);
   const han = () => {
-    // console.log(123123123123)
   };
 </script>
 <template>

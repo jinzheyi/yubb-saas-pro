@@ -4,13 +4,24 @@
     <el-form ref="formRef" v-loading="uploadLoading" label-position="top" element-loading-text="图片上传中..." :model="form" label-width="80px">
       <el-form-item label="转交方式" prop="type">
         <el-radio-group v-model="form.type">
-          <el-radio label="0"
-            >转交
-            <el-tooltip effect="dark" content="A转给其B审批，B审批后，进入下一节点" placement="top">
+          <el-radio label="0">
+            转办
+            <el-tooltip effect="dark" content="把审批任务完全交给对方处理，对方审批后进入下一节点，原审批人不再持有该任务。" placement="top">
               <el-button text :icon="QuestionFilled" style="padding: 0"/>
             </el-tooltip>
           </el-radio>
-      
+          <el-radio label="1">
+            委派
+            <el-tooltip effect="dark" content="临时请对方先处理，对方处理后会回到你这里确认（可归还/收回）。" placement="top">
+              <el-button text :icon="QuestionFilled" style="padding: 0"/>
+            </el-tooltip>
+          </el-radio>
+          <el-radio label="2">
+            代理
+            <el-tooltip effect="dark" content="由代理人在本任务上代为处理，处理结果视同你本人操作。" placement="top">
+              <el-button text :icon="QuestionFilled" style="padding: 0"/>
+            </el-tooltip>
+          </el-radio>
         </el-radio-group>
       </el-form-item>
       <el-form-item label="当前审批节点" prop="approveTask" v-if="type == 'monitor'">
@@ -31,9 +42,8 @@
       <el-form-item label="审批意见" prop="content">
         <el-input v-model="form.content" type="textarea" placeholder="请输入审批意见" :maxlength="200" show-word-limit/>
       </el-form-item>
-      <el-form-item v-if="false" prop="attachment" label="附件" class="example-img-box">
-        <!--'.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls', '.zip', '.csv', '.pdf', '.png', '.jpg'  因前端不支持图片以外格式,所以注释 -->
-        <FileUpload v-model="form.attachment" source="project" return="array" :limit="5" :file-size="10" :accept="['.png', '.jpg']" @success="clearValidate" />
+      <el-form-item prop="fileArgs" label="附件">
+        <ApprovalFileUpload v-model="form.fileArgs" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -49,7 +59,7 @@
 
 <script setup>
   import { computed, onMounted, reactive, ref, toRefs, nextTick } from 'vue';
-  import FileUpload from '@/components/flowComponents/FileUpload.vue';
+  import ApprovalFileUpload from '@/views/bpm/approve/components/ApprovalFileUpload.vue';
   import { QuestionFilled } from '@element-plus/icons-vue';
   import user from '@/api/bpm/system/user';
   import { processTransferApi, transferMonitor } from '@/api/bpm/processTask';
@@ -85,6 +95,7 @@
     content: '',
     userId: '',
     type: '0',
+    fileArgs: [],
   });
   const formRef = ref(null);
   const uploadLoading = ref(false);
@@ -95,7 +106,7 @@
     active_selectOpts: {},
     useSelectRef: null,
     active_assigneeKey: null,
-    assigneesItemObject: {},
+    assigneesItemObject: [],
   });
   const { active_selectOpts, useSelectRef, active_assigneeKey, assigneesItemObject } = toRefs(datas);
 
@@ -126,7 +137,7 @@
       });
       return false;
     }
-    if (!assigneesItemObject.value.length) {
+    if (!Array.isArray(assigneesItemObject.value) || assigneesItemObject.value.length === 0) {
       ElMessage({
         message: '请选择转交人',
         type: 'warning',
@@ -141,7 +152,11 @@
       return false;
     }
     btnDisabled.value = true;
-    const formData = { ...form, taskId: props.type == 'monitor' ? approveTask.value : props.taskId };
+    const formData = {
+      ...form,
+      type: Number(form.type),
+      taskId: props.type == 'monitor' ? approveTask.value : props.taskId,
+    };
     formRef.value
       .validate()
       .then(async (valid) => {
