@@ -2956,6 +2956,20 @@ INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `ty
 SELECT '流程超时预警提醒', 'bpm-task-timeout-remind', '工作流中心', '您有一条待办审批「{processName}」（节点：{nodeName}）即将超时或已触发超时处理，请及时关注。', 2, '["processName","nodeName"]', 0, 'BPM任务超时预警站内信模板', '1', '1', b'0', 0
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'bpm-task-timeout-remind' AND `deleted` = b'0');
 
+-- 插件订阅到期提醒站内信模板（PlugExpireRemindJob 使用，租户侧缺失时由 Job 兜底自建）
+INSERT INTO `system_notify_template` (`name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `updater`, `deleted`, `tenant_id`)
+SELECT '插件订阅到期提醒', 'plug_expire_remind', '系统', '您租户的插件【{appNames}】订阅将于 {expireTime} 到期，请及时续订，以免影响使用。', 2, '["appNames","expireTime"]', 0, '插件订阅到期前 7 天自动提醒', '1', '1', b'0', 0
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `system_notify_template` WHERE `code` = 'plug_expire_remind' AND `deleted` = b'0');
+
+-- 插件订阅定时任务（handler_name 对应 system 模块 job/plug 下的 Spring Bean）
+INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `updater`, `deleted`)
+SELECT '插件订阅到期提醒 Job', 2, 'plugExpireRemindJob', '', '0 0 3 * * ?', 3, 0, 0, '1', '1', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `infra_job` WHERE `handler_name` = 'plugExpireRemindJob' AND `deleted` = b'0');
+
+INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `updater`, `deleted`)
+SELECT '插件授权到期停用 Job', 2, 'plugExpireJob', '', '0 30 2 * * ?', 3, 0, 0, '1', '1', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `infra_job` WHERE `handler_name` = 'plugExpireJob' AND `deleted` = b'0');
+
 -- 同步 BPM 菜单（统一「流程办理」，清理分散子菜单）
 DELETE FROM `tenant_menu` WHERE `id` IN (506910000000005, 506910000000006, 506910000000007, 506910000000008, 506910000000009);
 
