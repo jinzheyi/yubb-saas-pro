@@ -1,9 +1,11 @@
 <script>
   import { ref, nextTick, watch } from 'vue';
   import { showToast } from 'vant';
+  import axios from 'axios';
   import _ from 'lodash-es';
   import hooks from '@/components/flowComponents/packages/hooks';
   import utils from '@/components/flowComponents/packages/utils';
+  import { getUploadUrl, getUploadHeaders, parseUploadResponse } from '@/utils/upload';
   export default {
     name: 'er-uploadfile',
     inheritAttrs: false,
@@ -13,40 +15,49 @@
 <script setup>
   const { t } = hooks.useI18n();
   const props = defineProps(['data', 'params']);
-  const fileList = ref(_.cloneDeep(props.data.options.defaultValue));
+  const fileList = ref(Array.isArray(props.data.options.defaultValue) ? _.cloneDeep(props.data.options.defaultValue) : []);
   const afterRead = async (file) => {
     const files = Array.isArray(file) ? file : [file];
-    const form = new FormData();
-    files.forEach((e) => {
-      e.status = 'uploading';
-      e.message = t('er.form.uploading');
-      // e.status = 'uploading'
-      form.append('file', e.file);
-    });
-    try {
-      const response = await hooks.useFetch(props.data.options.action, {
-        method: 'post',
-        data: form,
-      });
-      files.forEach((e, index) => {
-        e.status = '';
-        e.response = {
-          data: [response.data[index]],
+    if (!Array.isArray(props.data.options.defaultValue)) {
+      props.data.options.defaultValue = [];
+    }
+    for (const item of files) {
+      item.status = 'uploading';
+      item.message = t('er.form.uploading');
+      const form = new FormData();
+      form.append('file', item.file);
+      try {
+        const response = await axios.post(getUploadUrl(), form, {
+          headers: {
+            ...getUploadHeaders(),
+            ...(props.data?.options?.headers || {}),
+          },
+        });
+        const parsed = parseUploadResponse(response?.data, item.file?.name || item.name);
+        if (!parsed) {
+          throw new Error(response?.data?.msg || response?.data?.message || t('er.form.uploadFailed') || '上传失败');
+        }
+        item.status = '';
+        item.message = '';
+        item.url = parsed.url;
+        item.response = {
+          data: [parsed],
         };
-      });
-      props.data.options.defaultValue.push(...response.data);
-    } catch (e) {
-      files.forEach((e) => {
-        e.status = 'failed';
-        e.message = t('er.form.uploadFailed');
-        // form.append('file', e.file)
-      });
-      showToast(e.message);
+        props.data.options.defaultValue.push(parsed);
+      } catch (e) {
+        item.status = 'failed';
+        item.message = t('er.form.uploadFailed');
+        showToast(e?.message || t('er.form.uploadFailed') || '上传失败');
+      }
     }
   };
   const handleDel = (file) => {
-    const url = file.response ? file.response.data[0].url : file.url;
-    props.data.options.defaultValue.splice(props.data.options.defaultValue.map((e) => e.url).indexOf(url), 1);
+    const url = file.response?.data?.[0]?.url || file.url;
+    if (!Array.isArray(props.data.options.defaultValue)) return;
+    const idx = props.data.options.defaultValue.findIndex((e) => e.url === url);
+    if (idx >= 0) {
+      props.data.options.defaultValue.splice(idx, 1);
+    }
   };
 </script>
 <template>

@@ -267,7 +267,7 @@ class BpmBatch2FixesTest {
                 BpmCreator.of(1L, "1", "发起人"), false);
 
         verify(transferService, atLeastOnce()).getTaskTransfer(eq("u1"), eq(88L));
-        verify(engine.taskService(), times(1)).transferTask(eq(501L), any(BpmCreator.class), any(BpmCreator.class), eq(false));
+        verify(engine.taskService(), times(1)).transferTask(eq(501L), argThat(c -> "u1".equals(c.getCreateId())), any(BpmCreator.class), eq(true));
         verify(transferService, never()).getTaskTransfer(eq("u2"), any());
     }
 

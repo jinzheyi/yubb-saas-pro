@@ -27,6 +27,22 @@
           class="!w-240px"
         />
       </el-form-item>
+      <el-form-item label="所属租户" prop="tenantId">
+        <el-select
+          v-model="queryParams.tenantId"
+          placeholder="全部租户"
+          clearable
+          filterable
+          class="!w-240px"
+        >
+          <el-option
+            v-for="tenant in tenantList"
+            :key="tenant.id"
+            :label="tenant.name"
+            :value="tenant.id"
+          />
+        </el-select>
+      </el-form-item>
       <el-form-item label="创建时间" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
@@ -72,6 +88,14 @@
         :formatter="fileSizeFormatter"
       />
       <el-table-column label="文件类型" align="center" prop="type" width="180px" />
+      <el-table-column label="所属租户" align="center" prop="tenantId" width="140">
+        <template #default="{ row }">
+          <el-tag v-if="row.tenantId" type="primary" disable-transitions>
+            {{ tenantNameMap[row.tenantId] || `租户${row.tenantId}` }}
+          </el-tag>
+          <el-tag v-else type="info" disable-transitions>平台/历史</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="文件内容" align="center" prop="url" width="110px">
         <template #default="{ row }">
           <el-image
@@ -135,6 +159,7 @@
   import { fileSizeFormatter } from '@/utils'
   import { dateFormatter } from '@/utils/formatTime'
   import * as FileApi from '@/api/infra/file'
+  import * as TenantApi from '@/api/system/tenant'
   import FileForm from './FileForm.vue'
   import { useClipboard } from '@vueuse/core'
 
@@ -146,12 +171,19 @@
   const loading = ref(true) // 列表的加载中
   const total = ref(0) // 列表的总页数
   const list = ref([]) // 列表的数据
+  const tenantList = ref<TenantApi.TenantSimpleVO[]>([]) // 租户精简列表
+  const tenantNameMap = computed(() => {
+    const map: Record<number, string> = {}
+    tenantList.value.forEach((tenant) => (map[tenant.id] = tenant.name))
+    return map
+  })
   const queryParams = reactive({
     pageNo: 1,
     pageSize: 10,
     name: undefined,
     type: undefined,
     path: undefined,
+    tenantId: undefined,
     createTime: []
   })
   const queryFormRef = ref() // 搜索的表单
@@ -232,7 +264,9 @@
   }
 
   /** 初始化 **/
-  onMounted(() => {
-    getList()
+  onMounted(async () => {
+    await getList()
+    // 加载租户精简列表（用于租户筛选与名称展示）
+    tenantList.value = await TenantApi.getTenantSimpleList()
   })
 </script>

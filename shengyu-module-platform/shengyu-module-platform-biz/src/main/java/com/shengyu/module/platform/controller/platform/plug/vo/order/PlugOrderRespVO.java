@@ -29,6 +29,10 @@ public class PlugOrderRespVO {
      */
     @Schema(description = "订单状态 0：待审核,1：审核通过,2：审核不通过，3：拒绝审核。 CommonConstants.PlugOrderStatusEnum", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer orderStatus;
+    /**
+     * 订单总金额（单位：分）
+     */
+    private Long totalPrice;
 
     /**
      * 用户 IP

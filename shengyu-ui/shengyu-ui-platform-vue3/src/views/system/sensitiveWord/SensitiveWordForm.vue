@@ -36,6 +36,12 @@
           <el-option v-for="tag in tagList" :key="tag" :label="tag" :value="tag" />
         </el-select>
       </el-form-item>
+      <el-form-item v-if="formType === 'create'" label="同步租户" prop="sync">
+        <el-radio-group v-model="formData.sync">
+          <el-radio :label="true">立即同步到全部租户</el-radio>
+          <el-radio :label="false">暂不同步</el-radio>
+        </el-radio-group>
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
@@ -62,7 +68,8 @@ const formData = ref({
   name: '',
   status: CommonStatusEnum.ENABLE,
   description: '',
-  tags: []
+  tags: [],
+  sync: false
 })
 const formRules = reactive({
   name: [{ required: true, message: '敏感词不能为空', trigger: 'blur' }],
@@ -101,7 +108,7 @@ const submitForm = async () => {
   // 提交请求
   formLoading.value = true
   try {
-    const data = formData.value as unknown as SensitiveWordApi.SensitiveWordVO
+    const data = formData.value as unknown as SensitiveWordApi.SensitiveWordVO & { sync?: boolean }
     if (formType.value === 'create') {
       await SensitiveWordApi.createSensitiveWord(data)
       message.success(t('common.createSuccess'))
@@ -124,7 +131,8 @@ const resetForm = () => {
     name: '',
     status: CommonStatusEnum.ENABLE,
     description: '',
-    tags: []
+    tags: [],
+    sync: false
   }
   formRef.value?.resetFields()
 }

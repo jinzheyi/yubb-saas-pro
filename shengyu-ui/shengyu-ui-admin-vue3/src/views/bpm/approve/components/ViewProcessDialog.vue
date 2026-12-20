@@ -91,10 +91,12 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, type PropType, reactive, ref, watch } from 'vue';
+  import { computed, nextTick, onMounted, type PropType, reactive, ref, watch } from 'vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import FlowTypeDot from '@/components/flowComponents/Flow/FlowTypeDot.vue';
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
+  import ScWorkflow from '@/components/flowComponents/scWorkflow/index.vue';
+  import LeNoData from '@/components/flowComponents/NoData.vue';
   import { processTaskApprovalInfo } from '@/api/bpm/processTask';
   import { ElMessage } from 'element-plus';
   import { formatTimestamp } from '@/utils/datetime.ts';
@@ -144,11 +146,12 @@
   );
 
   const queryDetail = () => {
+    validateForm.value.loading = true;
     // 注入数据源运行时流程上下文（本弹窗渲染的表单动态选项可解析流程发起人变量）；关闭时清空由下方 watch 处理
     setDataSourceRuntimeContext({ processInstanceId: props.processInfo?.instanceId });
     processTaskApprovalInfo({ instanceId: props.processInfo.instanceId })
       .then((data: any) => {
-        const activeList = data.processApprovals;
+        const activeList = Array.isArray(data?.processApprovals) ? data.processApprovals : [];
         activeList.forEach((v) => {
           v.local_timestamp = v.id && formatTimestamp(v.createTime);
           const _content = v.content;
@@ -158,19 +161,33 @@
         });
         activeData.value = activeList;
         try {
-          const modelContent = JSON.parse(data.modelContent || '{}');
+          const modelContent = JSON.parse(data?.modelContent || '{}');
           const modelContent_config = modelContent.nodeConfig; // ?? modelContent.childNode
           if (modelContent_config) {
-            package_modelContentConfig(modelContent_config, data.renderNodes || {});
+            package_modelContentConfig(modelContent_config, data?.renderNodes || {});
           }
           modelContentConfig.value = modelContent_config || {};
           // 当前form 表单数据字符串
-          const cur_processForm_str = data.formContent || '{}';
+          const cur_processForm_str = data?.formContent || '{}';
           const processForm = JSON.parse(cur_processForm_str);
-          const { formStructure, formData } = processForm;
-          localProcessForm.value = processForm;
-          EReditorRef.value.setData(formStructure, formData);
-          validateForm.value.rule = formStructure.fields;
+          const { formStructure, formData } = processForm || {};
+          localProcessForm.value = processForm || {};
+          const readonlyStructure = formStructure
+            ? {
+                ...formStructure,
+                fields: (formStructure.fields || []).map((f: any) => ({
+                  ...f,
+                  options: {
+                    ...(f.options || {}),
+                    disabled: true,
+                  },
+                })),
+              }
+            : { fields: [], list: [] };
+          validateForm.value.rule = readonlyStructure.fields || [];
+          nextTick(() => {
+            EReditorRef.value?.setData?.(readonlyStructure, formData || {});
+          });
         } catch (e) {
           console.error('解析 modelContent 数据出现问题', e);
           validateForm.value.rule = [];

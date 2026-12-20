@@ -35,6 +35,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 import java.util.Map;
 import lombok.AllArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,6 +69,7 @@ public class ProcessTaskController extends ApiController {
     }
     @Operation(summary ="所有待审批任务分页列表")
 //    @RequiresPermissions("flw:processTask:pageAllPendingApproval")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
     @PostMapping("/page-all-pending-approval")
     public CommonResult<Page<PendingApprovalTaskVO>> pageAllPendingApproval(@RequestBody PageParam<ProcessTaskDTO> pageParam) {
         return CommonResult.success(processTaskService.pageAllPendingApproval(pageParam));
@@ -98,6 +100,7 @@ public class ProcessTaskController extends ApiController {
     }
     @Operation(summary ="所有已审批任务分页列表")
 //    @RequiresPermissions("flw:processTask:pageAllApproved")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
     @PostMapping("/page-all-approved")
     public CommonResult<Page<PendingApprovalTaskVO>> pageAllApproved(@RequestBody PageParam<ProcessTaskDTO> pageParam) {
         return CommonResult.success(processTaskService.pageAllApproved(pageParam));

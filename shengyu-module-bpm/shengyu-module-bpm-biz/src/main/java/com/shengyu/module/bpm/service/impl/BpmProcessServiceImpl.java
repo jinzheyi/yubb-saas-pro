@@ -204,6 +204,8 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         LoginUser userSession = UserSession.getLoginUser();
         dto.setCreateId(String.valueOf(userSession.getId()));
         dto.setFlwTaskActorIdList(bpmSystemUserHelper.getUserActorIds(dto.getCreateId()));
+        dto.setUserRoleIdList(bpmSystemUserHelper.getUserRoleIdStrs(dto.getCreateId()));
+        dto.setUserDeptId(bpmSystemUserHelper.getUserDeptIdStr(dto.getCreateId()));
         Page<BpmInstanceVO> flwInstanceVOPage = flowlongMapper.selectMyInstancePage(page, dto);
         
         // 填充processModeName
@@ -296,14 +298,20 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
             boolean needSort = true;
             if (launch) {
                 // 发起流程，按权限过滤
-                List<Long> roleIdList = Collections.emptyList();
-                List<Long> processIdList = flwProcessActorMapper.selectListByActorIdList(roleIdList, 0)
-                  .stream().map(BpmProcessActor::getProcessId).collect(Collectors.toList());
-                List<Long> notExistProcessIds = flwProcessActorMapper.selectNotExistProcessIds(processIdList);
-                if (CollUtil.isNotEmpty(notExistProcessIds)) {
-                    needSort = false;
-                    flwProcessVOList = flwProcessVOList.stream().sorted(Comparator.comparing(BpmProcessVO::getProcessSort))
-                            .filter(t -> !notExistProcessIds.contains(t.getProcessId())).collect(Collectors.toList());
+                LoginUser loginUser = UserSession.getLoginUser();
+                boolean isAdmin = loginUser != null && UserSession.isAdmin(String.valueOf(loginUser.getId()));
+                if (!isAdmin) {
+                    List<Long> roleIdList = loginUser != null
+                            ? bpmSystemUserHelper.getUserRoleIds(loginUser.getId())
+                            : Collections.emptyList();
+                    List<Long> processIdList = flwProcessActorMapper.selectListByActorIdList(roleIdList, 0)
+                      .stream().map(BpmProcessActor::getProcessId).collect(Collectors.toList());
+                    List<Long> notExistProcessIds = flwProcessActorMapper.selectNotExistProcessIds(processIdList);
+                    if (CollUtil.isNotEmpty(notExistProcessIds)) {
+                        needSort = false;
+                        flwProcessVOList = flwProcessVOList.stream().sorted(Comparator.comparing(BpmProcessVO::getProcessSort))
+                                .filter(t -> !notExistProcessIds.contains(t.getProcessId())).collect(Collectors.toList());
+                    }
                 }
             }
             // 排序
@@ -434,14 +442,35 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         log.info("[launchProcess] 入参: {}", FlowJacksonUtils.toJSONString(dto));
         BpmProcess flwProcess = bpmEngine.processService().getProcessById(dto.getProcessId());
         BpmAssert.isTrue(null == flwProcess, "指定流程模型不存在");
+        // 状态、使用范围与发起权限校验（非监控模式）
+        if (!isMonitor) {
+            BpmAssert.isTrue(!FlowState.active.eq(flwProcess.getProcessState()), "该流程已停用或为历史版本，不可发起");
+            BpmAssert.isTrue(Objects.equals(2, flwProcess.getUseScope()), "该流程已设置为禁止发起");
+        }
+        if (!isMonitor && flowCreator != null && !UserSession.isAdmin(flowCreator.getCreateId())) {
+            List<BpmProcessActor> processActors = flwProcessActorMapper.selectList(
+                    Wrappers.<BpmProcessActor>lambdaQuery()
+                            .eq(BpmProcessActor::getProcessId, dto.getProcessId())
+                            .eq(BpmProcessActor::getActorType, 0));
+            if (CollUtil.isNotEmpty(processActors)) {
+                Long creatorUid = bpmSystemUserHelper.parseLong(flowCreator.getCreateId());
+                List<Long> userRoleIds = bpmSystemUserHelper.getUserRoleIds(creatorUid);
+                boolean allowed = processActors.stream()
+                        .map(BpmProcessActor::getActorId)
+                        .anyMatch(userRoleIds::contains);
+                BpmAssert.isTrue(!allowed, "当前用户无权发起该流程");
+            }
+        }
         ProcessModel processModel = flwProcess.model(true);
         // 获取未设置处理人员节点?
         final Map<String, DynamicAssignee> assigneeMap = dto.getAssigneeMap();
         if (MapUtil.isNotEmpty(assigneeMap)) {
             assigneeMap.forEach((k, v) -> {
                 NodeModel nodeModel = processModel.getNode(k);
-                BpmAssert.isTrue(CollUtil.isEmpty(v.getAssigneeList()) && BooleanUtil.isFalse(nodeModel.getAllowInitiatorSelectedPass()),
-                  "节点" + nodeModel.getNodeName() + " 】未设置处理人员");
+                if (nodeModel != null) {
+                    BpmAssert.isTrue(CollUtil.isEmpty(v.getAssigneeList()) && BooleanUtil.isFalse(nodeModel.getAllowInitiatorSelectedPass()),
+                      "节点【" + nodeModel.getNodeName() + "】未设置处理人员");
+                }
             });
         }
         // 检查有所在未设置处理人节点
@@ -594,16 +623,26 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     @Transactional(rollbackFor = Exception.class)
     @Override
     public boolean destroyProcessByInstanceId(DestroyInstanceDTO dto) {
+        BpmCreator creator = FlowHelper.getBpmCreator();
         if (StringUtils.isNoneBlank(dto.getOpinion())) {
             BpmProcessApproval fpa = new BpmProcessApproval();
             fpa.setInstanceId(dto.getInstanceId());
             fpa.setType(16);
+            if (creator != null) {
+                fpa.setCreateId(creator.getCreateId());
+                fpa.setCreateBy(creator.getCreateBy());
+            }
             ApprovalContent content = new ApprovalContent();
             content.setOpinion(dto.getOpinion());
             fpa.setContent(com.shengyu.framework.bpm.core.core.FlowTypeConverter.toFlowApprovalContent(content));
             flwProcessApprovalService.save(fpa);
         }
-        return bpmEngine.runtimeService().destroyByInstanceId(dto.getInstanceId(), null);
+        Map<String, Object> destroyArgs = new HashMap<>(4);
+        if (creator != null) {
+            destroyArgs.put("operatorId", creator.getCreateId());
+            destroyArgs.put("operatorName", creator.getCreateBy());
+        }
+        return bpmEngine.runtimeService().destroyByInstanceId(dto.getInstanceId(), destroyArgs);
     }
 
     @Override
@@ -615,6 +654,29 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     @Override
     public BpmProcessDTO getDtoById(Long id) {
         return getBpmProcessDTO(this.checkById(id));
+    }
+
+    @Override
+    public BpmProcessDTO getLaunchDtoById(Long id) {
+        BpmProcess flwProcess = this.checkById(id);
+        LoginUser loginUser = UserSession.getLoginUser();
+        boolean isAdmin = loginUser != null && UserSession.isAdmin(String.valueOf(loginUser.getId()));
+        if (!isAdmin) {
+            BpmAssert.isTrue(!FlowState.active.eq(flwProcess.getProcessState()), "该流程已停用或为历史版本，不可发起");
+            BpmAssert.isTrue(Objects.equals(2, flwProcess.getUseScope()), "该流程已设置为禁止发起");
+            List<BpmProcessActor> processActors = flwProcessActorMapper.selectList(
+                    Wrappers.<BpmProcessActor>lambdaQuery()
+                            .eq(BpmProcessActor::getProcessId, id)
+                            .eq(BpmProcessActor::getActorType, 0));
+            if (CollUtil.isNotEmpty(processActors) && loginUser != null && loginUser.getId() != null) {
+                List<Long> userRoleIds = bpmSystemUserHelper.getUserRoleIds(loginUser.getId());
+                boolean allowed = processActors.stream()
+                        .map(BpmProcessActor::getActorId)
+                        .anyMatch(userRoleIds::contains);
+                BpmAssert.isTrue(!allowed, "当前用户无权查看或发起该流程");
+            }
+        }
+        return getBpmProcessDTO(flwProcess);
     }
 
     public BpmProcessDTO getBpmProcessDTO(BpmProcess flwProcess) {
@@ -835,12 +897,9 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         // 更新流程定义排序
         BpmProcess flwProcess = new BpmProcess();
         flwProcess.setId(id);
-        int dbState = 0;
-        if (Objects.equals(1, state)) {
-            dbState = 1;
-            // 删除缓存
-            BpmContext.invalidateProcessModel(flwProcess.modelCacheKey());
-        }
+        int dbState = Objects.equals(1, state) ? 1 : 0;
+        // 启用或停用均需失效流程模型缓存
+        BpmContext.invalidateProcessModel(flwProcess.modelCacheKey());
         flwProcess.setProcessState(dbState);
         return super.updateById(flwProcess);
     }
@@ -856,7 +915,9 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         BpmProcessDTO dto = this.getDtoById(id);
         dto.setProcessId(null);
         dto.setProcessName(dto.getProcessName() + suffix);
-        dto.setProcessKey(dto.getProcessKey() + suffix);
+        String baseKey = dto.getProcessKey() != null ? dto.getProcessKey() : "proc";
+        int maxBaseLen = Math.max(1, 50 - suffix.length());
+        dto.setProcessKey((baseKey.length() > maxBaseLen ? baseKey.substring(0, maxBaseLen) : baseKey) + suffix);
         dto.setProcessType(dto.getProcessType());
         String modelContent = dto.getModelContent();
         Map<String, Object> modelContentMap = FlowJacksonUtils.readMap(modelContent);
@@ -928,22 +989,44 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         BpmInstance flwInstance = flwInstanceMapper.selectById(dto.getInstanceId());
         BpmAssert.isTrue(null == flwInstance, "流程实例未找到或已结束");
         ProcessModel processModel = BpmContext.fromJson(dto.getModelContent(), ProcessModel.class);
+        BpmAssert.isTrue(processModel == null || processModel.getNodeConfig() == null, "流程模型 JSON 无效");
         NodeModel rootNode = processModel.getNodeConfig();
-        // 检查流程模型是否符合规
+        // 检查流程模型是否符合规范
         checkProcessModel(rootNode);
-        // 使缓存失效
-        BpmContext.invalidateProcessModel(BpmConstants.processInstanceCacheKey + flwInstance.getId());
+        // 校验当前所有在途活跃任务的节点在新模型中依然存在，防止误删当前节点导致实例瘫痪
+        List<BpmTask> activeTasks = bpmEngine.queryService().getTasksByInstanceId(flwInstance.getId());
+        if (CollUtil.isNotEmpty(activeTasks)) {
+            for (BpmTask activeTask : activeTasks) {
+                BpmAssert.isTrue(processModel.getNode(activeTask.getTaskKey()) == null,
+                        "禁止删除或修改正在审批中的节点：" + activeTask.getTaskKey());
+            }
+        }
         // 更新流程实例模型
         BpmExtInstance extInstance = new BpmExtInstance();
         extInstance.setId(flwInstance.getId());
-        extInstance.setProcessSetting(FlowJacksonUtils.toJson(dto.getProcessSetting()));
+        if (dto.getProcessSetting() != null) {
+            extInstance.setProcessSetting(FlowJacksonUtils.toJson(dto.getProcessSetting()));
+        }
         extInstance.setModelContent(BpmContext.toJson(processModel.cleanParentNode()));
         extInstance.setTaskKey(processModel.getNodeConfig().getNodeKey());
         flwExtInstanceMapper.updateById(extInstance);
-        extInstance.model(true);
+        // 事务提交后再失效缓存，避免回滚污染缓存
+        String cacheKey = BpmConstants.processInstanceCacheKey + flwInstance.getId();
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            BpmContext.invalidateProcessModel(cacheKey);
+                        }
+                    });
+        } else {
+            BpmContext.invalidateProcessModel(cacheKey);
+        }
         return true;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public boolean updateProcessInfo(UpdateProcessInfoDTO dto) {
         BpmExtInstance extInstance = flwExtInstanceMapper.selectById(dto.getInstanceId());

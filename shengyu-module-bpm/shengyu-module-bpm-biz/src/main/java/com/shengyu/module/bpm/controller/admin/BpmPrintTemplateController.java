@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,6 +28,7 @@ public class BpmPrintTemplateController extends ApiController {
     private IBpmPrintTemplateService printTemplateService;
 
     @Operation(summary = "套打模板分页列表")
+    @PreAuthorize("@ss.hasPermission('bpm:model:query')")
     @PostMapping("/page")
     public CommonResult<Page<BpmPrintTemplate>> page(@RequestParam(value = "formTemplateId", required = false) Long formTemplateId,
                                                      @RequestParam(value = "name", required = false) String name,
@@ -35,10 +37,10 @@ public class BpmPrintTemplateController extends ApiController {
         return CommonResult.success(printTemplateService.page(formTemplateId, name, pageNo, pageSize));
     }
 
-    @Operation(summary = "按表单模板获取可用套打模板（含通用模板）")
+    @Operation(summary = "按表单模板获取可用套打模板（含通用模板；不传 formTemplateId 时返回全部启用模板）")
     @GetMapping("/list-by-form")
-    @Parameter(name = "formTemplateId", description = "表单模板ID", required = true)
-    public CommonResult<List<BpmPrintTemplate>> listByForm(@RequestParam("formTemplateId") Long formTemplateId) {
+    @Parameter(name = "formTemplateId", description = "表单模板ID", required = false)
+    public CommonResult<List<BpmPrintTemplate>> listByForm(@RequestParam(value = "formTemplateId", required = false) Long formTemplateId) {
         return CommonResult.success(printTemplateService.listByFormTemplate(formTemplateId));
     }
 
@@ -50,12 +52,14 @@ public class BpmPrintTemplateController extends ApiController {
     }
 
     @Operation(summary = "新增/更新套打模板")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/save")
     public CommonResult<Long> save(@Validated @RequestBody BpmPrintTemplateSaveDTO dto) {
         return CommonResult.success(printTemplateService.save(dto));
     }
 
     @Operation(summary = "删除套打模板")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/delete")
     @Parameter(name = "id", description = "模板ID", required = true)
     public CommonResult<Boolean> delete(@RequestParam("id") Long id) {

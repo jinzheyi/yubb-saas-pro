@@ -41,6 +41,11 @@ public interface BpmQueryMapper {
     Page<PendingApprovalTaskVO> selectPagePendingApproval(Page<PendingApprovalTaskVO> page, @Param("dto") ProcessTaskDTO dto, @Param("actorIds") List<String> actorIds);
 
     /**
+     * 待审批任务数量（按 actor_type 精确匹配且去重，排除发起人首节点）
+     */
+    Long selectCountPendingApprovalTyped(@Param("userId") String userId, @Param("roleIds") List<String> roleIds, @Param("deptId") String deptId);
+
+    /**
      * 我的申请任务分页列表
      */
     Page<ProcessTaskVO> selectPageMyApplication(Page<ProcessTaskVO> page, @Param("dto") ProcessTaskDTO dto);
@@ -54,5 +59,10 @@ public interface BpmQueryMapper {
      * 流程实例监控分页列表
      */
     Page<BpmInstanceVO> selectPageInstance(Page<BpmInstanceVO> page, @Param("dto") BpmProcessInstanceMonitorDTO dto, @Param("processIdList") List<Long> processIdList);
+
+    /**
+     * 查询用户拥有的角色ID列表
+     */
+    List<Long> selectRoleIdsByUserId(@Param("userId") Long userId);
 
 }

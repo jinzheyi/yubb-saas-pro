@@ -87,6 +87,7 @@
     state.store = curLayout;
     state.config = newData.config;
     state.data = newData.data;
+    state.remoteValues.clear();
     state.logic = newData.logic;
     state.dataSources = newData.dataSources || [];
     state.jsEnhance = newData.jsEnhance || { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' };
@@ -98,7 +99,7 @@
         if (e.type === 'time' && !e.options.valueFormat) {
           e.options.valueFormat = 'HH:mm:ss';
         }
-        if (value[e.key]) {
+        if (value[e.key] !== undefined) {
           e.options.defaultValue = value[e.key];
         }
       });
@@ -111,12 +112,14 @@
     state.config = newData.config;
     state.data = newData.data;
     state.fields = newData.fields;
+    state.remoteValues.clear();
     state.logic = newData.logic;
     state.dataSources = newData.dataSources || [];
     state.jsEnhance = newData.jsEnhance || { enabled: false, onFormLoad: '', onFieldChange: '', beforeSubmit: '' };
     state.store.forEach((e) => {
       utils.addContext(e, state.store);
     });
+    state.remoteValues.clear();
     const subforms = _.cloneDeep(state.fields.filter((e) => e.type === 'subform'));
     if (!_.isEmpty(value)) {
       for (const key in value) {

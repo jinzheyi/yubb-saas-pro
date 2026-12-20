@@ -132,6 +132,11 @@ public interface IBpmProcessService extends IBaseService<BpmProcess> {
     BpmProcessDTO getDtoById(Long id);
 
     /**
+     * 普通员工发起流程时获取流程详情（校验启用状态、可用范围与发起权限）
+     */
+    BpmProcessDTO getLaunchDtoById(Long id);
+
+    /**
      * 根据 key 查询流程定义相关信息
      *
      * @param key 流程定义KEY

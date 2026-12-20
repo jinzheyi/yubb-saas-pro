@@ -41,7 +41,13 @@
           <h4 class="card-title"
             ><Tooltip :message="app.outline" :title="app.name" icon="ep:chat-line-round"
           /></h4>
-          <p>应用条码：{{ app.appSn }}</p>
+          <p>应用条码：{{ app.appSn }}<el-tag v-if="app.category" size="small" class="ml-5px">{{ app.category }}</el-tag></p>
+          <p>
+            市场状态：
+            <el-tag v-if="app.ordering" type="warning" size="small">审核中</el-tag>
+            <el-tag v-else-if="app.purchased" type="success" size="small">已购</el-tag>
+            <el-tag v-else type="info" size="small">可购</el-tag>
+          </p>
           <p class="card-created-time">{{ formatDate(app.createTime) }}</p>
           <div>
             <div>
@@ -55,10 +61,11 @@
               </el-button>
               <el-button
                 round type="primary"
+                :disabled="app.ordering"
                 @click="openBuyForm(app.id)"
               >
                 <Icon class="mr-5px" icon="ep:goods" />
-                申请使用
+                {{ app.purchased ? '续订' : '申请使用' }}
               </el-button>
             </div>
           </div>

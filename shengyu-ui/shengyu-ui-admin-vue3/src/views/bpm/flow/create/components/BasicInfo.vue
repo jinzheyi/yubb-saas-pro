@@ -33,9 +33,9 @@
         required: true,
         // message: '请输入唯一标识',
         validator(rule, value, callback) {
-          if (!value) callback('请输入流程标识');
+          if (!value) return callback('请输入流程标识');
           const err = validateCodeFormat(value);
-          if (err) callback(`流程标识${err}`);
+          if (err) return callback(`流程标识${err}`);
           callback();
         },
         trigger: 'blur',
@@ -150,14 +150,14 @@
 
   onMounted(() => {
     getGroupList();
-    if (!route.query.processId && !flowInfo.processKey) {
+    if (!(flowInfo.processId || route.query.id) && !flowInfo.processKey) {
       flowInfo.processKey = generateCode('flow');
     }
   });
 
   // 「恢复自动」时重新生成标识
   const onProcessKeyChange = (val) => {
-    if (!val && !route.query.processId) {
+    if (!val && !(flowInfo.processId || route.query.id)) {
       flowInfo.processKey = generateCode('flow');
       formRef.value?.clearValidate?.('processKey');
     }
@@ -166,7 +166,7 @@
   // 唯一性由后端保存时强校验，这里提前给出提示（返回中文原因，空串表示可用）
   const checkProcessKeyUnique = async (key) => {
     try {
-      const used = await processCheckKeyApi(key, route.query.processId);
+      const used = await processCheckKeyApi(key, flowInfo.processId || route.query.id);
       return used ? '该流程标识已被其它流程使用，请更换' : '';
     } catch {
       return '';

@@ -46,6 +46,8 @@ export type ModelContentConfig = ChildNodeCommon & {
   inclusiveNodes?: (ChildNodeCommon & {
     // conditionList?: any[]
   })[];
+  // 路由分支节点(type:23): routeNodes[]
+  routeNodes?: ChildNodeCommon[];
 };
 type RenderNodes = {
   [key: string]: 0 | 1; // 0已执行 1执行中
@@ -54,18 +56,26 @@ export const package_modelContentConfig = (data: ModelContentConfig, renderNodes
   /**local_status: 0: 已执行(success) 1:执行中(error) // 默认未执行(info)*/
   // 通过nodeName 作为唯一值 记录 每个key(nodeName) 对应的childNode 信息
   const nodeKeyObj: { [nodeKey: string]: ModelContentConfig } = {};
+  const traverseBranchList = (branches: ChildNodeCommon[] | undefined, _p_nodeKeys: string[]) => {
+    if (!branches || !Array.isArray(branches)) return;
+    branches.forEach((v) => {
+      if (v.nodeKey) {
+        v.p_nodeKeys = _p_nodeKeys;
+        nodeKeyObj[v.nodeKey] = v as ModelContentConfig;
+      }
+      fn(v.childNode, v.nodeKey ? [..._p_nodeKeys, v.nodeKey] : _p_nodeKeys);
+    });
+  };
   const fn = (data: ModelContentConfig | null, p_nodeKeys: string[] = []) => {
     if (!data) return;
     data.p_nodeKeys = p_nodeKeys;
     // 记录
     nodeKeyObj[data.nodeKey] = data;
     const _p_nodeKeys = [...p_nodeKeys, data.nodeKey];
-    if (data.conditionNodes && Array.isArray(data.conditionNodes)) {
-      // 条件分支节点
-      data.conditionNodes.forEach((v) => {
-        fn(v.childNode, _p_nodeKeys);
-      });
-    }
+    traverseBranchList(data.conditionNodes, _p_nodeKeys);
+    traverseBranchList(data.parallelNodes, _p_nodeKeys);
+    traverseBranchList(data.inclusiveNodes, _p_nodeKeys);
+    traverseBranchList(data.routeNodes, _p_nodeKeys);
     if (data.childNode) {
       // 正常子节点
       fn(data.childNode, _p_nodeKeys);
@@ -127,14 +137,17 @@ export const package_modelContentConfig = (data: ModelContentConfig, renderNodes
     if (!node.local_status) {
       node.local_status = 'info';
     }
-    // 如果是条件节点 进一步判断
-    if (node.conditionNodes && Array.isArray(node.conditionNodes)) {
-      node.conditionNodes.forEach((v) => {
-        const local_status = local_status_obj[renderNodes[v.nodeKey]]; //  || 'info'
-        if (local_status) {
-          v.local_status = local_status;
-        }
-      });
+    // 如果是分支节点 进一步判断
+    for (const branchKey of ['conditionNodes', 'parallelNodes', 'inclusiveNodes', 'routeNodes'] as const) {
+      const branches = node[branchKey];
+      if (branches && Array.isArray(branches)) {
+        branches.forEach((v) => {
+          const local_status = local_status_obj[renderNodes[v.nodeKey]];
+          if (local_status) {
+            v.local_status = local_status;
+          }
+        });
+      }
     }
   });
 };
@@ -168,6 +181,53 @@ export const generatePrintTableData = (formData: Record<string, any> = {}, _proc
   }))
 }
 
+// HTML 转义，防止打印模板与表格插值触发 Stored XSS
+export const escapeHtml = (val: any): string => {
+  if (val === null || val === undefined) return ''
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+// 清洗不可信 HTML（移除 script/iframe/object/embed 等危险标签以及 on*= 事件属性和 javascript: 协议）
+export const sanitizeHtml = (html: string): string => {
+  if (!html) return ''
+  try {
+    if (typeof DOMParser !== 'undefined') {
+      const parser = new DOMParser()
+      const doc = parser.parseFromString(String(html), 'text/html')
+      const forbiddenTags = ['script', 'iframe', 'object', 'embed', 'applet', 'form', 'base', 'meta', 'link']
+      forbiddenTags.forEach((tag) => {
+        doc.querySelectorAll(tag).forEach((el) => el.remove())
+      })
+      doc.querySelectorAll('*').forEach((el) => {
+        for (const attr of Array.from(el.attributes)) {
+          const name = attr.name.toLowerCase()
+          const val = (attr.value || '').trim().toLowerCase().replace(/\s+/g, '')
+          if (
+            name.startsWith('on') ||
+            ((name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') &&
+              (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html')))
+          ) {
+            el.removeAttribute(attr.name)
+          }
+        }
+      })
+      return doc.body.innerHTML
+    }
+  } catch {
+    // fallback to regex below
+  }
+  return String(html)
+    .replace(/<\s*(script|iframe|object|embed|applet|form|base|meta|link)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|iframe|object|embed|applet|form|base|meta|link)\b[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|xlink:href|action|formaction)\s*=\s*(['"]?)\s*(?:javascript|vbscript|data:text\/html):/gi, '$1=$2#blocked:')
+}
+
 // 使用iframe打印
 export const printWithIframe = (html: string, _title?: string) => {
   return new Promise<void>((resolve, reject) => {
@@ -184,8 +244,10 @@ export const printWithIframe = (html: string, _title?: string) => {
       return
     }
 
+    const safeHtml = sanitizeHtml(String(html || ''))
+
     frameDoc.open()
-    frameDoc.write(html)
+    frameDoc.write(safeHtml)
     frameDoc.close()
 
     printIframe.onload = () => {
@@ -214,20 +276,21 @@ export const createPrintTableHTML = (
   _typeKey?: string,
   _priceResult?: any[]
 ) => {
+  const safeProcessName = escapeHtml(detailData.processName || "审批单")
   const rows = (tableData || [])
     .map(
       (item) =>
-        `<tr><th style="width:160px;text-align:left;padding:8px;border:1px solid #ddd;background:#f8f9fa;">${item.label}</th><td style="padding:8px;border:1px solid #ddd;">${item.value ?? ""}</td></tr>`
+        `<tr><th style="width:160px;text-align:left;padding:8px;border:1px solid #ddd;background:#f8f9fa;">${escapeHtml(item.label)}</th><td style="padding:8px;border:1px solid #ddd;">${escapeHtml(item.value ?? "")}</td></tr>`
     )
     .join("")
   const historyRows = (activeData || [])
     .map(
       (node) =>
-        `<tr><td style="padding:6px;border:1px solid #ddd;">${node.taskName || "-"}</td><td style="padding:6px;border:1px solid #ddd;">${node.operator || "-"}</td><td style="padding:6px;border:1px solid #ddd;">${node.opinion || "-"}</td><td style="padding:6px;border:1px solid #ddd;">${node.createTime || "-"}</td></tr>`
+        `<tr><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(node.taskName || "-")}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(node.operator || "-")}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(node.opinion || "-")}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(node.createTime || "-")}</td></tr>`
     )
     .join("")
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${detailData.processName || "审批单"}</title></head><body style="font-family:sans-serif;padding:24px;">
-    <h2 style="text-align:center;margin-bottom:16px;">${detailData.processName || "审批单"}</h2>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${safeProcessName}</title></head><body style="font-family:sans-serif;padding:24px;">
+    <h2 style="text-align:center;margin-bottom:16px;">${safeProcessName}</h2>
     <table style="width:100%;border-collapse:collapse;margin-bottom:20px;">${rows}</table>
     ${historyRows ? `<h4>审批记录</h4><table style="width:100%;border-collapse:collapse;"><tr><th style="padding:6px;border:1px solid #ddd;background:#f8f9fa;">节点</th><th style="padding:6px;border:1px solid #ddd;background:#f8f9fa;">处理人</th><th style="padding:6px;border:1px solid #ddd;background:#f8f9fa;">意见</th><th style="padding:6px;border:1px solid #ddd;background:#f8f9fa;">时间</th></tr>${historyRows}</table>` : ""}
   </body></html>`

@@ -58,5 +58,13 @@ public class SensitiveWordDO extends BaseDO {
      * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
+    /**
+     * 是否平台同步内置（1 = 平台同步产生，租户侧只读；0 = 租户自建或平台主数据）
+     */
+    private Integer builtin;
+    /**
+     * 同步状态（仅平台主数据行 tenant_id = 0 有效：0 未同步 / 1 已同步）
+     */
+    private Integer syncStatus;
 
 }

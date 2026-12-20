@@ -48,7 +48,7 @@ export default defineComponent({
       props.data.list.forEach((e, index) => {
         e.forEach(e => {
           e.columns.forEach(e => {
-            if (props.data.options.defaultValue) {
+            if (values && values[index] && e.key in values[index]) {
               try {
                 ER.setValue(e, values[index][e.key])
               } catch (e) {
@@ -65,7 +65,9 @@ export default defineComponent({
       clearList()
       if (ER.state.remoteValues.has(props.data.key)) {
         const values = ER.state.remoteValues.get(props.data.key)
-        setList(values.length, values)
+        if (Array.isArray(values)) {
+          setList(values.length, values)
+        }
       } else {
         if (props.data.options.defaultValue.length) {
           setList(props.data.options.defaultValue.length, props.data.options.defaultValue)
@@ -204,14 +206,16 @@ export default defineComponent({
                           >
                             {index + 1}
                           </el-button>
-                          <el-button
-                            size="large"
-                            circle
-                            type="danger"
-                            onClick={() => props.data.list.splice(index, 1)}
-                            icon={<Icon class={[ns.e('icon')]} icon="delete"></Icon>}
-                          >
-                          </el-button>
+                          {!typeProps.value.disabled && (
+                            <el-button
+                              size="large"
+                              circle
+                              type="danger"
+                              onClick={() => props.data.list.splice(index, 1)}
+                              icon={<Icon class={[ns.e('icon')]} icon="delete"></Icon>}
+                            >
+                            </el-button>
+                          )}
                         </div>
                         <LayoutDragGable
                           data-layout-type={'subform'}

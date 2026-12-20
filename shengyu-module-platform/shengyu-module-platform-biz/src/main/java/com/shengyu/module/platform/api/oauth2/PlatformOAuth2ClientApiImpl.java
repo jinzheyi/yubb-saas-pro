@@ -32,6 +32,12 @@ public class PlatformOAuth2ClientApiImpl implements PlatformOAuth2ClientApi {
         return getRespDTO(auth2ClientDO);
     }
 
+    @Override
+    public OAuth2ClientRespDTO validOAuthClientFromCache(Long tenantId, String clientId, String clientSecret, String authorizedGrantType, Collection<String> scopes, String redirectUri) {
+        PlatformOAuth2ClientDO auth2ClientDO = auth2ClientService.validOAuthClientFromCache(tenantId, clientId, clientSecret, authorizedGrantType, scopes, redirectUri);
+        return getRespDTO(auth2ClientDO);
+    }
+
     private OAuth2ClientRespDTO getRespDTO(PlatformOAuth2ClientDO auth2ClientDO) {
         OAuth2ClientRespDTO oAuth2ClientRespDTO = new OAuth2ClientRespDTO();
         oAuth2ClientRespDTO.setId(auth2ClientDO.getId());

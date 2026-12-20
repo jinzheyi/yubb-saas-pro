@@ -185,7 +185,7 @@ export function validateProcessModel(rootNode) {
       }
     } else if (type === 6) {
       const time = node.extendConfig && node.extendConfig.time;
-      if (node.delayType === '2') {
+      if (Number(node.delayType) === 2) {
         if (!time) {
           errors.push(`${label}未设置自动计算的触发时刻（HH:mm:ss）`);
         }

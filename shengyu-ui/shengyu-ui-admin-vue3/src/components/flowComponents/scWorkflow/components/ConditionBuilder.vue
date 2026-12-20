@@ -223,47 +223,43 @@
   const safeGroups = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
   const flatList = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
 
-  const emitChange = () => emit('update:modelValue', props.modelValue);
+  const emitChange = () => emit('update:modelValue', Array.isArray(props.modelValue) ? [...props.modelValue] : []);
 
   const addGroup = () => {
-    const list = Array.isArray(props.modelValue) ? props.modelValue : [];
-    list.push([{ field: '', operator: '==', value: '', label: '', type: 'form' }]);
-    emit('update:modelValue', list);
+    const next = [...safeGroups.value, [{ field: '', operator: '==', value: '', label: '', type: 'form' }]];
+    emit('update:modelValue', next);
   };
 
   const removeGroup = (groupIdx) => {
-    const list = Array.isArray(props.modelValue) ? props.modelValue : [];
-    list.splice(groupIdx, 1);
-    if (!list.length) {
-      list.push([{ field: '', operator: '==', value: '', label: '', type: 'form' }]);
-    }
-    emit('update:modelValue', list);
+    const next = safeGroups.value.filter((_, idx) => idx !== groupIdx);
+    emit('update:modelValue', next);
   };
 
   const addCondition = (groupIdx) => {
-    const group = safeGroups.value[groupIdx];
-    if (!Array.isArray(group)) return;
-    group.push({ field: '', operator: '==', value: '', label: '', type: 'form' });
-    emitChange();
+    if (!Array.isArray(safeGroups.value[groupIdx])) return;
+    const next = safeGroups.value.map((group, idx) =>
+      idx === groupIdx
+        ? [...group, { field: '', operator: '==', value: '', label: '', type: 'form' }]
+        : group
+    );
+    emit('update:modelValue', next);
   };
 
   const removeCondition = (groupIdx, idx) => {
     const group = safeGroups.value[groupIdx];
     if (!Array.isArray(group) || group.length <= 1) return;
-    group.splice(idx, 1);
-    emitChange();
+    const next = safeGroups.value.map((g, gi) => (gi === groupIdx ? g.filter((_, ci) => ci !== idx) : g));
+    emit('update:modelValue', next);
   };
 
   const addFlat = () => {
-    const list = Array.isArray(props.modelValue) ? props.modelValue : [];
-    list.push({ field: '', op: 'eq', valueType: 'fixed', value: '' });
-    emit('update:modelValue', list);
+    const next = [...flatList.value, { field: '', op: 'eq', valueType: 'fixed', value: '' }];
+    emit('update:modelValue', next);
   };
 
   const removeFlat = (idx) => {
-    const list = Array.isArray(props.modelValue) ? props.modelValue : [];
-    list.splice(idx, 1);
-    emit('update:modelValue', list);
+    const next = flatList.value.filter((_, i) => i !== idx);
+    emit('update:modelValue', next);
   };
 
   const optionsOf = (fieldKey) => {

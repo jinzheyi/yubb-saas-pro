@@ -101,7 +101,11 @@
           <h4 class="card-title"
             ><Tooltip :message="app.outline" :title="app.name" icon="ep:chat-line-round"
           /></h4>
-          <p>条码：{{ app.appSn }}</p>
+          <p>
+            条码：{{ app.appSn }}
+            <el-tag v-if="app.category" size="small" class="ml-5px">{{ app.category }}</el-tag>
+            <el-tag v-if="app.version" size="small" type="info" class="ml-5px">{{ app.version }}</el-tag>
+          </p>
           <p class="card-created-time">{{ formatDate(app.createTime) }}</p>
           <div>
             <div class="card-type">

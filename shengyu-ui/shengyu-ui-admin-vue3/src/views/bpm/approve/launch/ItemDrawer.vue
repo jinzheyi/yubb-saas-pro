@@ -47,7 +47,7 @@
           </template>
           <template v-else>
             <div style="padding-bottom: 6px">{{ v.nodeName }}</div>
-            <span v-if="v.type === 5" class="text-gray-500">调用子流程 [ {{ v.callProcess.split(':')[1] }} ]</span>
+            <span v-if="v.type === 5" class="text-gray-500">调用子流程 [ {{ v.callProcess?.split?.(':')?.[1] || '' }} ]</span>
             <div v-if="assigneeMap[v.nodeKey]" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
               <template v-if="assigneeMap[v.nodeKey].type === 1">
                 <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" content="添加用户" placement="left">
@@ -91,6 +91,7 @@
 </template>
 <script setup lang="ts">
   import model from '@/api/bpm/process';
+  import { processTaskApprovalInfo } from '@/api/bpm/processTask';
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
   import { clearDataSourceRuntimeContext } from '@/components/flowComponents/packages/hooks/use-options-source';
   import { ref, computed, reactive, nextTick, watch } from 'vue';
@@ -175,59 +176,72 @@
     loading: false,
   });
 
-  const onSubmit = async (saveAsDraft = false) => {
+  const doSubmit = async (saveAsDraft: boolean) => {
     const processId = props.record.processId;
+    validateForm.value.loading = true;
+    try {
+      const formData = EReditorRef.value.getData();
+      let processForm: any = {};
+      try {
+        processForm = JSON.parse(cur_processForm_str || '{}');
+      } catch {
+        processForm = {};
+      }
+      processForm = { ...processForm, formData };
+      const activeNodeKeys = new Set(processTimelineList.value.map((n: any) => n?.nodeKey).filter(Boolean));
+      const _assigneeMap = assigneeMap.value;
+      const assigneeMap_ = Object.keys(_assigneeMap).reduce(
+        (obj, nodeKey: string) => {
+          if (!activeNodeKeys.has(nodeKey)) return obj;
+          const _o = _assigneeMap[nodeKey];
+          obj[nodeKey] = {
+            assigneeList: _o.assignees,
+            type: _o.type,
+          };
+          return obj;
+        },
+        {} as { [nodeKey: string]: any }
+      );
+      const res = await model.processLaunchApi({
+        processId, // 流程ID
+        instanceId: props.record?.instanceId || undefined,
+        processForm: JSON.stringify(processForm), // 流程表单JSON内容 & local_value 保存
+        assigneeMap: assigneeMap_,
+        saveAsDraft,
+        title: launchTitle.value.trim() || undefined,
+        urgent: launchUrgent.value || undefined,
+      });
+      ElMessage.success(saveAsDraft ? '已暂存至草稿箱' : '提交成功');
+      emit('update', res);
+      updateModelValue(false);
+    } finally {
+      validateForm.value.loading = false;
+    }
+  };
+
+  const onSubmit = async (saveAsDraft = false) => {
+    if (saveAsDraft) {
+      await doSubmit(true);
+      return;
+    }
     const form = EReditorRef.value.getSelfFormRef();
     form.validate(async (valid) => {
       if (valid) {
-        if (!saveAsDraft && EReditorRef.value?.validateLogic) {
+        if (EReditorRef.value?.validateLogic) {
           const logicRes = EReditorRef.value.validateLogic();
           if (!logicRes.valid) {
             ElMessage.error(logicRes.messages[0] || '表单逻辑校验未通过');
             return;
           }
         }
-        if (!saveAsDraft && EReditorRef.value?.validateEnhance) {
+        if (EReditorRef.value?.validateEnhance) {
           const enhanceRes = await EReditorRef.value.validateEnhance();
           if (!enhanceRes.valid) {
             ElMessage.error(enhanceRes.message || '自定义提交前校验未通过');
             return;
           }
         }
-        // 表单验证通过 进行保存
-        validateForm.value.loading = true;
-        const formData = EReditorRef.value.getData();
-        let processForm = JSON.parse(cur_processForm_str);
-        processForm = { ...processForm, formData };
-        const _assigneeMap = assigneeMap.value;
-        const assigneeMap_ = Object.keys(_assigneeMap).reduce(
-          (obj, nodeKey: string) => {
-            const _o = _assigneeMap[nodeKey];
-            obj[nodeKey] = {
-              assigneeList: _o.assignees,
-              type: _o.type,
-            };
-            return obj;
-          },
-          {} as { [nodeKey: string]: any }
-        );
-        model
-          .processLaunchApi({
-            processId, // 流程ID
-            processForm: JSON.stringify(processForm), // 流程表单JSON内容 & local_value 保存
-            assigneeMap: assigneeMap_,
-            saveAsDraft,
-            title: launchTitle.value.trim() || undefined,
-            urgent: launchUrgent.value || undefined,
-          })
-          .then((res) => {
-            ElMessage.success(saveAsDraft ? '已暂存至草稿箱' : '提交成功');
-            emit('update', res);
-            updateModelValue(false);
-          })
-          .finally(() => {
-            validateForm.value.loading = false;
-          });
+        await doSubmit(false);
       }
     });
   };
@@ -376,61 +390,78 @@
   // })
   if (props.record?.processId) {
     validateForm.value.loading = true;
-    Promise.all([
-      model.processDetailApi(props.record.processId).then((res: any) => {
-      let modelContent_config = {};
-      try {
-        const modelContent = JSON.parse(res.modelContent);
-        modelContent_config = modelContent.nodeConfig ?? modelContent.childNode;
-      } catch (e) {}
-      modelContentConfig.value = modelContent_config;
-      cur_processForm_str = res.processForm || '{}';
-      // const x = JSON.parse(cur_processForm_str)
-      // x[0].validate = [{ required: true, message: '请输入商品简介', trigger: 'blur' }]
+    const tasks: Promise<any>[] = [model.processLaunchDetailApi(props.record.processId)];
+    if (props.record?.instanceId) {
+      tasks.push(
+        processTaskApprovalInfo({
+          instanceId: props.record.instanceId,
+          instanceState: -1,
+        }).catch(() => null)
+      );
+    }
+    Promise.all(tasks)
+      .then(([res, draftInfo]: any[]) => {
+        let modelContent_config: any = {};
+        try {
+          const modelContent = JSON.parse(res.modelContent);
+          modelContent_config = modelContent.nodeConfig ?? modelContent.childNode;
+        } catch (e) {}
+        modelContentConfig.value = modelContent_config;
+        cur_processForm_str = res.processForm || '{}';
 
-      // processForm 动态表单
-      // validateForm.value.rule = [...JSON.parse(cur_processForm_str) /*, { ...workflowItem, value: modelContent_config }*/ /*, { type: 'input', field: 'test_3' }*/]
-      const { formStructure } = JSON.parse(cur_processForm_str);
-      const formConfig = modelContent_config?.extendConfig?.formConfig || [];
-      cur_formStructure = formStructure; // 存储一份
-      let newFields = cur_formStructure.fields;
-      // let newFieldsList = cur_formStructure.list
-      let idx = 0;
-      while (idx < newFields.length) {
-        const _field = newFields[idx];
-        const matchingFormItem = formConfig.find((formItem) => formItem.id == _field.id);
-        if (matchingFormItem) {
-          // 如果找到匹配的对象，且opera为'2'，则删除newFields中的对象
-          if (matchingFormItem.opera === '2') {
-            _field.options.hidden = true;
-            /*// fields 配置是准确的
-					newFields.splice(idx, 1)
-					// list 配置是跟随 fields 配置 顺序来(通过id 查找 id 只在第一次创建 才有效(修改编辑不会同步))
-					newFieldsList.splice(idx, 1)
-					idx--*/
-          } else {
-            // 否则，将opera属性添加到newFields中的对象
-            _field.opera = matchingFormItem.opera;
-            // '0': 只读 '1': 编辑 '2': 隐藏
-            _field.options.disabled = ['0', '1'].indexOf(matchingFormItem.opera) > -1 ? !Number(matchingFormItem.opera) : false;
+        let formStructure: any = {};
+        try {
+          formStructure = JSON.parse(cur_processForm_str)?.formStructure || {};
+        } catch {
+          formStructure = {};
+        }
+        const formConfig = modelContent_config?.extendConfig?.formConfig || [];
+        cur_formStructure = formStructure; // 存储一份
+        const newFields = (cur_formStructure as any)?.fields || [];
+        let idx = 0;
+        while (idx < newFields.length) {
+          const _field = newFields[idx];
+          const matchingFormItem = formConfig.find((formItem) => formItem.id == _field.id);
+          if (matchingFormItem) {
+            if (matchingFormItem.opera === '2') {
+              _field.options.hidden = true;
+            } else {
+              _field.opera = matchingFormItem.opera;
+              // '0': 只读 '1': 编辑 '2': 隐藏
+              _field.options.disabled = ['0', '1'].indexOf(matchingFormItem.opera) > -1 ? !Number(matchingFormItem.opera) : false;
+            }
+          }
+          idx++;
+        }
+        cur_formStructure = {
+          ...cur_formStructure,
+          fields: newFields,
+        };
+
+        let draftFormData: any = undefined;
+        if (draftInfo) {
+          if (draftInfo.title) launchTitle.value = draftInfo.title;
+          if (draftInfo.urgent !== undefined) launchUrgent.value = Boolean(draftInfo.urgent);
+          if (draftInfo.formContent) {
+            try {
+              const parsedDraft = typeof draftInfo.formContent === 'string' ? JSON.parse(draftInfo.formContent) : draftInfo.formContent;
+              draftFormData = parsedDraft?.formData ?? parsedDraft;
+            } catch (e) {}
           }
         }
-        idx++;
-      }
-      cur_formStructure = {
-        ...cur_formStructure,
-        fields: newFields,
-        // list: newFieldsList
-      };
 
-      EReditorRef.value.setData(formStructure);
-      validateForm.value.rule = newFields;
-      // validateForm.value.rule = JSON.parse(cur_processForm_str)
-    }),
-    ]).finally(() => {
-      validateForm.value.loading = false;
-      validateForm.value.rule = [];
-    });
+        nextTick(() => {
+          if (draftFormData && typeof draftFormData === 'object') {
+            EReditorRef.value?.setData?.(cur_formStructure, draftFormData);
+          } else {
+            EReditorRef.value?.setData?.(cur_formStructure);
+          }
+        });
+        validateForm.value.rule = newFields;
+      })
+      .finally(() => {
+        validateForm.value.loading = false;
+      });
   }
 </script>
 <style lang="scss">

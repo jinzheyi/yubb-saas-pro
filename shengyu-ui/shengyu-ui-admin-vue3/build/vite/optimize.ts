@@ -109,8 +109,6 @@ const include = [
   'element-plus/es/components/text/style/css',
   'element-plus/es/components/segmented/style/css',
   '@element-plus/icons-vue',
-  '@form-create/element-ui',
-  '@form-create/element-ui/auto-import',
   'element-plus/es/components/footer/style/css',
   'element-plus/es/components/empty/style/css',
   'element-plus/es/components/mention/style/css',

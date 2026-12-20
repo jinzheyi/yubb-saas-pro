@@ -129,7 +129,8 @@
     // });
   };
 
-  const submitForm = debounce(() => {
+  const submitForm = debounce(async () => {
+    if (btnDisabled.value) return;
     if (!form.type) {
       ElMessage({
         message: '请选择转方式',
@@ -144,7 +145,7 @@
       });
       return false;
     }
-    if(props.taskIdList.length > 0 && props.type == 'monitor' && !approveTask.value) {
+    if (props.taskIdList.length > 0 && props.type == 'monitor' && !approveTask.value) {
       ElMessage({
         message: '请选择当前审批节点',
         type: 'warning',
@@ -157,46 +158,28 @@
       type: Number(form.type),
       taskId: props.type == 'monitor' ? approveTask.value : props.taskId,
     };
-    formRef.value
-      .validate()
-      .then(async (valid) => {
-        if (valid) {
-          formData.assigneeList = assigneesItemObject.value.map((item) => {
-            return {
-              userId: item.id,
-              username: item.name,
-            };
-          });
-        
-          if(props.type == 'monitor') {
-            const data = await transferMonitor(formData)
-            if (!data) {
-              ElMessage({
-                message: '执行失败',
-                type: 'error',
-              });
-              return false;
-            }
-          } else {
-            const data = await processTransferApi(formData);
-            if (!data) {
-              ElMessage({
-                message: '执行失败',
-                type: 'error',
-              });
-              return false;
-            }
-          }
-          
-          $myEmit('successCb');
-          closeDialog();
-          btnDisabled.value = false;
-        }
-      })
-      .catch((err) => {
-        console.error('挂起订单表单拦截', err);
-        btnDisabled.value = false;
-      });
+    try {
+      const valid = await formRef.value?.validate();
+      if (!valid) return;
+      formData.assigneeList = assigneesItemObject.value.map((item) => ({
+        userId: item.id,
+        username: item.name,
+      }));
+      const data = props.type == 'monitor' ? await transferMonitor(formData) : await processTransferApi(formData);
+      if (!data) {
+        ElMessage({
+          message: '执行失败',
+          type: 'error',
+        });
+        return;
+      }
+      $myEmit('successCb');
+      closeDialog();
+    } catch (err) {
+      console.error('转交表单拦截', err);
+    } finally {
+      btnDisabled.value = false;
+    }
   });
 
   const closeDialog = () => {
@@ -218,12 +201,11 @@
 
   // 选择用户处理函数
   const selectHandler = (item, type) => {
-    let config = { assignees: [], type };
+    const currentSelected = Array.isArray(assigneesItemObject.value) ? assigneesItemObject.value : [];
+    const config = { assignees: currentSelected, type, selectOpts: {} };
     if (item.selectMode === 1) {
       config.selectOpts = { maxSelected: 1 };
     }
-
-    config.selectOpts = { ...config.selectOpts };
 
     active_assigneeKey.value = item.nodeKey;
     active_selectOpts.value = config.selectOpts || {};

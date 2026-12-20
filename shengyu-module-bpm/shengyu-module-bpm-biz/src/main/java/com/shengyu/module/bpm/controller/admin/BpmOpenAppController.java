@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,6 +30,7 @@ public class BpmOpenAppController extends ApiController {
     private IBpmOpenAppService openAppService;
 
     @Operation(summary = "应用分页列表")
+    @PreAuthorize("@ss.hasPermission('bpm:model:query')")
     @PostMapping("/page")
     public CommonResult<Page<BpmOpenApp>> page(@RequestParam(value = "name", required = false) String name,
                                                @RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo,
@@ -42,12 +44,12 @@ public class BpmOpenAppController extends ApiController {
     }
 
     @Operation(summary = "新增应用（返回完整 AppKey/AppSecret，仅此一次）")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/save")
     public CommonResult<Map<String, String>> save(@Validated @RequestBody BpmOpenAppSaveDTO dto) {
         BpmAssert.isTrue(dto.getId() != null, "新增应用请勿传 id");
         Long id = openAppService.save(dto);
-        BpmOpenApp app = openAppService.page(null, 1, Integer.MAX_VALUE).getRecords().stream()
-                .filter(a -> a.getId().equals(id)).findFirst().orElse(null);
+        BpmOpenApp app = openAppService.getById(id);
         Map<String, String> result = new HashMap<>();
         if (app != null) {
             result.put("id", String.valueOf(app.getId()));
@@ -58,6 +60,7 @@ public class BpmOpenAppController extends ApiController {
     }
 
     @Operation(summary = "更新应用基础信息")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/update")
     public CommonResult<Boolean> update(@Validated @RequestBody BpmOpenAppSaveDTO dto) {
         BpmAssert.isNull(dto.getId(), "应用ID不能为空");
@@ -66,6 +69,7 @@ public class BpmOpenAppController extends ApiController {
     }
 
     @Operation(summary = "重置密钥（返回新 AppSecret，仅此一次）")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/reset-secret")
     @Parameter(name = "id", description = "应用ID", required = true)
     public CommonResult<Map<String, String>> resetSecret(@RequestParam("id") Long id) {
@@ -76,6 +80,7 @@ public class BpmOpenAppController extends ApiController {
     }
 
     @Operation(summary = "删除应用")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/delete")
     @Parameter(name = "id", description = "应用ID", required = true)
     public CommonResult<Boolean> delete(@RequestParam("id") Long id) {

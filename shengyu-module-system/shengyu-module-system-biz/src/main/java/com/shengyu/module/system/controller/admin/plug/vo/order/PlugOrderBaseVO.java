@@ -21,6 +21,9 @@ public class PlugOrderBaseVO {
     @Schema(description = "订单状态 0：待审核,1：审核通过,2：审核不通过", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer orderStatus;
 
+    @Schema(description = "订单总金额（单位：分）", example = "49900")
+    private Long totalPrice;
+
     @Schema(description = "审核描述")
     private String auditNote;
 

@@ -48,6 +48,48 @@ public class PlugAppSimpleRespVO {
     private String outline;
 
     /**
+     * 版本号
+     */
+    @Schema(description = "版本号", example = "v1.0.0")
+    private String version;
+
+    /**
+     * 分类
+     */
+    @Schema(description = "分类", example = "效率工具")
+    private String category;
+
+    /**
+     * 半年订阅价（单位：分，NULL = 不提供）
+     */
+    @Schema(description = "半年订阅价（单位：分）", example = "29900")
+    private Long priceHalfYear;
+
+    /**
+     * 一年订阅价（单位：分，NULL = 不提供）
+     */
+    @Schema(description = "一年订阅价（单位：分）", example = "49900")
+    private Long priceYear;
+
+    /**
+     * 长期订阅价（单位：分，NULL = 不提供）
+     */
+    @Schema(description = "长期订阅价（单位：分）", example = "99900")
+    private Long pricePermanent;
+
+    /**
+     * 当前租户是否已拥有该插件（含已到期，续订入口判断用）
+     */
+    @Schema(description = "当前租户是否已拥有该插件")
+    private Boolean purchased;
+
+    /**
+     * 当前租户是否存在该插件的待审核订单
+     */
+    @Schema(description = "当前租户是否存在待审核订单")
+    private Boolean ordering;
+
+    /**
      * 创建时间
      */
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

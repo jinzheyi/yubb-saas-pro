@@ -62,7 +62,7 @@
                 style="width: 280px; margin: 10px 16px 10px 0px"
                 @change="chooseProcess"
               >
-                <el-option v-for="item in options" :key="item.id" :label="item.processName" :value="item.id" />
+                <el-option v-for="item in options" :key="String(item.id)" :label="item.processName" :value="String(item.id)" />
               </el-select>
 
               <el-link :underline="false" @click="openViewEv"
@@ -298,7 +298,11 @@
     },
     methods: {
       chooseProcess(e) {
-        this.processName = this.options.filter((i) => i.id === e)[0].processName;
+        const found = (this.options || []).find((i) => String(i.id) === String(e));
+        this.processName = found ? found.processName : '';
+        if (e) {
+          this.getProcessDetail(e);
+        }
       },
       handleMultiModeChange() {
         // 切换触发实例模式时清空上一次选择的来源字段，避免跨模式残留旧键值
@@ -338,14 +342,17 @@
          */
         const newCallProcess = this.form?.callProcess;
         if (newCallProcess) {
-          const val = newCallProcess.split(':');
-          this.form.subProcessValue = val[0];
-          this.processName = val[1];
-          this.form.callProcess = `${val[0]}:${val[1]}`;
-          this.getProcessDetail(val[0]);
+          const str = String(newCallProcess);
+          const colonIdx = str.indexOf(':');
+          const procId = colonIdx !== -1 ? str.slice(0, colonIdx) : str;
+          const procName = colonIdx !== -1 ? str.slice(colonIdx + 1) : '';
+          this.form.subProcessValue = String(procId);
+          this.processName = procName;
+          this.form.callProcess = `${procId}:${procName}`;
+          this.getProcessDetail(procId);
         } else {
           process.childProcessTop10Api({ keyword: '' }).then((res) => {
-            this.options = res || [];
+            this.options = (res || []).map((item) => ({ ...item, id: String(item.id) }));
           });
         }
         this.drawer = true;
@@ -360,7 +367,8 @@
         });
       },
       saveTitle() {
-        if (!this.nodeConfig.nodeName) {
+        const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
+        if (!title) {
           return ElMessage.warning('标题不能为空');
         }
         this.isEditTitle = false;
@@ -396,8 +404,9 @@
       toText(nodeConfig) {
         const { callProcess } = nodeConfig;
         if (callProcess) {
-          const val = callProcess.split(':');
-          return `${val[1]}`;
+          const str = String(callProcess);
+          const colonIdx = str.indexOf(':');
+          return colonIdx !== -1 ? str.slice(colonIdx + 1) : str;
         } else {
           return false;
         }
@@ -410,7 +419,7 @@
         this.loading = true;
         try {
           const data = await process.childProcessTop10Api({ keyword: query });
-          this.options = data;
+          this.options = (data || []).map((item) => ({ ...item, id: String(item.id) }));
           this.loading = false;
         } catch (e) {
           this.loading = false;
@@ -419,7 +428,15 @@
       async getProcessDetail(id) {
         const detail = await process.processDetailApi(id);
         const { processId, processName, processForm, modelContent } = detail || {};
-        this.options = [{ id: processId, processName }];
+        if (processId != null) {
+          const strId = String(processId);
+          if (!this.options.some((o) => String(o.id) === strId)) {
+            this.options = [{ id: strId, processName }, ...this.options];
+          }
+          if (!this.processName && processName) {
+            this.processName = processName;
+          }
+        }
         try {
           const parsedForm = typeof processForm === 'string' ? JSON.parse(processForm || '{}') : processForm || {};
           this.childFormStructure = parsedForm?.formStructure || parsedForm || {};

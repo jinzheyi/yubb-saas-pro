@@ -29,6 +29,8 @@ public interface ErrorCodeConstants {
     ErrorCode PLUG_ORDER_ORDER_STATUS = new ErrorCode(1_001_001_012, "该笔插件订单已完成审核，请勿重复操作");
     ErrorCode PLUG_ORDER_ORDER_STATUS_EXISTS = new ErrorCode(1_001_001_013, "当前存在未审批通过或待审批的插件订单，不能下单");
     ErrorCode PLUG_ORDER_ORDER_NO_PASS_STATUS = new ErrorCode(1_001_001_014, "审核不通过的订单才能重新申请提交审核");
+    ErrorCode PLUG_ORDER_DURATION_NOT_SUPPORT = new ErrorCode(1_001_001_015, "该插件不支持所选订阅时长，请重新选择");
+    ErrorCode PLUG_ORDER_DURATION_INVALID = new ErrorCode(1_001_001_016, "订阅时长参数不合法");
 
 
 
@@ -189,6 +191,7 @@ public interface ErrorCodeConstants {
     // ========== 系统敏感词 1-002-019-000 =========
     ErrorCode SENSITIVE_WORD_NOT_EXISTS = new ErrorCode(1_002_019_000, "系统敏感词在所有标签中都不存在");
     ErrorCode SENSITIVE_WORD_EXISTS = new ErrorCode(1_002_019_001, "系统敏感词已在标签中存在");
+    ErrorCode SENSITIVE_WORD_BUILTIN = new ErrorCode(1_002_019_002, "系统内置敏感词由平台统一维护，不可编辑或删除");
 
     // ========== OAuth2 客户端 1-002-020-000 =========
     ErrorCode OAUTH2_CLIENT_NOT_EXISTS = new ErrorCode(1_002_020_000, "OAuth2 客户端不存在");
@@ -198,6 +201,7 @@ public interface ErrorCodeConstants {
     ErrorCode OAUTH2_CLIENT_SCOPE_OVER = new ErrorCode(1_002_020_004, "授权范围过大");
     ErrorCode OAUTH2_CLIENT_REDIRECT_URI_NOT_MATCH = new ErrorCode(1_002_020_005, "无效 redirect_uri: {}");
     ErrorCode OAUTH2_CLIENT_CLIENT_SECRET_ERROR = new ErrorCode(1_002_020_006, "无效 client_secret: {}");
+    ErrorCode OAUTH2_CLIENT_REFRESH_LT_ACCESS = new ErrorCode(1_002_020_007, "刷新令牌有效期必须大于访问令牌有效期");
 
     // ========== OAuth2 授权 1-002-021-000 =========
     ErrorCode OAUTH2_GRANT_CLIENT_ID_MISMATCH = new ErrorCode(1_002_021_000, "client_id 不匹配");
@@ -208,6 +212,12 @@ public interface ErrorCodeConstants {
     // ========== OAuth2 授权 1-002-022-000 =========
     ErrorCode OAUTH2_CODE_NOT_EXISTS = new ErrorCode(1_002_022_000, "code 不存在");
     ErrorCode OAUTH2_CODE_EXPIRE = new ErrorCode(1_002_022_001, "code 已过期");
+
+    // ========== 地区 1-002-040-000 =========
+    ErrorCode AREA_NOT_EXISTS = new ErrorCode(1_002_040_000, "地区不存在");
+    ErrorCode AREA_NAME_DUPLICATE = new ErrorCode(1_002_040_001, "同级下已存在同名地区「{}」");
+    ErrorCode AREA_HAS_CHILDREN = new ErrorCode(1_002_040_002, "存在子地区，无法删除");
+    ErrorCode AREA_LEVEL_MAX = new ErrorCode(1_002_040_003, "地区层级已达上限（街道），不允许继续新增下级");
 
     // ========== 邮箱账号 1-002-023-000 ==========
     ErrorCode MAIL_ACCOUNT_NOT_EXISTS = new ErrorCode(1_002_023_000, "邮箱账号不存在");

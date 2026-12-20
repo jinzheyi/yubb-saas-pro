@@ -204,8 +204,7 @@ shengyu:
     account-count: ${SHENGYU_APP_REGISTER_ACCOUNT_COUNT:1000} # 默认账号额度
   xss:
     enable: false
-    exclude-urls: # 如下两个 url，仅仅是为了演示，去掉配置也没关系
-      - ${spring.boot.admin.context-path}/** # 不处理 Spring Boot Admin 的请求
+    exclude-urls: # 如下 url，去掉配置也没关系
       - ${management.endpoints.web.base-path}/** # 不处理 Actuator 的请求
   security:
     permit-all-urls:
@@ -353,6 +352,10 @@ shengyu:
       - platform
       - tenant
       - infra
+    #忽略多租户维度的缓存（缓存 key 自带租户段或为全局数据，不随请求租户上下文拼后缀）
+    ignore-caches:
+      - platform_oauth_client # OAuth2 全局客户端，key=clientId
+      - tenant_oauth_client   # OAuth2 租户级覆盖配置，key=tenantId:clientId
   sms-code: # 短信验证码相关的配置项
     expire-times: 10m
     send-frequency: 1m

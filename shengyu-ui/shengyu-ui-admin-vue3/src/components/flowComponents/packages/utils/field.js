@@ -18,12 +18,11 @@ const wrapElement = (element, fn) => {
 			node.style = {}
 		}
 		if (!node.id) {
-			// node.id = nanoid()
-			node.id = +new Date() + ''
+			node.id = nanoid()
 		}
 		if (!node.key) {
 			// 字段 Key 语义化：类型前缀 + 短唯一后缀（如 input_482913），比随机长串更易读、便于条件配置
-			const suffix = String(node.id).replace(/\D/g, '').slice(-6) || nanoid().slice(0, 6)
+			const suffix = String(node.id).replace(/[^a-zA-Z0-9]/g, '').slice(-6) || nanoid().slice(0, 6)
 			node.key = `${node.type}_${suffix}`
 		}
 		if (/^(grid|tabs|collapse|table|divider)$/.test(node.type)) {
@@ -140,12 +139,16 @@ const combinationData2 = (list, fields) => {
 	flatNodes(list, excludes, fn)
 }
 const repairLayout = (layout, fields) => {
+	const toRemove = []
 	flatNodes(layout, excludes, (nodes, node, currentIndex) => {
 		if (_.isString(node)) {
 			if (!_.isEmpty(_.find(fields, { id: node }))) {
-				nodes.splice(currentIndex, 1)
+				toRemove.unshift({ nodes, currentIndex })
 			}
 		}
+	})
+	toRemove.forEach(e => {
+		e.nodes.splice(e.currentIndex, 1)
 	})
 	const temporary = []
 	flatNodes(layout, excludes, null, (nodes, node, currentIndex) => {
@@ -245,7 +248,7 @@ const isNull = e => e === '' || e === null || e === undefined
 const checkIsInSubform = node => {
 	if (!node) return false
 	let result = false
-	let parent = node.context.parent
+	let parent = node.context?.parent
 	while (parent && !result) {
 		if (parent.type === 'subform') {
 			result = true

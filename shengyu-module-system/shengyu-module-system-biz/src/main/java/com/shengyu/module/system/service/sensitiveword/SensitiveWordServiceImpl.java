@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static com.shengyu.framework.common.util.collection.CollectionUtils.filterList;
 import static com.shengyu.framework.common.util.collection.CollectionUtils.getMaxValue;
+import static com.shengyu.module.system.enums.ErrorCodeConstants.SENSITIVE_WORD_BUILTIN;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.SENSITIVE_WORD_EXISTS;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.SENSITIVE_WORD_NOT_EXISTS;
 
@@ -162,7 +163,11 @@ public class SensitiveWordServiceImpl implements SensitiveWordService {
     @Override
     public void updateSensitiveWord(SensitiveWordSaveVO updateReqVO) {
         // 校验唯一性
-        validateSensitiveWordExists(updateReqVO.getId());
+        SensitiveWordDO existing = validateSensitiveWordExists(updateReqVO.getId());
+        // 平台同步内置词只读（由平台端统一维护）
+        if (Integer.valueOf(1).equals(existing.getBuiltin())) {
+            throw exception(SENSITIVE_WORD_BUILTIN);
+        }
         validateSensitiveWordNameUnique(updateReqVO.getId(), updateReqVO.getName());
 
         // 更新
@@ -176,7 +181,11 @@ public class SensitiveWordServiceImpl implements SensitiveWordService {
     @Override
     public void deleteSensitiveWord(Long id) {
         // 校验存在
-        validateSensitiveWordExists(id);
+        SensitiveWordDO existing = validateSensitiveWordExists(id);
+        // 平台同步内置词只读（由平台端统一维护）
+        if (Integer.valueOf(1).equals(existing.getBuiltin())) {
+            throw exception(SENSITIVE_WORD_BUILTIN);
+        }
         // 删除
         sensitiveWordMapper.deleteById(id);
 
@@ -198,10 +207,12 @@ public class SensitiveWordServiceImpl implements SensitiveWordService {
         }
     }
 
-    private void validateSensitiveWordExists(Long id) {
-        if (sensitiveWordMapper.selectById(id) == null) {
+    private SensitiveWordDO validateSensitiveWordExists(Long id) {
+        SensitiveWordDO word = sensitiveWordMapper.selectById(id);
+        if (word == null) {
             throw exception(SENSITIVE_WORD_NOT_EXISTS);
         }
+        return word;
     }
 
     @Override

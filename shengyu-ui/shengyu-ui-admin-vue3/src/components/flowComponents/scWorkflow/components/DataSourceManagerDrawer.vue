@@ -105,7 +105,7 @@
   const load = async () => {
     loading.value = true;
     try {
-      const res: any = await bpmDataSourceApi.page({ pageNo: 1, pageSize: 500, keyword: '' });
+      const res: any = await bpmDataSourceApi.page({ page: 1, pageSize: 500, keyword: '' });
       list.value = res?.records || res?.list || [];
     } finally {
       loading.value = false;

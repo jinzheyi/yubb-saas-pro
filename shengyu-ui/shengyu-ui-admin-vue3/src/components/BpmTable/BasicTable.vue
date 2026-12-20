@@ -79,11 +79,8 @@
         >
           <template #default="{ row }">
             <slot name="bodyCell" :column="{ ...col, key: col.key || col.dataIndex }" :record="row">
-              {{
-                col.customRender
-                  ? col.customRender({ value: row[col.dataIndex], text: row[col.dataIndex], record: row })
-                  : row[col.dataIndex]
-              }}
+              <CellRenderer v-if="col.customRender" :col="col" :row="row" />
+              <template v-else>{{ row[col.dataIndex] }}</template>
             </slot>
           </template>
         </el-table-column>
@@ -101,7 +98,7 @@
           :total="total"
           layout="total, prev, pager, next, sizes"
           @current-change="reload"
-          @size-change="reload"
+          @size-change="handleSizeChange"
         />
       </div>
     </el-card>
@@ -109,8 +106,23 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, defineComponent, h, isVNode, onMounted, reactive, ref } from 'vue'
 import userApi from '@/api/bpm/system/user'
+
+const CellRenderer = defineComponent({
+  props: {
+    col: { type: Object, required: true },
+    row: { type: Object, required: true }
+  },
+  setup(props) {
+    return () => {
+      const value = props.row[props.col.dataIndex]
+      const rendered = props.col.customRender({ value, text: value, record: props.row })
+      if (isVNode(rendered)) return rendered
+      return h('span', rendered ?? '')
+    }
+  }
+})
 
 withDefaults(
   defineProps<{
@@ -142,13 +154,17 @@ const searchSchemas = computed(() => tableProps.value.formConfig?.schemas || [])
 const actionWidth = computed(() => tableProps.value.actionColumn?.width || 220)
 
 const INSTANCE_STATE_OPTIONS = [
+  { label: '作废', value: '-3' },
+  { label: '已暂停', value: '-2' },
   { label: '暂存待审', value: '-1' },
   { label: '审批中', value: '0' },
-  { label: '已通过', value: '1' },
-  { label: '已拒绝', value: '2' },
-  { label: '已撤销', value: '3' },
-  { label: '已终止', value: '4' },
-  { label: '已作废', value: '5' }
+  { label: '审批完成', value: '1' },
+  { label: '审批拒绝', value: '2' },
+  { label: '撤销审批', value: '3' },
+  { label: '超时结束', value: '4' },
+  { label: '强制终止', value: '5' },
+  { label: '自动通过', value: '6' },
+  { label: '自动拒绝', value: '7' }
 ]
 
 function getCompProps(item: any) {
@@ -178,43 +194,67 @@ function getFieldOptions(item: any) {
   return []
 }
 
+const apiOptionsInFlight: Record<string, Promise<void>> = {}
+let userOptionsPromise: Promise<void> | null = null
+
 async function ensureApiOptions(schemas: any[]) {
   for (const item of schemas || []) {
     if (!item || typeof getCompProps(item).api !== 'function') continue
     if (apiOptions[item.field]?.length) continue
-    const compProps = getCompProps(item)
-    try {
-      const res: any = await compProps.api()
-      const rawList = Array.isArray(res) ? res : res?.data || res?.list || res?.records || []
-      apiOptions[item.field] = (Array.isArray(rawList) ? rawList : []).map((row: any) => {
-        if (compProps.labelField || compProps.valueField) {
-          return {
-            label: String(row?.[compProps.labelField] ?? row?.label ?? row?.name ?? ''),
-            value: row?.[compProps.valueField] ?? row?.value ?? row?.id
-          }
-        }
-        return {
-          label: String(row?.label ?? row?.name ?? row?.title ?? ''),
-          value: row?.value ?? row?.id
-        }
-      })
-    } catch {
-      apiOptions[item.field] = []
+    if (apiOptionsInFlight[item.field]) {
+      await apiOptionsInFlight[item.field]
+      continue
     }
+    const compProps = getCompProps(item)
+    const p = (async () => {
+      try {
+        const res: any = await compProps.api()
+        const rawList = Array.isArray(res) ? res : res?.data || res?.list || res?.records || []
+        apiOptions[item.field] = (Array.isArray(rawList) ? rawList : []).map((row: any) => {
+          if (compProps.labelField || compProps.valueField) {
+            return {
+              label: String(row?.[compProps.labelField] ?? row?.label ?? row?.name ?? ''),
+              value: row?.[compProps.valueField] ?? row?.value ?? row?.id
+            }
+          }
+          return {
+            label: String(row?.label ?? row?.name ?? row?.title ?? ''),
+            value: row?.value ?? row?.id
+          }
+        })
+      } catch {
+        apiOptions[item.field] = []
+      } finally {
+        delete apiOptionsInFlight[item.field]
+      }
+    })()
+    apiOptionsInFlight[item.field] = p
+    await p
   }
 }
 
 async function ensureUserOptions() {
   if (userOptions.value.length > 0) return
-  try {
-    const res: any = await userApi.userPageApi({ page: 1, pageSize: 100 })
-    userOptions.value = (res?.records || []).map((u: any) => ({
-      label: u.realName || u.nickname || u.username,
-      value: String(u.id)
-    }))
-  } catch {
-    userOptions.value = []
-  }
+  if (userOptionsPromise) return userOptionsPromise
+  userOptionsPromise = (async () => {
+    try {
+      const res: any = await userApi.userPageApi({ page: 1, pageSize: 100 })
+      userOptions.value = (res?.records || []).map((u: any) => ({
+        label: u.realName || u.nickname || u.username,
+        value: String(u.id)
+      }))
+    } catch {
+      userOptions.value = []
+    } finally {
+      userOptionsPromise = null
+    }
+  })()
+  return userOptionsPromise
+}
+
+function handleSizeChange() {
+  pageNum.value = 1
+  reload()
 }
 
 function handleSelectionChange(rows: any[]) {

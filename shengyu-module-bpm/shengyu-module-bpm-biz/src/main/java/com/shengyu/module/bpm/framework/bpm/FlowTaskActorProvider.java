@@ -144,8 +144,6 @@ public class FlowTaskActorProvider implements TaskActorProvider {
                 // 4，发起人自选
                 Map<String, Object> modelData = FlowDataTransfer.get(BpmConstants.processDynamicAssignee);
                 if (FlowObjectUtils.isNotEmpty(modelData)) {
-                    // 删除动、分配处理人员参
-                    FlowDataTransfer.removeByKey(BpmConstants.processDynamicAssignee);
                     DynamicAssignee dynamicAssignee = (DynamicAssignee) modelData.get(nodeModel.getNodeKey());
                     if (null != dynamicAssignee && CollUtil.isNotEmpty(dynamicAssignee.getAssigneeList())) {
                         return dynamicAssignee.getAssigneeList().stream().map(t -> {

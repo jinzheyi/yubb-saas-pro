@@ -43,7 +43,7 @@
   import { ref, watch } from 'vue';
   import { CopyDocument, QuestionFilled } from '@element-plus/icons-vue';
   import { ElMessage } from 'element-plus';
-  import { validateCodeFormat } from '../utils/codeField.js';
+  import { validateCodeFormat, generateCode } from '../utils/codeField.js';
 
   const props = defineProps({
     modelValue: { type: String, default: '' },
@@ -103,9 +103,10 @@
   const toggleCustom = () => {
     customizing.value = !customizing.value;
     if (!customizing.value) {
-      emit('update:modelValue', '');
+      const nextCode = generateCode(props.autoPrefix || 'item');
+      emit('update:modelValue', nextCode);
       error.value = '';
-      emit('change', '');
+      emit('change', nextCode);
     }
   };
 

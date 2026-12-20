@@ -19,6 +19,7 @@ import com.shengyu.module.infra.controller.platform.file.vo.file.FilePageReqVO;
 import com.shengyu.module.infra.controller.platform.file.vo.file.FilePresignedUrlRespVO;
 import com.shengyu.module.infra.dal.dataobject.file.FileDO;
 import com.shengyu.module.infra.dal.mysql.file.FileMapper;
+import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import lombok.SneakyThrows;
 import org.springframework.stereotype.Service;
 
@@ -95,8 +96,8 @@ public class FileServiceImpl implements FileService {
             }
         }
 
-        // 2.1 生成上传的 path，需要保证唯一
-        String path = generateUploadPath(name, directory);
+        // 2.1 生成上传的 path，需要保证唯一（directory 先消毒，过滤路径穿越片段）
+        String path = generateUploadPath(name, fileUploadValidator.sanitizeDirectory(directory));
         // 2.2 上传到文件存储器
         FileClient client = fileConfigService.getMasterFileClient();
         Assert.notNull(client, "客户端(master) 不能为空");
@@ -107,10 +108,11 @@ public class FileServiceImpl implements FileService {
 		}
         String url = client.upload(content, path, type);
 
-        // 3. 保存到数据库
+        // 3. 保存到数据库（显式记录租户：0 = 平台自有/历史；租户端上传时自动携带登录租户）
         fileMapper.insert(new FileDO().setConfigId(client.getId())
                 .setName(name).setPath(path).setUrl(url)
-                .setType(type).setSize(content.length));
+                .setType(type).setSize((long) content.length)
+                .setTenantId(TenantContextHolder.getTenantId() == null ? 0L : TenantContextHolder.getTenantId()));
         return url;
     }
 
@@ -149,8 +151,8 @@ public class FileServiceImpl implements FileService {
     @Override
     @SneakyThrows
     public FilePresignedUrlRespVO presignPutUrl(String name, String directory) {
-        // 1. 生成上传的 path，需要保证唯一
-        String path = generateUploadPath(name, directory);
+        // 1. 生成上传的 path，需要保证唯一（directory 先消毒，过滤路径穿越片段）
+        String path = generateUploadPath(name, fileUploadValidator.sanitizeDirectory(directory));
 
         // 2. 获取文件预签名地址
         FileClient fileClient = fileConfigService.getMasterFileClient();

@@ -118,6 +118,12 @@ public class BpmMonitorAlertJob {
         if (CollUtil.isEmpty(alerts)) {
             return;
         }
+        Long tenantId = com.shengyu.framework.tenant.core.context.TenantContextHolder.getTenantId();
+        Long effectiveTenantId = tenantId != null ? tenantId : 1L;
+        TenantUtils.execute(effectiveTenantId, () -> doSendAlerts(alerts));
+    }
+
+    private void doSendAlerts(List<String> alerts) {
         String content = String.join("；", alerts);
         Date now = new Date();
         String alertTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(now);

@@ -22,6 +22,10 @@
       <el-form-item label="订单状态">
         <dict-tag :type="DICT_TYPE.PLUG_ORDER_STATUS" :value="plugOrder.orderStatus" />
       </el-form-item>
+      <el-form-item label="订单金额">
+        <span v-if="plugOrder.totalPrice != null" class="order-price">¥{{ (plugOrder.totalPrice / 100).toFixed(2) }}</span>
+        <span v-else>—</span>
+      </el-form-item>
       <el-form-item label="审批描述">
         <span>{{ plugOrder.auditNote }}</span>
       </el-form-item>
@@ -38,6 +42,17 @@
         </el-table-column>
         <el-table-column prop="appName" label="应用名称" />
         <el-table-column prop="appSn" label="应用条码" />
+        <el-table-column label="订阅时长">
+          <template #default="scope">
+            {{ { 0: '半年', 1: '一年', 2: '长期' }[scope.row.durationType] ?? '—' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="价格（元）">
+          <template #default="scope">
+            <span v-if="scope.row.price != null">{{ (scope.row.price / 100).toFixed(2) }}</span>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
       </el-table>
     </el-form>
     <template #footer>
@@ -45,6 +60,12 @@
     </template>
   </Dialog>
 </template>
+<style scoped>
+.order-price {
+  color: var(--el-color-danger);
+  font-weight: 600;
+}
+</style>
 <script lang="ts" setup>
 import { DICT_TYPE } from '@/utils/dict'
 import * as PlugOrderApi from '@/api/plug/plugOrder'

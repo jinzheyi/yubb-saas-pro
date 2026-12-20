@@ -22,6 +22,14 @@
   const localHeight = computed(() => {
     return isFullscreen.value ? '100%' : `${props.data?.options?.height ?? 200}px`;
   });
+  const safeSrc = computed(() => {
+    const raw = String(props.data?.options?.src || '').trim();
+    if (!raw) return '';
+    if (/^https?:\/\//i.test(raw) || raw.startsWith('/')) {
+      return raw;
+    }
+    return '';
+  });
 </script>
 <template>
   <div :class="[ns.b(), isFullscreen ? 'FormTypesIframe--maximize' : '']">
@@ -33,8 +41,8 @@
         </el-button>
       </el-tooltip>
     </div>
-    <div v-show="!data?.options?.src" class="placeholder">{{ t('er.form.iframePlaceholder') }}</div>
-    <iframe :src="data?.options?.src" frameborder="0" scrolling="auto" width="100%" :height="localHeight" ></iframe>
+    <div v-show="!safeSrc" class="placeholder">{{ t('er.form.iframePlaceholder') }}</div>
+    <iframe v-if="safeSrc" :src="safeSrc" sandbox="allow-scripts allow-same-origin allow-forms" frameborder="0" scrolling="auto" width="100%" :height="localHeight" ></iframe>
   </div>
 </template>
 

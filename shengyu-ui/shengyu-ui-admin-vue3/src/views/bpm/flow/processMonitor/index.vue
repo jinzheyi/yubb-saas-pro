@@ -173,6 +173,8 @@
         :instanceId="String(detailRecord.instanceId)"
         :taskId="String(detailRecord.taskId?.length ? detailRecord.taskId[0] : '')"
         :instanceState="String(detailRecord.instanceState ?? '')"
+        @success="() => { detailVisible = false; handleSuccess(); }"
+        @close="detailVisible = false"
       />
     </el-drawer>
 
@@ -383,7 +385,11 @@
         queryParam.data.processCategoryId = processCategoryId
         queryParam.data.processId = processId
         // queryParam.data.completed = completed
-        queryParam.data.instanceState = instanceState ? instanceState.split(',') : []
+        queryParam.data.instanceState = Array.isArray(instanceState)
+          ? instanceState
+          : instanceState
+            ? String(instanceState).split(',')
+            : []
         // 指标卡“触发器异常/待重试”下钻：只筛选存在失败触发器日志的实例
         if (activeMetricFilter.value === 'trigger') {
           queryParam.data.triggerError = true;
@@ -411,13 +417,17 @@
   });
 
   const INSTANCE_STATE_MAP: Record<string, string> = {
+    '-3': '作废',
+    '-2': '已暂停',
     '-1': '暂存待审',
     '0': '审批中',
-    '1': '已通过',
-    '2': '已拒绝',
-    '3': '已撤销',
-    '4': '已终止',
-    '5': '已作废',
+    '1': '审批完成',
+    '2': '审批拒绝',
+    '3': '撤销审批',
+    '4': '超时结束',
+    '5': '强制终止',
+    '6': '自动通过',
+    '7': '自动拒绝',
   }
   const handleState = (state) => {
     const key = String(state ?? '');
@@ -641,7 +651,7 @@
       await getForm().setFieldsValue({ instanceState: undefined, timeoutFilter: '1' });
     } else {
       // 切换到“触发器异常”时清空状态条件，其他指标则按状态筛选
-      await getForm().setFieldsValue({ instanceState: states.length > 0 ? states : undefined, timeoutFilter: undefined });
+      await getForm().setFieldsValue({ instanceState: states.length > 0 ? states.map(String) : undefined, timeoutFilter: undefined });
     }
     reload();
   };
@@ -786,7 +796,7 @@
 
     //任务跳转
   const onJumpTo = (record) => {
-    itemTaskId.value = record.taskId.length > 0 ? record.taskId[0] : ''
+    itemTaskId.value = record.taskId?.length ? record.taskId[0] : ''
     itemInstanceId.value = record.instanceId
     rollbackVisible.value = !rollbackVisible.value
   }

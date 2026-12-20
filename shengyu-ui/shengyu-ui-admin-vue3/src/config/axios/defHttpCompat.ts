@@ -22,5 +22,11 @@ export const defHttp = {
   },
   post(config: { url: string; params?: any; data?: any; headers?: any }) {
     return request.post({ url: config.url, params: config.params, data: config.data, headers: config.headers })
+  },
+  put(config: { url: string; params?: any; data?: any; headers?: any }) {
+    return request.put({ url: config.url, params: config.params, data: config.data, headers: config.headers })
+  },
+  delete(config: { url: string; params?: any; data?: any; headers?: any }) {
+    return request.delete({ url: config.url, params: config.params, data: config.data, headers: config.headers })
   }
 }

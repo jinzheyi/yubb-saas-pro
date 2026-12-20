@@ -10,7 +10,10 @@ import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.module.bpm.framework.bpm.BpmSystemUserHelper;
 import com.shengyu.module.bpm.framework.bpm.UserSession;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
+import com.shengyu.framework.bpm.common.enums.ActorType;
+import com.shengyu.framework.bpm.core.entity.BpmExtInstance;
 import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
+import com.shengyu.framework.bpm.core.mapper.BpmExtInstanceMapper;
 import com.shengyu.framework.bpm.core.mapper.BpmTaskActorMapper;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskAssigneeDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferConfigureDTO;
@@ -59,6 +62,8 @@ public class BpmTransferConfigureServiceImpl extends
     private IBpmProcessTaskService processTaskService;
     @Resource
     private com.shengyu.module.bpm.dal.mysql.BpmProcessExtMapper bpmProcessExtMapper;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private BpmExtInstanceMapper bpmExtInstanceMapper;
 
     @Override
     public TaskTransferConfigureVO getInfoByUserId(String userId) {
@@ -338,17 +343,39 @@ public class BpmTransferConfigureServiceImpl extends
                 || StrUtil.isBlank(entity.getTransferId())) {
             return;
         }
+        java.util.Date now = new java.util.Date();
+        if (entity.getBeginTime() != null && now.before(entity.getBeginTime())) {
+            return;
+        }
+        if (entity.getEndTime() != null && now.after(entity.getEndTime())) {
+            return;
+        }
         List<BpmTaskActor> actors = bpmTaskActorMapper.selectList(
-            Wrappers.<BpmTaskActor>lambdaQuery().eq(BpmTaskActor::getActorId, entity.getUserId()));
+            Wrappers.<BpmTaskActor>lambdaQuery()
+                .eq(BpmTaskActor::getActorId, entity.getUserId())
+                .eq(BpmTaskActor::getActorType, ActorType.user.getValue()));
         if (CollUtil.isEmpty(actors)) {
             return;
         }
         AdminUserRespDTO targetUser = bpmSystemUserHelper.getUser(entity.getTransferId());
         String targetName = targetUser != null ? targetUser.getNickname() : entity.getTransferId();
+        boolean hasScope = StrUtil.isNotBlank(entity.getProcessScope());
         Set<Long> handledTaskIds = new HashSet<>();
         for (BpmTaskActor actor : actors) {
             if (actor.getTaskId() == null || !handledTaskIds.add(actor.getTaskId())) {
                 continue;
+            }
+            if (hasScope) {
+                Long processId = null;
+                if (bpmExtInstanceMapper != null && actor.getInstanceId() != null) {
+                    BpmExtInstance extInst = bpmExtInstanceMapper.selectById(actor.getInstanceId());
+                    if (extInst != null) {
+                        processId = extInst.getProcessId();
+                    }
+                }
+                if (!matchesProcessScope(entity.getProcessScope(), processId)) {
+                    continue;
+                }
             }
             try {
                 TaskTransferDTO transferDTO = new TaskTransferDTO();
@@ -399,6 +426,9 @@ public class BpmTransferConfigureServiceImpl extends
         BpmAssert.isTrue(enable != 0 && enable != 1, "启用状态只能是0或1");
 
         BpmTransferConfigure entity = super.checkById(id);
+        if (Objects.equals(enable, 1)) {
+            validateTransferRule(entity.getUserId(), entity.getTransferId(), entity.getBeginTime(), entity.getEndTime());
+        }
         entity.setEnable(enable);
         return super.updateById(entity);
     }

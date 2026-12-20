@@ -160,6 +160,14 @@
           </el-button>
           <el-button
             link
+            type="primary"
+            @click="openTerminalConfig(scope.row)"
+            v-hasPermi="['system:oauth2-client:query']"
+          >
+            终端配置
+          </el-button>
+          <el-button
+            link
             type="danger"
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:tenant:delete']"
@@ -180,6 +188,8 @@
 
   <!-- 表单弹窗：添加/修改 -->
   <TenantForm ref="formRef" @success="getList" />
+  <!-- 弹窗：租户终端配置（OAuth2 客户端覆盖） -->
+  <TenantTerminalConfigForm ref="terminalConfigRef" />
 </template>
 <script lang="ts" setup>
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -188,6 +198,7 @@ import download from '@/utils/download'
 import * as TenantApi from '@/api/system/tenant'
 import * as TenantPackageApi from '@/api/system/tenantPackage'
 import TenantForm from './TenantForm.vue'
+import TenantTerminalConfigForm from './TenantTerminalConfigForm.vue'
 
 defineOptions({ name: 'SystemTenant' })
 
@@ -264,6 +275,12 @@ const handleResetAdminPassword = async (row: TenantApi.TenantVO) => {
     await TenantApi.resetTenantAdminPassword(row.id, password)
     message.success('密码已重置，最新密码已发送至租户超管邮箱')
   } catch {}
+}
+
+/** 租户终端配置（OAuth2 客户端覆盖） */
+const terminalConfigRef = ref()
+const openTerminalConfig = (row: TenantApi.TenantVO) => {
+  terminalConfigRef.value.open(row.id, row.name)
 }
 
 /** 导出按钮操作 */

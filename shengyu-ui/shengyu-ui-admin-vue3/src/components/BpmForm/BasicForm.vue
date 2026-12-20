@@ -16,6 +16,7 @@
         v-model="formModel[item.field]"
         clearable
         filterable
+        :disabled="!!getCompProps(item).disabled"
         style="width: 100%"
         :placeholder="getCompProps(item).placeholder || '请选择' + item.label"
       >
@@ -30,6 +31,7 @@
       <el-radio-group
         v-else-if="item.component === 'RadioGroup'"
         v-model="formModel[item.field]"
+        :disabled="!!getCompProps(item).disabled"
       >
         <el-radio
           v-for="opt in getFieldOptions(item)"
@@ -45,6 +47,7 @@
         v-model="formModel[item.field]"
         type="datetime"
         value-format="YYYY-MM-DD HH:mm:ss"
+        :disabled="!!getCompProps(item).disabled"
         style="width: 100%"
         :placeholder="getCompProps(item).placeholder || '请选择' + item.label"
       />
@@ -52,6 +55,7 @@
       <el-switch
         v-else-if="item.component === 'Switch'"
         v-model="formModel[item.field]"
+        :disabled="!!getCompProps(item).disabled"
         :active-value="1"
         :inactive-value="0"
       />
@@ -59,12 +63,14 @@
       <el-input-number
         v-else-if="item.component === 'InputNumber'"
         v-model="formModel[item.field]"
+        :disabled="!!getCompProps(item).disabled"
         style="width: 100%"
       />
 
       <el-input
         v-else
         v-model="formModel[item.field]"
+        :disabled="!!getCompProps(item).disabled"
         :type="item.component === 'InputTextArea' ? 'textarea' : 'text'"
         :placeholder="getCompProps(item).placeholder || '请输入' + item.label"
       />
@@ -83,13 +89,29 @@ const formProps = ref<Record<string, any>>({})
 const formModel = reactive<Record<string, any>>({})
 const userOptions = ref<Array<{ label: string; value: any }>>([])
 
-const schemas = computed(() => (formProps.value.schemas || []).filter((s: any) => s.show !== false))
+const schemas = computed(() =>
+  (formProps.value.schemas || []).filter((s: any) => {
+    if (typeof s.show === 'function') {
+      return s.show({ values: formModel, model: formModel, field: s.field }) !== false
+    }
+    return s.show !== false
+  })
+)
 
 const rules = computed(() => {
   const map: Record<string, any[]> = {}
   for (const s of schemas.value) {
+    const fieldRules: any[] = []
     if (s.required) {
-      map[s.field] = [{ required: true, message: `请填写${s.label}`, trigger: 'change' }]
+      fieldRules.push({ required: true, message: `请填写${s.label}`, trigger: 'change' })
+    }
+    if (Array.isArray(s.rules)) {
+      fieldRules.push(...s.rules)
+    } else if (s.rules && typeof s.rules === 'object') {
+      fieldRules.push(s.rules)
+    }
+    if (fieldRules.length > 0) {
+      map[s.field] = fieldRules
     }
   }
   return map

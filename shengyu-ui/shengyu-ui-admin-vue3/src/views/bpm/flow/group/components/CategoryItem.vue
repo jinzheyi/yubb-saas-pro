@@ -30,7 +30,7 @@
                   placeholder="请输入流程组名称"
                   @click.stop
                   @blur="$emit('edit-save', item)"
-                  @keyup.enter="$emit('edit-save', item)"
+                  @keyup.enter="($event.target as HTMLElement)?.blur()"
                 />
               </template>
             </span>

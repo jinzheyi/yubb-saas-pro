@@ -661,7 +661,7 @@ getDepartmentList()*/
   });
 </script>
 <template>
-  <el-dialog v-model="state.previewVisible" destroy-on-close fullscreen :class="[ns.e('previewDialog')]" @closed="previewPlatform = pc">
+  <el-dialog v-model="state.previewVisible" destroy-on-close fullscreen :class="[ns.e('previewDialog')]" @closed="previewPlatform = 'pc'">
     <template #header>
     </template>
     <el-scrollbar>

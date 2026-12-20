@@ -83,7 +83,37 @@ public class AiModelConfigServiceImpl implements AiModelConfigService {
     }
 
     @Override
+    public void setMaster(Long id) {
+        AiModelConfigDO config = aiModelConfigMapper.selectById(id);
+        if (config == null) {
+            throw new ServiceException(404, "AI 模型配置不存在");
+        }
+        if (!Boolean.TRUE.equals(config.getEnabled())) {
+            throw new ServiceException(400, "请先启用该配置，再设置为主配置");
+        }
+        // 清空原主配置（租户拦截器自动限定本租户范围）
+        AiModelConfigDO clear = new AiModelConfigDO();
+        clear.setIsMaster(Boolean.FALSE);
+        aiModelConfigMapper.update(clear, new LambdaQueryWrapper<AiModelConfigDO>()
+                .eq(AiModelConfigDO::getIsMaster, Boolean.TRUE));
+        // 设置新主配置
+        AiModelConfigDO update = new AiModelConfigDO();
+        update.setId(id);
+        update.setIsMaster(Boolean.TRUE);
+        aiModelConfigMapper.updateById(update);
+    }
+
+    @Override
     public AiModelConfigDO getEnabledConfig() {
+        // 优先取主配置（未设置主配置时保持旧行为：取最早启用的配置）
+        List<AiModelConfigDO> masters = aiModelConfigMapper.selectList(new LambdaQueryWrapper<AiModelConfigDO>()
+                .eq(AiModelConfigDO::getIsMaster, Boolean.TRUE)
+                .eq(AiModelConfigDO::getEnabled, Boolean.TRUE)
+                .orderByAsc(AiModelConfigDO::getId)
+                .last("LIMIT 1"));
+        if (masters != null && !masters.isEmpty()) {
+            return masters.get(0);
+        }
         List<AiModelConfigDO> list = aiModelConfigMapper.selectList(new LambdaQueryWrapper<AiModelConfigDO>()
                 .eq(AiModelConfigDO::getEnabled, Boolean.TRUE)
                 .orderByAsc(AiModelConfigDO::getId)

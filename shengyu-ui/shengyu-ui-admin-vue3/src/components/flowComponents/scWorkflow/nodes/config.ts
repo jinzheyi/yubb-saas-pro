@@ -200,11 +200,11 @@ export const approveSelfOptions = [
 export const delayProcessSelfOptions = [
 	{
 		label: '固定时长',
-		value: '1'
+		value: 1
 	},
 	{
 		label: '自动计算',
-		value: '2'
+		value: 2
 	}
 ]
 

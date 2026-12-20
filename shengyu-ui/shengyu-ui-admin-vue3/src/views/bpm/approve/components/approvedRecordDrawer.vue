@@ -88,7 +88,12 @@
         </el-timeline>
     </el-drawer>
     <el-dialog v-model="snapshotVisible" :title="`节点子表单快照：${snapshotTitle}`" width="680px" append-to-body destroy-on-close>
-      <er-form-preview ref="snapshotPreviewRef" :is-show-complete-button="false" />
+      <div v-for="(sf, sfIdx) in snapshotSubForms" :key="sf.templateId || sfIdx" style="margin-bottom: 16px">
+        <div v-if="snapshotSubForms.length > 1" style="font-weight: 600; margin-bottom: 8px; font-size: 14px">
+          {{ sf.templateName || `补充表单 ${sfIdx + 1}` }}
+        </div>
+        <er-form-preview :ref="(el) => setSnapshotPreviewRef(el, sfIdx)" :is-show-complete-button="false" />
+      </div>
     </el-dialog>
 </template>
 <script setup lang="ts">
@@ -111,22 +116,40 @@ const taskProcessInfo = useTaskProcessStore();
 const { currentTaskRow } = storeToRefs(taskProcessInfo);
 
 const lookOaSubProcess = (oaFromUrl) => {
-    window.open(oaFromUrl);
+    const raw = String(oaFromUrl || '').trim();
+    if (!/^https?:\/\//i.test(raw)) return;
+    window.open(raw, '_blank', 'noopener,noreferrer');
   };
 
 const open = ref(false)
 const snapshotVisible = ref(false);
 const snapshotTitle = ref('');
-const snapshotPreviewRef = ref();
+const snapshotSubForms = ref<any[]>([]);
+const snapshotPreviewRefs = ref<any[]>([]);
+const setSnapshotPreviewRef = (el: any, idx: number) => {
+  if (el) snapshotPreviewRefs.value[idx] = el;
+};
 const openSubFormSnapshot = (raw: any) => {
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    snapshotTitle.value = parsed.templateName || '补充表单';
+    if (Array.isArray(parsed?.subForms) && parsed.subForms.length > 0) {
+      snapshotSubForms.value = parsed.subForms;
+      snapshotTitle.value = parsed.subForms.map((s: any) => s.templateName || '补充表单').join(' / ');
+    } else if (parsed?.formStructure) {
+      snapshotSubForms.value = [parsed];
+      snapshotTitle.value = parsed.templateName || '补充表单';
+    } else {
+      snapshotSubForms.value = [];
+      snapshotTitle.value = '补充表单';
+    }
+    snapshotPreviewRefs.value = [];
     snapshotVisible.value = true;
     nextTick(() => {
-      if (parsed.formStructure) {
-        snapshotPreviewRef.value?.setData?.(parsed.formStructure, parsed.formData || {});
-      }
+      snapshotSubForms.value.forEach((sf: any, idx: number) => {
+        if (sf?.formStructure) {
+          snapshotPreviewRefs.value[idx]?.setData?.(sf.formStructure, sf.formData || {});
+        }
+      });
     });
   } catch (e) {
     console.error('[SubFormSnapshot] parse failed:', e);

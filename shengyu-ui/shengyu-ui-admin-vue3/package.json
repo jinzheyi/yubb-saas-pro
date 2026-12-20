@@ -23,8 +23,6 @@
     "@chenfengyuan/vue-qrcode": "^2.0.0",
     "@ckeditor/ckeditor5-vue": "^9.0.0",
     "@element-plus/icons-vue": "2.3.2",
-    "@form-create/designer": "^3.2.6",
-    "@form-create/element-ui": "^3.2.11",
     "@iconify/iconify": "^3.1.1",
     "@logicflow/core": "^1.2.26",
     "@logicflow/extension": "^1.2.26",

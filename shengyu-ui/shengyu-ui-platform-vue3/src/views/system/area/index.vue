@@ -1,16 +1,18 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
-
-  <!-- 操作栏 -->
+  <!-- 地区树（数据由平台统一维护：platform_area 表，DB 化；支持新增/修改/删除） -->
   <ContentWrap>
-    <el-button type="primary" plain @click="openForm()">
-      <Icon icon="ep:plus" class="mr-5px" /> IP 查询
-    </el-button>
-  </ContentWrap>
-
-  <!-- 列表 -->
-  <ContentWrap>
-    <div style="width: 100%; height: 700px">
+    <div class="mb-10px flex items-center">
+      <el-button
+        type="primary"
+        plain
+        @click="openCreate()"
+        v-hasPermi="['system:area:create']"
+      >
+        <Icon icon="ep:plus" class="mr-5px" />新增一级地区
+      </el-button>
+      <span class="ml-10px text-gray-400">编号 90000000+ 为平台维护新增的节点；存在子节点的地区不可删除</span>
+    </div>
+    <div style="width: 100%; height: 640px">
       <!-- AutoResizer 自动调节大小 -->
       <el-auto-resizer>
         <template #default="{ height, width }">
@@ -27,45 +29,125 @@
     </div>
   </ContentWrap>
 
-  <!-- 表单弹窗：添加/修改 -->
-  <AreaForm ref="formRef" />
+  <!-- 表单弹窗：新增 / 修改 -->
+  <AreaForm ref="formRef" @success="getList" />
 </template>
 <script setup lang="tsx">
+import { h } from 'vue'
 import type { Column } from 'element-plus'
-import AreaForm from './AreaForm.vue'
+import { ElButton } from 'element-plus'
 import * as AreaApi from '@/api/system/area'
+import { checkPermi } from '@/utils/permission'
+import AreaForm from './AreaForm.vue'
 
 defineOptions({ name: 'SystemArea' })
+
+const message = useMessage() // 消息弹窗
+
+const TYPE_LABELS: Record<number, string> = {
+  1: '国家',
+  2: '省份',
+  3: '城市',
+  4: '区县',
+  5: '街道'
+}
+
+// 表单弹窗
+const formRef = ref()
 
 // 表格的 column 字段
 const columns: Column[] = [
   {
-    dataKey: 'id', // 需要渲染当前列的数据字段。例如说：{id:9527, name:'Mike'}，则填 id
-    title: '编号', // 显示在单元格表头的文本
-    width: 400, // 当前列的宽度，必须设置
-    fixed: true, // 是否固定列
+    dataKey: 'id',
+    title: '编号',
+    width: 200,
+    fixed: true,
     key: 'id' // 树形展开对应的 key
   },
   {
     dataKey: 'name',
     title: '地名',
-    width: 200
+    width: 260,
+    key: 'name'
+  },
+  {
+    key: 'type',
+    dataKey: 'type',
+    title: '类型',
+    width: 120,
+    cellRenderer: ({ rowData }: { rowData: AreaApi.AreaSaveVO & { type?: number } }) =>
+      rowData.type ? TYPE_LABELS[rowData.type] || rowData.type : ''
+  },
+  {
+    width: 220,
+    key: 'actions',
+    title: '操作',
+    cellRenderer: ({ rowData }: { rowData: any }) => {
+      return h('div', { class: 'flex gap-5px' }, [
+        checkPermi(['system:area:create'])
+          ? h(
+              ElButton,
+              {
+                link: true,
+                type: 'primary',
+                onClick: () => openCreate(rowData.id)
+              },
+              () => '新增下级'
+            )
+          : null,
+        checkPermi(['system:area:update'])
+          ? h(
+              ElButton,
+              {
+                link: true,
+                type: 'primary',
+                onClick: () => openUpdate(rowData)
+              },
+              () => '修改'
+            )
+          : null,
+        checkPermi(['system:area:delete'])
+          ? h(
+              ElButton,
+              {
+                link: true,
+                type: 'danger',
+                onClick: () => handleDelete(rowData)
+              },
+              () => '删除'
+            )
+          : null
+      ])
+    }
   }
 ]
+
 // 表格的数据
 const list = ref([])
 
-/**
- * 获得数据列表
- */
+/** 获得数据列表 */
 const getList = async () => {
   list.value = await AreaApi.getAreaTree()
 }
 
-/** 添加/修改操作 */
-const formRef = ref()
-const openForm = () => {
-  formRef.value.open()
+/** 新增（parentId 为空 = 新增一级，挂在"中国"下） */
+const openCreate = (parentId?: number) => {
+  formRef.value.open('create', list.value, { parentId })
+}
+
+/** 修改 */
+const openUpdate = (row: { id: number; name: string }) => {
+  formRef.value.open('update', list.value, { id: row.id, name: row.name })
+}
+
+/** 删除 */
+const handleDelete = async (row: { id: number; name: string }) => {
+  try {
+    await message.delConfirm(`确认删除地区「${row.name}」？`)
+    await AreaApi.deleteArea(row.id)
+    message.success('删除成功')
+    await getList()
+  } catch {}
 }
 
 /** 初始化 **/

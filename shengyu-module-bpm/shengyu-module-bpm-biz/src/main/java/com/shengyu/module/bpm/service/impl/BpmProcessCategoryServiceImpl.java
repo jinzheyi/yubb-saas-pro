@@ -83,12 +83,18 @@ public class BpmProcessCategoryServiceImpl extends BaseServiceImpl<BpmProcessCat
 
     @Override
     public boolean sort(List<BpmProcessCategory> processCategorieList) {
-        return super.updateBatchById(processCategorieList.stream().map(t -> {
-            BpmProcessCategory fpc = new BpmProcessCategory();
-            fpc.setId(t.getId());
-            fpc.setSort(t.getSort());
-            return fpc;
-        }).collect(Collectors.toList()));
+        if (processCategorieList == null || processCategorieList.isEmpty()) {
+            return true;
+        }
+        List<BpmProcessCategory> updates = processCategorieList.stream()
+                .filter(t -> t != null && t.getId() != null)
+                .map(t -> {
+                    BpmProcessCategory fpc = new BpmProcessCategory();
+                    fpc.setId(t.getId());
+                    fpc.setSort(t.getSort());
+                    return fpc;
+                }).collect(Collectors.toList());
+        return updates.isEmpty() || super.updateBatchById(updates);
     }
 
     private List<ProcessCategoryVO> buildCategoryTree(List<BpmProcessCategory> categories) {

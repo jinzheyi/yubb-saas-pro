@@ -15,8 +15,12 @@ import com.shengyu.module.bpm.dal.dataobject.BpmInstanceExtInfo;
 import com.shengyu.module.bpm.dal.mysql.BpmDataSourceMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmInstanceExtInfoMapper;
 import com.shengyu.module.bpm.service.BpmDataSourceService;
+import com.shengyu.module.bpm.service.IBpmProcessTaskService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.*;
@@ -43,6 +47,10 @@ public class BpmDataSourceServiceImpl implements BpmDataSourceService {
 
     @Resource
     private com.shengyu.module.system.api.user.AdminUserApi adminUserApi;
+
+    @Lazy
+    @Autowired(required = false)
+    private IBpmProcessTaskService bpmProcessTaskService;
 
     @Override
     public Page<BpmDataSourceDO> getPage(Integer page, Integer pageSize, String keyword, String dsType) {
@@ -84,6 +92,7 @@ public class BpmDataSourceServiceImpl implements BpmDataSourceService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         BpmDataSourceDO ds = bpmDataSourceMapper.selectById(id);
         if (ds == null) {
@@ -137,6 +146,9 @@ public class BpmDataSourceServiceImpl implements BpmDataSourceService {
         Map<String, Object> sys = new HashMap<>();
         if (processInstanceId == null) {
             return buildStartFormSystemContext(sys);
+        }
+        if (SecurityFrameworkUtils.getLoginUser() != null && bpmProcessTaskService != null) {
+            bpmProcessTaskService.assertInstanceReadable(processInstanceId);
         }
         sys.put("processInstanceId", String.valueOf(processInstanceId));
         String startUserId = null;

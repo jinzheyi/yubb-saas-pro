@@ -40,7 +40,8 @@ public class FlowEventInstanceListener implements InstanceListener {
     private BpmEngine bpmEngine;
 
     private static final ExecutorService EXECUTOR = new ThreadPoolExecutor(
-            0, 1024, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(1000));
+            4, 32, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(1000),
+            new ThreadPoolExecutor.CallerRunsPolicy());
 
     @Override
     public boolean notify(InstanceEventType eventType, Supplier<BpmHisInstance> supplier,

@@ -381,31 +381,29 @@
       },
       //获取组织
       async getGroup() {
-        this.showGrouploading = true;//
-        // var res = await department.departmentPageApi({ page: 1, pageSize: 20 });
-        var res = await department.queryDepartTreeSync({ status:1, ids:'61ce8527-8b7c-4a06-8917-e4050e66b37d'});
+        this.showGrouploading = true;
+        var res = await department.queryDepartTreeSync({ status: 1 });
         this.showGrouploading = false;
-        // var allNode = { id: '', name: '所有' };
-        // res.unshift(allNode);
-        if (this.bid != '') {
-          let list = res;
-          res.forEach((e) => {
-            if (e.id == '007fa1a9-160c-4943-a89b-8fa4db0547ce') {
-              e.children.forEach((i) => {
-                if (i.id == this.bid) {
-                  list.push(i);
-                }
-              });
-            } else {
-              list = res
+        const tree = Array.isArray(res) ? res : [];
+        if (this.bid) {
+          const findById = (nodes) => {
+            for (const n of nodes || []) {
+              if (String(n.id) === String(this.bid)) return n;
+              if (Array.isArray(n.children) && n.children.length) {
+                const found = findById(n.children);
+                if (found) return found;
+              }
             }
-          });
-          this.group = list;
-          this.groupClick(list[0])
+            return null;
+          };
+          const matched = findById(tree);
+          this.group = matched ? [matched] : tree;
+          if (this.group.length) {
+            this.groupClick(this.group[0]);
+          }
         } else {
-          this.group = res;
+          this.group = tree;
         }
-        
       },
       //获取用户
       async getUser() {
@@ -441,23 +439,27 @@
       //用户点击
       userClick(data, checked) {
         if (checked) {
-          this.selected.push({
-            id: data.id,
-            name: data.realName,
-          });
+          if (!this.selected.some((item) => String(item.id) === String(data.id))) {
+            this.selected.push({
+              id: data.id,
+              name: data.realName,
+            });
+          }
         } else {
-          this.selected = this.selected.filter((item) => item.id != data.id);
+          this.selected = this.selected.filter((item) => String(item.id) !== String(data.id));
         }
       },
       //表单模板点击
       formTemplateClick(data, checked) {
         if (checked) {
-          this.selected.push({
-            id: data.id,
-            name: data.name,
-          });
+          if (!this.selected.some((item) => String(item.id) === String(data.id))) {
+            this.selected.push({
+              id: data.id,
+              name: data.name,
+            });
+          }
         } else {
-          this.selected = this.selected.filter((item) => item.id != data.id);
+          this.selected = this.selected.filter((item) => String(item.id) !== String(data.id));
         }
       },
       //用户分页点击
@@ -511,23 +513,27 @@
       //角色点击
       roleClick(data, checked) {
         if (checked) {
-          this.selected.push({
-            id: data.id,
-            name: data.name,
-          });
+          if (!this.selected.some((item) => String(item.id) === String(data.id))) {
+            this.selected.push({
+              id: data.id,
+              name: data.name,
+            });
+          }
         } else {
-          this.selected = this.selected.filter((item) => item.id != data.id);
+          this.selected = this.selected.filter((item) => String(item.id) !== String(data.id));
         }
       },
       //角色点击
       assigneesClick(data, checked) {
         if (checked) {
-          this.selected.push({
-            id: data.id,
-            name: data.name,
-          });
+          if (!this.selected.some((item) => String(item.id) === String(data.id))) {
+            this.selected.push({
+              id: data.id,
+              name: data.name,
+            });
+          }
         } else {
-          this.selected = this.selected.filter((item) => item.id != data.id);
+          this.selected = this.selected.filter((item) => String(item.id) !== String(data.id));
         }
       },
       //提交保存

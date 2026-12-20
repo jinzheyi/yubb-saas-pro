@@ -69,10 +69,10 @@
   const activeTab = ref('基础信息');
   const removeCurTab = () => {
     cache_components.value = {};
-    const _view = tagsView.visitedViews.find((v) => v.path === '/flow_create/business');
-    if (_view)
-      tagsView.delView(_view).then((res) => {
-        const latestView = res.visitedViews.slice(-1)[0];
+    const _view = tagsView.visitedViews.find((v) => v.path === route.path);
+    if (_view) {
+      Promise.resolve(tagsView.delView(_view)).then(() => {
+        const latestView = tagsView.visitedViews.slice(-1)[0];
         if (latestView && latestView.fullPath) {
           router.push(latestView.fullPath);
         } else {
@@ -80,6 +80,10 @@
         }
         flowStore.$reset();
       });
+    } else {
+      flowStore.$reset();
+      router.push('/');
+    }
   };
   const submitHandler = async () => {
     // 基础信息
@@ -194,10 +198,13 @@
         remark.value = res.remark;
         let nodeConfig = JSON.parse(res.modelContent).nodeConfig;
         modelContent.value = JSON.stringify(nodeConfig);
+        if (res.formId) {
+          formId.value = res.formId;
+        }
         businessForm.value = JSON.parse(res.businessForm || '{}') || {};
         // flowStore.setProcessForm(processForm)
         flowStore.setProcessSetting(res.processSetting);
-        flowStore.setMessage(res.processSetting.oaMessageFlow)
+        flowStore.setMessage(res.processSetting?.oaMessageFlow)
         processPermissionList.value = (res.processPermissionList || []).map((i) => ({
           ...i,
           id: i.userId,

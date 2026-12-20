@@ -10,6 +10,7 @@ import com.shengyu.framework.bpm.core.core.BpmCreator;
 import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
 import com.shengyu.module.system.api.user.AdminUserApi;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -17,6 +18,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 任务访问策略（对接 system-api 用户与部门）
@@ -28,6 +31,8 @@ public class FlowTaskAccessStrategy implements TaskAccessStrategy {
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Autowired(required = false)
+    private BpmSystemUserHelper bpmSystemUserHelper;
 
     @Override
     public BpmTaskActor isAllowed(String userId, List<BpmTaskActor> taskActors, boolean isMonitor) {
@@ -46,17 +51,35 @@ public class FlowTaskAccessStrategy implements TaskAccessStrategy {
         if (uid == null) {
             return isMonitor ? firstActor : null;
         }
-        AdminUserRespDTO user = adminUserApi.getUser(uid);
-        if (user == null) {
-            return isMonitor ? firstActor : null;
+
+        // 角色任务匹配
+        boolean hasRoleActor = taskActors.stream().anyMatch(t -> Objects.equals(ActorType.role.getValue(), t.getActorType()));
+        if (hasRoleActor && bpmSystemUserHelper != null) {
+            List<Long> roleIds = bpmSystemUserHelper.getUserRoleIds(uid);
+            if (roleIds != null && !roleIds.isEmpty()) {
+                Set<String> roleIdStrs = roleIds.stream().filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toSet());
+                Optional<BpmTaskActor> roleMatch = taskActors.stream()
+                        .filter(t -> Objects.equals(ActorType.role.getValue(), t.getActorType()) && roleIdStrs.contains(t.getActorId()))
+                        .findFirst();
+                if (roleMatch.isPresent()) {
+                    return roleMatch.get();
+                }
+            }
         }
 
-        BpmTaskActor matched = null;
-        if (Objects.equals(firstActor.getActorType(), ActorType.department.getValue()) && user.getDeptId() != null) {
-            matched = contains(taskActors, Collections.singletonList(String.valueOf(user.getDeptId())));
-        }
-        if (matched != null) {
-            return matched;
+        // 部门任务匹配
+        boolean hasDeptActor = taskActors.stream().anyMatch(t -> Objects.equals(ActorType.department.getValue(), t.getActorType()));
+        if (hasDeptActor && adminUserApi != null) {
+            AdminUserRespDTO user = adminUserApi.getUser(uid);
+            if (user != null && user.getDeptId() != null) {
+                String deptIdStr = String.valueOf(user.getDeptId());
+                Optional<BpmTaskActor> deptMatch = taskActors.stream()
+                        .filter(t -> Objects.equals(ActorType.department.getValue(), t.getActorType()) && Objects.equals(deptIdStr, t.getActorId()))
+                        .findFirst();
+                if (deptMatch.isPresent()) {
+                    return deptMatch.get();
+                }
+            }
         }
         return isMonitor ? firstActor : null;
     }

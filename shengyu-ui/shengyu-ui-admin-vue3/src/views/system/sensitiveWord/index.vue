@@ -109,6 +109,12 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column align="center" label="来源" width="100">
+        <template #default="scope">
+          <el-tag v-if="scope.row.builtin === 1" type="warning" size="small">系统内置</el-tag>
+          <el-tag v-else size="small">自建</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column
         :formatter="dateFormatter"
         align="center"
@@ -118,22 +124,25 @@
       />
       <el-table-column align="center" label="操作">
         <template #default="scope">
-          <el-button
-            v-hasPermi="['infra:config:update']"
-            link
-            type="primary"
-            @click="openForm('update', scope.row.id)"
-          >
-            编辑
-          </el-button>
-          <el-button
-            v-hasPermi="['infra:config:delete']"
-            link
-            type="danger"
-            @click="handleDelete(scope.row.id)"
-          >
-            删除
-          </el-button>
+          <template v-if="scope.row.builtin !== 1">
+            <el-button
+              v-hasPermi="['system:sensitive-word:update']"
+              link
+              type="primary"
+              @click="openForm('update', scope.row.id)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-hasPermi="['system:sensitive-word:delete']"
+              link
+              type="danger"
+              @click="handleDelete(scope.row.id)"
+            >
+              删除
+            </el-button>
+          </template>
+          <span v-else class="text-12px text-gray-400">由平台统一维护</span>
         </template>
       </el-table-column>
     </el-table>

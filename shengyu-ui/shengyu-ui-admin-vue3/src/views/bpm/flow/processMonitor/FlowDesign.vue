@@ -48,7 +48,7 @@ const saveDesign = () => {
 
 const updateCompInfo = (data) => {
   businessForm.value = data?.businessForm;
-  processForm.value = data?.processForm;
+  processForm.value = data?.formContent || data?.processForm;
 
   const cachedData = flowStore.getPageData("流程设计");
   if (cachedData) {

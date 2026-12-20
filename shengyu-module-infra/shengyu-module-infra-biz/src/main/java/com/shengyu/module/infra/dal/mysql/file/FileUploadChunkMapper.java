@@ -40,4 +40,15 @@ public interface FileUploadChunkMapper extends BaseMapperX<FileUploadChunkDO> {
                 .orderByAsc(FileUploadChunkDO::getChunkNumber));
     }
 
+    /**
+     * 删除指定上传任务的分片记录（任务完成后清理，防止表无限增长）
+     *
+     * @param uploadId 分片上传唯一标识
+     * @return 删除的记录数
+     */
+    default int deleteByUploadId(String uploadId) {
+        return delete(new LambdaQueryWrapperX<FileUploadChunkDO>()
+                .eq(FileUploadChunkDO::getUploadId, uploadId));
+    }
+
 }

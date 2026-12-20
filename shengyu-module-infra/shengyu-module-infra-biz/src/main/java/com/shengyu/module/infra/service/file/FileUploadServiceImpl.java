@@ -15,6 +15,8 @@ import com.shengyu.module.infra.dal.dataobject.file.FileUploadTaskDO;
 import com.shengyu.module.infra.dal.mysql.file.FileMapper;
 import com.shengyu.module.infra.dal.mysql.file.FileUploadChunkMapper;
 import com.shengyu.module.infra.dal.mysql.file.FileUploadTaskMapper;
+import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
+import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -82,7 +84,7 @@ public class FileUploadServiceImpl implements FileUploadService {
         // 3. 生成目标 path
         String name = reqVO.getName();
         String type = StrUtil.isNotEmpty(reqVO.getType()) ? reqVO.getType() : "application/octet-stream";
-        String path = generateUploadPath(name, reqVO.getDirectory());
+        String path = generateUploadPath(name, fileUploadValidator.sanitizeDirectory(reqVO.getDirectory()));
 
         // 4. 调用 FileClient 创建分片上传任务
         FileClient client = fileConfigService.getMasterFileClient();
@@ -104,6 +106,7 @@ public class FileUploadServiceImpl implements FileUploadService {
                 .status(0) // 0-初始化
                 .expireTime(expireTime)
                 .s3UploadId(s3UploadId)
+                .tenantId(TenantContextHolder.getTenantId() == null ? 0L : TenantContextHolder.getTenantId())
                 .build();
         uploadTaskMapper.insert(task);
 
@@ -126,8 +129,11 @@ public class FileUploadServiceImpl implements FileUploadService {
             throw exception(FILE_CHUNK_NUMBER_INVALID);
         }
 
-        // 3. 读取分片内容
+        // 3. 校验单片大小：不得超过任务声明的分片大小，防止恶意超大分片占用内存
         byte[] chunkContent = IoUtil.readBytes(reqVO.getChunk().getInputStream());
+        if (task.getChunkSize() != null && chunkContent.length > task.getChunkSize()) {
+            throw exception(FILE_CHUNK_SIZE_EXCEED);
+        }
 
         // 4. 调用 FileClient 上传分片
         FileClient client = fileConfigService.getFileClient(task.getConfigId());
@@ -196,6 +202,7 @@ public class FileUploadServiceImpl implements FileUploadService {
     public FileMergeRespVO completeMultipartUpload(FileMergeReqVO reqVO) {
         // 1. 查询上传任务，校验所有分片已上传
         FileUploadTaskDO task = validateUploadTaskExists(reqVO.getUploadId());
+        validateTaskOwner(task);
         List<FileUploadChunkDO> completedChunks = uploadChunkMapper.selectCompletedChunks(reqVO.getUploadId());
         if (completedChunks.size() < task.getTotalChunks()) {
             throw exception(FILE_CHUNK_NOT_ALL_UPLOADED);
@@ -217,14 +224,15 @@ public class FileUploadServiceImpl implements FileUploadService {
             throw exception(FILE_MERGE_FAIL);
         }
 
-        // 4. 插入 FileDO 记录
+        // 4. 插入 FileDO 记录（显式记录租户：0 = 平台自有/历史；租户端分片上传时自动携带登录租户）
         FileDO fileDO = new FileDO();
         fileDO.setConfigId(task.getConfigId());
         fileDO.setName(task.getName());
         fileDO.setPath(task.getPath());
         fileDO.setUrl(url);
         fileDO.setType(task.getType());
-        fileDO.setSize(task.getTotalSize().intValue());
+        fileDO.setSize(task.getTotalSize());
+        fileDO.setTenantId(TenantContextHolder.getTenantId() == null ? 0L : TenantContextHolder.getTenantId());
         fileMapper.insert(fileDO);
 
         // 5. 更新任务状态为"已完成"
@@ -246,6 +254,7 @@ public class FileUploadServiceImpl implements FileUploadService {
     public void abortMultipartUpload(String uploadId) {
         // 1. 查询上传任务
         FileUploadTaskDO task = validateUploadTaskExists(uploadId);
+        validateTaskOwner(task);
 
         // 2. 调用 FileClient 取消分片上传
         FileClient client = fileConfigService.getFileClient(task.getConfigId());
@@ -268,6 +277,7 @@ public class FileUploadServiceImpl implements FileUploadService {
     public FileUploadStatusRespVO getUploadStatus(String uploadId) {
         // 1. 查询上传任务
         FileUploadTaskDO task = validateUploadTaskExists(uploadId);
+        validateTaskOwner(task);
 
         // 2. 计算进度
         double progress = task.getTotalChunks() > 0
@@ -310,6 +320,19 @@ public class FileUploadServiceImpl implements FileUploadService {
             throw exception(FILE_UPLOAD_TASK_COMPLETED);
         }
         return task;
+    }
+
+    /**
+     * 校验操作人与上传任务的创建人一致，防止横向操作他人的上传任务（合并/取消/查进度）
+     * <p>
+     * creator 为空的历史任务不拦截，保持向后兼容
+     */
+    private void validateTaskOwner(FileUploadTaskDO task) {
+        Long loginUserId = SecurityFrameworkUtils.getLoginUserId();
+        if (loginUserId != null && StrUtil.isNotEmpty(task.getCreator())
+                && !StrUtil.equals(task.getCreator(), String.valueOf(loginUserId))) {
+            throw exception(FILE_UPLOAD_TASK_NOT_OWNER);
+        }
     }
 
     /**

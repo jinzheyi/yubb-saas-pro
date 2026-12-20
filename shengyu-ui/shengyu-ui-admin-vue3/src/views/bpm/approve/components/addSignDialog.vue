@@ -2,7 +2,7 @@
   <!-- 加签审批弹窗 -->
   <el-dialog v-model="reviewVisibleDialog" class="le-dialog" title="审批加签" width="700" destroy-on-close :close-on-click-modal="false">
     <el-form ref="formRef" v-loading="uploadLoading" label-position="top" element-loading-text="图片上传中..." :model="form" label-width="80px">
-      <el-form-item label="加签方式" prop="type">
+      <el-form-item label="加签方式" prop="type" :rules="[{ required: true, message: '请选择加签方式', trigger: 'change' }]">
         <el-radio-group v-model="form.type">
           <el-radio label="9"
             >前加签
@@ -19,9 +19,12 @@
         </el-radio-group>
       </el-form-item>
       <el-form-item label="给谁加签" prop="userId" :rules="[{ required: true, message: '请选择加签人员' }]">
-        <el-select v-model="form.userId" placeholder="请选择加签人员">
-          <el-option v-for="item in userOptList" :key="item.value" :label="item.label" :value="item.value" />
-        </el-select>
+        <div class="flex items-center gap-2 w-full">
+          <el-tag v-if="form.userId" closable @close="clearSelectedUser">{{ form.username || form.userId }}</el-tag>
+          <el-button type="primary" plain size="small" @click="openUserSelector">
+            {{ form.userId ? '重新选择人员' : '选择加签人员' }}
+          </el-button>
+        </div>
       </el-form-item>
       <el-form-item label="节点名称" prop="nodeName" :rules="[{ required: true, message: '请填写节点名称' }]">
         <el-input v-model="form.nodeName" placeholder="请输入节点名称" maxlength="50" />
@@ -40,15 +43,16 @@
         <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">确 定</el-button>
       </span>
     </template>
+    <UseSelect ref="useSelectRef" :maxSelected="1" />
   </el-dialog>
 </template>
 
 <script setup>
-  import { computed, onMounted, reactive, ref } from 'vue';
+  import { computed, reactive, ref } from 'vue';
   import ApprovalFileUpload from '@/views/bpm/approve/components/ApprovalFileUpload.vue';
+  import UseSelect from '@/components/flowComponents/scWorkflow/select.vue';
   import { QuestionFilled } from '@element-plus/icons-vue';
-  import user from '@/api/bpm/system/user';
-  import { processAppendNodeApi, processTaskJumpApi } from '@/api/bpm/processTask';
+  import { processAppendNodeApi } from '@/api/bpm/processTask';
   import { ElMessage } from 'element-plus';
   import { debounce } from 'lodash-es';
 
@@ -66,73 +70,61 @@
   const form = reactive({
     content: '',
     userId: '',
-    type: '',
+    username: '',
+    type: '9',
     nodeName: '',
     fileArgs: [],
   });
   const formRef = ref(null);
+  const useSelectRef = ref(null);
   const uploadLoading = ref(false);
-  const userOptList = ref([]);
 
   const $myEmit = defineEmits(['update:modelValue', 'successCb']);
 
-  // 获取用户
-  const getUserList = async () => {
-    var params = {
-      data: {
-        keyword: null,
-        departmentId: null,
-      },
-      page: 1,
-      pageSize: 99999,
-    };
-    const res = await user.userPageApi(params);
-    userOptList.value = res.records.map((item) => {
-      return {
-        value: item.id,
-        label: item.username,
-      };
+  const openUserSelector = () => {
+    const selected = form.userId ? [{ id: form.userId, name: form.username }] : [];
+    useSelectRef.value?.open(1, selected, (list) => {
+      const picked = Array.isArray(list) && list.length ? list[list.length - 1] : null;
+      if (picked) {
+        form.userId = String(picked.id);
+        form.username = picked.name || picked.nickname || picked.realName || picked.username || String(picked.id);
+      }
     });
   };
 
+  const clearSelectedUser = () => {
+    form.userId = '';
+    form.username = '';
+  };
+
   // 加签
-  const submitForm = debounce(() => {
+  const submitForm = debounce(async () => {
+    if (btnDisabled.value) return;
     btnDisabled.value = true;
-    const formData = { ...form, taskId: props.taskId };
-    formRef.value
-      .validate()
-      .then(async (valid) => {
-        if (valid) {
-          userOptList.value.forEach((item) => {
-            if (item.value === formData.userId) {
-              formData.username = item.label;
-            }
-          });
-          const data = await processAppendNodeApi(formData);
-          if (!data) {
-            ElMessage({
-              message: '执行失败',
-              type: 'error',
-            });
-            return false;
-          }
-          $myEmit('successCb');
-          closeDialog();
-          btnDisabled.value = false;
-        }
-      })
-      .catch((err) => {
-        btnDisabled.value = false;
-      });
-  });
+    try {
+      const valid = await formRef.value?.validate();
+      if (!valid) return;
+      const formData = { ...form, type: Number(form.type), taskId: props.taskId };
+      const data = await processAppendNodeApi(formData);
+      if (!data) {
+        ElMessage({
+          message: '执行失败',
+          type: 'error',
+        });
+        return;
+      }
+      $myEmit('successCb');
+      closeDialog();
+    } catch (err) {
+      // 校验或请求失败时在 finally 恢复按钮状态
+    } finally {
+      btnDisabled.value = false;
+    }
+  }, 300);
 
   const closeDialog = () => {
     $myEmit('update:modelValue', false);
   };
-
-  onMounted(() => {
-    getUserList();
-  });
 
   const reviewVisibleDialog = computed({
     get() {

@@ -1,9 +1,12 @@
 <script>
   import { ref, nextTick, watch, onBeforeUnmount, unref } from 'vue';
+  import axios from 'axios';
+  import { ElMessage } from 'element-plus';
   import SignaturePad from 'signature_pad';
   import Icon from '@/components/flowComponents/packages/icon';
   import utils from '@/components/flowComponents/packages/utils';
   import hooks from '@/components/flowComponents/packages/hooks';
+  import { getUploadUrl, getUploadHeaders, parseUploadResponse } from '@/utils/upload';
   export default {
     name: 'ErSignature',
     inheritAttrs: false,
@@ -11,11 +14,7 @@
   };
 </script>
 <script setup>
-  import { ref } from 'vue';
-
   const { t } = hooks.useI18n();
-  const { VITE_APP_BASE_API } = import.meta.env;
-  const downloadFileApi = ref(`${VITE_APP_BASE_API}/v1/oss/download?objectName=`);
   const props = defineProps(['data', 'params']);
   const ns = hooks.useNamespace('FormTypesSignature_pc');
   const element = ref();
@@ -87,19 +86,23 @@
     const form = new FormData();
     form.append('file', utils.dataURLtoFile(signaturePad.toDataURL(), 'signature.png'));
     try {
-      const response = await hooks.useFetch(props.data.options.action, {
-        method: 'post',
-        data: form,
+      const response = await axios.post(getUploadUrl(), form, {
         headers: {
-          ...props.data.options.headers,
+          ...getUploadHeaders(),
+          ...(props.data?.options?.headers || {}),
         },
       });
-      // props.data.options.defaultValue = response.data[0]
-      const { filename, objectName } = response.data || {};
-      props.data.options.defaultValue = { name: filename, url: `${downloadFileApi.value}${objectName}` };
-    } catch (e) {}
-    dialogVisible.value = false;
-    loading.value = false;
+      const parsed = parseUploadResponse(response?.data, 'signature.png');
+      if (!parsed) {
+        throw new Error(response?.data?.msg || response?.data?.message || t('er.form.uploadFailed') || '签名上传失败');
+      }
+      props.data.options.defaultValue = parsed;
+      dialogVisible.value = false;
+    } catch (e) {
+      ElMessage.error(e?.message || '签名上传失败');
+    } finally {
+      loading.value = false;
+    }
   };
 </script>
 <template>

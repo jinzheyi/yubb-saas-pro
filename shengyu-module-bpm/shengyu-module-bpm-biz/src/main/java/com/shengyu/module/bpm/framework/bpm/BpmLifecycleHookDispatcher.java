@@ -45,9 +45,11 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
     private FlowTaskTrigger flowTaskTrigger;
 
     /**
-     * 已由发起主链路在表单落库后同步触发 onStart 的实例，避免异步事件重复执行
+     * 已由发起主链路在表单落库后同步触发 onStart 的实例（带时间戳防内存泄漏），避免异步事件重复执行
      */
-    private final Set<Long> startDispatched = ConcurrentHashMap.newKeySet();
+    private static final long START_DISPATCHED_TTL_MS = 5 * 60_000L;
+    private static final int START_DISPATCHED_MAX_SIZE = 4096;
+    private final Map<Long, Long> startDispatched = new ConcurrentHashMap<>();
 
     @Lazy
     @Autowired(required = false)
@@ -131,7 +133,11 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
         final BpmHisInstance target = his;
         Long tenantId = target.getTenantId() != null ? target.getTenantId() : TenantContextHolder.getTenantId();
         Runnable run = () -> dispatchInstanceHooks(target, "onStart");
-        startDispatched.add(instanceId);
+        long now = System.currentTimeMillis();
+        if (startDispatched.size() >= START_DISPATCHED_MAX_SIZE) {
+            startDispatched.entrySet().removeIf(entry -> now - entry.getValue() > START_DISPATCHED_TTL_MS);
+        }
+        startDispatched.put(instanceId, now);
         if (tenantId != null) {
             TenantUtils.execute(tenantId, run);
         } else {
@@ -156,7 +162,7 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
             return;
         }
         // 发起事件若已在表单落库后同步执行过，则跳过异步重复执行
-        if (event.getEventType() == InstanceEventType.start && startDispatched.remove(event.getBpmInstance().getId())) {
+        if (event.getEventType() == InstanceEventType.start && startDispatched.remove(event.getBpmInstance().getId()) != null) {
             return;
         }
         String phase = mapPhase(event.getEventType());
@@ -231,7 +237,7 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
                 } catch (RuntimeException e) {
                     log.error("[BpmLifecycleHookDispatcher] 生命周期钩子执行失败, instanceId={}, phase={}, syncMode={}",
                             instance.getId(), phase, syncMode, e);
-                    if ("block".equals(syncMode)) {
+                    if (throwOnErr) {
                         throw e;
                     }
                 }

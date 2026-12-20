@@ -30,6 +30,14 @@ docker run -it --rm --name shengyu-maven \
     maven mvn clean install package '-Dmaven.test.skip=true'
 ```
 
+## 数据库初始化（自动）
+
+`docker-compose.yml` 的 mysql 服务已把初始化脚本挂载到 `docker-entrypoint-initdb.d`：
+
+- `sql/mysql/shengyu-saas.sql`：SaaS 主库全量基线（结构 + 种子数据），**唯一真相源**——历史 upgrade 脚本、BPM 工作流表（sy_bpm_*）与地区表（platform_area）均已合并进本文件
+
+MySQL 容器**首次启动**（`mysql` volume 为空）时自动执行，无需手工导入；已有数据卷时不会重复执行。若需重置数据：`docker compose down -v` 后重新 `up`。
+
 ## 构建启动服务
 
 ```shell

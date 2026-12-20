@@ -279,6 +279,11 @@ public interface IBpmProcessTaskService {
     List<BpmTaskActor> getTaskActorList(BpmTask flwTask);
 
     /**
+     * 校验当前登录用户对指定流程实例是否具备读取权限（发起人/当前或历史参与者/抄送传阅接收人/监控管理员）
+     */
+    void assertInstanceReadable(Long instanceId);
+
+    /**
      * 批量审批（自动跳过含附加子表单或需人工选人的任务）
      */
     BatchExecuteResultVO batchExecuteTasks(BatchExecuteTaskDTO dto);

@@ -98,6 +98,8 @@
       // 回填数据
       setFieldsValue({
         ...data.record,
+        userId: data.record?.userId != null ? String(data.record.userId) : '',
+        transferId: data.record?.transferId != null ? String(data.record.transferId) : '',
       });
     } else {
       title.value = '新增审批代理配置';
@@ -122,6 +124,14 @@
       if (values.userId && values.transferId && String(values.userId) === String(values.transferId)) {
         createMessage.warning('转办人员不能设置为自己');
         return;
+      }
+      if (values.beginTime && values.endTime) {
+        const beginTs = new Date(String(values.beginTime).replace(/-/g, '/')).getTime();
+        const endTs = new Date(String(values.endTime).replace(/-/g, '/')).getTime();
+        if (!Number.isNaN(beginTs) && !Number.isNaN(endTs) && beginTs >= endTs) {
+          createMessage.warning('开始时间必须早于结束时间');
+          return;
+        }
       }
       setModalProps({ confirmLoading: true });
       

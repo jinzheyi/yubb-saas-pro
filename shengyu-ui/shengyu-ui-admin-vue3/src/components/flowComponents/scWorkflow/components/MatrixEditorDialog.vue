@@ -593,7 +593,9 @@ const getRangeField = (conditions: Record<string, any>, dim: string, field: stri
 const setRangeField = (conditions: Record<string, any>, dim: string, field: string, val: string) => {
   const cur = conditions[dim] && typeof conditions[dim] === 'object' ? { op: 'range', ...conditions[dim] } : { op: 'range', minOp: 'gte', maxOp: 'lte', min: '', max: '' };
   cur[field] = val;
-  if (!cur.min && !cur.max) {
+  const minEmpty = cur.min === '' || cur.min === null || cur.min === undefined;
+  const maxEmpty = cur.max === '' || cur.max === null || cur.max === undefined;
+  if (minEmpty && maxEmpty && (field === 'min' || field === 'max')) {
     delete conditions[dim];
   } else {
     conditions[dim] = cur;
@@ -672,6 +674,7 @@ watch(
   async ([visible]) => {
     if (!visible) return;
     simResult.value = null;
+    Object.keys(simVars).forEach((k) => delete simVars[k]);
     await loadBaseOptions();
     const loadId = props.matrixId || props.cloneId;
     if (loadId) {

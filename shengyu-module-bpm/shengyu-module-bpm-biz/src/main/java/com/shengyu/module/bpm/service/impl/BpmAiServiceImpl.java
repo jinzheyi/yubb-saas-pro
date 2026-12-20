@@ -42,6 +42,9 @@ public class BpmAiServiceImpl implements IBpmAiService {
 
     @Override
     public BpmAiReviewResult reviewSummary(BpmAiReviewReqVO reqVO) {
+        if (com.shengyu.framework.security.core.util.SecurityFrameworkUtils.getLoginUser() != null) {
+            bpmProcessTaskService.assertInstanceReadable(reqVO.getInstanceId());
+        }
         ProcessInfoDTO dto = new ProcessInfoDTO();
         dto.setInstanceId(reqVO.getInstanceId());
         TaskApprovalVO detail = bpmProcessTaskService.approvalInfo(dto);

@@ -146,6 +146,13 @@ public interface PlatformTenantService {
     List<Long> getTenantIdList();
 
     /**
+     * 获得全部租户精简列表（用于下拉筛选）
+     *
+     * @return 租户列表
+     */
+    List<TenantDO> getTenantSimpleList();
+
+    /**
      * 校验租户是否合法
      *
      * @param id 租户编号

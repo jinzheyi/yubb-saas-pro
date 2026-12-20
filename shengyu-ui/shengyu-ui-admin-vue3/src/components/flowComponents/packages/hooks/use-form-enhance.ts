@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus';
 import bpmDataSourceApi from '@/api/bpm/datasource';
 import { getDataSourceRuntimeContext } from '@/components/flowComponents/packages/hooks/use-options-source';
 import { useUserStoreWithOut } from '@/store/modules/user';
+import utils from '@/components/flowComponents/packages/utils';
 
 const getFieldKey = (f: any) => f?.key || f?.id;
 
@@ -14,7 +15,11 @@ const buildSafeContext = (state: any) => {
   const userStore = useUserStoreWithOut();
   const u = userStore.getUser || {};
 
-  const getValue = (key: string) => findField(state, key)?.options?.defaultValue;
+  const getValue = (key: string) => {
+    const f = findField(state, key);
+    if (!f) return undefined;
+    return f.type === 'subform' ? utils.getSubFormValues(f) : f.options?.defaultValue;
+  };
 
   const setValue = (key: string, val: any) => {
     const f = findField(state, key);
@@ -33,7 +38,18 @@ const buildSafeContext = (state: any) => {
     if (patch.readOnly !== undefined) prev.readOnly = patch.readOnly ? 1 : 0;
     state.fieldsLogicState.set(f, prev);
     if (patch.disabled !== undefined && f.options) f.options.disabled = patch.disabled;
-    if (Array.isArray(patch.options) && f.options) f.options.data = patch.options;
+    if (Array.isArray(patch.options) && f.options) {
+      f.options.data = patch.options;
+      f.options.options = patch.options;
+      if (f.options.dataKey) {
+        if (!state.data) state.data = {};
+        if (!state.data[f.options.dataKey]) {
+          state.data[f.options.dataKey] = { type: f.type, list: patch.options };
+        } else {
+          state.data[f.options.dataKey].list = patch.options;
+        }
+      }
+    }
   };
 
   const callDataSource = async (dsCode: string, params: Record<string, any> = {}) => {
@@ -478,22 +494,21 @@ export const useFormEnhance = (state: any) => {
     }
   };
 
-  watchStops.push(
-    watch(
-      () => [state.dataSources, state.jsEnhance],
-      () => {
-        if ((state.dataSources && state.dataSources.length) || state.jsEnhance?.enabled) {
-          setupEnhance();
-        } else {
-          disposeEnhanceWatchers();
-        }
-      },
-      { deep: false }
-    )
+  const rootWatchStop = watch(
+    () => [state.dataSources, state.jsEnhance],
+    () => {
+      if ((state.dataSources && state.dataSources.length) || state.jsEnhance?.enabled) {
+        setupEnhance();
+      } else {
+        disposeEnhanceWatchers();
+      }
+    },
+    { deep: false }
   );
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
+      rootWatchStop();
       disposeEnhanceWatchers();
       Object.values(debounceTimers).forEach((t) => clearTimeout(t));
       debounceTimers = {};

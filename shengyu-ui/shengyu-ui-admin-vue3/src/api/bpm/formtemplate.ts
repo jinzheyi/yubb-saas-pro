@@ -10,6 +10,7 @@ const api = {
   getOneDetail: '/bpm/form-template/get', // 查询id信息
   getSimpleList: '/bpm/form-template/page-simple', // 分页列表 简单
   usage: '/bpm/form-template/usage', // 模板引用情况
+  status: '/bpm/form-template/status', // 更新模板状态
 };
 
 function formTemplatePageApi(data: any) {
@@ -58,6 +59,14 @@ function formTemplateUsageApi(id: any) {
   });
 }
 
+function formTemplateStatusApi(id: any, status: any) {
+  return defHttp.request({
+    url: `${api.status}/${id}`,
+    method: 'post',
+    params: { status },
+  });
+}
+
 export default {
   formTemplatePageApi,
   formTemplateAddOrEditSaveApi,
@@ -65,4 +74,5 @@ export default {
   formTemplateDetailApi,
   formTemplateSimpleListApi,
   formTemplateUsageApi,
+  formTemplateStatusApi,
 };

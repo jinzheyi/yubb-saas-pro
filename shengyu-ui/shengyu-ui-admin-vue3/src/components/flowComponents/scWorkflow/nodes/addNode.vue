@@ -178,7 +178,7 @@ export default {
 						nodeName: '延时处理',
 						nodeKey,
 						type: 6,
-						delayType: '1', // 延时类型
+						delayType: 1, // 延时类型
 						// 一小时后触发 {"time": "1:h"} 单位【 d 天 h 时 m 分 】 发起后一小时三十分后触发 {"time": "01:30:00"}
 						extendConfig: {
 							time: '1:m'
@@ -191,8 +191,8 @@ export default {
 						nodeName: '触发器',
 						nodeKey,
 						type: 7,
-						delayType: '1', // 延时类型
-						triggerType: '1', // 触发器类型： 立即执行('1') 延时执行('2')
+						delayType: 1, // 延时类型
+						triggerType: 1, // 触发器类型： 立即执行(1) 延时执行(2)
 						// 一小时后触发 {"time": "1:h"} 单位【 d 天 h 时 m 分 】 发起后一小时三十分后触发 {"time": "01:30:00"}
 						extendConfig: {
 							time: '', // 立即执行 time不用设置

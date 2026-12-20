@@ -113,12 +113,22 @@ const addValidate = (result, node, isPc, t, state, ExtraParams) => {
       if (/^(signature|radio|checkbox|select|html)$/.test(node.type)) {
         value = options.defaultValue;
       }
-      const newValue = options.isShowTrim ? value.trim() : value;
+      const newValue = options.isShowTrim ? (typeof value === 'string' ? value.trim() : value) : value;
       if (node.type === 'subform') {
         const allFields = utils.findSubFormAllFields(node);
         if (result.required) {
           if (allFields.length) {
-            if (allFields.some((e) => utils.isEmpty(e.options.isShowTrim ? e.options.defaultValue.trim() : e.options.defaultValue))) {
+            if (
+              allFields.some((e) =>
+                utils.isEmpty(
+                  e.options.isShowTrim
+                    ? typeof e.options.defaultValue === 'string'
+                      ? e.options.defaultValue.trim()
+                      : e.options.defaultValue
+                    : e.options.defaultValue
+                )
+              )
+            ) {
               reject(t('er.validateMsg.required'));
             }
           } else {
@@ -209,7 +219,7 @@ const addValidate = (result, node, isPc, t, state, ExtraParams) => {
       }
     });
   if (isPc) {
-    obj.required = options.required;
+    obj.required = result.required;
     obj.asyncValidator = validator;
   } else {
     obj.validator = validator;
@@ -273,7 +283,7 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
       if (utils.checkIsInSubform(node)) {
         const parent = node?.context?.parent?.context?.parent;
         if (parent) {
-          const { readOnly, required } = getLogicStateByField(node, state.fieldsLogicState);
+          const { readOnly, required } = getLogicStateByField(parent, state.fieldsLogicState);
           const parentProps = useProps(state, parent, isPc, false, false, t, ExtraParams).value;
           if (readOnly !== undefined) {
             result.disabled = parentProps.disabled;
@@ -443,7 +453,7 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
               if (_.isEmpty(options.defaultValue)) {
                 result.defaultDate = null;
               } else {
-                options.defaultValue.map((e) => dayjs.unix(e).toDate());
+                result.defaultDate = options.defaultValue.map((e) => dayjs.unix(e).toDate());
               }
               if (startTime && options.isShowWordLimit) {
                 result.minDate = dayjs.unix(startTime).toDate();

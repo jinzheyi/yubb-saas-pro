@@ -358,25 +358,37 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
             }
         }
 
-        // 2. 超时自动审批 / 升级主管 / 自动转办
-        AtomicReference<List<BpmTask>> timeoutRef = new AtomicReference<>();
-        TenantUtils.executeIgnore(() ->
-                timeoutRef.set(bpmTaskExtMapper.selectList(new LambdaQueryWrapper<BpmTask>()
-                        .notIn(BpmTask::getPerformType, Arrays.asList(
-                                PerformType.timer.getValue(),
-                                PerformType.trigger.getValue()
-                        ))
-                        .isNotNull(BpmTask::getExpireTime)
-                        .le(BpmTask::getExpireTime, now)
-                        .last("LIMIT 50")))
-        );
-        if (CollUtil.isNotEmpty(timeoutRef.get())) {
-            for (BpmTask task : timeoutRef.get()) {
+        // 2. 超时自动审批 / 升级主管 / 自动转办（按任务 ID 游标分页扫描，防止手动逾期任务占满 LIMIT 饿死自动超时任务）
+        Long lastTimeoutTaskId = null;
+        for (int page = 0; page < 20; page++) {
+            final Long cursorId = lastTimeoutTaskId;
+            AtomicReference<List<BpmTask>> timeoutRef = new AtomicReference<>();
+            TenantUtils.executeIgnore(() ->
+                    timeoutRef.set(bpmTaskExtMapper.selectList(new LambdaQueryWrapper<BpmTask>()
+                            .notIn(BpmTask::getPerformType, Arrays.asList(
+                                    PerformType.timer.getValue(),
+                                    PerformType.trigger.getValue()
+                            ))
+                            .isNotNull(BpmTask::getExpireTime)
+                            .le(BpmTask::getExpireTime, now)
+                            .gt(cursorId != null, BpmTask::getId, cursorId)
+                            .orderByAsc(BpmTask::getId)
+                            .last("LIMIT 100")))
+            );
+            List<BpmTask> batch = timeoutRef.get();
+            if (CollUtil.isEmpty(batch)) {
+                break;
+            }
+            for (BpmTask task : batch) {
+                lastTimeoutTaskId = task.getId();
                 try {
                     handleSingleApprovalTimeout(task, now);
                 } catch (Exception e) {
                     log.error("[BpmTimerTaskJob] 处理任务超时失败, taskId={}, tenantId={}", task.getId(), task.getTenantId(), e);
                 }
+            }
+            if (batch.size() < 100) {
+                break;
             }
         }
     }
@@ -391,9 +403,9 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
             String processName = extInst != null && StrUtil.isNotBlank(extInst.getProcessName())
                     ? extInst.getProcessName() : "审批流程#" + task.getInstanceId();
             if (CollUtil.isNotEmpty(actors) && notifyMessageSendApi != null) {
-                for (BpmTaskActor actor : actors) {
+                java.util.Set<Long> targetUserIds = bpmSystemUserHelper.resolveTaskActorUserIds(actors);
+                for (Long uid : targetUserIds) {
                     try {
-                        Long uid = Long.parseLong(actor.getActorId());
                         NotifySendSingleToUserReqDTO reqDTO = new NotifySendSingleToUserReqDTO();
                         reqDTO.setUserId(uid);
                         reqDTO.setTemplateCode("bpm-task-timeout-remind");
@@ -423,53 +435,57 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
         // 每个超时任务独立 traceId，确保自动升级/转办产生的触发器日志与审计日志可串联
         com.shengyu.module.bpm.framework.bpm.BpmTraceUtils.clear();
         com.shengyu.module.bpm.framework.bpm.BpmTraceUtils.currentTraceId();
-        String tenantIdStr = String.valueOf(tenantId);
-        Runnable runner = () -> TenantUtils.execute(tenantId, () -> {
-            ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(task.getInstanceId());
-            NodeModel nodeModel = processModel != null ? processModel.getNode(task.getTaskKey()) : null;
-            if (nodeModel == null || !Boolean.TRUE.equals(nodeModel.getTermAuto())) {
-                return;
-            }
-            BpmCreator systemCreator = BpmCreator.of(tenantIdStr, "0", "系统超时调度");
-            Integer termMode = nodeModel.getTermMode();
-            if (termMode == null) {
-                bpmEngine.runtimeService().timeout(task.getInstanceId(), task, systemCreator, false);
-            } else if (Objects.equals(termMode, 0)) {
-                bpmEngine.autoCompleteTask(taskId, systemCreator, false);
-            } else if (Objects.equals(termMode, 1)) {
-                bpmEngine.autoRejectTask(task, systemCreator, false);
-            } else if (Objects.equals(termMode, 2)) {
-                // 自动升级上级主管
-                escalateOrTransferTimeoutTask(task, nodeModel, true, now);
-            } else if (Objects.equals(termMode, 3)) {
-                // 自动转办（优先查 transferConfigure，其次节点兜底人）
-                escalateOrTransferTimeoutTask(task, nodeModel, false, now);
-            }
-        });
+        try {
+            String tenantIdStr = String.valueOf(tenantId);
+            Runnable runner = () -> TenantUtils.execute(tenantId, () -> {
+                ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(task.getInstanceId());
+                NodeModel nodeModel = processModel != null ? processModel.getNode(task.getTaskKey()) : null;
+                if (nodeModel == null || !Boolean.TRUE.equals(nodeModel.getTermAuto())) {
+                    return;
+                }
+                BpmCreator systemCreator = BpmCreator.of(tenantIdStr, "0", "系统超时调度");
+                Integer termMode = nodeModel.getTermMode();
+                if (termMode == null) {
+                    bpmEngine.runtimeService().timeout(task.getInstanceId(), task, systemCreator, false);
+                } else if (Objects.equals(termMode, 0)) {
+                    bpmEngine.autoCompleteTask(taskId, systemCreator, false);
+                } else if (Objects.equals(termMode, 1)) {
+                    bpmEngine.autoRejectTask(task, systemCreator, false);
+                } else if (Objects.equals(termMode, 2)) {
+                    // 自动升级上级主管
+                    escalateOrTransferTimeoutTask(task, nodeModel, true, now);
+                } else if (Objects.equals(termMode, 3)) {
+                    // 自动转办（优先查 transferConfigure，其次节点兜底人）
+                    escalateOrTransferTimeoutTask(task, nodeModel, false, now);
+                }
+            });
 
-        if (redissonClient != null) {
-            RLock lock = redissonClient.getLock("bpm:approval:timeout:" + taskId);
-            boolean locked = false;
-            try {
-                locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
-                if (locked) {
+            if (redissonClient != null) {
+                RLock lock = redissonClient.getLock("bpm:approval:timeout:" + taskId);
+                boolean locked = false;
+                try {
+                    locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
+                    if (locked) {
+                        runner.run();
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (Exception e) {
+                    log.error("[BpmTimerTaskJob] 处理人工任务超时失败, taskId={}", taskId, e);
+                } finally {
+                    if (locked && lock.isHeldByCurrentThread()) {
+                        lock.unlock();
+                    }
+                }
+            } else {
+                try {
                     runner.run();
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } catch (Exception e) {
-                log.error("[BpmTimerTaskJob] 处理人工任务超时失败, taskId={}", taskId, e);
-            } finally {
-                if (locked && lock.isHeldByCurrentThread()) {
-                    lock.unlock();
+                } catch (Exception e) {
+                    log.error("[BpmTimerTaskJob] 处理人工任务超时失败, taskId={}", taskId, e);
                 }
             }
-        } else {
-            try {
-                runner.run();
-            } catch (Exception e) {
-                log.error("[BpmTimerTaskJob] 处理人工任务超时失败, taskId={}", taskId, e);
-            }
+        } finally {
+            com.shengyu.module.bpm.framework.bpm.BpmTraceUtils.clear();
         }
     }
 
@@ -488,7 +504,15 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
             extendExpireTime(task, now);
             return;
         }
-        String currentActorId = actors.get(0).getActorId();
+        BpmTaskActor firstActor = actors.get(0);
+        if (firstActor.getActorType() != null && !com.shengyu.framework.bpm.common.enums.ActorType.user.eq(firstActor.getActorType())) {
+            String reason = "节点当前为角色/部门待认领任务（actorType=" + firstActor.getActorType() + "），" + modeLabel(escalateToLeader) + "仅支持具体人员节点，已跳过";
+            log.warn("[BpmTimerTaskJob] {}, taskId={}", reason, task.getId());
+            recordTimeoutAudit(task, "TIMEOUT_NO_TARGET", reason);
+            extendExpireTime(task, now);
+            return;
+        }
+        String currentActorId = firstActor.getActorId();
         String targetUserId = null;
         String targetUserName = null;
         if (escalateToLeader) {
@@ -540,6 +564,7 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
                 success = processTaskService.transfer(dto, true);
             } catch (Exception e) {
                 recordTimeoutAudit(task, "TIMEOUT_NO_TARGET", modeLabel(escalateToLeader) + "失败：" + e.getMessage());
+                extendExpireTime(task, now);
                 throw e;
             }
             if (success) {

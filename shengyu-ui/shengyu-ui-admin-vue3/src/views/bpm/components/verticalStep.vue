@@ -97,7 +97,24 @@
   import { flInstance } from '@/api/common/api';
   import { millisecondsToMinutesAndSeconds } from '@/utils';
   import { formatTimestamp } from '@/utils/datetime';
-  const TypeMap = {};
+  const TypeMap = {
+    '-1': '审批中',
+    '0': '评论',
+    '1': '同意',
+    '2': '抄送',
+    '3': '驳回',
+    '4': '拒绝',
+    '5': '转交',
+    '6': '回退',
+    '7': '撤销',
+    '8': '收回',
+    '9': '前加签',
+    '10': '减签',
+    '11': '后加签',
+    '12': '发起',
+    '22': '子流程',
+    '501': '抄送',
+  };
   const router = useRouter();
 
   dayjs.extend(duration);
@@ -204,8 +221,8 @@
       }
       let cc = '';
       if (item.type == '2' || item.type == '501') {
-        item.content.nodeUserList.forEach((e, index) => {
-          cc = cc + ' ' + e.name;
+        (item.content?.nodeUserList || []).forEach((e) => {
+          cc = cc + ' ' + (e?.name || '');
         });
         cc = '抄送给:' + cc;
       } else {
@@ -229,7 +246,7 @@
 
   const goProcessDetails = () => {
     if (props.busInstId) {
-      router.push({ path: '/approvalDetail', query: { instanceId: props.busInstId } });
+      router.push({ path: '/bpm/center', query: { instanceId: props.busInstId } });
     }
   };
   function convertMilliseconds(milliseconds) {

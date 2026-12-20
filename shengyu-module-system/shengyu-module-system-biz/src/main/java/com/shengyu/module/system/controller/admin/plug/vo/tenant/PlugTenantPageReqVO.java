@@ -29,6 +29,9 @@ public class PlugTenantPageReqVO extends PageParam {
     @Schema(description = "状态（0启用 1停用）", example = "1")
     private Integer enable;
 
+    @Schema(description = "订阅状态（0有效 1即将到期 2已到期 3已挂起）", example = "0")
+    private Integer subStatus;
+
     @Schema(description = "创建时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;

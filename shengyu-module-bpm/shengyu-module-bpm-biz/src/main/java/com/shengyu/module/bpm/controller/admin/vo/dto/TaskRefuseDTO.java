@@ -43,7 +43,8 @@ public class TaskRefuseDTO {
     @Schema(description = "执行参数")
     private Map<String, Object> args;
 
-    @Schema(description = "操作者、如果传递了这个参数会取传阅的，主要为了兼容外部系统调用的判断")
+    @Schema(description = "操作者（仅限服务端内部/OpenAPI 注入，禁止客户端 HTTP JSON 伪造）", hidden = true)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private BpmCreator flowCreator;
 
 }

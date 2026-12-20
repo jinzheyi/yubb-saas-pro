@@ -78,8 +78,8 @@
 ## 7. 升级注意事项（第三方业务系统）
 
 1. 依赖版本：升级到包含本次改动的 starter（当前 1.1.0-SNAPSHOT，本地仓库）；开源前需正式发布。
-2. 数据库：执行 `sql/mysql/shengyu-bpm.sql` 末尾的「5. 流程分组管理员」ALTER；
-   `sql/mysql/shengyu-saas.sql` 新增 `bpm-task-created` 通知模板 INSERT。
+2. 数据库：`sql/mysql/shengyu-bpm.sql` 已并入 `sql/mysql/shengyu-saas.sql`（唯一基线），
+   其中包含「5. 流程分组管理员」ALTER 对应结构与 `bpm-task-created` 通知模板种子；
 3. 若业务系统自行实现了 TaskBusinessListener，注意它与 BpmNotifySender 是两个出口：
    前者面向「业务同步处理任务事件」，后者专注「通知渠道」，职责不要混用。
 4. 原来 `shengyu.bpm.security.*` 的 @Value 读取方式不变，语义已迁移到 `ShengyuBpmProperties.Security`。

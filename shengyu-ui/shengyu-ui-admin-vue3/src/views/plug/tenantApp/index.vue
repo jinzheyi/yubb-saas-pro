@@ -65,8 +65,18 @@
             ><Tooltip :message="app.outline" :title="app.name" icon="ep:chat-line-round"
           /></h4>
           <p>{{ app.appSn }}</p>
+          <p>
+            订阅状态：
+            <el-tag v-if="subStatusText(app.subStatus)" :type="subStatusType(app.subStatus)" size="small">
+              {{ subStatusText(app.subStatus) }}
+            </el-tag>
+          </p>
           <p>平台状态：<dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="app.enable" /></p>
-          <p class="card-created-time">{{ formatDate(app.createTime) }}</p>
+          <p v-if="app.expireTime">
+            有效期至：<b :class="{ 'expire-warn': isExpiring(app.expireTime) }">{{ formatDate(new Date(app.expireTime), 'YYYY-MM-DD') }}</b>
+          </p>
+          <p v-else>有效期：长期有效</p>
+          <p class="card-created-time">{{ app.createTime ? formatDate(new Date(app.createTime)) : '' }}</p>
           <div>
             <div class="card-type">
               <div
@@ -88,6 +98,13 @@
               >
                 查看
               </el-button>
+              <el-button
+                link
+                type="primary"
+                @click="openRenewForm(app.plugAppId)"
+              >
+                续订
+              </el-button>
             </div>
           </div>
         </div>
@@ -104,6 +121,8 @@
 
   <!-- 表单弹窗：详情 -->
   <TenantAppForm ref="detailFormRef" @success="getList" />
+  <!-- 表单弹窗：续订 -->
+  <PlugAppBuyForm ref="renewFormRef" @success="getList" />
 </template>
 
 <script lang="ts" setup>
@@ -111,16 +130,16 @@ import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
 import { CommonStatusEnum } from '@/utils/constants'
 import * as TenantAppApi from '@/api/plug/tenantApp'
 import TenantAppForm from './TenantAppForm.vue'
+import PlugAppBuyForm from '../plugApp/PlugAppBuyForm.vue'
 import { formatDate } from '@/utils/formatTime'
 
 defineOptions({ name: 'TenantApp' })
 
 const message = useMessage() // 消息弹窗
-const { t } = useI18n() // 国际化
 
 const loading = ref(true) // 列表的加载中
 const total = ref(0) // 列表的总页数
-const list = ref([]) // 列表的数据
+const list = ref<TenantAppApi.TenantAppVO[]>([]) // 列表的数据
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
@@ -142,6 +161,21 @@ const getList = async () => {
   }
 }
 
+/** 是否 7 天内到期（用于高亮提醒） */
+const isExpiring = (expireTime: string | Date) => {
+  return new Date(expireTime).getTime() - Date.now() < 7 * 24 * 3600 * 1000
+}
+
+/** 订阅状态文案（与后端 PlugSubscribeStatusEnum 对应） */
+const subStatusText = (subStatus?: number) => {
+  return { 0: '有效', 1: '即将到期', 2: '已到期', 3: '已挂起' }[subStatus ?? -1] ?? ''
+}
+const subStatusType = (subStatus?: number) => {
+  return ({ 0: 'success', 1: 'warning', 2: 'danger', 3: 'info' } as Record<string, string>)[
+    String(subStatus ?? -1)
+  ] ?? 'info'
+}
+
 /** 搜索按钮操作 */
 const handleQuery = () => {
   queryParams.pageNo = 1
@@ -158,6 +192,16 @@ const resetQuery = () => {
 const detailFormRef = ref()
 const openDetailForm = (id: number) => {
   detailFormRef.value.getTenantAppDetail(id)
+}
+
+/** 续订（复用插件市场订购弹窗，按 plugAppId 下续订单） */
+const renewFormRef = ref()
+const openRenewForm = (plugAppId?: number) => {
+  if (!plugAppId) {
+    message.warning('该插件缺少市场信息，请从插件市场发起续订')
+    return
+  }
+  renewFormRef.value.open(plugAppId)
 }
 
 /** 修改插件状态 */
@@ -236,5 +280,9 @@ onMounted(() => {
 .card-created-time {
   font-size: 12px;
   color: var(--el-color-info-light-5);
+}
+
+.expire-warn {
+  color: var(--el-color-danger);
 }
 </style>

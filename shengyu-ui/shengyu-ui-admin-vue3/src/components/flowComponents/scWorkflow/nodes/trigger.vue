@@ -46,18 +46,18 @@
       <el-container>
         <el-main>
           <el-radio-group v-model="form.triggerType" style="margin-bottom: 15px">
-            <el-radio label="1">立即执行</el-radio>
-            <el-radio label="2">延迟执行</el-radio>
+            <el-radio :label="1">立即执行</el-radio>
+            <el-radio :label="2">延迟执行</el-radio>
           </el-radio-group>
           <el-form label-position="top">
-            <template v-if="form.triggerType === '2'">
+            <template v-if="form.triggerType === 2">
               <el-form-item label="">
                 <el-radio-group v-model="form.delayType">
                   <el-radio-button v-for="v of delayProcessSelfOptions" :key="v.value" :label="v.value">{{ v.label }}</el-radio-button>
                 </el-radio-group>
               </el-form-item>
 
-              <el-form-item v-if="form.delayType === '1'">
+              <el-form-item v-if="form.delayType === 1">
                 <el-input v-model="fixedDuration" style="max-width: 300px" type="number" min="0" class="input-with-select">
                   <template #append>
                     <el-select v-model="fixedDurationType" style="width: 115px">
@@ -67,7 +67,7 @@
                 ><span>后进入下一步</span>
               </el-form-item>
 
-              <el-form-item v-if="form.delayType === '2'">
+              <el-form-item v-if="form.delayType === 2">
                 <el-time-picker v-model="automaticComputed" placeholder="时间点" value-format="HH:mm:ss" />
                 <span>后进入下一步</span>
               </el-form-item>
@@ -278,23 +278,25 @@
     },
     methods: {
       syncTimeFromNodeConfig() {
-        const { delayType } = this.nodeConfig || {};
+        const delayType = Number(this.nodeConfig?.delayType ?? 1);
         const timeStr = this.nodeConfig?.extendConfig?.time;
-        if (delayType === '1' && typeof timeStr === 'string' && timeStr.includes(':')) {
+        if (delayType === 1 && typeof timeStr === 'string' && timeStr.includes(':')) {
           const parts = timeStr.split(':');
           this.fixedDuration = parts[0] || 1;
           this.fixedDurationType = parts[1] || 'm';
         }
-        if (delayType === '2') {
+        if (delayType === 2) {
           this.automaticComputed = timeStr || '';
         }
       },
       show() {
         if (this.disabled) return;
         this.form = JSON.parse(JSON.stringify(this.nodeConfig));
+        this.form.triggerType = Number(this.form.triggerType ?? 1);
+        this.form.delayType = Number(this.form.delayType ?? 1);
         patchExtendConfig(this.form, {});
         this.syncTimeFromNodeConfig();
-        if (this.form.triggerType === '2' && this.form.delayType === '1' && (!this.fixedDuration || this.fixedDuration <= 0)) {
+        if (this.form.triggerType === 2 && this.form.delayType === 1 && (!this.fixedDuration || this.fixedDuration <= 0)) {
           this.fixedDuration = 1;
         }
         const savedCfg = this.form.extendConfig.triggerConfig;
@@ -345,7 +347,8 @@
         });
       },
       saveTitle() {
-        if (!this.nodeConfig.nodeName) {
+        const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
+        if (!title) {
           return ElMessage.warning('标题不能为空');
         }
         this.isEditTitle = false;
@@ -354,10 +357,12 @@
         if (!this.form.nodeKey) {
           this.form.nodeKey = generateNodeKey(this.form.type);
         }
-        if (this.form.triggerType === '2' && this.form.delayType === '1' && !Number(this.fixedDuration)) {
+        this.form.triggerType = Number(this.form.triggerType ?? 1);
+        this.form.delayType = Number(this.form.delayType ?? 1);
+        if (this.form.triggerType === 2 && this.form.delayType === 1 && !Number(this.fixedDuration)) {
           return ElMessage.warning('等待时间数值最小为1');
         }
-        if (this.form.triggerType === '2' && this.form.delayType === '2' && !this.automaticComputed) {
+        if (this.form.triggerType === 2 && this.form.delayType === 2 && !this.automaticComputed) {
           return ElMessage.warning('请选择自动计算的触发时刻');
         }
         if (this.triggerConfig.actionCode === 'http_webhook' && !this.triggerConfig.url?.trim() && !this.form.extendConfig?.args) {
@@ -370,8 +375,8 @@
           return ElMessage.warning('请填写后端 Bean 名称与方法名');
         }
         const timeValue =
-          this.form.triggerType === '2'
-            ? this.form.delayType === '1'
+          this.form.triggerType === 2
+            ? this.form.delayType === 1
               ? `${this.fixedDuration}:${this.fixedDurationType}`
               : `${this.automaticComputed}`
             : '';
@@ -387,18 +392,19 @@
         confirmDeleteNode(() => this.$emit('update:modelValue', this.nodeConfig.childNode));
       },
       toText(nodeConfig) {
-        const { triggerType, delayType } = nodeConfig;
-        if (triggerType === '1') {
+        const triggerType = Number(nodeConfig?.triggerType);
+        const delayType = Number(nodeConfig?.delayType);
+        if (triggerType === 1) {
           return `立即执行`;
-        } else if (triggerType === '2') {
+        } else if (triggerType === 2) {
           const timeStr = nodeConfig?.extendConfig?.time || '';
           const parts = String(timeStr).split(':');
-          if (delayType === '1') {
+          if (delayType === 1) {
             const num = parts[0];
             const unit = parts[1] || 'm';
             if (!num) return '延迟执行（等待时间未设置）';
             return `延迟执行，等待${num}${mapTip[unit] || unit}`;
-          } else if (delayType === '2') {
+          } else if (delayType === 2) {
             const tip = `延迟执行，至当天`;
             const time = nodeConfig?.extendConfig?.time;
             return !time ? tip : `${tip}${time}`;

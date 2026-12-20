@@ -2,8 +2,7 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import _ from 'lodash-es'
 const instance = axios.create({
-	// baseURL: 'http://192.168.16.64:5173',
-	baseURL: 'http://localhost:8001',
+	baseURL: import.meta.env.VITE_BASE_URL || '',
 	timeout: 20000
 })
 export const useFetch = (url, config = {}) => {
@@ -18,7 +17,7 @@ export const useFetch = (url, config = {}) => {
 						resolve({ code, msg, data })
 						break
 					case 200: // success
-						resolve({ code, data, msg: data.message })
+						resolve({ code, data, msg: data?.message ?? msg })
 						break
 					default:
 						// other code

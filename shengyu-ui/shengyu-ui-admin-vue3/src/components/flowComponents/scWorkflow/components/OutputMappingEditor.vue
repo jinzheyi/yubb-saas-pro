@@ -43,7 +43,7 @@
 </template>
 
 <script setup>
-  import { ref } from 'vue';
+  import { ref, computed } from 'vue';
   import { Delete, MagicStick, Plus } from '@element-plus/icons-vue';
   import { ElMessage } from 'element-plus';
   import FlowFieldSelect from './FlowFieldSelect.vue';
@@ -59,20 +59,20 @@
   });
   const emit = defineEmits(['update:modelValue', 'change']);
 
-  const rows = props.modelValue;
+  const rows = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
   const sampleJson = ref('');
   const suggestedKeys = ref([]);
 
-  const emitChange = () => emit('change', rows);
+  const emitChange = (next = rows.value) => emit('change', next);
   const addRow = () => {
-    rows.push({ sourceKey: '', targetField: '' });
-    emit('update:modelValue', rows);
-    emitChange();
+    const next = [...rows.value, { sourceKey: '', targetField: '' }];
+    emit('update:modelValue', next);
+    emitChange(next);
   };
   const removeRow = (idx) => {
-    rows.splice(idx, 1);
-    emit('update:modelValue', rows);
-    emitChange();
+    const next = rows.value.filter((_, i) => i !== idx);
+    emit('update:modelValue', next);
+    emitChange(next);
   };
   const extractSample = () => {
     const keys = extractJsonKeys(sampleJson.value);

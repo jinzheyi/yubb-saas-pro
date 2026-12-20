@@ -49,6 +49,31 @@ public class PlugAppSimpleRespDTO {
     private String outline;
 
     /**
+     * 版本号
+     */
+    private String version;
+
+    /**
+     * 分类
+     */
+    private String category;
+
+    /**
+     * 半年订阅价（单位：分，NULL = 不提供）
+     */
+    private Long priceHalfYear;
+
+    /**
+     * 一年订阅价（单位：分，NULL = 不提供）
+     */
+    private Long priceYear;
+
+    /**
+     * 长期订阅价（单位：分，NULL = 不提供）
+     */
+    private Long pricePermanent;
+
+    /**
      * 创建时间
      */
     private LocalDateTime createTime;

@@ -10,7 +10,8 @@
         UNION ALL
         SELECT c.id
             FROM sy_bpm_form_category c
-                JOIN r ON c.pid=r.id) SELECT id FROM r WHERE deleted=0
+                JOIN r ON c.pid=r.id
+            WHERE c.deleted=0) SELECT id FROM r
     </select>
 
 </mapper>

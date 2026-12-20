@@ -1,7 +1,7 @@
 <!--包容分支-->
 <template>
 	<!--  `branch-wrap--${nodeConfig.local_status}`-->
-	<div class="branch-wrap">
+	<div class="branch-wrap" :class="[disabled ? 'branch-wrap--disabled' : '']">
 		<div class="branch-box-wrap">
 			<div class="branch-box" style="margin-bottom: 15px">
 				<el-button class="add-branch" color="#345da2" plain round @click="addTerm"> 添加条件 </el-button>
@@ -114,8 +114,32 @@ import { Delete, Plus, ArrowLeft, Close, ArrowRight, Edit } from '@element-plus/
 import { mapState } from 'pinia'
 import { getNodeKey } from '@/utils/workflow'
 import { ElMessage } from 'element-plus'
-  import { generateNodeKey } from '../utils/extendConfig.js'
+import { generateNodeKey } from '../utils/extendConfig.js'
 import { $log } from '@/utils'
+
+const escapeHtml = (val) =>
+	String(val ?? '')
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;')
+
+const regenerateSubtreeNodeKeys = (node) => {
+	if (!node || typeof node !== 'object') return
+	node.nodeKey = getNodeKey()
+	if (node.childNode) regenerateSubtreeNodeKeys(node.childNode)
+	;['conditionNodes', 'parallelNodes', 'inclusiveNodes'].forEach((key) => {
+		if (Array.isArray(node[key])) {
+			node[key].forEach((branch) => regenerateSubtreeNodeKeys(branch))
+		}
+	})
+	if (Array.isArray(node.routeNodes)) {
+		node.routeNodes.forEach((route) => {
+			if (route && route.childNode) regenerateSubtreeNodeKeys(route.childNode)
+		})
+	}
+}
 
 export default {
 	components: {
@@ -186,7 +210,7 @@ export default {
 			})
 		},
 		saveTitle() {
-			if (!this.nodeConfig.nodeName) {
+			if (!this.form.nodeName) {
 				return ElMessage.warning('标题不能为空')
 			}
 			this.isEditTitle = false
@@ -200,18 +224,27 @@ export default {
 			this.drawer = false
 		},
 		addTerm() {
-			let len = this.nodeConfig.inclusiveNodes.length + 1
-			this.nodeConfig.inclusiveNodes.push({
-				nodeName: '包容条件' + len,
+			if (this.disabled) return
+			const nodes = this.nodeConfig.inclusiveNodes
+			const insertIdx = Math.max(0, nodes.length - 1)
+			nodes.splice(insertIdx, 0, {
+				nodeName: '包容条件' + (insertIdx + 1),
 				nodeKey: getNodeKey(),
 				type: 3,
-				priorityLevel: len,
+				priorityLevel: insertIdx + 1,
 				conditionMode: 1,
 				conditionList: []
 			})
+			nodes.forEach((item, idx) => {
+				item.priorityLevel = idx + 1
+			})
 		},
 		delTerm(index) {
+			if (this.disabled) return
 			this.nodeConfig.inclusiveNodes.splice(index, 1)
+			this.nodeConfig.inclusiveNodes.forEach((item, idx) => {
+				item.priorityLevel = idx + 1
+			})
 			if (this.nodeConfig.inclusiveNodes.length == 1) {
 				if (this.nodeConfig.childNode) {
 					if (this.nodeConfig.inclusiveNodes[0].childNode) {
@@ -224,15 +257,16 @@ export default {
 			}
 		},
 		copyTerm(index) {
-			let len = this.nodeConfig.inclusiveNodes.length + 1
-			const currentNode = JSON.parse(JSON.stringify(this.nodeConfig.inclusiveNodes[index]))
-			const item = {
-				...currentNode,
-				nodeKey: getNodeKey(),
-				nodeName: currentNode.nodeName + '-Copy',
-				priorityLevel: len
-			}
-			this.nodeConfig.inclusiveNodes.push(item)
+			if (this.disabled) return
+			const nodes = this.nodeConfig.inclusiveNodes
+			const insertIdx = Math.max(0, nodes.length - 1)
+			const currentNode = JSON.parse(JSON.stringify(nodes[index]))
+			regenerateSubtreeNodeKeys(currentNode)
+			currentNode.nodeName = currentNode.nodeName + '-Copy'
+			nodes.splice(insertIdx, 0, currentNode)
+			nodes.forEach((item, idx) => {
+				item.priorityLevel = idx + 1
+			})
 			this.$emit('update:modelValue', this.nodeConfig)
 		},
 		reData(data, addData) {
@@ -243,6 +277,7 @@ export default {
 			}
 		},
 		arrTransfer(index, type = 1) {
+			if (this.disabled) return
 			this.nodeConfig.inclusiveNodes[index] = this.nodeConfig.inclusiveNodes.splice(index + type, 1, this.nodeConfig.inclusiveNodes[index])[0]
 			this.nodeConfig.inclusiveNodes.map((item, index) => {
 				item.priorityLevel = index + 1
@@ -264,9 +299,9 @@ export default {
 									if (!showLabel) {
 										showLabel = this.fieldLabelMap[item.field] || this.expressionFormList.find(i => i.key === item.field)?.label
 									}
-									return `${showLabel || item.label || item.field || ''}${showOperator}${showValue}`
+									return `${escapeHtml(showLabel || item.label || item.field || '')}${escapeHtml(showOperator)}${escapeHtml(showValue)}`
 								} else {
-									return `${item.label || item.field || ''}${showOperator}${showValue}`
+									return `${escapeHtml(item.label || item.field || '')}${escapeHtml(showOperator)}${escapeHtml(showValue)}`
 								}
 							})
 							.join(' <span style="color: var(--el-color-warning)">且</span> ')

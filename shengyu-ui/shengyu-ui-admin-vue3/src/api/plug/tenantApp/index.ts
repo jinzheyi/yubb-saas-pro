@@ -9,6 +9,12 @@ export interface TenantAppVO {
   enable: number
   mainPic: string
   description: string
+  createTime?: string | Date
+  source?: number
+  orderNo?: string
+  expireTime?: string | Date
+  subStatus?: number // 订阅状态：0 有效 1 即将到期 2 已到期 3 已挂起
+  plugAppId?: number
 }
 
 // 查询租户插件应用列表

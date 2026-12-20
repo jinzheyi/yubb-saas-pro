@@ -31,6 +31,23 @@ public class PlugOrderItemDO extends TenantBaseDO {
     private Long plugAppId;
 
     /**
+     * 订阅时长（0半年 1一年 2长期）
+     *
+     * 枚举 {@link com.shengyu.module.system.enums.plug.PlugSubscribeDurationEnum}
+     */
+    private Integer durationType;
+
+    /**
+     * 订阅天数（长期为 NULL）
+     */
+    private Integer durationDays;
+
+    /**
+     * 下单时价格快照（单位：分）
+     */
+    private Long price;
+
+    /**
      * 订单编号
      */
     private String orderNo;

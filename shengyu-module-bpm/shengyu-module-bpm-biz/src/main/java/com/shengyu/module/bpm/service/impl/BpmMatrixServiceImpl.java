@@ -257,6 +257,7 @@ public class BpmMatrixServiceImpl implements IBpmMatrixService {
         collectMatrixRefs(node.getChildNode(), matrixCode, out);
         scanConditionNodes(node.getConditionNodes(), matrixCode, out);
         scanConditionNodes(node.getParallelNodes(), matrixCode, out);
+        scanConditionNodes(node.getInclusiveNodes(), matrixCode, out);
         scanConditionNodes(node.getRouteNodes(), matrixCode, out);
     }
 
@@ -662,7 +663,7 @@ public class BpmMatrixServiceImpl implements IBpmMatrixService {
                 case "in":
                     return matchIn(spec.get("value"), actual);
                 case "not_in":
-                    return !matchIn(spec.get("value"), actual);
+                    return matchNotIn(spec.get("value"), actual);
                 case "ne": {
                     Object val = spec.get("value");
                     if (val == null || CharSequenceUtil.isBlank(String.valueOf(val))) {
@@ -798,10 +799,26 @@ public class BpmMatrixServiceImpl implements IBpmMatrixService {
     }
 
     private boolean matchIn(Object expectedVal, Object actual) {
-        if (expectedVal == null) {
+        List<String> candidates = extractInCandidates(expectedVal);
+        if (candidates.isEmpty()) {
             return true;
         }
+        return containsAnyCandidate(candidates, actual);
+    }
+
+    private boolean matchNotIn(Object expectedVal, Object actual) {
+        List<String> candidates = extractInCandidates(expectedVal);
+        if (candidates.isEmpty()) {
+            return true;
+        }
+        return !containsAnyCandidate(candidates, actual);
+    }
+
+    private List<String> extractInCandidates(Object expectedVal) {
         List<String> candidates = new ArrayList<>();
+        if (expectedVal == null) {
+            return candidates;
+        }
         if (expectedVal instanceof Collection) {
             for (Object item : (Collection<?>) expectedVal) {
                 if (item != null && CharSequenceUtil.isNotBlank(String.valueOf(item))) {
@@ -810,18 +827,18 @@ public class BpmMatrixServiceImpl implements IBpmMatrixService {
             }
         } else {
             String raw = String.valueOf(expectedVal).trim();
-            if (CharSequenceUtil.isBlank(raw)) {
-                return true;
-            }
-            for (String s : raw.split(",")) {
-                if (CharSequenceUtil.isNotBlank(s)) {
-                    candidates.add(s.trim());
+            if (CharSequenceUtil.isNotBlank(raw)) {
+                for (String s : raw.split(",")) {
+                    if (CharSequenceUtil.isNotBlank(s)) {
+                        candidates.add(s.trim());
+                    }
                 }
             }
         }
-        if (candidates.isEmpty()) {
-            return true;
-        }
+        return candidates;
+    }
+
+    private boolean containsAnyCandidate(List<String> candidates, Object actual) {
         if (actual instanceof Collection) {
             for (Object item : (Collection<?>) actual) {
                 if (item != null && candidates.contains(String.valueOf(item).trim())) {

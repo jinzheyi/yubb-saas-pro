@@ -27,4 +27,12 @@ public interface TenantMenuApi {
      */
     List<Long> getMenuIdListByPermissionFromCache(String permission);
 
+    /**
+     * 获得权限对应菜单所归属的插件编码列表（tenant_menu.plug_app_sn，供插件权益防线使用）
+     *
+     * @param permission 权限标识
+     * @return 插件编码列表，菜单未归属插件时为空列表
+     */
+    List<String> getPlugSnListByPermissionFromCache(String permission);
+
 }

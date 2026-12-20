@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.time.LocalDateTime;
+
 /**
  * 租户应用 DO
  *
@@ -42,5 +44,31 @@ public class PlugTenantDO extends TenantBaseDO {
      * 枚举 {@link CommonStatusEnum}
      */
     private Integer enable;
+
+    /**
+     * 授权来源（0 订购 1 平台赠送 2 试用）
+     */
+    private Integer source;
+
+    /**
+     * 来源订单号（订购时回填，便于追溯）
+     */
+    private String orderNo;
+
+    /**
+     * 授权到期时间（NULL = 永久有效）
+     *
+     * 到期后菜单合成与接口校验自动失效，由 PlugExpireJob 定时停用兜底
+     */
+    private LocalDateTime expireTime;
+
+    /**
+     * 订阅状态（0有效 1即将到期 2已到期 3已挂起）
+     *
+     * 授权生命周期状态机，与 status（租户自上下架）、enable（平台停用）各司其职
+     *
+     * 枚举 {@link com.shengyu.module.system.enums.plug.PlugSubscribeStatusEnum}
+     */
+    private Integer subStatus;
 
 }

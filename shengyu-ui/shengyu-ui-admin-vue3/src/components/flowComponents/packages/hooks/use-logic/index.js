@@ -1,4 +1,4 @@
-import { computed, watch } from 'vue';
+import { computed, getCurrentScope, onScopeDispose, watch } from 'vue';
 import _ from 'lodash-es';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat.js';
@@ -333,87 +333,94 @@ const operatingSetValue = (isValidation, rule, fields) => {
     }
   });
 };
-const listenEvent = (state) => {
+const listenEvent = (state, watchStops) => {
+  watchStops.forEach((stop) => {
+    try {
+      stop();
+    } catch (e) {
+      // ignore
+    }
+  });
+  watchStops.length = 0;
+  if (state.fieldsLogicState && typeof state.fieldsLogicState.clear === 'function') {
+    state.fieldsLogicState.clear();
+  }
   state.logicValidationErrors = [];
+  const fieldMap = new Map((state.fields || []).map((f) => [f.id, f]));
   const rules = findValidityRule(state);
   for (const type in rules) {
     rules[type].forEach((rule) => {
-      const targetFields = findFieldsByid(
-        rule.if.conditions.map((e) => e.property),
-        state.fields
-      );
+      const pairs = (rule.if?.conditions || [])
+        .map((cond) => ({ cond, field: fieldMap.get(cond.property) }))
+        .filter((p) => Boolean(p.field));
+      if (!pairs.length) return;
       const operator = (v) => (rule.if.logicalOperator === 'and' ? v.every((v) => v) : v.some((v) => v));
-      const subforms = targetFields.filter((field) => field.type === 'subform');
+      const subforms = Array.from(new Set(pairs.map((p) => p.field).filter((field) => field.type === 'subform')));
       subforms.forEach((subform) => {
+        watchStops.push(
+          watch(
+            () => utils.findSubFormAllFields(subform).map((e) => e.options.defaultValue),
+            () => {
+              subform.options.defaultValue = utils.getSubFormValues(subform);
+            },
+            {
+              immediate: true,
+              deep: true,
+              flush: 'sync',
+            }
+          )
+        );
+      });
+      watchStops.push(
         watch(
-          () => utils.findSubFormAllFields(subform).map((e) => e.options.defaultValue),
-          () => {
-            subform.options.defaultValue = utils.getSubFormValues(subform);
+          () => pairs.map((p) => p.field.options.defaultValue),
+          (values) => {
+            const matched = operator(values.map((value, index) => validator(pairs[index].cond, value, pairs[index].field)));
+            switch (type) {
+              case 'visible':
+                operatingVisible(matched, rule, state.fields, state.fieldsLogicState);
+                break;
+              case 'required':
+                operatingRequired(matched, rule, state.fields, state.fieldsLogicState);
+                break;
+              case 'readOnly':
+                operatingReadOnly(matched, rule, state.fields, state.fieldsLogicState);
+                break;
+              case 'validation':
+                operatingValidation(matched, rule, state);
+                break;
+              case 'setValue':
+                operatingSetValue(matched, rule, state.fields);
+                break;
+            }
           },
           {
             immediate: true,
             deep: true,
-            flush: 'sync',
           }
-        );
-      });
-      watch(
-        () => targetFields.map((e) => e.options.defaultValue),
-        (values) => {
-          switch (type) {
-            case 'visible':
-              operatingVisible(
-                operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))),
-                rule,
-                state.fields,
-                state.fieldsLogicState
-              );
-              break;
-            case 'required':
-              operatingRequired(
-                operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))),
-                rule,
-                state.fields,
-                state.fieldsLogicState
-              );
-              break;
-            case 'readOnly':
-              operatingReadOnly(
-                operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))),
-                rule,
-                state.fields,
-                state.fieldsLogicState
-              );
-              break;
-            case 'validation':
-              operatingValidation(
-                operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))),
-                rule,
-                state
-              );
-              break;
-            case 'setValue':
-              operatingSetValue(
-                operator(values.map((value, index) => validator(rule.if.conditions[index], value, targetFields[index]))),
-                rule,
-                state.fields
-              );
-              break;
-          }
-        },
-        {
-          immediate: true,
-          deep: true,
-        }
+        )
       );
     });
   }
 };
 export const useLogic = (state) => {
+  const watchStops = [];
   watch(
     () => state.logic,
     () => {
-      listenEvent(state);
+      listenEvent(state, watchStops);
     }
   );
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      watchStops.forEach((stop) => {
+        try {
+          stop();
+        } catch (e) {
+          // ignore
+        }
+      });
+      watchStops.length = 0;
+    });
+  }
 };

@@ -61,10 +61,10 @@ const componentsArr = [
 const activeTab = ref('基础信息')
 const removeCurTab = () => {
 	cache_components.value = {}
-	const _view = tagsView.visitedViews.find(v => v.path === '/flow_create/child')
-	if (_view)
-		tagsView.delView(_view).then(res => {
-			const latestView = res.visitedViews.slice(-1)[0]
+	const _view = tagsView.visitedViews.find(v => v.path === route.path)
+	if (_view) {
+		Promise.resolve(tagsView.delView(_view)).then(() => {
+			const latestView = tagsView.visitedViews.slice(-1)[0]
 			if (latestView && latestView.fullPath) {
 				router.push(latestView.fullPath)
 			} else {
@@ -72,6 +72,10 @@ const removeCurTab = () => {
 			}
 			flowStore.$reset()
 		})
+	} else {
+		flowStore.$reset()
+		router.push('/')
+	}
 }
 const submitHandler = async () => {
 	// 基础信息
@@ -178,7 +182,7 @@ const getCurrentProcessDetailEv = () => {
 			processForm.value = JSON.parse(res.processForm) || {}
 			// flowStore.setProcessForm(processForm)
 			flowStore.setProcessSetting(res.processSetting)
-			flowStore.setMessage(res.processSetting.oaMessageFlow)
+			flowStore.setMessage(res.processSetting?.oaMessageFlow)
 			processPermissionList.value = (res.processPermissionList || []).map(i => ({
 				...i,
 				id: i.userId,

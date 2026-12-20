@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -36,8 +37,9 @@ public class LeaveBalanceBpmAction {
     public Map<String, Object> queryBalance(Map<String, Object> params) {
         Long userId = parseLong(params.get("userId"), params.get("startUserId"));
         String leaveType = StrUtil.blankToDefault(str(params.get("leaveType")), "annual");
+        int year = resolveYear(params);
         UserLeaveBalanceRespDTO dto = userId != null
-                ? userLeaveBalanceApi.getBalance(userId, 2026, leaveType)
+                ? userLeaveBalanceApi.getBalance(userId, year, leaveType)
                 : new UserLeaveBalanceRespDTO();
         Map<String, Object> res = new HashMap<>(6);
         res.put("availableDays", dto.getAvailableDays() != null ? dto.getAvailableDays() : BigDecimal.ZERO);
@@ -64,7 +66,7 @@ public class LeaveBalanceBpmAction {
             res.put("message", "请填写正确的请假天数");
             return res;
         }
-        UserLeaveBalanceRespDTO dto = userLeaveBalanceApi.getBalance(userId, 2026, leaveType);
+        UserLeaveBalanceRespDTO dto = userLeaveBalanceApi.getBalance(userId, resolveYear(params), leaveType);
         BigDecimal avail = dto.getAvailableDays() != null ? dto.getAvailableDays() : BigDecimal.ZERO;
         if (avail.compareTo(days) < 0) {
             res.put("valid", false);
@@ -86,7 +88,10 @@ public class LeaveBalanceBpmAction {
         Long userId = parseLong(params.get("userId"), params.get("startUserId"));
         String leaveType = StrUtil.blankToDefault(str(params.get("leaveType")), "annual");
         BigDecimal days = parseDecimal(params.get("days"));
-        userLeaveBalanceApi.freezeDays(userId, 2026, leaveType, days);
+        if (userId == null || days.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("冻结假期参数无效：userId 不能为空且 days 必须大于 0");
+        }
+        userLeaveBalanceApi.freezeDays(userId, resolveYear(params), leaveType, days);
         Map<String, Object> res = new HashMap<>(4);
         res.put("frozen", true);
         res.put("days", days);
@@ -104,7 +109,10 @@ public class LeaveBalanceBpmAction {
         Long userId = parseLong(params.get("userId"), params.get("startUserId"));
         String leaveType = StrUtil.blankToDefault(str(params.get("leaveType")), "annual");
         BigDecimal days = parseDecimal(params.get("days"));
-        userLeaveBalanceApi.deductDays(userId, 2026, leaveType, days);
+        if (userId == null || days.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("扣减假期参数无效：userId 不能为空且 days 必须大于 0");
+        }
+        userLeaveBalanceApi.deductDays(userId, resolveYear(params), leaveType, days);
         Map<String, Object> res = new HashMap<>(4);
         res.put("deducted", true);
         res.put("leaveType", leaveType);
@@ -123,7 +131,10 @@ public class LeaveBalanceBpmAction {
         Long userId = parseLong(params.get("userId"), params.get("startUserId"));
         String leaveType = StrUtil.blankToDefault(str(params.get("leaveType")), "annual");
         BigDecimal days = parseDecimal(params.get("days"));
-        userLeaveBalanceApi.unfreezeDays(userId, 2026, leaveType, days);
+        if (userId == null || days.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("退还假期参数无效：userId 不能为空且 days 必须大于 0");
+        }
+        userLeaveBalanceApi.unfreezeDays(userId, resolveYear(params), leaveType, days);
         Map<String, Object> res = new HashMap<>(4);
         res.put("unfrozen", true);
         res.put("days", days);
@@ -159,6 +170,20 @@ public class LeaveBalanceBpmAction {
 
     private String str(Object v) {
         return v != null ? String.valueOf(v).trim() : null;
+    }
+
+    private int resolveYear(Map<String, Object> params) {
+        if (params != null && params.get("year") != null) {
+            try {
+                int y = Integer.parseInt(String.valueOf(params.get("year")).trim());
+                if (y >= 2000 && y <= 2100) {
+                    return y;
+                }
+            } catch (NumberFormatException ignored) {
+                // fallback to current year
+            }
+        }
+        return LocalDate.now().getYear();
     }
 
     private BigDecimal parseDecimal(Object v) {

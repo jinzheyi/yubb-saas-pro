@@ -31,6 +31,9 @@ public class FileUploadCleanJob implements JobHandler {
     private FileUploadTaskMapper uploadTaskMapper;
 
     @Resource
+    private com.shengyu.module.infra.dal.mysql.file.FileUploadChunkMapper uploadChunkMapper;
+
+    @Resource
     private FileConfigService fileConfigService;
 
     /**
@@ -64,9 +67,37 @@ public class FileUploadCleanJob implements JobHandler {
         // 2. 清理超时未完成的任务
         int timeoutCount = cleanTimeoutTasks(now);
 
-        String result = String.format("清理分片上传任务完成：过期任务 %d 个，超时任务 %d 个", expiredCount, timeoutCount);
+        // 3. 清理已完结任务的分片记录（防止 infra_file_upload_chunk 无限增长）
+        int chunkCount = cleanFinishedTaskChunks(now);
+
+        String result = String.format("清理分片上传任务完成：过期任务 %d 个，超时任务 %d 个，清理分片记录 %d 条",
+                expiredCount, timeoutCount, chunkCount);
         log.info("[execute]{}", result);
         return result;
+    }
+
+    /**
+     * 清理已完结（已完成/已取消/已过期）任务的分片记录
+     *
+     * @param now 当前时间
+     * @return 清理的分片记录数
+     */
+    private int cleanFinishedTaskChunks(LocalDateTime now) {
+        // 只清理 24 小时前完结的任务，避免误删刚完成的活跃任务记录
+        LocalDateTime beforeTime = LocalDateTimeUtil.offset(now, -24, java.time.temporal.ChronoUnit.HOURS);
+        List<FileUploadTaskDO> finishedTasks = uploadTaskMapper.selectFinishedTasksBefore(beforeTime);
+        if (finishedTasks.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (FileUploadTaskDO task : finishedTasks) {
+            try {
+                count += uploadChunkMapper.deleteByUploadId(task.getUploadId());
+            } catch (Exception e) {
+                log.error("[cleanFinishedTaskChunks][清理分片记录失败] uploadId={}", task.getUploadId(), e);
+            }
+        }
+        return count;
     }
 
     /**

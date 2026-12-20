@@ -53,6 +53,20 @@ public class FileUploadValidator {
     }
 
     /**
+     * 消毒存储目录：过滤路径穿越片段（. / ..）、反斜杠、开头与连续斜杠，
+     * 只保留安全的多级目录片段；无有效片段时返回 null
+     */
+    public String sanitizeDirectory(String directory) {
+        if (StrUtil.isBlank(directory)) {
+            return null;
+        }
+        String joined = java.util.Arrays.stream(directory.trim().replace("\\", "/").split("/"))
+                .filter(seg -> !seg.isEmpty() && !".".equals(seg) && !"..".equals(seg))
+                .collect(Collectors.joining("/"));
+        return StrUtil.isBlank(joined) ? null : joined;
+    }
+
+    /**
      * 校验扩展名：黑名单优先，白名单非空时再校验白名单
      */
     public void validateExtension(String name) {

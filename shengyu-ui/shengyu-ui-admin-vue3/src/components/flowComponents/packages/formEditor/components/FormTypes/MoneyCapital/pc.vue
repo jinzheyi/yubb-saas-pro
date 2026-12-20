@@ -13,23 +13,26 @@
   const toChineseMoney = (n) => {
     const num = Number(n);
     if (!Number.isFinite(num)) return '';
-    if (num === 0) return '零元整';
-    const fraction = ['角', '分'];
+    const totalCents = Math.round(Math.abs(num) * 100);
+    if (totalCents === 0) return '零元整';
     const digit = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
     const unit = [['元', '万', '亿'], ['', '拾', '佰', '仟']];
     const head = num < 0 ? '负' : '';
-    let absNum = Math.abs(num);
+    const jiao = Math.floor((totalCents % 100) / 10);
+    const fen = totalCents % 10;
     let s = '';
-    for (let i = 0; i < fraction.length; i++) {
-      s += (digit[Math.floor(absNum * 10 * Math.pow(10, i)) % 10] + fraction[i]).replace(/零./, '');
-    }
+    if (jiao > 0) s += digit[jiao] + '角';
+    if (fen > 0) s += digit[fen] + '分';
     s = s || '整';
-    absNum = Math.floor(absNum);
-    for (let i = 0; i < unit[0].length && absNum > 0; i++) {
+    let yuan = Math.floor(totalCents / 100);
+    if (yuan === 0) {
+      return head + s;
+    }
+    for (let i = 0; i < unit[0].length && yuan > 0; i++) {
       let p = '';
-      for (let j = 0; j < unit[1].length && absNum > 0; j++) {
-        p = digit[absNum % 10] + unit[1][j] + p;
-        absNum = Math.floor(absNum / 10);
+      for (let j = 0; j < unit[1].length && yuan > 0; j++) {
+        p = digit[yuan % 10] + unit[1][j] + p;
+        yuan = Math.floor(yuan / 10);
       }
       s = p.replace(/(零.)*零$/, '').replace(/^$/, '零') + unit[0][i] + s;
     }
@@ -44,8 +47,11 @@
       return found?.options?.defaultValue;
     },
     (val) => {
+      if (props.params?.disabled || ER?.state?.mode === 'edit') return;
       if (val !== undefined && val !== null && val !== '') {
         props.data.options.defaultValue = toChineseMoney(val);
+      } else {
+        props.data.options.defaultValue = '';
       }
     },
     { immediate: true }

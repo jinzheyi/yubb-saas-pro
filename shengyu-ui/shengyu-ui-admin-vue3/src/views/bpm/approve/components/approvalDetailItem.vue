@@ -137,7 +137,7 @@
           <!-- 审批信息 -->
           <div v-show="tabName === 'ApprovalInfo'" class="scroll-wrap">
             <!-- 系统表单-->
-            <template v-if="currentDataDetail?.processType === 'business' && currentObj?.formTemplate.type === 1">
+            <template v-if="currentDataDetail?.processType === 'business' && currentObj?.formTemplate?.type === 1">
               <component :is="dyVueComponent" ref="dyVueComponentRef" @form-valid="openComment('consentOrRefuseVisible', 'agree')"/>
             </template>
             <!-- 表单设计 -->
@@ -245,7 +245,7 @@
             >催办</el-button
           >
           <el-button :icon="ChatLineSquare" @click="openComment('reviewVisible', 'review')">评论</el-button>
-          <el-button v-if="currentDataDetail.allowRefuse || currentDataDetail.allowRejection" :icon="Check" type="primary" @click="handleFormValid"
+          <el-button v-if="currentDataDetail.currentHandler" :icon="Check" type="primary" @click="handleFormValid"
             >同意</el-button
           >
           <el-button
@@ -446,13 +446,13 @@
     <!--审批记录-->
     <ApprovedRecordDrawer ref="approvedRecordDrawerRef" :activeData="activeData" />
 
-    <div class="float-right" @click="handleMouseEnter" v-if="currentDataDetail?.processType === 'business' && currentObj?.formTemplate.type === 1">审批记录</div>
+    <div class="float-right" @click="handleMouseEnter" v-if="currentDataDetail?.processType === 'business' && currentObj?.formTemplate?.type === 1">审批记录</div>
   </div>
 </template>
 
 <script setup lang="ts">
   import useTaskProcessStore from '@/store/modules/taskProcess';
-  import { computed, ref, nextTick, watch, markRaw, defineAsyncComponent, provide, onMounted, onUnmounted } from 'vue';
+  import { computed, ref, nextTick, watch, markRaw, defineAsyncComponent, provide, onMounted, onUnmounted, getCurrentInstance } from 'vue';
   import FlowStatusStamp from '@/components/flowComponents/Flow/FlowStatusStamp.vue';
   import FlowStatusTag from '@/components/flowComponents/Flow/FlowStatusTag.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
@@ -575,15 +575,9 @@
   };
   const canActNow = computed(() => {
     const detail = currentDataDetail.value || {};
-    return Boolean(
-      detail.currentHandler ||
-        detail.allowRefuse ||
-        detail.allowRejection ||
-        detail.allowTransfer ||
-        detail.allowAppendNode ||
-        detail.allowRollback ||
-        detail.allowCirculate,
-    );
+    const state = Number(detail.instanceState);
+    const isActive = state === 0 || state === -1;
+    return Boolean(detail.currentHandler && isActive);
   });
   const visibleSubForms = computed(() => (canActNow.value ? subFormList.value.filter((sf) => sf.id && sf.structure) : []));
   const showNodeSubForm = computed(() => visibleSubForms.value.length > 0);
@@ -661,11 +655,14 @@
   import { processConsentTaskApi, earlyReleaseTimerApi } from '@/api/bpm/processTask';
   import { useRoute } from 'vue-router';
   import { useRouter } from 'vue-router';
-  import { processTaskPageAllFlowApi,deleteFlow } from '@/api/bpm/processTask';
+  import { deleteFlow } from '@/api/bpm/processTask';
   import { convertToChinese } from '@/utils/common/compUtils'
   import html2pdf from 'html2pdf.js';
 
   
+  const emit = defineEmits(['success', 'close']);
+  const vmInstance = getCurrentInstance();
+  const isHostedInDrawer = computed(() => Boolean(vmInstance?.vnode?.props?.onSuccess || vmInstance?.vnode?.props?.onClose));
   const router = useRouter();
   const route = useRoute();
   const props = defineProps({
@@ -863,19 +860,51 @@
    */
   const handleFormValid = async (item) => {
     try {
+      const { processType } = currentDataDetail.value || {};
+      const isSystemForm = processType === 'business' && currentObj.value?.formTemplate?.type === 1;
       if (item == 'launch') {
-        resubmitLoading.value = true
+        resubmitLoading.value = true;
         resubmit.value = true;
-        let formDataC = await dyVueComponentRef.value.validateForm(true);
-        let formData = { formData: formDataC };
-
-        await processConsentTaskApi({ resubmit: true, taskId: currentDataDetail.value?.taskId, processForm: JSON.stringify(formData) });
+        let processFormPayload: any;
+        if (isSystemForm) {
+          const formDataC = await dyVueComponentRef.value.validateForm(true);
+          processFormPayload = { formData: formDataC };
+        } else {
+          if (EReditorRef.value?.validateLogic) {
+            const logicRes = EReditorRef.value.validateLogic();
+            if (!logicRes.valid) {
+              ElMessage.error(logicRes.messages?.[0] || '表单逻辑校验未通过');
+              return;
+            }
+          }
+          if (EReditorRef.value?.validateEnhance) {
+            const enhanceRes = await EReditorRef.value.validateEnhance();
+            if (!enhanceRes.valid) {
+              ElMessage.error(enhanceRes.message || '自定义提交前校验未通过');
+              return;
+            }
+          }
+          const form = EReditorRef.value?.getSelfFormRef?.();
+          if (form?.validate) {
+            await form.validate();
+          }
+          const formData = EReditorRef.value?.getData?.() || {};
+          let parsedForm: any = {};
+          try {
+            parsedForm = cur_processForm_str ? JSON.parse(cur_processForm_str) : {};
+          } catch {
+            parsedForm = {};
+          }
+          processFormPayload = { ...parsedForm, formData };
+        }
+        await processConsentTaskApi({
+          resubmit: true,
+          taskId: currentDataDetail.value?.taskId,
+          processForm: JSON.stringify(processFormPayload),
+        });
         closeDetailEv();
-        resubmit.value = false;
       } else {
-        const { processType } = currentDataDetail.value;
-        const flag = processType === 'business' && currentObj.value.formTemplate.type === 1; // 系统表单
-        if (flag) {
+        if (isSystemForm) {
           await dyVueComponentRef.value.validateForm();
         } else {
           agreeRejectSaveType.value = item ? item : '';
@@ -883,10 +912,10 @@
         }
       }
     } catch (error) {
-
       return;
     } finally {
-      resubmitLoading.value = false
+      resubmit.value = false;
+      resubmitLoading.value = false;
     }
   };
 
@@ -964,7 +993,7 @@
           // 获取当前任务行的流程类型
           const { processType } = currentDataDetail.value;
           // 判断是否为系统表单
-          const flag = processType === 'business' && currentObj.value.formTemplate.type === 1;
+          const flag = processType === 'business' && currentObj.value?.formTemplate?.type === 1;
           // 根据是否为系统表单获取不同的表单数据
           const formData = flag ? await dyVueComponentRef.value.getComponentData() : EReditorRef.value.getData();
           // getComponentData    validateForm
@@ -1063,7 +1092,7 @@
         //     processName: data.processName
         //   });
         // }
-        const activeList = data.processApprovals;
+        const activeList = Array.isArray(data?.processApprovals) ? data.processApprovals : [];
         activeList.forEach((v) => {
           v.local_timestamp = v.id && formatTimestamp(v.createTime);
           const _content = v.content;
@@ -1092,7 +1121,7 @@
             allowReject.value = true;
           }
           if (props.currentTaskType === 'myApplication') {
-            allowRevocation.value = data.processSetting.allowRevocation;
+            allowRevocation.value = Boolean(data?.processSetting?.allowRevocation);
           }
           /* 允许转交 允许加减签 允许回退 end */
 
@@ -1101,7 +1130,7 @@
           const { processType } = currentDataDetail.value;
           if (processType === 'business') {
             currentObj.value = data;
-            if (data?.formTemplate.type === 1) {
+            if (data?.formTemplate?.type === 1) {
               // 这里包裹获取到流程表单数据
               const formContentObj = JSON.parse(data.formContent);
 
@@ -1140,10 +1169,11 @@
           permissionMap.forEach((item, id) => {
             if (item.opera === '2') hiddenIds.add(id);
           });
+          const editableNow = canActNow.value;
           const applyFieldPermission = (field) => {
             if (!field) return true;
             const matched = permissionMap.get(String(field.id));
-            if (props.currentTaskType !== 'pendingApproval') {
+            if (!editableNow) {
               field.options = field.options || {};
               field.options.disabled = true;
               return !hiddenIds.has(String(field.id));
@@ -1162,7 +1192,7 @@
           newFields = (newFields || []).filter(applyFieldPermission);
           const filterLayoutNodes = (nodes) => (Array.isArray(nodes) ? nodes : []).filter((node) => {
             if (!node) return false;
-            if (node.id != null && hiddenIds.has(String(node.id)) && props.currentTaskType === 'pendingApproval') {
+            if (node.id != null && hiddenIds.has(String(node.id))) {
               return false;
             }
             ['list', 'rows', 'columns', 'children'].forEach((key) => {
@@ -1280,10 +1310,13 @@
         getTaskDetail();
         return;
       }
-    router.back()
-    //   taskProcessInfo.refresh = true;
-    //   taskProcessInfo.setCurrentTaskRow({});
-    }, 1000);
+      if (isHostedInDrawer.value) {
+        emit('success');
+        emit('close');
+      } else {
+        router.back();
+      }
+    }, 600);
   };
 
   /** 认领任务 **/
@@ -1362,16 +1395,12 @@
   );
 
   onMounted(() => {
-      timerCountdownTimer = setInterval(() => {
-        nowTs.value = Date.now();
-      }, 1000);
-      processTaskPageAllFlowApi({ page: 1, pageSize: 10, data: { instanceId: props.instanceId } }).then((res) => {
-        // taskProcessInfo.setCurrentTaskRow(res.records[0]);
-        nextTick(() => {
-            getTaskDetail();
-        })
-        
-      });
+    timerCountdownTimer = setInterval(() => {
+      nowTs.value = Date.now();
+    }, 1000);
+    nextTick(() => {
+      getTaskDetail();
+    });
   });
 
   onUnmounted(() => {

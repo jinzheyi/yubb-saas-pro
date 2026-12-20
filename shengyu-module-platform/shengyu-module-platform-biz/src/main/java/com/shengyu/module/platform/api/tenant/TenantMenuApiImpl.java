@@ -30,4 +30,9 @@ public class TenantMenuApiImpl implements TenantMenuApi {
         return tenantMenuService.getMenuIdListByPermissionFromCache(permission);
     }
 
+    @Override
+    public List<String> getPlugSnListByPermissionFromCache(String permission) {
+        return tenantMenuService.getPlugSnListByPermissionFromCache(permission);
+    }
+
 }

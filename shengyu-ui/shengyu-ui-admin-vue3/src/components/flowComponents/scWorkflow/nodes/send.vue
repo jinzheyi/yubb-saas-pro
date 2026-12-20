@@ -176,7 +176,8 @@
         });
       },
       saveTitle() {
-        if (!this.nodeConfig.nodeName) {
+        const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
+        if (!title) {
           return ElMessage.warning('标题不能为空');
         }
         this.isEditTitle = false;

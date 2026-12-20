@@ -21,6 +21,7 @@ import _ from 'lodash-es';
 import bpmDataSourceApi from '@/api/bpm/datasource';
 
 const CACHE_TTL_MS = 60 * 1000;
+const ERROR_TTL_MS = 15 * 1000;
 
 const LABEL_CANDIDATES = ['label', 'name', 'title', 'text', 'nickname', 'value'];
 const VALUE_CANDIDATES = ['value', 'id', 'code', 'key', 'uuid'];
@@ -141,8 +142,9 @@ export function ensureDynamicOptions(node) {
     // 关键：取回 reactive 代理（而不是原始对象），后续变更才能触发依赖更新
     entry = store[cacheKey];
   }
-  const expired = !entry.fetchedAt || Date.now() - entry.fetchedAt > CACHE_TTL_MS;
-  if (!entry.loading && (expired || entry.error)) {
+  const ttl = entry.error ? ERROR_TTL_MS : CACHE_TTL_MS;
+  const expired = !entry.fetchedAt || Date.now() - entry.fetchedAt > ttl;
+  if (!entry.loading && expired) {
     if (!entry.promise) {
       entry.promise = fetchOptions(entry, dsCode, labelField, valueField, responsePath);
     }

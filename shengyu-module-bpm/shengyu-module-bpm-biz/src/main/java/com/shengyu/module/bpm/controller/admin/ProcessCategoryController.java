@@ -37,7 +37,7 @@ public class ProcessCategoryController extends ApiController {
 
     @Operation(summary ="根据 id 修改信息")
     //@RequiresPermissions("flw:processCategory:update")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/update")
     public CommonResult<Boolean> update(@Validated({Default.class, UpdateGroup.class}) @RequestBody BpmProcessCategoryDTO flwProcessCategory) {
         return CommonResult.success(flwProcessCategoryService.updateById(
@@ -54,7 +54,7 @@ public class ProcessCategoryController extends ApiController {
 
     @Operation(summary ="创建添加")
     //@RequiresPermissions("flw:processCategory:create")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/create")
     public CommonResult<Boolean> create(@Validated(Default.class) @RequestBody BpmProcessCategoryDTO flwProcessCategory) {
         return CommonResult.success(flwProcessCategoryService.save(
@@ -63,9 +63,19 @@ public class ProcessCategoryController extends ApiController {
 
     @Operation(summary ="根据 ids 删除")
     //@RequiresPermissions("flw:processCategory:delete")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/delete")
     public CommonResult<Boolean> delete(@NotEmpty @RequestBody List<Long> ids) {
         return CommonResult.success(flwProcessCategoryService.removeCategoryByIds(ids));
+    }
+
+    @Operation(summary = "排序流程分类")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
+    @PostMapping("/sort")
+    public CommonResult<Boolean> sort(@RequestBody List<BpmProcessCategory> processCategoryList) {
+        if (processCategoryList == null || processCategoryList.isEmpty()) {
+            return CommonResult.success(true);
+        }
+        return CommonResult.success(flwProcessCategoryService.sort(processCategoryList));
     }
 }

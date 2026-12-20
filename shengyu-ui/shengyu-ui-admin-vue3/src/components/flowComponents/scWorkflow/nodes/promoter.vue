@@ -122,6 +122,9 @@
         if (!this.form.extendConfig || typeof this.form.extendConfig !== 'object') {
           this.form.extendConfig = {};
         }
+        if (!Array.isArray(this.form.nodeAssigneeList)) {
+          this.form.nodeAssigneeList = [];
+        }
         /* 自定义表单权限 - 发起人*/
         if (this.processType === 'main') {
           const { formStructure } = this.getProcessForm();
@@ -146,14 +149,15 @@
         this.drawer = true;
       },
       editTitle(refName) {
+        if (this.disabled) return;
         this.isEditTitle = true;
         this.$nextTick(() => {
           this.$refs[refName]?.focus();
         });
       },
       saveTitle() {
-        // form.nodeName
-        if (!this.nodeConfig.nodeName) {
+        const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
+        if (!title) {
           return ElMessage.warning('标题不能为空');
         }
         this.isEditTitle = false;

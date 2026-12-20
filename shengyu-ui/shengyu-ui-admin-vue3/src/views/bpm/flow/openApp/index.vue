@@ -2,8 +2,8 @@
   <div class="p-4">
     <el-card shadow="never">
       <div class="mb-3 flex flex-wrap items-center gap-2">
-        <el-input v-model="query.name" placeholder="应用名称" clearable style="width: 220px" @keyup.enter="loadData" />
-        <el-button type="primary" @click="loadData">查询</el-button>
+        <el-input v-model="query.name" placeholder="应用名称" clearable style="width: 220px" @keyup.enter="handleSearch" />
+        <el-button type="primary" @click="handleSearch">查询</el-button>
         <el-button type="success" @click="openCreate">新增应用</el-button>
       </div>
       <el-card shadow="never" class="mb-3" style="background: var(--el-fill-color-light)">
@@ -169,6 +169,11 @@
     enabled: true,
     remark: ''
   })
+
+  const handleSearch = () => {
+    query.pageNo = 1
+    loadData()
+  }
 
   const loadData = async () => {
     loading.value = true

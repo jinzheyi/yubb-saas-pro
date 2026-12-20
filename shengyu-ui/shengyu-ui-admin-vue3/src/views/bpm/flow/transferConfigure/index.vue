@@ -129,19 +129,12 @@
   }
 
   /**
-   * 删除事件
+   * 删除事件（操作列已带 popConfirm 确认，无需二次弹窗）
    */
   async function handleDelete(record) {
-    createConfirm({
-      iconType: 'warning',
-      title: '确认删除',
-      content: '确定要删除该条记录吗？',
-      onOk: async () => {
-        await deleteByIds([record.id]);
-        createMessage.success('删除成功');
-        reload();
-      },
-    });
+    await deleteByIds([record.id]);
+    createMessage.success('删除成功');
+    reload();
   }
 
   /**

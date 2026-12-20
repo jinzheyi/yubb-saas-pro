@@ -48,6 +48,9 @@ public class AiModelConfigDO extends TenantBaseDO {
     /** 是否启用 */
     private Boolean enabled;
 
+    /** 是否主配置（每个租户唯一；引用处优先取主配置） */
+    private Boolean isMaster;
+
     /** 自定义系统提示词（可选，为空使用默认） */
     private String systemPrompt;
 

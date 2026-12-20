@@ -45,6 +45,23 @@ public class PlugTenantRespVO {
     @Schema(description = "状态（0启用 1停用）", requiredMode = Schema.RequiredMode.REQUIRED, example = "30424")
     private Integer enable;
 
+    @Schema(description = "授权来源（0 订购 1 平台赠送 2 试用）", example = "0")
+    private Integer source;
+
+    @Schema(description = "来源订单号", example = "P20260101001")
+    private String orderNo;
+
+    @Schema(description = "授权到期时间（NULL = 永久有效）")
+    private LocalDateTime expireTime;
+
+    /**
+     * 订阅状态（0有效 1即将到期 2已到期 3已挂起）
+     *
+     * 枚举 {@link com.shengyu.module.system.enums.plug.PlugSubscribeStatusEnum}
+     */
+    @Schema(description = "订阅状态（0有效 1即将到期 2已到期 3已挂起）", example = "0")
+    private Integer subStatus;
+
     /**
      * 应用主图地址
      */

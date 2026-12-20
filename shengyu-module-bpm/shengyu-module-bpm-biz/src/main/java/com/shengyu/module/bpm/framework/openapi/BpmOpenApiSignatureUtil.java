@@ -4,6 +4,8 @@ import cn.hutool.crypto.digest.HMac;
 import cn.hutool.crypto.digest.HmacAlgorithm;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Locale;
 
 /**
  * 流程 OpenAPI 签名工具：HMAC-SHA256。
@@ -31,7 +33,7 @@ public final class BpmOpenApiSignatureUtil {
     }
 
     public static boolean verify(String appSecret, String method, String path, String timestamp, String nonce, String body, String signature) {
-        if (appSecret == null || signature == null || timestamp == null) {
+        if (appSecret == null || signature == null || timestamp == null || nonce == null || nonce.trim().isEmpty()) {
             return false;
         }
         // 时间戳防重放
@@ -45,6 +47,8 @@ public final class BpmOpenApiSignatureUtil {
             return false;
         }
         String expected = sign(appSecret, method, path, timestamp, nonce, body);
-        return expected.equalsIgnoreCase(signature);
+        return MessageDigest.isEqual(
+                expected.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8),
+                signature.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
     }
 }

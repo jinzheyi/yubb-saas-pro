@@ -65,6 +65,14 @@ public class AiModelConfigController {
         return success(true);
     }
 
+    @PostMapping("/set-master/{id}")
+    @Operation(summary = "设置为主配置（其它引用处统一引用主配置）")
+    @PreAuthorize("@ss.hasPermission('system:ai-model-config:update')")
+    public CommonResult<Boolean> setMaster(@PathVariable("id") Long id) {
+        aiModelConfigService.setMaster(id);
+        return success(true);
+    }
+
     @PostMapping("/test/{id}")
     @Operation(summary = "测试 AI 模型连接")
     @PreAuthorize("@ss.hasPermission('system:ai-model-config:update')")

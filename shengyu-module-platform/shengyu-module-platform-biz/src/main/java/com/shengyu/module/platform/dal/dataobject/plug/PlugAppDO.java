@@ -57,5 +57,29 @@ public class PlugAppDO extends BaseDO {
      * 应用主图地址
      */
     private String mainPic;
+    /**
+     * 版本号
+     */
+    private String version;
+    /**
+     * 分类
+     */
+    private String category;
+    /**
+     * 详情（富文本）
+     */
+    private String detail;
+    /**
+     * 半年订阅价（单位：分，NULL = 不提供该时长）
+     */
+    private Long priceHalfYear;
+    /**
+     * 一年订阅价（单位：分，NULL = 不提供该时长）
+     */
+    private Long priceYear;
+    /**
+     * 长期订阅价（单位：分，NULL = 不提供该时长）
+     */
+    private Long pricePermanent;
 
 }

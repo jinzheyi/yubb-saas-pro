@@ -31,6 +31,7 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
         }
         return selectJoinPage(page, PendingClaimTaskVO.class,
                 new MPJLambdaWrapper<BpmTask>()
+                  .distinct()
                   .select(BpmHisInstance::getProcessId, BpmHisInstance::getInstanceState, BpmHisInstance::getBusinessKey)
                   .selectAs(BpmHisInstance::getId, PendingClaimTaskVO::getInstanceId)
                   .selectAs(BpmHisInstance::getCreatorName, PendingClaimTaskVO::getLaunchBy)
@@ -66,8 +67,12 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
      */
     default Page<PendingApprovalTaskVO> selectPagePendingApproval(Page<PendingApprovalTaskVO> page, ProcessTaskDTO dto,
       List<String> flwTaskActorIdList) {
+        if (CollUtil.isEmpty(flwTaskActorIdList)) {
+            return new Page<>();
+        }
         return selectJoinPage(page, PendingApprovalTaskVO.class,
                 new MPJLambdaWrapper<BpmTask>()
+                        .distinct()
                         .select(BpmHisInstance::getProcessId, BpmHisInstance::getInstanceState, BpmHisInstance::getBusinessKey)
                         .selectAs(BpmHisInstance::getId, PendingApprovalTaskVO::getInstanceId)
                         .selectAs(BpmHisInstance::getCreatorName, PendingApprovalTaskVO::getLaunchBy)
@@ -109,8 +114,12 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
      */
     default List<BpmTask> selectBpmTaskPendingByInstanceId(Long instanceId,
       List<String> flwTaskActorIdList) {
+        if (CollUtil.isEmpty(flwTaskActorIdList)) {
+            return java.util.Collections.emptyList();
+        }
         return selectJoinList(BpmTask.class,
           new MPJLambdaWrapper<BpmTask>()
+            .distinct()
             .select(
               BpmTask::getId,
               BpmTask::getCreateTime,
@@ -126,6 +135,55 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
             // 待审批任务+ 待认领的任务
             .in(BpmTaskActor::getActorId, flwTaskActorIdList)
             .eq(BpmHisInstance::getId, instanceId)
+        );
+    }
+
+    /**
+     * 按类型（用户/角色/部门）精确查询指定流程实例的待审批任务，防止 userId 与 roleId/deptId 数值碰撞
+     */
+    default List<BpmTask> selectBpmTaskPendingByInstanceIdTyped(Long instanceId,
+      String userId, List<String> roleIds, String deptId) {
+        if (instanceId == null || (cn.hutool.core.util.StrUtil.isBlank(userId) && CollUtil.isEmpty(roleIds) && cn.hutool.core.util.StrUtil.isBlank(deptId))) {
+            return java.util.Collections.emptyList();
+        }
+        return selectJoinList(BpmTask.class,
+          new MPJLambdaWrapper<BpmTask>()
+            .distinct()
+            .select(
+              BpmTask::getId,
+              BpmTask::getCreateTime,
+              BpmTask::getTaskName,
+              BpmTask::getTaskKey,
+              BpmTask::getPerformType,
+              BpmTask::getAssignor,
+              BpmTask::getExpireTime,
+              BpmTask::getRemindTime,
+              BpmTask::getRemindRepeat)
+            .innerJoin(BpmTaskActor.class, BpmTaskActor::getTaskId, BpmTask::getId)
+            .innerJoin(BpmHisInstance.class, BpmHisInstance::getId, BpmTask::getInstanceId)
+            .eq(BpmHisInstance::getId, instanceId)
+            .and(w -> {
+                boolean hasCond = false;
+                if (cn.hutool.core.util.StrUtil.isNotBlank(userId)) {
+                    w.and(u -> u.eq(BpmTaskActor::getActorType, 0).eq(BpmTaskActor::getActorId, userId));
+                    hasCond = true;
+                }
+                if (CollUtil.isNotEmpty(roleIds)) {
+                    if (hasCond) {
+                        w.or(r -> r.eq(BpmTaskActor::getActorType, 1).in(BpmTaskActor::getActorId, roleIds));
+                    } else {
+                        w.and(r -> r.eq(BpmTaskActor::getActorType, 1).in(BpmTaskActor::getActorId, roleIds));
+                    }
+                    hasCond = true;
+                }
+                if (cn.hutool.core.util.StrUtil.isNotBlank(deptId)) {
+                    if (hasCond) {
+                        w.or(d -> d.eq(BpmTaskActor::getActorType, 2).eq(BpmTaskActor::getActorId, deptId));
+                    } else {
+                        w.and(d -> d.eq(BpmTaskActor::getActorType, 2).eq(BpmTaskActor::getActorId, deptId));
+                    }
+                }
+            })
         );
     }
 
@@ -171,10 +229,19 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
      * 待办数量
      */
     default Long selectCountPendingApproval(List<String> flwTaskActorIdList) {
+        if (CollUtil.isEmpty(flwTaskActorIdList)) {
+            return 0L;
+        }
         return selectJoinCount(new MPJLambdaWrapper<BpmTask>()
+                .distinct()
+                .select(BpmTask::getId)
                 .innerJoin(BpmTaskActor.class, BpmTaskActor::getTaskId, BpmTask::getId)
+                .leftJoin(BpmHisInstance.class, BpmHisInstance::getId, BpmTask::getInstanceId)
+                .leftJoin(BpmExtInstance.class, BpmExtInstance::getId, BpmHisInstance::getId)
                 // 待审批任务+ 待认领的任务
                 .in(BpmTaskActor::getActorId, flwTaskActorIdList)
+                // 排除掉节点在第一个节点的流程数据（发起人节点）
+                .ne(BpmTask::getTaskKey, BpmExtInstance::getTaskKey)
         );
     }
 
@@ -186,7 +253,7 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
             return CollUtil.newArrayList();
         }
         return selectList(new MPJLambdaWrapper<BpmTask>()
-            .select(BpmTask::getId, BpmTask::getInstanceId, BpmTask::getTaskKey)
+            .select(BpmTask::getId, BpmTask::getInstanceId, BpmTask::getTaskKey, BpmTask::getTaskName)
             .in(BpmTask::getInstanceId, instanceIdList)
         );
     }
@@ -195,6 +262,9 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
      * 根据流程实例id和节点key查询最新时间的任务信息
      */
     default List<BpmTask> selectByInstanceIdAndNodeKeyList(List<Long> instanceIdList, List<String> nodeKeyList) {
+        if (CollUtil.isEmpty(instanceIdList) || CollUtil.isEmpty(nodeKeyList)) {
+            return CollUtil.newArrayList();
+        }
         return selectList(new MPJLambdaWrapper<BpmTask>()
             .in(BpmTask::getInstanceId, instanceIdList)
             .in(BpmTask::getTaskKey, nodeKeyList)

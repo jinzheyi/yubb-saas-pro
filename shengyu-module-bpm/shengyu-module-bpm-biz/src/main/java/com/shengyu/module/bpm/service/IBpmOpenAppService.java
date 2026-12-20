@@ -11,6 +11,8 @@ public interface IBpmOpenAppService {
 
     Page<BpmOpenApp> page(String name, Integer pageNo, Integer pageSize);
 
+    BpmOpenApp getById(Long id);
+
     BpmOpenApp getByAppKey(String appKey);
 
     Long save(BpmOpenAppSaveDTO dto);

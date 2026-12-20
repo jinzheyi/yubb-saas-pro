@@ -50,6 +50,14 @@ public class FileDO extends BaseDO {
     /**
      * 文件大小
      */
-    private Integer size;
+    private Long size;
+
+    /**
+     * 租户编号
+     *
+     * 显式业务字段（不注册租户拦截器）：0 = 平台自有/历史数据；租户端上传时由服务层显式填充，
+     * 保证平台端仍可统一查看所有文件。
+     */
+    private Long tenantId;
 
 }

@@ -48,6 +48,16 @@ public interface PlugTenantService extends IService<PlugTenantDO> {
     PlugTenantDO getPlugTenant(Long plugAppId);
 
     /**
+     * 获得当前租户拥有指定插件的所有授权记录（防重复授权校验用）
+     *
+     * 注意：依赖租户上下文自动过滤，调用方需保证处于目标租户上下文中
+     *
+     * @param plugAppId 插件应用id
+     * @return 授权记录列表
+     */
+    java.util.List<PlugTenantDO> getPlugTenantListByPlugAppId(Long plugAppId);
+
+    /**
      * 获得租户应用分页
      *
      * @param pageReqVO 分页查询

@@ -41,14 +41,14 @@ public class BpmDataSourceController {
     }
 
     @Operation(summary = "新增动态数据源")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/create")
     public CommonResult<Long> create(@RequestBody BpmDataSourceDO dataSource) {
         return CommonResult.success(bpmDataSourceService.create(dataSource));
     }
 
     @Operation(summary = "更新动态数据源")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/update")
     public CommonResult<Boolean> update(@RequestBody BpmDataSourceDO dataSource) {
         bpmDataSourceService.update(dataSource);
@@ -56,7 +56,7 @@ public class BpmDataSourceController {
     }
 
     @Operation(summary = "删除动态数据源")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @DeleteMapping("/delete")
     public CommonResult<Boolean> delete(@RequestParam("id") Long id) {
         bpmDataSourceService.delete(id);
@@ -76,7 +76,7 @@ public class BpmDataSourceController {
     }
 
     @Operation(summary = "设计态在线试跑数据源")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/test")
     public CommonResult<Object> test(@RequestBody TestReq req) {
         return CommonResult.success(bpmDataSourceService.testExecute(req.getDsType(), req.getConfigJson(), req.getParams()));

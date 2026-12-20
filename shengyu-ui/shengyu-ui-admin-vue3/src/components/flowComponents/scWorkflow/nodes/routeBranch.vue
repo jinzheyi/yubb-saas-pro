@@ -45,7 +45,7 @@
       <el-container>
         <el-main>
           <el-form ref="ruleFormRef" label-position="top" :model="form" @submit.prevent>
-            <el-card v-for="(route, index) of form.routeNodes" :key="route.nodeKey" shadow="hover" class="mb-[10px]">
+            <el-card v-for="(route, index) of form.routeNodes" :key="route._uid || index" shadow="hover" class="mb-[10px]">
               <template #header>
                 <div class="flex flex-wrap items-center gap-2 route-header">
                   <el-tag size="small" type="info" effect="plain">优先级 {{ index + 1 }}</el-tag>
@@ -223,6 +223,13 @@
       show() {
         if (this.disabled) return;
         this.form = JSON.parse(JSON.stringify(this.nodeConfig));
+        if (Array.isArray(this.form.routeNodes)) {
+          this.form.routeNodes.forEach((route, idx) => {
+            if (!route._uid) {
+              route._uid = `route_${Date.now()}_${idx}`;
+            }
+          });
+        }
         this.queryValidNodeList();
         this.getExpressionFormList();
         this.drawer = true;
@@ -237,7 +244,8 @@
         });
       },
       saveTitle() {
-        if (!this.nodeConfig.nodeName) {
+        const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
+        if (!title) {
           return ElMessage.warning('标题不能为空');
         }
         this.isEditTitle = false;
@@ -245,6 +253,11 @@
       save() {
         if (!this.form.nodeKey) {
           this.form.nodeKey = generateNodeKey(this.form.type);
+        }
+        if (Array.isArray(this.form.routeNodes)) {
+          this.form.routeNodes.forEach((item, idx) => {
+            item.priorityLevel = idx + 1;
+          });
         }
         this.$refs.ruleFormRef.validate((valid) => {
           if (valid) {
@@ -261,6 +274,7 @@
       addRouteNode() {
         const len = this.form.routeNodes.length + 1;
         this.form.routeNodes.push({
+          _uid: getNodeKey(),
           nodeName: `路由${len}`,
           nodeKey: undefined, // 必填
           // type: 3,  // ==>  type: 23
@@ -272,12 +286,18 @@
       },
       removeRouteNode(index) {
         this.form.routeNodes.splice(index, 1);
+        this.form.routeNodes.forEach((item, idx) => {
+          item.priorityLevel = idx + 1;
+        });
       },
       moveRouteNode(index, offset) {
         const target = index + offset;
         if (target < 0 || target >= this.form.routeNodes.length) return;
         const list = this.form.routeNodes;
         [list[index], list[target]] = [list[target], list[index]];
+        list.forEach((item, idx) => {
+          item.priorityLevel = idx + 1;
+        });
       },
       editRouteTitle(route, index) {
         if (this.disabled) return;

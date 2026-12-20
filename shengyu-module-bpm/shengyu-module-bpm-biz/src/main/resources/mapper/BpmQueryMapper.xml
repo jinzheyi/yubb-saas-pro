@@ -52,7 +52,7 @@
   </resultMap>
 
   <select id="selectMyInstancePage" resultMap="BpmInstanceVOMap">
-      SELECT
+      SELECT DISTINCT
       fhi.id,
       fhi.creator,
       fhi.creator_name,
@@ -91,12 +91,31 @@
               WHERE ft.instance_id = fhi.id
               AND ft.deleted = 0
               AND fta.deleted = 0
-              <if test="dto.flwTaskActorIdList != null and dto.flwTaskActorIdList.size() > 0">
-                  AND fta.actor_id IN
-                  <foreach collection="dto.flwTaskActorIdList" item="actorId" separator="," open="(" close=")">
-                      #{actorId}
-                  </foreach>
-              </if>
+              <choose>
+                  <when test="dto.createId != null and dto.createId != ''">
+                      AND (
+                          (fta.actor_type = 0 AND fta.actor_id = #{dto.createId})
+                          <if test="dto.userRoleIdList != null and dto.userRoleIdList.size() > 0">
+                              OR (fta.actor_type = 1 AND fta.actor_id IN
+                              <foreach collection="dto.userRoleIdList" item="roleId" separator="," open="(" close=")">
+                                  #{roleId}
+                              </foreach>)
+                          </if>
+                          <if test="dto.userDeptId != null and dto.userDeptId != ''">
+                              OR (fta.actor_type = 2 AND fta.actor_id = #{dto.userDeptId})
+                          </if>
+                      )
+                  </when>
+                  <when test="dto.flwTaskActorIdList != null and dto.flwTaskActorIdList.size() > 0">
+                      AND fta.actor_id IN
+                      <foreach collection="dto.flwTaskActorIdList" item="actorId" separator="," open="(" close=")">
+                          #{actorId}
+                      </foreach>
+                  </when>
+                  <otherwise>
+                      AND 1 = 0
+                  </otherwise>
+              </choose>
               AND ft.task_key &lt;&gt; fei.task_key
               )
           </when>
@@ -140,12 +159,31 @@
               WHERE ft.instance_id = fhi.id
               AND ft.deleted = 0
               AND fta.deleted = 0
-              <if test="dto.flwTaskActorIdList != null and dto.flwTaskActorIdList.size() > 0">
-                  AND fta.actor_id IN
-                  <foreach collection="dto.flwTaskActorIdList" item="actorId" separator="," open="(" close=")">
-                      #{actorId}
-                  </foreach>
-              </if>
+              <choose>
+                  <when test="dto.createId != null and dto.createId != ''">
+                      AND (
+                          (fta.actor_type = 0 AND fta.actor_id = #{dto.createId})
+                          <if test="dto.userRoleIdList != null and dto.userRoleIdList.size() > 0">
+                              OR (fta.actor_type = 1 AND fta.actor_id IN
+                              <foreach collection="dto.userRoleIdList" item="roleId" separator="," open="(" close=")">
+                                  #{roleId}
+                              </foreach>)
+                          </if>
+                          <if test="dto.userDeptId != null and dto.userDeptId != ''">
+                              OR (fta.actor_type = 2 AND fta.actor_id = #{dto.userDeptId})
+                          </if>
+                      )
+                  </when>
+                  <when test="dto.flwTaskActorIdList != null and dto.flwTaskActorIdList.size() > 0">
+                      AND fta.actor_id IN
+                      <foreach collection="dto.flwTaskActorIdList" item="actorId" separator="," open="(" close=")">
+                          #{actorId}
+                      </foreach>
+                  </when>
+                  <otherwise>
+                      AND 1 = 0
+                  </otherwise>
+              </choose>
               AND ft.task_key &lt;&gt; fei.task_key
               )
               OR
@@ -246,7 +284,7 @@
     resultType="com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskActorVO">
     SELECT a.task_id,
            a.actor_name,
-           (SELECT avatar FROM system_users WHERE CONCAT(id) = a.actor_id) AS avatar,
+           (SELECT avatar FROM system_users WHERE a.actor_id REGEXP '^[0-9]+$' AND id = CAST(a.actor_id AS UNSIGNED) AND deleted = 0 LIMIT 1) AS avatar,
            a.weight
     FROM sy_bpm_his_task_actor a
     WHERE a.instance_id = #{instanceId} and a.deleted=0
@@ -257,7 +295,7 @@
   </select>
 
   <select id="selectPagePendingApproval" resultType="com.shengyu.module.bpm.controller.admin.vo.vo.PendingApprovalTaskVO">
-    SELECT
+    SELECT DISTINCT
       fhi.process_id,
       fhi.instance_state,
       fhi.business_key,
@@ -281,15 +319,31 @@
     LEFT JOIN sy_bpm_ext_instance fei ON fei.id = fhi.id AND fei.deleted = 0
     WHERE ft.deleted = 0
       AND ft.task_key &lt;&gt; fei.task_key
-      <if test="actorIds != null and actorIds.size() > 0">
-        AND fta.actor_id IN
-        <foreach collection="actorIds" item="actorId" open="(" separator="," close=")">
-          #{actorId}
-        </foreach>
-      </if>
-      <if test="actorIds == null or actorIds.size() == 0">
-        AND 1 = 0
-      </if>
+      <choose>
+        <when test="dto != null and dto.createId != null and dto.createId != ''">
+          AND (
+            (fta.actor_type = 0 AND fta.actor_id = #{dto.createId})
+            <if test="dto.userRoleIdList != null and dto.userRoleIdList.size() > 0">
+              OR (fta.actor_type = 1 AND fta.actor_id IN
+              <foreach collection="dto.userRoleIdList" item="roleId" open="(" separator="," close=")">
+                #{roleId}
+              </foreach>)
+            </if>
+            <if test="dto.userDeptId != null and dto.userDeptId != ''">
+              OR (fta.actor_type = 2 AND fta.actor_id = #{dto.userDeptId})
+            </if>
+          )
+        </when>
+        <when test="actorIds != null and actorIds.size() > 0">
+          AND fta.actor_id IN
+          <foreach collection="actorIds" item="actorId" open="(" separator="," close=")">
+            #{actorId}
+          </foreach>
+        </when>
+        <otherwise>
+          AND 1 = 0
+        </otherwise>
+      </choose>
       <if test="dto != null">
         <if test="dto.processName != null and dto.processName != ''">
           AND fei.process_name LIKE CONCAT('%', #{dto.processName}, '%')
@@ -335,6 +389,35 @@
         </if>
       </if>
     ORDER BY fhi.create_time DESC
+  </select>
+
+  <select id="selectCountPendingApprovalTyped" resultType="java.lang.Long">
+    SELECT COUNT(DISTINCT ft.id)
+    FROM sy_bpm_task ft
+    INNER JOIN sy_bpm_task_actor fta ON fta.task_id = ft.id AND fta.deleted = 0
+    LEFT JOIN sy_bpm_his_instance fhi ON fhi.id = ft.instance_id AND fhi.deleted = 0
+    LEFT JOIN sy_bpm_ext_instance fei ON fei.id = fhi.id AND fei.deleted = 0
+    WHERE ft.deleted = 0
+      AND ft.task_key &lt;&gt; fei.task_key
+      <choose>
+        <when test="userId != null and userId != ''">
+          AND (
+            (fta.actor_type = 0 AND fta.actor_id = #{userId})
+            <if test="roleIds != null and roleIds.size() > 0">
+              OR (fta.actor_type = 1 AND fta.actor_id IN
+              <foreach collection="roleIds" item="roleId" open="(" separator="," close=")">
+                #{roleId}
+              </foreach>)
+            </if>
+            <if test="deptId != null and deptId != ''">
+              OR (fta.actor_type = 2 AND fta.actor_id = #{deptId})
+            </if>
+          )
+        </when>
+        <otherwise>
+          AND 1 = 0
+        </otherwise>
+      </choose>
   </select>
 
   <select id="selectPageMyApplication" resultType="com.shengyu.module.bpm.controller.admin.vo.vo.ProcessTaskVO">
@@ -533,6 +616,12 @@
         </if>
       </if>
     ORDER BY fhi.create_time DESC
+  </select>
+
+  <select id="selectRoleIdsByUserId" resultType="java.lang.Long">
+    SELECT DISTINCT role_id
+    FROM system_user_role
+    WHERE user_id = #{userId} AND deleted = 0
   </select>
 
 </mapper>

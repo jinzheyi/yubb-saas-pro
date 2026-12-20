@@ -59,6 +59,12 @@ public class ProcessTaskDTO {
     @Schema(description = "是否只看触发器异常实例/任务")
     private Boolean triggerError;
 
+    /** 当前用户角色ID列表（服务端内部用于 actor_type=1 精确匹配） */
+    private List<String> userRoleIdList;
+
+    /** 当前用户部门ID（服务端内部用于 actor_type=2 精确匹配） */
+    private String userDeptId;
+
     public String getUserId() {
         return createId;
     }

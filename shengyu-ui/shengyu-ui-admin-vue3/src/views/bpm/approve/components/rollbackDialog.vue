@@ -58,29 +58,28 @@
     rollbackOptions.value = res || [];
   };
 
-  const submitForm = debounce(() => {
+  const submitForm = debounce(async () => {
+    if (btnDisabled.value) return;
     btnDisabled.value = true;
     const formData = { ...form, taskId: props.taskId };
-    formRef.value
-      .validate()
-      .then(async (valid) => {
-        if (valid) {
-          const data = await processTaskJumpApi(formData);
-          if (!data) {
-            ElMessage({
-              message: '执行失败',
-              type: 'error',
-            });
-            return false;
-          }
-          $myEmit('successCb');
-          closeDialog();
-          btnDisabled.value = false;
-        }
-      })
-      .catch((err) => {
-        btnDisabled.value = false;
-      });
+    try {
+      const valid = await formRef.value?.validate();
+      if (!valid) return;
+      const data = await processTaskJumpApi(formData);
+      if (!data) {
+        ElMessage({
+          message: '执行失败',
+          type: 'error',
+        });
+        return;
+      }
+      $myEmit('successCb');
+      closeDialog();
+    } catch (err) {
+      // 校验或请求失败时在 finally 恢复按钮状态
+    } finally {
+      btnDisabled.value = false;
+    }
   });
 
   const closeDialog = () => {

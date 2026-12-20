@@ -70,7 +70,7 @@ public class FormCategoryController extends ApiController {
     }
     @Operation(summary ="根据 id 修改信息")
 //    @RequiresPermissions("flw:formCategory:update")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:update','bpm:model:update')")
     @PostMapping("/update")
     public CommonResult<Boolean> update(@Validated({Default.class, UpdateGroup.class}) @RequestBody FlwCategoryDTO flwFormCategory) {
         return CommonResult.success(flwFormCategoryService.updateById(
@@ -78,14 +78,14 @@ public class FormCategoryController extends ApiController {
     }
     @Operation(summary ="创建添加")
 //    @RequiresPermissions("flw:formCategory:create")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:create','bpm:model:update')")
     @PostMapping("/create")
     public CommonResult<Boolean> create(@Validated(Default.class) @RequestBody FlwCategoryDTO flwFormCategory) {
         return CommonResult.success(flwFormCategoryService.save(FlowBeanUtils.toBean(flwFormCategory, BpmFormCategory.class)));
     }
     @Operation(summary ="根据 ids 删除")
 //    @RequiresPermissions("flw:formCategory:delete")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:delete','bpm:model:update')")
     @PostMapping("/delete")
     public CommonResult<Boolean> delete(@NotEmpty @RequestBody List<Long> ids) {
         return CommonResult.success(flwFormCategoryService.removeByIds(ids));

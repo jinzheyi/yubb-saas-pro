@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.shengyu.framework.mybatis.core.mapper.BaseMapperX;
 import com.shengyu.module.bpm.dal.dataobject.BpmLaunchFavorite;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -22,4 +24,7 @@ public interface BpmLaunchFavoriteMapper extends BaseMapperX<BpmLaunchFavorite> 
                 .eq(BpmLaunchFavorite::getUserId, userId)
                 .orderByDesc(BpmLaunchFavorite::getCreateTime));
     }
+
+    @Update("UPDATE sy_bpm_launch_favorite SET deleted = 0, update_time = NOW() WHERE user_id = #{userId} AND process_id = #{processId} AND deleted = 1")
+    int restoreDeleted(@Param("userId") Long userId, @Param("processId") Long processId);
 }

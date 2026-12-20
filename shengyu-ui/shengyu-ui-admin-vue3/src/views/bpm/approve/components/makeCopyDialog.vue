@@ -65,7 +65,7 @@
     active_selectOpts: {},
     useSelectRef: null,
     active_assigneeKey: null,
-    assigneesItemObject: {},
+    assigneesItemObject: [],
     content: '',
     ccSubmit: false
   });
@@ -74,12 +74,11 @@
 
   const $myEmit = defineEmits(['update:modelValue', 'successCb']);
   const selectHandler = (item, type) => {
-    let config = { assignees: [], type };
+    const currentSelected = Array.isArray(assigneesItemObject.value) ? assigneesItemObject.value : [];
+    const config = { assignees: currentSelected, type, selectOpts: {} };
     if (item.selectMode === 1) {
       config.selectOpts = { maxSelected: 1 };
     }
-
-    config.selectOpts = { ...config.selectOpts };
 
     active_assigneeKey.value = item.nodeKey;
     active_selectOpts.value = config.selectOpts || {};
@@ -97,7 +96,8 @@
   })
 
   const submitForm = debounce(async () => {
-    if (!assigneesItemObject.value.length) {
+    if (btnDisabled.value) return;
+    if (!Array.isArray(assigneesItemObject.value) || !assigneesItemObject.value.length) {
       ElMessage({
         message: '请选择抄送人',
         type: 'warning',
@@ -108,26 +108,21 @@
     const params = {
       instanceId: instanceIdComputed.value,
       taskId: props.taskId,
-      userIds: Object.values(assigneesItemObject.value).map((item) => item.id),
+      userIds: assigneesItemObject.value.map((item) => item.id),
       content: content.value,
       ccSubmit: ccSubmit.value
     };
     try {
-      if(props.type == 'detail') {
+      if (props.type == 'detail') {
         await process.carbonCopyProcessApi(params);
       } else {
         await process.monitorCarbonCopy(params);
       }
-      
       $myEmit('successCb');
-      // ElMessage({
-      //   message: '操作成功',
-      //   type: 'success',
-      // });
       closeDialog();
-      btnDisabled.value = false;
     } catch (error) {
       console.error(error);
+    } finally {
       btnDisabled.value = false;
     }
   });

@@ -184,8 +184,9 @@ public class FlowTaskListener implements TaskListener {
             Long processId = extInst != null ? extInst.getProcessId() : null;
             TaskTransferVO transfer = bpmTransferConfigureService.getTaskTransfer(actor.getActorId(), processId);
             if (transfer != null && CharSequenceUtil.isNotBlank(transfer.getId())) {
+                BpmCreator fromCreator = BpmCreator.of(bpmTask.getTenantId(), actor.getActorId(), actor.getActorName());
                 BpmCreator target = BpmCreator.of(bpmTask.getTenantId(), transfer.getId(), transfer.getUsername());
-                bpmEngine.taskService().transferTask(bpmTask.getId(), taskCreator, target, isMonitor);
+                bpmEngine.taskService().transferTask(bpmTask.getId(), fromCreator, target, true);
                 // 同一任务只转交一次：会签多处理人场景避免循环内重复 transferTask 造成多次转交/覆盖
                 break;
             }

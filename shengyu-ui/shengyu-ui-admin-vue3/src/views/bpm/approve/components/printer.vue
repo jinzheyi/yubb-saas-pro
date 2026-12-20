@@ -1,13 +1,14 @@
 <script setup>
   // lang="ts"
-  import { computed, watch, ref, nextTick } from 'vue';
+  import { computed, watch, ref, nextTick, onUnmounted } from 'vue';
   import printJS from 'print-js';
   // import VueQrcode from '@chenfengyuan/vue-qrcode';
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
   import { useUserStore } from '@/store/modules/user';
   import dayjs from 'dayjs';
-  import { pagePrintTemplateApi } from '@/api/bpm/printTemplate';
-  const user = useUserStore();
+  import { listPrintTemplateByFormApi } from '@/api/bpm/printTemplate';
+  import { escapeHtml, sanitizeHtml } from './config';
+  const userStore = useUserStore();
   // import type { PropType } from 'vue'
   // 若有需要自行编辑 QR Code ...
   const props = defineProps({
@@ -41,6 +42,10 @@
       type: Array,
       default: () => [],
     },
+    formTemplateId: {
+      type: [String, Number],
+      default: undefined,
+    },
   });
 
   const $myEmit = defineEmits(['update:modelValue']);
@@ -51,8 +56,9 @@
   const renderedTemplateHtml = ref('');
   const loadPrintTemplates = async () => {
     try {
-      const res = await pagePrintTemplateApi({ pageNo: 1, pageSize: 100 });
-      printTemplates.value = (res?.records || []).filter((t) => t.status === 0);
+      const res = await listPrintTemplateByFormApi(props.formTemplateId || undefined);
+      const list = Array.isArray(res) ? res : (res?.records || []);
+      printTemplates.value = list.filter((t) => t.status === undefined || t.status === 0);
     } catch (e) {
       printTemplates.value = [];
     }
@@ -66,12 +72,13 @@
       processNo: props.currentTaskRow?.instanceId != null ? String(props.currentTaskRow.instanceId) : '',
       instanceId: props.currentTaskRow?.instanceId != null ? String(props.currentTaskRow.instanceId) : '',
     };
-    return String(content || '').replace(/\$\{([^}]+)\}/g, (match, key) => {
+    const sanitized = sanitizeHtml(String(content || ''));
+    return sanitized.replace(/\$\{([^}]+)\}/g, (match, key) => {
       const k = String(key).trim();
-      if (sys[k] !== undefined && sys[k] !== '') return sys[k];
+      if (sys[k] !== undefined && sys[k] !== '') return escapeHtml(sys[k]);
       const v = formData[k];
       if (v === undefined || v === null) return '';
-      return String(v);
+      return escapeHtml(typeof v === 'object' ? JSON.stringify(v) : String(v));
     });
   };
   watch(selectedTemplateId, (id) => {
@@ -103,7 +110,7 @@
     () => props.modelValue,
     (bool) => {
       if (bool) {
-        if (time) clearInterval(time);
+        if (time) clearTimeout(time);
         loadPrintTemplates();
         nextTick(() => {
           const { formStructure = { fields: [], list: [] }, formData = {} } = props.opts || {};
@@ -164,9 +171,17 @@
     });
   };
 
+  onUnmounted(() => {
+    if (time) {
+      clearTimeout(time);
+      time = null;
+    }
+  });
+
   const userInfo = computed(() => {
-    const _info = user.cur_userInfo || {};
-    return { ..._info, userNameF: _info.userName?.substring(0, 1) };
+    const _info = userStore.getUser || {};
+    const nickname = _info.nickname || '';
+    return { ..._info, nickname, userNameF: nickname.substring(0, 1) };
   });
 
   const closeDialog = () => {
@@ -236,7 +251,7 @@
       </div>
 
       <div class="mt-5 flex flex-wrap items-center justify-between border-t border-slate-200 pt-3 text-[12px] text-slate-500">
-        <div>打印人：{{ userInfo.username || currentTaskRow?.createBy || '' }}</div>
+        <div>打印人：{{ userInfo.nickname || currentTaskRow?.createBy || '' }}</div>
         <div>打印时间：{{ dayjs().format('YYYY-MM-DD HH:mm:ss') }}</div>
         <div>防伪验真码：<span class="font-mono font-semibold text-slate-700">{{ verifyCode }}</span></div>
       </div>

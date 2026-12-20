@@ -96,6 +96,11 @@ public class BpmProcessMonitorServiceImpl implements IBpmProcessMonitorService {
         .map(BpmProcessConfigure::getProcessId)
         .filter(Objects::nonNull)
         .collect(Collectors.toList());
+      if (CollUtil.isEmpty(processIdList)) {
+        page.setRecords(new ArrayList<>());
+        page.setTotal(0L);
+        return page;
+      }
     }
     Page<BpmInstanceVO> flwInstanceVOPage = bpmQueryMapper.selectPageInstance(page, dto,
       processIdList);

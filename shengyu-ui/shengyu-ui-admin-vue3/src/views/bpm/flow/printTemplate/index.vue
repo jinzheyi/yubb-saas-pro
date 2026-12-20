@@ -18,8 +18,8 @@
     </el-card>
     <el-card shadow="never">
       <div class="mb-3 flex flex-wrap items-center gap-2">
-        <el-input v-model="query.name" placeholder="模板名称" clearable style="width: 220px" @keyup.enter="loadData" />
-        <el-button type="primary" @click="loadData">查询</el-button>
+        <el-input v-model="query.name" placeholder="模板名称" clearable style="width: 220px" @keyup.enter="handleSearch" />
+        <el-button type="primary" @click="handleSearch">查询</el-button>
         <el-button type="success" @click="openEdit()">新增套打模板</el-button>
       </div>
       <el-table v-loading="loading" :data="list" border stripe>
@@ -181,7 +181,7 @@
 
   const loadFormTemplates = async () => {
     try {
-      const res: any = await formTemplateApi.formTemplateSimpleListApi({ pageNo: 1, pageSize: 500 })
+      const res: any = await formTemplateApi.formTemplateSimpleListApi({ page: 1, pageSize: 500 })
       formTemplateOptions.value = res?.records || res?.list || []
     } catch {
       formTemplateOptions.value = []
@@ -194,9 +194,10 @@
     if (!id) return
     try {
       const detail: any = await formTemplateApi.formTemplateDetailApi(id)
-      let structure = detail?.formStructure ?? detail?.formJson ?? detail?.structure
-      if (typeof structure === 'string') structure = JSON.parse(structure)
-      templateFields.value = extractFlatFormFields(structure || {}, false).map((f: any) => ({
+      let raw = detail?.content ?? detail?.formStructure ?? detail?.formJson ?? detail?.structure
+      if (typeof raw === 'string') raw = JSON.parse(raw)
+      const structure = raw?.formStructure || raw || {}
+      templateFields.value = extractFlatFormFields(structure, false).map((f: any) => ({
         key: f.key,
         label: f.label || f.key
       }))
@@ -229,6 +230,11 @@
     content: '',
     remark: ''
   })
+
+  const handleSearch = () => {
+    query.pageNo = 1
+    loadData()
+  }
 
   const loadData = async () => {
     loading.value = true
@@ -288,7 +294,7 @@
     try {
       await savePrintTemplateApi({
         id: editForm.id,
-        formTemplateId: editForm.formTemplateId ? Number(editForm.formTemplateId) : null,
+        formTemplateId: editForm.formTemplateId ? String(editForm.formTemplateId) : null,
         name: editForm.name,
         content: editForm.content,
         paper: editForm.paper,

@@ -1,6 +1,6 @@
 <!--并行分支-->
 <template>
-	<div class="branch-wrap">
+	<div class="branch-wrap" :class="[disabled ? 'branch-wrap--disabled' : '']">
 		<div class="branch-box-wrap">
 			<div class="branch-box" style="margin-bottom: 15px">
 				<el-button class="add-branch" color="#626aef" plain round @click="addTerm"> 添加分支 </el-button>
@@ -29,7 +29,7 @@
 									<el-icon><ArrowRight /></el-icon>
 								</div>
 							</div>
-							<add-node v-model="item.childNode"/>
+							<add-node v-model="item.childNode" :disabled="disabled"/>
 						</div>
 					</div>
 					<slot v-if="item.childNode" :node="item"></slot>
@@ -42,7 +42,7 @@
 					<svg-icon style="font-size: 18px" color="#626aef" icon-class="flow-paraller-branch" />
 				</div>
 			</div>
-			<add-node v-model="nodeConfig.childNode"/>
+			<add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
 		</div>
 		<el-drawer v-model="drawer" title="条件设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760">
 			<template #header>
@@ -96,13 +96,34 @@ import { Delete, Plus, ArrowLeft, Close, ArrowRight, Edit } from '@element-plus/
 import { getNodeKey } from '@/utils/workflow'
 import _ from 'lodash-es'
 import { ElMessage } from 'element-plus'
+
+const regenerateSubtreeNodeKeys = (node) => {
+	if (!node || typeof node !== 'object') return
+	node.nodeKey = getNodeKey()
+	if (node.childNode) regenerateSubtreeNodeKeys(node.childNode)
+	;['conditionNodes', 'parallelNodes', 'inclusiveNodes'].forEach((key) => {
+		if (Array.isArray(node[key])) {
+			node[key].forEach((branch) => regenerateSubtreeNodeKeys(branch))
+		}
+	})
+	if (Array.isArray(node.routeNodes)) {
+		node.routeNodes.forEach((route) => {
+			if (route && route.childNode) regenerateSubtreeNodeKeys(route.childNode)
+		})
+	}
+}
+
 export default {
 	components: {
 		addNode,
 		WindowZoomToggle
 	},
 	props: {
-		modelValue: { type: Object, default: () => {} }
+		modelValue: { type: Object, default: () => {} },
+		disabled: {
+			type: Boolean,
+			default: false
+		}
 	},
 	data() {
 		return {
@@ -129,6 +150,7 @@ export default {
 	},
 	methods: {
 		show(index) {
+			if (this.disabled) return
 			const self = this
 			this.index = index
 			this.form = _.cloneDeep(self.nodeConfig.parallelNodes[index])
@@ -141,7 +163,7 @@ export default {
 			})
 		},
 		saveTitle() {
-			if (!this.nodeConfig.nodeName) {
+			if (!this.form.nodeName) {
 				return ElMessage.warning('标题不能为空')
 			}
 			this.isEditTitle = false
@@ -155,6 +177,7 @@ export default {
 			this.drawer = false
 		},
 		addTerm() {
+			if (this.disabled) return
 			let len = this.nodeConfig.parallelNodes.length + 1
 			this.nodeConfig.parallelNodes.push({
 				nodeName: '分支' + len,
@@ -166,7 +189,11 @@ export default {
 			})
 		},
 		delTerm(index) {
+			if (this.disabled) return
 			this.nodeConfig.parallelNodes.splice(index, 1)
+			this.nodeConfig.parallelNodes.forEach((item, idx) => {
+				item.priorityLevel = idx + 1
+			})
 			if (this.nodeConfig.parallelNodes.length == 1) {
 				if (this.nodeConfig.childNode) {
 					if (this.nodeConfig.parallelNodes[0].childNode) {
@@ -180,16 +207,15 @@ export default {
 		},
 		// 复制分支
 		copyTerm(index) {
+			if (this.disabled) return
 			const self = this
-			let len = this.nodeConfig.parallelNodes.length + 1
 			const currentNode = _.cloneDeep(self.nodeConfig.parallelNodes[index])
-			const item = {
-				...currentNode,
-				nodeKey: getNodeKey(),
-				nodeName: currentNode.nodeName + '-Copy',
-				priorityLevel: len
-			}
-			this.nodeConfig.parallelNodes.push(item)
+			regenerateSubtreeNodeKeys(currentNode)
+			currentNode.nodeName = currentNode.nodeName + '-Copy'
+			this.nodeConfig.parallelNodes.push(currentNode)
+			this.nodeConfig.parallelNodes.forEach((item, idx) => {
+				item.priorityLevel = idx + 1
+			})
 			this.$emit('update:modelValue', this.nodeConfig)
 		},
 		reData(data, addData) {
@@ -200,6 +226,7 @@ export default {
 			}
 		},
 		arrTransfer(index, type = 1) {
+			if (this.disabled) return
 			this.nodeConfig.parallelNodes[index] = this.nodeConfig.parallelNodes.splice(index + type, 1, this.nodeConfig.parallelNodes[index])[0]
 			this.nodeConfig.parallelNodes.map((item, index) => {
 				item.priorityLevel = index + 1

@@ -32,3 +32,7 @@ export const deleteAiModelConfig = (id: number) => {
 export const testAiModelConfig = (id: number) => {
   return request.post({ url: `/system/ai-model-config/test/${id}` })
 }
+
+export const setAiModelConfigMaster = (id: number) => {
+  return request.post({ url: `/system/ai-model-config/set-master/${id}` })
+}

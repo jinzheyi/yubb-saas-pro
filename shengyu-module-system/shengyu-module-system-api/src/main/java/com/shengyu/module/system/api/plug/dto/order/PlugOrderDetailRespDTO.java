@@ -25,6 +25,10 @@ public class PlugOrderDetailRespDTO {
      * 枚举 {@link CommonConstants.PlugOrderStatusEnum}
      */
     private Integer orderStatus;
+    /**
+     * 订单总金额（单位：分）
+     */
+    private Long totalPrice;
 
     /**
      * 审核描述

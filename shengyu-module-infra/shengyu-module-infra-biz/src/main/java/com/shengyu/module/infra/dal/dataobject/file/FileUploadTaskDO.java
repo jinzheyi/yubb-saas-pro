@@ -79,4 +79,11 @@ public class FileUploadTaskDO extends BaseDO {
      */
     private String s3UploadId;
 
+    /**
+     * 租户编号
+     *
+     * 显式业务字段（不注册租户拦截器）：0 = 平台自有/历史数据；租户端上传时由服务层显式填充。
+     */
+    private Long tenantId;
+
 }

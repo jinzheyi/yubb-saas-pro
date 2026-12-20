@@ -8,6 +8,8 @@
 <script setup>
   import { inject, watch, computed } from 'vue';
   import dayjs from 'dayjs';
+  import utils from '@/components/flowComponents/packages/utils';
+  import { evalArithmetic } from '@/components/flowComponents/packages/utils/arithmetic';
   const props = defineProps(['data', 'params']);
   const ER = inject('Everright', null);
 
@@ -50,9 +52,10 @@
     const map = {};
     const fields = ER?.state?.fields || [];
     for (const f of fields) {
-      if (f.id) map[f.id] = f.options?.defaultValue;
-      if (f.key) map[f.key] = f.options?.defaultValue;
-      if (f.label) map[f.label] = f.options?.defaultValue;
+      const val = f.type === 'subform' ? utils.getSubFormValues(f) : f.options?.defaultValue;
+      if (f.id) map[f.id] = val;
+      if (f.key) map[f.key] = val;
+      if (f.label) map[f.label] = val;
     }
     return map;
   };
@@ -79,10 +82,7 @@
         return Number.isFinite(num) ? String(num) : '0';
       });
       // 仅允许安全数学字符计算
-      if (!/^[0-9+\-*/().\s]+$/.test(normalized)) {
-        return '';
-      }
-      const result = Function(`"use strict"; return (${normalized});`)();
+      const result = evalArithmetic(normalized);
       if (!Number.isFinite(result)) return '';
       const precision = Number(props.data?.options?.precision ?? 2);
       return Number(result.toFixed(precision));
@@ -92,12 +92,22 @@
   };
 
   watch(
-    () => (ER?.state?.fields || []).map((f) => f.options?.defaultValue),
+    () =>
+      (ER?.state?.fields || []).map((f) =>
+        f.type === 'subform'
+          ? utils.findSubFormAllFields(f).map((c) => c.options?.defaultValue)
+          : f.options?.defaultValue
+      ),
     () => {
+      if (props.params?.disabled || ER?.state?.mode === 'edit') return;
       const expr = props.data?.options?.expression;
       if (!expr) return;
       const val = evaluateFormula(expr, collectFieldValues());
-      if (val !== '' && props.data.options.defaultValue !== val) {
+      if (val === '') {
+        if (props.data.options.defaultValue !== '' && props.data.options.defaultValue !== undefined) {
+          props.data.options.defaultValue = '';
+        }
+      } else if (props.data.options.defaultValue !== val) {
         props.data.options.defaultValue = val;
       }
     },

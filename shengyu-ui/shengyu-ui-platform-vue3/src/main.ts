@@ -67,11 +67,6 @@ const setupAll = async () => {
   app.use(VueDOMPurifyHTML)
 
   app.mount('#app')
-
-  // 应用挂载后异步加载 form-create，避免阻塞登录页首屏渲染
-  import('@/plugins/formCreate').then(({ setupFormCreate }) => {
-    setupFormCreate(app)
-  })
 }
 
 setupAll()

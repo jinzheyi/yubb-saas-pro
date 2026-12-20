@@ -35,9 +35,9 @@ public class BpmProcessFormServiceImpl extends BaseServiceImpl<BpmProcessFormExt
         }
         BpmProcessForm fpf = this.getByInstanceId(fiId);
         if (null == fpf) {
-            // 保存表单内容
+            // 保存表单内容（统一挂载在顶级父流程实例 ID 上，与读取口径保持一致）
             fpf = new BpmProcessForm();
-            fpf.setInstanceId(instanceId);
+            fpf.setInstanceId(fiId);
             fpf.setContent(content);
             return super.save(fpf);
         }
@@ -54,6 +54,9 @@ public class BpmProcessFormServiceImpl extends BaseServiceImpl<BpmProcessFormExt
             instanceId = fhi.getId();
             if (null != fhi.getParentInstanceId()) {
                 BpmHisInstance fhiParent = bpmEngine.queryService().getHistInstance(fhi.getParentInstanceId());
+                if (null == fhiParent) {
+                    return instanceId;
+                }
                 if (null == fhiParent.getParentInstanceId()) {
                     // 父流程为顶级流程，设置返回实例ID
                     instanceId = fhiParent.getId();

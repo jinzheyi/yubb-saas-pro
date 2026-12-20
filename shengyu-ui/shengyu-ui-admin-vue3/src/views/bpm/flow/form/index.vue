@@ -39,7 +39,7 @@
             <span class="custom-tree-node">
               <span class="label">{{ node.label }}</span>
               <span v-if="node.label !== treeParentName" class="do">
-                <el-icon :style="{ color: 'var(--el-color-primary)' }" size="24" @click.stop="addHandler('table')"><Plus /></el-icon>
+                <el-icon :style="{ color: 'var(--el-color-primary)' }" size="24" @click.stop="addHandler('table', data)"><Plus /></el-icon>
                 <el-icon :style="{ color: 'var(--el-color-primary)' }" size="24" @click.stop="dicEdit(data)"><Edit /></el-icon>
                 <el-icon :style="{ color: 'var(--el-color-error)' }" size="24" @click.stop="dictDel(node, data)"><Delete /></el-icon>
               </span>
@@ -571,14 +571,16 @@
     return `FORM_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
   };
 
-  const addHandler = (mode) => {
+  const addHandler = (mode, nodeData?: any) => {
     isCreate.value = true;
     if (mode !== 'tableTemplate') {
-      const node = selectedTreeNode.value;
-      // 如果当前选中的是二级及以上分类，默认定位到其父级分类；如果是一级分类，默认定位到当前分类
-      const defaultPid = node?.id
-        ? (node.pid && String(node.pid) !== '0' ? node.pid : node.id)
-        : '';
+      const node = nodeData || selectedTreeNode.value;
+      // 点击树节点 + 号时默认定位到该节点作为父分类；否则按当前选中节点决定父分类
+      const defaultPid = nodeData?.id
+        ? nodeData.id
+        : node?.id
+          ? (node.pid && String(node.pid) !== '0' ? node.pid : node.id)
+          : '';
       activeData.value = {
         pid: defaultPid,
         status: true,
@@ -622,16 +624,14 @@
     if (!row || row.id === undefined || row.id === null) return;
     // 状态 0、禁用 1、正常
     const status = row.status;
-    let text = Number(row.status) === 0 ? '禁用' : '启用';
+    const text = Number(row.status) === 0 ? '禁用' : '启用';
     ElMessageBox.confirm('请确认是否' + text + '当前数据?', '提示', { type: 'warning' })
       .then(async () => {
-        await formtemplate.formTemplateAddOrEditSaveApi({ id: row.id, status });
+        await formtemplate.formTemplateStatusApi(row.id, status);
         ElMessage.success(`${text}成功`);
       })
-      .catch((status) => {
-        if (status == 'cancel') {
-          row.status = Number(row.status) === 0 ? 1 : 0;
-        }
+      .catch(() => {
+        row.status = Number(row.status) === 0 ? 1 : 0;
       });
   };
 
@@ -645,16 +645,11 @@
   });
 
   watch(
-    treeData.value,
+    treeData,
     (val) => {
-      findFormItemByProp(formOptions.value.forms, 'pid').options = val;
-      findFormItemByProp(formTemplateOptions.value.forms, 'formCategoryId').options = val;
-      /*formOptions.value.forms[0].options = treeForArr(val).map(item => {
-			return { value: item.id, label: item.name }
-		})
-		formTemplateOptions.value.forms[0].options = treeForArr(val).map(item => {
-			return { value: item.id, label: item.name }
-		})*/
+      const options = Array.isArray(val) && val[0]?.children ? val[0].children : val;
+      findFormItemByProp(formOptions.value.forms, 'pid').options = options;
+      findFormItemByProp(formTemplateOptions.value.forms, 'formCategoryId').options = options;
     },
     { immediate: true }
   );

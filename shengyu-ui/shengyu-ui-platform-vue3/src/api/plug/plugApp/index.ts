@@ -9,6 +9,12 @@ export interface PlugAppVO {
   enable: number
   mainPic: string
   description: string
+  version?: string
+  category?: string
+  detail?: string
+  priceHalfYear?: number | null // 单位：分，null = 不提供该时长
+  priceYear?: number | null
+  pricePermanent?: number | null
 }
 
 // 查询插件应用列表

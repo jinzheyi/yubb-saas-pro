@@ -53,8 +53,16 @@ function summarizeAssignees(list) {
 function summarizeNode(node) {
   const ext = node?.extendConfig || {};
   const formConfig = Array.isArray(ext.formConfig) ? ext.formConfig : [];
-  const handlers = Array.isArray(ext.handlers) ? ext.handlers : [];
+  const handlers = [
+    ...(Array.isArray(ext.handlers) ? ext.handlers : []),
+    ...(Array.isArray(ext.preHandlers) ? ext.preHandlers.map((h) => ({ ...h, _phase: '前置' })) : []),
+    ...(Array.isArray(ext.postHandlers) ? ext.postHandlers.map((h) => ({ ...h, _phase: '后置' })) : []),
+  ];
   const trigger = ext.triggerConfig || ext.trigger || null;
+  const subProcessVal =
+    node?.callProcess ||
+    (ext.subProcessConfig ? JSON.stringify(ext.subProcessConfig) : '') ||
+    (node?.processId ? String(node.processId) : '');
   return {
     nodeName: node?.nodeName || '',
     type: NODE_TYPE_LABEL[String(node?.type)] || String(node?.type ?? ''),
@@ -65,10 +73,10 @@ function summarizeNode(node) {
       .map((f) => `${f?.label || f?.id}:${f?.opera ?? ''}${f?.required ? '!' : ''}`)
       .join(','),
     handlers: handlers
-      .map((h) => `${h?.label || h?.actionCode || ''}(${h?.actionCode || ''})`)
+      .map((h) => `${h?._phase ? `[${h._phase}]` : ''}${h?.label || h?.actionCode || h?.type || ''}(${h?.actionCode || h?.type || ''})`)
       .join(','),
     trigger: trigger ? JSON.stringify(trigger) : '',
-    subProcess: node?.processId ? String(node.processId) : '',
+    subProcess: subProcessVal,
     allowSelection: node?.allowSelection ? '1' : '',
   };
 }

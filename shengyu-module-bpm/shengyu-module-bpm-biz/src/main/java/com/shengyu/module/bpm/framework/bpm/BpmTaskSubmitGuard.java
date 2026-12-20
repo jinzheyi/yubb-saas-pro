@@ -36,18 +36,28 @@ public class BpmTaskSubmitGuard {
                     release(taskId, lock);
                 }
             });
-        } else {
+        }
+    }
+
+    /**
+     * 非事务场景下在 finally 中释放锁；若存在活跃事务同步，则交由 afterCompletion 释放。
+     */
+    public void releaseIfNoTransaction(Long taskId) {
+        if (taskId == null || TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        ReentrantLock lock = locks.get(taskId);
+        if (lock != null) {
             release(taskId, lock);
         }
     }
 
     private void release(Long taskId, ReentrantLock lock) {
-        try {
-            if (lock.isHeldByCurrentThread()) {
-                lock.unlock();
+        if (lock.isHeldByCurrentThread()) {
+            lock.unlock();
+            if (!lock.isLocked() && !lock.hasQueuedThreads()) {
+                locks.remove(taskId, lock);
             }
-        } finally {
-            locks.remove(taskId, lock);
         }
     }
 }

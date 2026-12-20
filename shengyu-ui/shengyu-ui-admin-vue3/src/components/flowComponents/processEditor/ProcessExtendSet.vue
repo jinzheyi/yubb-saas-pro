@@ -170,7 +170,18 @@
     ensureLifecycleHooks();
   });
 
-  const safeLifecycleHooks = computed(() => ensureLifecycleHooks());
+  const safeLifecycleHooks = computed(() => {
+    const hooks = (props.processSetting as any)?.lifecycleHooks;
+    if (hooks && typeof hooks === 'object') {
+      return hooks;
+    }
+    return {
+      beforeSubmit: [],
+      onStart: [],
+      onApproveEnd: [],
+      onTerminate: [],
+    };
+  });
 
   const totalLifecycleHookCount = computed(() => {
     const h = safeLifecycleHooks.value || {};

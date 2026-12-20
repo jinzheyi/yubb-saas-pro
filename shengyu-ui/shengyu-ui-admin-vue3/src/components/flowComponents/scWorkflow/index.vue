@@ -1,8 +1,8 @@
 <template>
   <div class="sc-workflow-design" @wheel.ctrl.prevent="onWheelZoom">
     <div class="zoom-scale">
-      <el-button circle icon="RefreshLeft" :disabled="!undoStack.length" title="撤销 (Ctrl+Z)" @click="undo" />
-      <el-button circle icon="RefreshRight" :disabled="!redoStack.length" title="重做 (Ctrl+Y)" @click="redo" />
+      <el-button circle icon="RefreshLeft" :disabled="disabled || !undoStack.length" title="撤销 (Ctrl+Z)" @click="undo" />
+      <el-button circle icon="RefreshRight" :disabled="disabled || !redoStack.length" title="重做 (Ctrl+Y)" @click="redo" />
       <el-button circle icon="plus" :disabled="zoom >= 150" title="放大" @click="onZoom(1)" />
       <span>{{ zoom }}%</span>
       <el-button circle icon="minus" :disabled="zoom <= 40" title="缩小" @click="onZoom(-1)" />
@@ -83,7 +83,12 @@
     watch: {
       modelValue(val) {
         if (val !== this.nodeConfig) {
+          this.historyLocked = true;
           this.nodeConfig = val;
+          this.lastState = JSON.stringify(val || {});
+          if (!this.undoStack.length) {
+            this.redoStack = [];
+          }
         }
       },
       nodeConfig: {
@@ -126,7 +131,7 @@
         this.nodeConfig = JSON.parse(snapshot);
       },
       undo() {
-        if (!this.undoStack.length) return;
+        if (this.disabled || !this.undoStack.length) return;
         const prev = this.undoStack.pop();
         this.redoStack.push(JSON.stringify(this.nodeConfig || {}));
         this.applySnapshot(prev);

@@ -36,6 +36,11 @@ public class BpmOpenAppServiceImpl implements IBpmOpenAppService {
     }
 
     @Override
+    public BpmOpenApp getById(Long id) {
+        return id == null ? null : openAppMapper.selectById(id);
+    }
+
+    @Override
     public BpmOpenApp getByAppKey(String appKey) {
         return openAppMapper.selectOne(Wrappers.<BpmOpenApp>lambdaQuery().eq(BpmOpenApp::getAppKey, appKey));
     }

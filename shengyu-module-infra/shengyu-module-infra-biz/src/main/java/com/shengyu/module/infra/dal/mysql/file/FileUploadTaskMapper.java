@@ -50,4 +50,16 @@ public interface FileUploadTaskMapper extends BaseMapperX<FileUploadTaskDO> {
                 .lt(FileUploadTaskDO::getUpdateTime, timeoutTime));
     }
 
+    /**
+     * 查询已完结（已完成/已取消/已过期）且创建时间早于指定时间的任务，用于清理其分片记录
+     *
+     * @param beforeTime 时间节点
+     * @return 已完结任务列表
+     */
+    default List<FileUploadTaskDO> selectFinishedTasksBefore(LocalDateTime beforeTime) {
+        return selectList(new LambdaQueryWrapperX<FileUploadTaskDO>()
+                .in(FileUploadTaskDO::getStatus, 2, 3, 4) // 2-已完成 3-已取消 4-已过期
+                .lt(FileUploadTaskDO::getCreateTime, beforeTime));
+    }
+
 }

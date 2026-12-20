@@ -6,9 +6,10 @@
   };
 </script>
 <script setup>
-  import { onMounted } from 'vue';
+  import { inject, onMounted } from 'vue';
   import { useUserStoreWithOut } from '@/store/modules/user';
   const props = defineProps(['data', 'params']);
+  const ER = inject('Everright', null);
 
   const pad = (n) => String(n).padStart(2, '0');
   const formatNow = (withTime) => {
@@ -19,6 +20,7 @@
   };
 
   onMounted(() => {
+    if (ER?.state?.mode === 'edit' || props.params?.disabled) return;
     if (props.data?.options?.defaultValue) return;
     const sysType = props.data?.options?.sysType || 'userName';
     const userStore = useUserStoreWithOut();

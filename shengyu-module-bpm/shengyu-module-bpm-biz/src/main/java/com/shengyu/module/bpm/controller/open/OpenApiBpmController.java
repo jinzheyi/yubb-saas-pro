@@ -16,15 +16,21 @@ import com.shengyu.module.bpm.service.IBpmProcessService;
 import com.shengyu.module.bpm.service.IBpmProcessTaskService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.util.ContentCachingRequestWrapper;
 
+import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
-import java.io.BufferedReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 流程 OpenAPI（第三方系统接入）。
@@ -41,14 +47,23 @@ import java.util.Map;
 @Tag(name = "流程 OpenAPI（第三方接入）")
 @Slf4j
 @RestController
-@AllArgsConstructor
 @RequestMapping("/open-api/bpm")
 public class OpenApiBpmController {
 
+    private static final long NONCE_TTL_SECONDS = 600L;
+    private static final int LOCAL_NONCE_MAX_SIZE = 10_000;
+    private final ConcurrentHashMap<String, Long> localNonceCache = new ConcurrentHashMap<>();
+
+    @Resource
     private IBpmOpenAppService openAppService;
-    private IBpmProcessService processService;
+    @Resource
+    private IBpmProcessService bpmProcessService;
+    @Resource
     private IBpmProcessTaskService processTaskService;
+    @Resource
     private BpmEngine bpmEngine;
+    @Autowired(required = false)
+    private StringRedisTemplate stringRedisTemplate;
 
     @Operation(summary = "发起流程（scope: process:start）")
     @PostMapping("/process/start")
@@ -59,7 +74,7 @@ public class OpenApiBpmController {
         dto.setProcessId(req.getProcessId());
         dto.setProcessForm(req.getProcessForm());
         dto.setBusinessKey(req.getBusinessKey());
-        Long instanceId = processService.launchProcess(dto, creator, false);
+        Long instanceId = bpmProcessService.launchProcess(dto, creator, false);
         return CommonResult.success(instanceId);
     }
 
@@ -114,7 +129,7 @@ public class OpenApiBpmController {
         String timestamp = request.getHeader("X-Bpm-Timestamp");
         String nonce = request.getHeader("X-Bpm-Nonce");
         String signature = request.getHeader("X-Bpm-Signature");
-        if (appKey == null || timestamp == null || signature == null) {
+        if (appKey == null || timestamp == null || signature == null || nonce == null || nonce.trim().isEmpty()) {
             throw new BpmException("OpenAPI 鉴权失败：缺少签名请求头");
         }
         // 跨租户查询应用（AppKey 全局唯一），需忽略租户行级过滤
@@ -145,6 +160,8 @@ public class OpenApiBpmController {
         if (!ok) {
             throw new BpmException("OpenAPI 鉴权失败：签名校验不通过");
         }
+        // Nonce 防重放（600s TTL）
+        checkAndRecordNonce(appKey, nonce.trim());
         // scope 校验
         String scopes = app.getScopes() == null ? "*" : app.getScopes();
         if (!"*".equals(scopes.trim())) {
@@ -169,13 +186,51 @@ public class OpenApiBpmController {
         return BpmCreator.of(app.getTenantId(), String.valueOf(operatorId), name);
     }
 
+    private void checkAndRecordNonce(String appKey, String nonce) {
+        String key = "bpm:openapi:nonce:" + appKey + ":" + nonce;
+        if (stringRedisTemplate != null) {
+            try {
+                Boolean absent = stringRedisTemplate.opsForValue().setIfAbsent(key, "1", NONCE_TTL_SECONDS, TimeUnit.SECONDS);
+                if (!Boolean.TRUE.equals(absent)) {
+                    throw new BpmException("OpenAPI 鉴权失败：重复请求（Nonce 已使用）");
+                }
+                return;
+            } catch (BpmException e) {
+                throw e;
+            } catch (Exception e) {
+                log.warn("[OpenApiBpmController] Redis Nonce 去重不可用，降级本地缓存: {}", e.getMessage());
+            }
+        }
+        long now = System.currentTimeMillis();
+        long expireAt = now + NONCE_TTL_SECONDS * 1000L;
+        if (localNonceCache.size() > LOCAL_NONCE_MAX_SIZE) {
+            localNonceCache.entrySet().removeIf(entry -> entry.getValue() <= now);
+        }
+        Long prev = localNonceCache.putIfAbsent(key, expireAt);
+        if (prev != null) {
+            if (prev > now) {
+                throw new BpmException("OpenAPI 鉴权失败：重复请求（Nonce 已使用）");
+            }
+            if (!localNonceCache.replace(key, prev, expireAt)) {
+                throw new BpmException("OpenAPI 鉴权失败：重复请求（Nonce 已使用）");
+            }
+        }
+    }
+
     private String readBody(HttpServletRequest request) {
         try {
+            if (request instanceof ContentCachingRequestWrapper) {
+                byte[] bytes = ((ContentCachingRequestWrapper) request).getContentAsByteArray();
+                if (bytes != null && bytes.length > 0) {
+                    return new String(bytes, StandardCharsets.UTF_8);
+                }
+            }
             StringBuilder sb = new StringBuilder();
-            BufferedReader reader = request.getReader();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line);
+            Reader reader = request.getReader();
+            char[] buf = new char[4096];
+            int len;
+            while ((len = reader.read(buf)) != -1) {
+                sb.append(buf, 0, len);
             }
             return sb.toString();
         } catch (Exception e) {
@@ -184,10 +239,7 @@ public class OpenApiBpmController {
     }
 
     private String clientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
-            return ip.split(",")[0].trim();
-        }
+        // 不盲信客户端可伪造的 X-Forwarded-For 头，直接取连接来源地址（需反代透传时由服务端 TrustedProxy/ForwardedHeaderFilter 统一处理）
         return request.getRemoteAddr();
     }
 

@@ -63,7 +63,7 @@
     <el-dialog v-model="classifyVisible" title="添加流程分类" width="460px">
       <div style="width: 90%;display: block;margin: 16px auto;">
         <div style="margin-bottom: 8px;">父级流程组：{{ classifyItem.categoryName }}</div>
-        <el-input v-model="classifyGroupName" v-autoFocus placeholder="请输入流程组名称" @blur="addFlowGroup" />
+        <el-input v-model="classifyGroupName" v-autoFocus placeholder="请输入流程组名称" />
       </div>
       <template #footer>
         <el-button @click="classifyVisible = false">取消</el-button>
@@ -131,15 +131,17 @@
   // 新增流程组
   const addFlowGroup = async () => {
     if (!listGroupName.value.trim()) {
+      listGroupName.value = '';
       showAddInput();
       return false;
     }
     try {
       const param = {
-        name: listGroupName.value,
+        name: listGroupName.value.trim(),
         sort: 0,
       };
       await flowGroup.flowGroupAddOrEditSaveApi(param);
+      listGroupName.value = '';
       showAddInput();
       flowGroupListAll();
     } catch (e) {

@@ -474,7 +474,7 @@
   };
   const checkDsCodeUnique = async (code: string) => {
     try {
-      const res: any = await bpmDataSourceApi.page({ pageNo: 1, pageSize: 20, keyword: code });
+      const res: any = await bpmDataSourceApi.page({ page: 1, pageSize: 20, keyword: code });
       const hit = (res?.records || res?.list || []).some((d: any) => d.dsCode === code && d.id !== form.id);
       return hit ? '该编码已被其它数据源使用' : '';
     } catch {

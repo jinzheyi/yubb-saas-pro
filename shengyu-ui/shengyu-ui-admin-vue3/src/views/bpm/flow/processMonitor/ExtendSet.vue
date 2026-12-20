@@ -188,13 +188,8 @@ const setData = (data) => {
 const updateCompInfo = (data) => {
   const cachedData = flowStore.getPageData("扩展设置");
 
-  if (data && data.processForm !== undefined) {
-    processForm.value = data.processForm;
-  }
-
-  if (data && data.processSetting && Object.keys(rawProcessSetting.value || {}).length === 0) {
-    rawProcessSetting.value = JSON.parse(JSON.stringify(data.processSetting));
-  }
+  processForm.value = data?.formContent || data?.processForm || null;
+  rawProcessSetting.value = data?.processSetting ? JSON.parse(JSON.stringify(data.processSetting)) : {};
 
   if (cachedData) {
     setData(cachedData);

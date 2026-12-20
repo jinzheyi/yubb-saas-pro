@@ -106,8 +106,16 @@ import ConditionBuilder from '../components/ConditionBuilder.vue'
 import WindowZoomToggle from '../components/WindowZoomToggle.vue'
 import { getNodeKey } from '@/utils/workflow'
 import { ElMessage } from 'element-plus'
-  import { generateNodeKey } from '../utils/extendConfig.js'
+import { generateNodeKey } from '../utils/extendConfig.js'
 import { $log } from '@/utils'
+
+const escapeHtml = (val) =>
+	String(val ?? '')
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;')
 
 export default {
 	components: {
@@ -178,7 +186,7 @@ export default {
 			})
 		},
 		saveTitle() {
-			if (!this.nodeConfig.nodeName) {
+			if (!this.form.nodeName) {
 				return ElMessage.warning('标题不能为空')
 			}
 			this.isEditTitle = false
@@ -192,18 +200,27 @@ export default {
 			this.drawer = false
 		},
 		addTerm() {
-			let len = this.nodeConfig.conditionNodes.length + 1
-			this.nodeConfig.conditionNodes.push({
-				nodeName: '条件' + len,
+			if (this.disabled) return
+			const nodes = this.nodeConfig.conditionNodes
+			const insertIdx = Math.max(0, nodes.length - 1)
+			nodes.splice(insertIdx, 0, {
+				nodeName: '条件' + (insertIdx + 1),
 				nodeKey: getNodeKey(),
 				type: 3,
-				priorityLevel: len,
+				priorityLevel: insertIdx + 1,
 				conditionMode: 1,
 				conditionList: []
 			})
+			nodes.forEach((item, idx) => {
+				item.priorityLevel = idx + 1
+			})
 		},
 		delTerm(index) {
+			if (this.disabled) return
 			this.nodeConfig.conditionNodes.splice(index, 1)
+			this.nodeConfig.conditionNodes.forEach((item, idx) => {
+				item.priorityLevel = idx + 1
+			})
 			if (this.nodeConfig.conditionNodes.length == 1) {
 				if (this.nodeConfig.childNode) {
 					if (this.nodeConfig.conditionNodes[0].childNode) {
@@ -223,6 +240,7 @@ export default {
 			}
 		},
 		arrTransfer(index, type = 1) {
+			if (this.disabled) return
 			this.nodeConfig.conditionNodes[index] = this.nodeConfig.conditionNodes.splice(index + type, 1, this.nodeConfig.conditionNodes[index])[0]
 			this.nodeConfig.conditionNodes.map((item, index) => {
 				item.priorityLevel = index + 1
@@ -244,9 +262,9 @@ export default {
 									if (!showLabel) {
 										showLabel = this.fieldLabelMap[item.field] || this.expressionFormList.find(i => i.key === item.field)?.label
 									}
-									return `${showLabel || item.label || item.field || ''}${showOperator}${showValue}`
+									return `${escapeHtml(showLabel || item.label || item.field || '')}${escapeHtml(showOperator)}${escapeHtml(showValue)}`
 								} else {
-									return `${item.label || item.field || ''}${showOperator}${showValue}`
+									return `${escapeHtml(item.label || item.field || '')}${escapeHtml(showOperator)}${escapeHtml(showValue)}`
 								}
 							})
 							.join(' <span style="color: var(--el-color-warning)">且</span> ')

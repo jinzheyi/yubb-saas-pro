@@ -22,6 +22,7 @@ import com.shengyu.framework.web.core.util.WebFrameworkUtils;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.platform.api.tenant.dto.tenant.TenantTrialCreateReqDTO;
 import com.shengyu.module.platform.api.mail.MailSendApi;
+import com.shengyu.module.platform.service.oauth2.PlatformOAuth2ClientService;
 import com.shengyu.module.platform.controller.platform.tenant.vo.tenant.TenantCreateReqVO;
 import com.shengyu.module.platform.controller.platform.tenant.vo.tenant.TenantExportReqVO;
 import com.shengyu.module.platform.controller.platform.tenant.vo.tenant.TenantPageReqVO;
@@ -79,10 +80,18 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     @Resource
     private NotifyTemplateApi notifyTemplateApi;
 
+    @Resource
+    private PlatformOAuth2ClientService platformOAuth2ClientService;
+
     @Override
     public List<Long> getTenantIdList() {
         List<TenantDO> tenants = tenantMapper.selectList();
         return CollectionUtils.convertList(tenants, TenantDO::getId);
+    }
+
+    @Override
+    public List<TenantDO> getTenantSimpleList() {
+        return tenantMapper.selectList();
     }
 
     @Override
@@ -246,6 +255,8 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
         validateUpdateTenant(id);
         // 删除
         tenantMapper.deleteById(id);
+        // 联动清理租户级 OAuth2 客户端覆盖配置（删除后自然回退全局默认，保留会造成脏数据）
+        platformOAuth2ClientService.deleteTenantOAuth2ClientsByTenantId(id);
     }
 
     private TenantDO validateUpdateTenant(Long id) {

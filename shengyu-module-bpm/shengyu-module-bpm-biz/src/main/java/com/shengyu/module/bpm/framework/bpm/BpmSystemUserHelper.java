@@ -2,12 +2,16 @@ package com.shengyu.module.bpm.framework.bpm;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import com.shengyu.framework.bpm.common.enums.ActorType;
+import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
+import com.shengyu.module.bpm.dal.mysql.BpmQueryMapper;
 import com.shengyu.module.system.api.dept.DeptApi;
 import com.shengyu.module.system.api.dept.dto.DeptRespDTO;
 import com.shengyu.module.system.api.permission.PermissionApi;
 import com.shengyu.module.system.api.permission.RoleApi;
 import com.shengyu.module.system.api.user.AdminUserApi;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -15,6 +19,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,6 +43,8 @@ public class BpmSystemUserHelper {
     private PermissionApi permissionApi;
     @Resource
     private RoleApi roleApi;
+    @Autowired(required = false)
+    private BpmQueryMapper bpmQueryMapper;
 
     public AdminUserRespDTO getUser(String userId) {
         Long id = parseLong(userId);
@@ -89,9 +97,13 @@ public class BpmSystemUserHelper {
      */
     public List<AdminUserRespDTO> getAncestorDeptLeaders(Long startDeptId, int maxLevel) {
         List<AdminUserRespDTO> leaders = new ArrayList<>();
+        Set<Long> visited = new HashSet<>();
         Long currentDeptId = startDeptId;
         int depth = 0;
         while (currentDeptId != null && currentDeptId > 0 && (maxLevel <= 0 || depth < maxLevel)) {
+            if (!visited.add(currentDeptId)) {
+                break;
+            }
             DeptRespDTO dept = deptApi.getDept(currentDeptId);
             if (dept == null) {
                 break;
@@ -108,17 +120,95 @@ public class BpmSystemUserHelper {
         return leaders;
     }
 
+    public List<Long> getUserRoleIds(Long userId) {
+        if (userId == null || bpmQueryMapper == null) {
+            return Collections.emptyList();
+        }
+        List<Long> roleIds = bpmQueryMapper.selectRoleIdsByUserId(userId);
+        return CollUtil.isEmpty(roleIds) ? Collections.emptyList() : roleIds;
+    }
+
+    public List<String> getUserRoleIdStrs(String userId) {
+        Long uid = parseLong(userId);
+        if (uid == null) {
+            return Collections.emptyList();
+        }
+        return getUserRoleIds(uid).stream().map(String::valueOf).collect(Collectors.toList());
+    }
+
+    public String getUserDeptIdStr(String userId) {
+        AdminUserRespDTO user = getUser(userId);
+        return (user != null && user.getDeptId() != null) ? String.valueOf(user.getDeptId()) : null;
+    }
+
     public List<String> getUserActorIds(String userId) {
-        List<String> actorIds = new ArrayList<>();
+        Set<String> actorIds = new LinkedHashSet<>();
         if (StrUtil.isBlank(userId)) {
-            return actorIds;
+            return Collections.emptyList();
         }
         actorIds.add(userId);
         AdminUserRespDTO user = getUser(userId);
         if (user != null && user.getDeptId() != null) {
             actorIds.add(String.valueOf(user.getDeptId()));
         }
-        return actorIds;
+        Long uid = parseLong(userId);
+        if (uid != null) {
+            for (Long roleId : getUserRoleIds(uid)) {
+                if (roleId != null) {
+                    actorIds.add(String.valueOf(roleId));
+                }
+            }
+        }
+        return new ArrayList<>(actorIds);
+    }
+
+    /**
+     * 将任务参与者（用户/角色/部门）展开为实际成员用户ID集合（去重）
+     */
+    public Set<Long> resolveTaskActorUserIds(Collection<BpmTaskActor> actors) {
+        Set<Long> userIds = new LinkedHashSet<>();
+        if (CollUtil.isEmpty(actors)) {
+            return userIds;
+        }
+        List<String> roleIds = new ArrayList<>();
+        List<Long> deptIds = new ArrayList<>();
+        for (BpmTaskActor actor : actors) {
+            if (actor == null || StrUtil.isBlank(actor.getActorId())) {
+                continue;
+            }
+            if (ActorType.role.eq(actor.getActorType())) {
+                roleIds.add(actor.getActorId());
+            } else if (ActorType.department.eq(actor.getActorType())) {
+                Long deptId = parseLong(actor.getActorId());
+                if (deptId != null) {
+                    deptIds.add(deptId);
+                }
+            } else {
+                Long uid = parseLong(actor.getActorId());
+                if (uid != null) {
+                    userIds.add(uid);
+                }
+            }
+        }
+        if (CollUtil.isNotEmpty(roleIds)) {
+            for (String uidStr : getUserIdsByRoleIds(roleIds)) {
+                Long uid = parseLong(uidStr);
+                if (uid != null) {
+                    userIds.add(uid);
+                }
+            }
+        }
+        if (CollUtil.isNotEmpty(deptIds) && adminUserApi != null) {
+            List<AdminUserRespDTO> deptUsers = adminUserApi.getUserListByDeptIds(deptIds);
+            if (CollUtil.isNotEmpty(deptUsers)) {
+                for (AdminUserRespDTO u : deptUsers) {
+                    if (u != null && u.getId() != null) {
+                        userIds.add(u.getId());
+                    }
+                }
+            }
+        }
+        return userIds;
     }
 
     public Long parseLong(String val) {

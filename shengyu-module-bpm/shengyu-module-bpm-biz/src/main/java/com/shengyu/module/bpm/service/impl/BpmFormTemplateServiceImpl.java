@@ -119,6 +119,9 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
 
     @Override
     public boolean updateStatusById(Long id, Integer status) {
+        BpmFormTemplate existing = super.getById(id);
+        BpmAssert.isTrue(existing == null, "表单模板不存在");
+        BpmAssert.isTrue(Objects.equals(3, existing.getStatus()), "已绑定流程的表单模板不允许修改状态");
         BpmFormTemplate flwFormTemplate = new BpmFormTemplate();
         flwFormTemplate.setId(id);
         flwFormTemplate.setStatus(Objects.equals(status, 1) ? 1 : 0);

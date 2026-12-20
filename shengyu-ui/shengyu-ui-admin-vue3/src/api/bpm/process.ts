@@ -9,6 +9,7 @@ const api = {
   clone: '/bpm/process/clone', // 复制流程
   updateProcessState: '/bpm/process/update-state', // 更新流程状态
   detailProcess: '/bpm/process/get', // 流程详情
+  launchDetailProcess: '/bpm/process/launch-detail', // 发起审批流程详情（普通员工可读）
   launchProcessList: '/bpm/process/list-launch', // 发起审批流程列表
   releaseProcess: '/bpm/process/release', // 发布流程
   processListNodeMap: '/bpm/process/list-node-map', // 根据 id 获取节点 map 列表
@@ -110,6 +111,13 @@ function processDetailApi(id: any) {
   });
 }
 
+function processLaunchDetailApi(id: any) {
+  return defHttp.request({
+    url: `${api.launchDetailProcess}?id=${id}`,
+    method: 'get',
+  });
+}
+
 // pageHistoryList: '/bpm/process/page-history', // 历史分页列表
 // checkoutHistory: '/bpm/process/checkout' // 根据Id签出历史流程
 //{
@@ -178,6 +186,7 @@ export default {
   progressCloneApi,
   processUpdateStateApi,
   processDetailApi,
+  processLaunchDetailApi,
   launchProcessListApi,
   releaseProcessApi,
   childProcessTop10Api,

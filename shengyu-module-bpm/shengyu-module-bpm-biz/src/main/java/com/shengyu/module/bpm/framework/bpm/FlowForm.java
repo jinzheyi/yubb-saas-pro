@@ -76,16 +76,24 @@ public class FlowForm {
                             if (val2 instanceof Collection) {
                                 // 自定义多选组件情况
                                 List<String> ids = new ArrayList<>();
-                                String key2 = (String) valueMap.get("type");
-                                if (key2.contains("selectDepart_")
+                                Object typeObj = valueMap.get("type");
+                                String key2 = typeObj != null ? String.valueOf(typeObj) : "";
+                                boolean isSimpleList = key2.contains("selectDepart_")
                                   || key2.contains("select_")
-                                  || key2.contains("checkbox_")) {
-                                    // 部门，选择框，复选框选中情况
-                                    ids.addAll((List<String>) val2);
-                                } else {
-                                    List<Map<String, Object>> mapList = (List<Map<String, Object>>) val2;
-                                    for (Map<String, Object> map : mapList) {
-                                        ids.add((String) map.get("id"));
+                                  || key2.contains("checkbox_");
+                                for (Object elem : (Collection<?>) val2) {
+                                    if (elem == null) {
+                                        continue;
+                                    }
+                                    if (isSimpleList) {
+                                        ids.add(String.valueOf(elem));
+                                    } else if (elem instanceof Map) {
+                                        Object idVal = ((Map<?, ?>) elem).get("id");
+                                        if (idVal != null) {
+                                            ids.add(String.valueOf(idVal));
+                                        }
+                                    } else {
+                                        ids.add(String.valueOf(elem));
                                     }
                                 }
                                 int idsLength = ids.size();

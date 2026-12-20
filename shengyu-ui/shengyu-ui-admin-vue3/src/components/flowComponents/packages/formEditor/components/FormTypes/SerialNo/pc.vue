@@ -6,10 +6,12 @@
   };
 </script>
 <script setup>
-  import { onMounted } from 'vue';
+  import { inject, onMounted } from 'vue';
   const props = defineProps(['data', 'params']);
+  const ER = inject('Everright', null);
 
   onMounted(() => {
+    if (ER?.state?.mode === 'edit' || props.params?.disabled) return;
     if (props.data?.options?.defaultValue) return;
     const prefix = props.data?.options?.prefix || 'SP-';
     const digits = Math.max(2, Math.min(8, Number(props.data?.options?.digits || 4)));

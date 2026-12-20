@@ -37,6 +37,10 @@ public class PlugOrderDO extends TenantBaseDO {
      */
     private Integer orderStatus;
     /**
+     * 订单总金额（单位：分，订单项价格快照之和）
+     */
+    private Long totalPrice;
+    /**
      * 审核描述
      */
     private String auditNote;

@@ -39,6 +39,12 @@
           />
         </el-select>
       </el-form-item>
+      <el-form-item label="同步状态" prop="syncStatus">
+        <el-select v-model="queryParams.syncStatus" clearable placeholder="请选择同步状态" class="!w-240px">
+          <el-option label="已同步" :value="1" />
+          <el-option label="未同步" :value="0" />
+        </el-select>
+      </el-form-item>
       <el-form-item label="创建时间" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
@@ -69,18 +75,24 @@
           新增
         </el-button>
         <el-button
-          v-hasPermi="['system:sensitive-word:export']"
-          :loading="exportLoading"
+          v-hasPermi="['system:sensitive-word:sync']"
+          :disabled="selectedIds.length === 0"
           plain
           type="success"
-          @click="handleExport"
+          @click="handleSyncBatch(true)"
         >
-          <Icon class="mr-5px" icon="ep:download" />
-          导出
+          <Icon class="mr-5px" icon="ep:refresh-right" />
+          批量同步
         </el-button>
-        <el-button plain type="warning" @click="openTestForm">
-          <Icon class="mr-5px" icon="ep:document-checked" />
-          测试
+        <el-button
+          v-hasPermi="['system:sensitive-word:sync']"
+          :disabled="selectedIds.length === 0"
+          plain
+          type="warning"
+          @click="handleSyncBatch(false)"
+        >
+          <Icon class="mr-5px" icon="ep:remove" />
+          批量取消同步
         </el-button>
       </el-form-item>
     </el-form>
@@ -88,7 +100,8 @@
 
   <!-- 列表 -->
   <ContentWrap>
-    <el-table v-loading="loading" :data="list">
+    <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
+      <el-table-column type="selection" width="55" />
       <el-table-column align="center" label="编号" prop="id" />
       <el-table-column align="center" label="敏感词" prop="name" />
       <el-table-column align="center" label="状态" prop="status">
@@ -109,6 +122,12 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column align="center" label="同步状态" prop="syncStatus" width="100">
+        <template #default="scope">
+          <el-tag v-if="scope.row.syncStatus === 1" type="success" size="small">已同步</el-tag>
+          <el-tag v-else type="info" size="small">未同步</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column
         :formatter="dateFormatter"
         align="center"
@@ -119,7 +138,7 @@
       <el-table-column align="center" label="操作">
         <template #default="scope">
           <el-button
-            v-hasPermi="['infra:config:update']"
+            v-hasPermi="['system:sensitive-word:update']"
             link
             type="primary"
             @click="openForm('update', scope.row.id)"
@@ -127,7 +146,25 @@
             编辑
           </el-button>
           <el-button
-            v-hasPermi="['infra:config:delete']"
+            v-if="scope.row.syncStatus === 1"
+            v-hasPermi="['system:sensitive-word:sync']"
+            link
+            type="warning"
+            @click="handleSync([scope.row.id], false)"
+          >
+            取消同步
+          </el-button>
+          <el-button
+            v-else
+            v-hasPermi="['system:sensitive-word:sync']"
+            link
+            type="success"
+            @click="handleSync([scope.row.id], true)"
+          >
+            同步
+          </el-button>
+          <el-button
+            v-hasPermi="['system:sensitive-word:delete']"
             link
             type="danger"
             @click="handleDelete(scope.row.id)"
@@ -148,17 +185,12 @@
 
   <!-- 表单弹窗：添加/修改 -->
   <SensitiveWordForm ref="formRef" @success="getList" />
-
-  <!-- 表单弹窗：测试敏感词 -->
-  <SensitiveWordTestForm ref="testFormRef" />
 </template>
 <script lang="ts" setup>
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
 import { dateFormatter } from '@/utils/formatTime'
-import download from '@/utils/download'
 import * as SensitiveWordApi from '@/api/system/sensitiveWord'
 import SensitiveWordForm from './SensitiveWordForm.vue'
-import SensitiveWordTestForm from './SensitiveWordTestForm.vue'
 
 defineOptions({ name: 'SystemSensitiveWord' })
 
@@ -168,16 +200,17 @@ const { t } = useI18n() // 国际化
 const loading = ref(true) // 列表的加载中
 const total = ref(0) // 列表的总页数
 const list = ref([]) // 列表的数据
+const selectedIds = ref<number[]>([]) // 勾选的敏感词编号
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
   name: undefined,
   tag: undefined,
   status: undefined,
+  syncStatus: undefined,
   createTime: []
 })
 const queryFormRef = ref() // 搜索的表单
-const exportLoading = ref(false) // 导出的加载中
 const tagList = ref([]) // 标签数组
 
 /** 查询列表 */
@@ -204,44 +237,48 @@ const resetQuery = () => {
   handleQuery()
 }
 
+/** 勾选变化 */
+const handleSelectionChange = (rows: SensitiveWordApi.SensitiveWordVO[]) => {
+  selectedIds.value = rows.map((row) => row.id)
+}
+
 /** 添加/修改操作 */
 const formRef = ref()
 const openForm = (type: string, id?: number) => {
   formRef.value.open(type, id)
 }
 
-/** 测试敏感词按钮操作 */
-const testFormRef = ref()
-const openTestForm = () => {
-  testFormRef.value.open()
-}
-
 /** 删除按钮操作 */
 const handleDelete = async (id: number) => {
   try {
-    // 删除的二次确认
     await message.delConfirm()
-    // 发起删除
     await SensitiveWordApi.deleteSensitiveWord(id)
     message.success(t('common.delSuccess'))
-    // 刷新列表
     await getList()
   } catch {}
 }
 
-/** 导出按钮操作 */
-const handleExport = async () => {
+/** 同步 / 取消同步 */
+const handleSync = async (ids: number[], sync: boolean) => {
+  const tip = sync
+    ? `确认将选中的 ${ids.length} 个敏感词同步到全部租户？租户端将显示为系统内置、不可编辑删除。`
+    : `确认取消选中 ${ids.length} 个敏感词的同步？租户端对应的内置敏感词将被移除。`
   try {
-    // 导出的二次确认
-    await message.exportConfirm()
-    // 发起导出
-    exportLoading.value = true
-    const data = await SensitiveWordApi.exportSensitiveWord(queryParams)
-    download.excel(data, '敏感词.xls')
-  } catch {
-  } finally {
-    exportLoading.value = false
-  }
+    await message.confirm(tip)
+    if (sync) {
+      await SensitiveWordApi.syncSensitiveWordBatch(ids)
+      message.success('同步成功')
+    } else {
+      await SensitiveWordApi.unsyncSensitiveWordBatch(ids)
+      message.success('已取消同步')
+    }
+    await getList()
+  } catch {}
+}
+
+/** 批量同步 / 取消同步 */
+const handleSyncBatch = (sync: boolean) => {
+  return handleSync(selectedIds.value, sync)
 }
 
 /** 初始化 **/

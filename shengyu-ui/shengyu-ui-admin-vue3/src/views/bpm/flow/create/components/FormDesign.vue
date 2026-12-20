@@ -95,8 +95,10 @@
       const res = await formtemplate.formTemplateSimpleListApi({
         page: 1,
         pageSize: 50,
-        name: templateKeyword.value || undefined,
-        type: 0,
+        data: {
+          name: templateKeyword.value || undefined,
+          type: 0,
+        },
       });
       templateList.value = res?.records || res?.list || (Array.isArray(res) ? res : []);
     } finally {
@@ -142,7 +144,7 @@
     saveTplForm.remark = '';
     saveTplVisible.value = true;
     try {
-      const cats = await formCategoryApi.formCategoryListApi?.({});
+      const cats = await formCategoryApi.formCategoryListAllApi?.({});
       categoryOptions.value = Array.isArray(cats) ? cats : cats?.records || [];
     } catch {
       categoryOptions.value = [];

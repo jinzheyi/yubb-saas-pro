@@ -5,6 +5,7 @@ import lombok.Data;
 
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Pattern;
 
 @Schema(description = "管理后台 - 初始化分片上传 Request VO")
 @Data
@@ -22,6 +23,8 @@ public class FileUploadInitReqVO {
     private String type;
 
     @Schema(description = "存储目录", example = "video/2024/01")
+    @Pattern(regexp = "^[0-9A-Za-z_\\u4e00-\\u9fa5][0-9A-Za-z_\\u4e00-\\u9fa5/\\-]{0,180}$",
+            message = "存储目录仅支持中文、字母、数字、下划线、横线与斜杠")
     private String directory;
 
     @Schema(description = "分片大小（字节），默认5MB", example = "5242880")

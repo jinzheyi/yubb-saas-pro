@@ -1,6 +1,6 @@
 <template>
   <div>
-    <draggable v-bind="dragOptions" v-model="myArray" handle=".group_header" item-key="categoryId" @update:model-value="update_item_categoryList">
+    <draggable v-bind="dragOptions" v-model="myArray" handle=".group_header" item-key="categoryId" @end="endDraggableEv" @update:model-value="update_item_categoryList">
       <template #item="{ element: item }">
         <div class="group_list">
           <div class="group_header flex flex-pack-justify flex-align-center">
@@ -40,13 +40,16 @@
     editFlowGroup();
   };
 
-  const editFlowGroup = async () => {
+  const editFlowGroup = () => {
     try {
-      const param = JSON.parse(JSON.stringify(myArray.value));
-      sortFinallyValue.value = param.map((item: any, index: number) => {
-        return { id: item.categoryId, sort: index };
-      });
+      sortFinallyValue.value = (myArray.value || [])
+        .filter((item: any) => item && item.categoryId !== undefined && item.categoryId !== null)
+        .map((item: any, index: number) => ({
+          id: item.categoryId,
+          sort: index + 1,
+        }));
     } catch (e) {
+      sortFinallyValue.value = [];
     }
   };
 
@@ -95,6 +98,7 @@
     try {
       const data = await flowDefinition.flowDefinitionListCategoryApi(item);
       myArray.value = data || [];
+      editFlowGroup();
     } catch (e) {
     }
   };
@@ -106,6 +110,9 @@
   });
 
   const exportSortData = () => {
+    if (!sortFinallyValue.value.length && myArray.value.length) {
+      editFlowGroup();
+    }
     return sortFinallyValue.value;
   };
 

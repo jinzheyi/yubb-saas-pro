@@ -55,5 +55,11 @@ public class BpmProcessInstanceDTO {
      */
     private List<String> flwTaskActorIdList;
 
+    /** 当前用户角色ID列表（服务端内部用于 actor_type=1 精确匹配） */
+    private List<String> userRoleIdList;
+
+    /** 当前用户部门ID（服务端内部用于 actor_type=2 精确匹配） */
+    private String userDeptId;
+
 }
 

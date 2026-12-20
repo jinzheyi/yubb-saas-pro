@@ -66,3 +66,14 @@ export const resetTenantAdminPassword = (id: number, password: string) => {
 export const exportTenant = (params: TenantExportReqVO) => {
   return request.download({ url: '/system/tenant/export-excel', params })
 }
+
+// 租户精简信息 VO
+export interface TenantSimpleVO {
+  id: number
+  name: string
+}
+
+// 获得租户精简列表（用于下拉筛选）
+export const getTenantSimpleList = () => {
+  return request.get({ url: '/system/tenant/simple-list' })
+}

@@ -11,6 +11,7 @@ import com.shengyu.module.bpm.dal.mysql.BpmWorkCalendarMapper;
 import com.shengyu.module.bpm.service.IBpmWorkCalendarService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.time.LocalDate;
@@ -84,6 +85,7 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
         return entity.getId();
     }
 
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public int saveBatch(com.shengyu.module.bpm.controller.admin.vo.dto.BpmWorkCalendarBatchSaveDTO dto) {
         if (dto == null) {

@@ -381,6 +381,8 @@ public class FlowTaskTrigger implements TaskTrigger {
             } finally {
                 if (previousUser != null) {
                     SecurityFrameworkUtils.setLoginUser(previousUser, null);
+                } else {
+                    org.springframework.security.core.context.SecurityContextHolder.clearContext();
                 }
             }
         };
@@ -628,6 +630,8 @@ public class FlowTaskTrigger implements TaskTrigger {
             }
             bpmTriggerLogMapper.updateById(logRecord);
             return false;
+        } finally {
+            BpmTraceUtils.clear();
         }
     }
 
@@ -1055,15 +1059,24 @@ public class FlowTaskTrigger implements TaskTrigger {
                 resolved.put(targetKey, formArgs.get(String.valueOf(sourceValue)));
             } else if ("systemVar".equals(sourceType) && sourceValue != null) {
                 String varKey = String.valueOf(sourceValue);
-                if ("instanceId".equals(varKey) && execution.getBpmInstance() != null) {
-                    resolved.put(targetKey, execution.getBpmInstance().getId());
-                } else if ("startUserId".equals(varKey) && execution.getBpmCreator() != null) {
-                    resolved.put(targetKey, execution.getBpmCreator().getCreateId());
-                } else if ("startUserName".equals(varKey) && execution.getBpmCreator() != null) {
-                    resolved.put(targetKey, execution.getBpmCreator().getCreateBy());
-                } else if ("startUserNickname".equals(varKey) && execution.getBpmCreator() != null) {
+                com.shengyu.framework.bpm.core.entity.BpmInstance inst = execution.getBpmInstance();
+                if ("instanceId".equals(varKey) && inst != null) {
+                    resolved.put(targetKey, inst.getId());
+                } else if ("startUserId".equals(varKey)) {
+                    String startUid = (inst != null && inst.getCreateId() != null)
+                            ? inst.getCreateId()
+                            : (execution.getBpmCreator() != null ? execution.getBpmCreator().getCreateId() : null);
+                    if (startUid != null) {
+                        resolved.put(targetKey, startUid);
+                    }
+                } else if ("startUserName".equals(varKey) || "startUserNickname".equals(varKey)) {
                     // 与 startUserName 等价的双命名（startUserNickname 与 ${sys.startUserNickname} 规范统一）
-                    resolved.put(targetKey, execution.getBpmCreator().getCreateBy());
+                    String startName = (inst != null && inst.getCreateBy() != null)
+                            ? inst.getCreateBy()
+                            : (execution.getBpmCreator() != null ? execution.getBpmCreator().getCreateBy() : null);
+                    if (startName != null) {
+                        resolved.put(targetKey, startName);
+                    }
                 }
             } else {
                 resolved.put(targetKey, sourceValue);

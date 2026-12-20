@@ -57,7 +57,9 @@
     $myEmit('update:modelValue', false);
   };
 
+  const saving = ref(false);
   const saveDesignEv = async () => {
+    if (saving.value) return;
     const formStructure = EReditorRef.value.getData();
     const fields = formStructure?.fields || [];
     if (!fields.length) {
@@ -91,10 +93,15 @@
       });
     }
     const content = JSON.stringify(formStructure);
-    await formtemplate.formTemplateAddOrEditSaveApi({ ...myProps.record, content });
-    ElMessage.success('表单模板保存成功');
-    handleCancel();
-    $myEmit('successFn');
+    saving.value = true;
+    try {
+      await formtemplate.formTemplateAddOrEditSaveApi({ ...myProps.record, content });
+      ElMessage.success('表单模板保存成功');
+      handleCancel();
+      $myEmit('successFn');
+    } finally {
+      saving.value = false;
+    }
   };
 
   // computed
@@ -113,8 +120,12 @@
       if (val) {
         nextTick(() => {
           if (myProps.record?.content) {
-            const formStructure = JSON.parse(myProps.record.content || '{}');
-            EReditorRef.value.setData(formStructure || {});
+            try {
+              const formStructure = JSON.parse(myProps.record.content || '{}');
+              EReditorRef.value?.setData?.(formStructure || {});
+            } catch (e) {
+              console.error('[designForm] JSON parse failed:', e);
+            }
           }
         });
       }

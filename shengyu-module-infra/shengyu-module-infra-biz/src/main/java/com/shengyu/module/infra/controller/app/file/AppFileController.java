@@ -123,7 +123,7 @@ public class AppFileController {
         respVO.setFileId(fileDO.getId());
         respVO.setUrl(fileDO.getUrl());
         respVO.setName(fileDO.getName() != null ? fileDO.getName() : file.getOriginalFilename());
-        respVO.setSize(fileDO.getSize() != null ? fileDO.getSize() : (int) file.getSize());
+        respVO.setSize(fileDO.getSize() != null ? fileDO.getSize().intValue() : (int) file.getSize());
         respVO.setMimeType(fileDO.getType() != null ? fileDO.getType() : file.getContentType());
         respVO.setMd5(DigestUtil.md5Hex(content));
         enrichVideoThumbnail(uploadReqVO, file, content, respVO);

@@ -74,7 +74,8 @@ public class BpmLaunchFavoriteServiceImpl implements IBpmLaunchFavoriteService {
         try {
             bpmLaunchFavoriteMapper.insert(favorite);
         } catch (DuplicateKeyException ignored) {
-            // 并发重复收藏，忽略即可
+            // 取消收藏后软删除行仍占用唯一索引，重新收藏时恢复该行；并发重复收藏则影响0行
+            bpmLaunchFavoriteMapper.restoreDeleted(userId, processId);
         }
         return true;
     }

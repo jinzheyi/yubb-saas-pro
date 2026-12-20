@@ -35,9 +35,11 @@
       const scope = props.data?.options?.relateScope || 'myApplication';
       const api = scope === 'approved' ? processTaskPageApprovedApi : processTaskPageMyApplicationApi;
       const res = await api({
-        pageNo: 1,
+        page: 1,
         pageSize: 20,
-        processName: keyword.value || undefined,
+        data: {
+          processName: keyword.value || undefined,
+        },
       });
       const records = res?.list || res?.records || [];
       list.value = props.data?.options?.onlyPassed

@@ -15,6 +15,15 @@ public class PlugOrderItemBaseVO {
     @Schema(description = "插件应用id")
     private Long plugAppId;
 
+    @Schema(description = "订阅时长（0半年 1一年 2长期）", example = "1")
+    private Integer durationType;
+
+    @Schema(description = "订阅天数（长期为空）", example = "365")
+    private Integer durationDays;
+
+    @Schema(description = "下单时价格快照（单位：分）", example = "49900")
+    private Long price;
+
     @Schema(description = "订单编号", required = true)
     @NotNull(message = "订单编号不能为空")
     private String orderNo;

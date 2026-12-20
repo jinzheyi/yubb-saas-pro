@@ -173,7 +173,11 @@
   }
 
   const handleDelete = async (row: any) => {
-    await ElMessageBox.confirm(`确认删除 ${row.calendarDate} 的日历配置？`, '提示', { type: 'warning' })
+    try {
+      await ElMessageBox.confirm(`确认删除 ${row.calendarDate} 的日历配置？`, '提示', { type: 'warning' })
+    } catch {
+      return
+    }
     await deleteWorkCalendarApi(row.id)
     ElMessage.success('已删除')
     await loadList()

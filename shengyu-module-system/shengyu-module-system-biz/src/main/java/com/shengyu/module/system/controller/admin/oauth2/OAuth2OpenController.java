@@ -9,6 +9,7 @@ import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.common.util.http.HttpUtils;
 import com.shengyu.framework.common.util.json.JsonUtils;
 import com.shengyu.framework.operatelog.core.annotations.OperateLog;
+import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.module.platform.api.oauth2.PlatformOAuth2ClientApi;
 import com.shengyu.module.platform.api.oauth2.dto.client.OAuth2ClientRespDTO;
 import com.shengyu.module.system.controller.admin.oauth2.vo.open.OAuth2OpenAccessTokenRespVO;
@@ -115,9 +116,9 @@ public class OAuth2OpenController {
             throw exception0(BAD_REQUEST.getCode(), "Token 接口不支持 implicit 授权模式");
         }
 
-        // 1.2 校验客户端
+        // 1.2 校验客户端（带租户上下文时优先取租户覆盖配置，未配置回退全局默认）
         String[] clientIdAndSecret = obtainBasicAuthorization(request);
-        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(clientIdAndSecret[0], clientIdAndSecret[1],
+        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(TenantContextHolder.getTenantId(), clientIdAndSecret[0], clientIdAndSecret[1],
                 grantType, scopes, redirectUri);
 
         // 2. 根据授权模式，获取访问令牌
@@ -151,7 +152,7 @@ public class OAuth2OpenController {
                                              @RequestParam("token") String token) {
         // 校验客户端
         String[] clientIdAndSecret = obtainBasicAuthorization(request);
-        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(clientIdAndSecret[0], clientIdAndSecret[1],
+        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(TenantContextHolder.getTenantId(), clientIdAndSecret[0], clientIdAndSecret[1],
                 null, null, null);
 
         // 删除访问令牌
@@ -170,7 +171,7 @@ public class OAuth2OpenController {
                                                                @RequestParam("token") String token) {
         // 校验客户端
         String[] clientIdAndSecret = obtainBasicAuthorization(request);
-        auth2ClientApi.validOAuthClientFromCache(clientIdAndSecret[0], clientIdAndSecret[1],
+        auth2ClientApi.validOAuthClientFromCache(TenantContextHolder.getTenantId(), clientIdAndSecret[0], clientIdAndSecret[1],
                 null, null, null);
 
         // 校验令牌
@@ -188,8 +189,8 @@ public class OAuth2OpenController {
     public CommonResult<OAuth2OpenAuthorizeInfoRespVO> authorize(@RequestParam("clientId") String clientId) {
         // 0. 校验用户已经登录。通过 Spring Security 实现
 
-        // 1. 获得 Client 客户端的信息
-        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(clientId);
+        // 1. 获得 Client 客户端的信息（登录用户请求，租户上下文可用）
+        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(TenantContextHolder.getTenantId(), clientId);
         // 2. 获得用户已经授权的信息
         List<OAuth2ApproveDO> approves = oauth2ApproveService.getApproveList(getLoginUserId(), getUserType(), clientId);
         // 拼接返回
@@ -231,7 +232,7 @@ public class OAuth2OpenController {
         // 1.1 校验 responseType 是否满足 code 或者 token 值
         OAuth2GrantTypeEnum grantTypeEnum = getGrantTypeEnum(responseType);
         // 1.2 校验 redirectUri 重定向域名是否合法 + 校验 scope 是否在 Client 授权范围内
-        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(clientId, null,
+        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(TenantContextHolder.getTenantId(), clientId, null,
                 grantTypeEnum.getGrantType(), scopes.keySet(), redirectUri);
 
         // 2.1 假设 approved 为 null，说明是场景一

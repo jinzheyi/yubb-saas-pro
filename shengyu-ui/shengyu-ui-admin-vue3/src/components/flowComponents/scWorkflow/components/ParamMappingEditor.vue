@@ -88,6 +88,7 @@
 </template>
 
 <script setup>
+  import { computed } from 'vue';
   import { Delete, MagicStick, Plus, QuestionFilled } from '@element-plus/icons-vue';
   import FlowFieldSelect from './FlowFieldSelect.vue';
 
@@ -121,29 +122,32 @@
   });
   const emit = defineEmits(['update:modelValue', 'change']);
 
-  const rows = props.modelValue;
+  const rows = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
 
-  const emitChange = () => emit('change', rows);
+  const emitChange = (next = rows.value) => emit('change', next);
   const addRow = () => {
-    rows.push({ targetKey: '', sourceType: props.formKey, sourceValue: '' });
-    emit('update:modelValue', rows);
-    emitChange();
+    const next = [...rows.value, { targetKey: '', sourceType: props.formKey, sourceValue: '' }];
+    emit('update:modelValue', next);
+    emitChange(next);
   };
   const removeRow = (idx) => {
-    rows.splice(idx, 1);
-    emit('update:modelValue', rows);
-    emitChange();
+    const next = rows.value.filter((_, i) => i !== idx);
+    emit('update:modelValue', next);
+    emitChange(next);
   };
   const onTypeChange = (row) => {
     row.sourceValue = '';
     emitChange();
   };
   const autoFill = () => {
-    (props.paramOptions || []).forEach((p) => {
-      rows.push({ targetKey: p.key, sourceType: props.formKey, sourceValue: p.key });
-    });
-    emit('update:modelValue', rows);
-    emitChange();
+    const added = (props.paramOptions || []).map((p) => ({
+      targetKey: p.key,
+      sourceType: props.formKey,
+      sourceValue: p.key,
+    }));
+    const next = [...rows.value, ...added];
+    emit('update:modelValue', next);
+    emitChange(next);
   };
 </script>
 

@@ -19,6 +19,7 @@ import javax.annotation.Resource;
 import javax.validation.constraints.NotEmpty;
 import org.apache.commons.lang3.ObjectUtils;
 import com.shengyu.framework.security.core.LoginUser;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2023-09-07
  */
 @Tag(name = "属于我得流程实例")
+@Validated
 @RestController
 @RequestMapping("/bpm/process-instance")
 public class ProcessInstanceController extends ApiController {

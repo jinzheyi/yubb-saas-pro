@@ -51,8 +51,7 @@ public class TenantMenuServiceImpl implements TenantMenuService {
     @Override
     @CacheEvict(value = RedisKeyConstants.TENANT_PERMISSION_MENU_ID_LIST, key = "#reqVO.permission",
         condition = "#reqVO.permission != null")
-    public Long createMenu(TenantMenuCreateReqVO reqVO) {
-        // 校验父菜单存在
+    public Long createMenu(TenantMenuCreateReqVO reqVO) {        // 校验父菜单存在
         validateParentMenu(reqVO.getParentId(), null);
         // 校验菜单（自己）
         validateMenu(reqVO.getParentId(), reqVO.getName(), null);
@@ -70,7 +69,8 @@ public class TenantMenuServiceImpl implements TenantMenuService {
     }
 
     @Override
-    @CacheEvict(value = RedisKeyConstants.TENANT_PERMISSION_MENU_ID_LIST,
+    @CacheEvict(value = {RedisKeyConstants.TENANT_PERMISSION_MENU_ID_LIST,
+        RedisKeyConstants.TENANT_MENU_PLUG_SN_LIST},
         allEntries = true) // allEntries 清空所有缓存，因为 permission 如果变更，涉及到新老两个 permission。直接清理，简单有效
     public void updateMenu(TenantMenuUpdateReqVO reqVO) {
         // 校验更新的菜单是否存在
@@ -94,7 +94,8 @@ public class TenantMenuServiceImpl implements TenantMenuService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = RedisKeyConstants.TENANT_PERMISSION_MENU_ID_LIST,
+    @CacheEvict(value = {RedisKeyConstants.TENANT_PERMISSION_MENU_ID_LIST,
+        RedisKeyConstants.TENANT_MENU_PLUG_SN_LIST},
         allEntries = true) // allEntries 清空所有缓存，因为此时不知道 id 对应的 permission 是多少。直接清理，简单有效
     public void deleteMenu(Long menuId) {
         // 校验是否还有子菜单
@@ -127,6 +128,12 @@ public class TenantMenuServiceImpl implements TenantMenuService {
     public List<Long> getMenuIdListByPermissionFromCache(String permission) {
         List<TenantMenuDO> menus = tenantMenuMapper.selectListByPermission(permission);
         return convertList(menus, TenantMenuDO::getId);
+    }
+
+    @Override
+    @Cacheable(value = RedisKeyConstants.TENANT_MENU_PLUG_SN_LIST, key = "#permission")
+    public List<String> getPlugSnListByPermissionFromCache(String permission) {
+        return tenantMenuMapper.selectPlugSnListByPermission(permission);
     }
 
     @Override

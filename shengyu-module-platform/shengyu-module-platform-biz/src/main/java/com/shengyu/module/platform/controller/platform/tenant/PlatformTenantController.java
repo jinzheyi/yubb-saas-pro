@@ -16,6 +16,7 @@ import com.shengyu.module.platform.controller.platform.tenant.vo.tenant.TenantRe
 import com.shengyu.module.platform.controller.platform.tenant.vo.tenant.TenantResetPasswordReqVO;
 import com.shengyu.module.platform.controller.platform.tenant.vo.tenant.TenantUpdateReqVO;
 import com.shengyu.module.platform.dal.dataobject.tenant.TenantDO;
+import com.shengyu.module.platform.controller.platform.tenant.vo.tenant.TenantSimpleRespVO;
 import com.shengyu.module.platform.service.tenant.PlatformTenantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -43,6 +44,14 @@ public class PlatformTenantController {
 
     @Resource
     private PlatformTenantService platformTenantService;
+
+    @GetMapping("/simple-list")
+    @Operation(summary = "获得租户精简列表", description = "用于下拉筛选，例如文件管理按租户筛选")
+    @PreAuthorize("@ps.hasPermission('system:tenant:query')")
+    public CommonResult<List<TenantSimpleRespVO>> getTenantSimpleList() {
+        List<TenantDO> list = platformTenantService.getTenantSimpleList();
+        return success(BeanUtils.toBean(list, TenantSimpleRespVO.class));
+    }
 
     @GetMapping("/get-id-by-name")
     @PermitAll

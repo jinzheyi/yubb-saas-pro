@@ -72,7 +72,7 @@ public class FormTemplateController extends ApiController {
     }
     @Operation(summary ="根据 id 修改信息")
     //@RequiresPermissions("flw:formTemplate:update")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:update','bpm:model:update')")
     @PostMapping("/update")
     public CommonResult<Boolean> update(@Validated({Default.class, UpdateGroup.class}) @RequestBody BpmFormTemplateDTO flwFormTemplate) {
         return CommonResult.success(flwFormTemplateService.updateById(
@@ -80,14 +80,14 @@ public class FormTemplateController extends ApiController {
     }
     @Operation(summary ="根据 id 修改状态")
     //@RequiresPermissions("flw:formTemplate:status")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:update','bpm:model:update')")
     @PostMapping("/status/{id}")
     public CommonResult<Boolean> status(@PathVariable("id") Long id, @RequestParam Integer status) {
         return CommonResult.success(flwFormTemplateService.updateStatusById(id, status));
     }
     @Operation(summary ="创建添加")
     //@RequiresPermissions("flw:formTemplate:create")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:create','bpm:model:update')")
     @PostMapping("/create")
     public CommonResult<Boolean> create(@Validated(Default.class) @RequestBody BpmFormTemplateDTO flwFormTemplate) {
         BpmFormTemplate formTemplate = FlowBeanUtils.toBean(flwFormTemplate, BpmFormTemplate.class);
@@ -96,7 +96,7 @@ public class FormTemplateController extends ApiController {
     }
     @Operation(summary ="根据 ids 删除")
     //@RequiresPermissions("flw:formTemplate:delete")
-    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:update')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:form:delete','bpm:model:update')")
     @PostMapping("/delete")
     public CommonResult<Boolean> delete(@NotEmpty @RequestBody List<Long> ids) {
         return CommonResult.success(flwFormTemplateService.removeNotBindByIds(ids));

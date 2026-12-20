@@ -32,8 +32,51 @@
       <el-form-item label="应用主图地址" prop="mainPic">
         <UploadImg v-model="formData.mainPic" />
       </el-form-item>
+      <el-form-item label="版本号" prop="version">
+        <el-input v-model="formData.version" placeholder="如 v1.0.0" class="!w-240px" />
+      </el-form-item>
+      <el-form-item label="分类" prop="category">
+        <el-input v-model="formData.category" placeholder="如 效率工具" class="!w-240px" />
+      </el-form-item>
+      <el-form-item label="订阅定价" prop="priceHalfYear">
+        <div class="price-row">
+          <el-input-number
+            v-model="formData.priceHalfYear"
+            :min="0"
+            :precision="2"
+            :step="100"
+            :controls="false"
+            placeholder="不填=不提供"
+            class="!w-140px"
+          />
+          <span class="price-unit">半年（元）</span>
+          <el-input-number
+            v-model="formData.priceYear"
+            :min="0"
+            :precision="2"
+            :step="100"
+            :controls="false"
+            placeholder="不填=不提供"
+            class="!w-140px"
+          />
+          <span class="price-unit">一年（元）</span>
+          <el-input-number
+            v-model="formData.pricePermanent"
+            :min="0"
+            :precision="2"
+            :step="100"
+            :controls="false"
+            placeholder="不填=不提供"
+            class="!w-140px"
+          />
+          <span class="price-unit">长期（元）</span>
+        </div>
+      </el-form-item>
       <el-form-item label="描述" prop="description">
         <Editor v-model="formData.description" height="150px" />
+      </el-form-item>
+      <el-form-item label="详情" prop="detail">
+        <Editor v-model="formData.detail" height="200px" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -60,7 +103,13 @@ const formData = ref({
   outline: '',
   appSn: undefined,
   mainPic: undefined,
-  description: ''
+  description: '',
+  version: undefined,
+  category: undefined,
+  detail: '',
+  priceHalfYear: undefined as number | undefined, // 元，提交前转分
+  priceYear: undefined as number | undefined,
+  pricePermanent: undefined as number | undefined
 })
 const formRules = reactive({
   name: [{ required: true, message: '应用名称不能为空', trigger: 'blur' }],
@@ -77,11 +126,17 @@ const open = async (type: string, id?: number) => {
   dialogTitle.value = t('action.' + type)
   formType.value = type
   resetForm()
-  // 修改时，设置数据
+  // 修改时，设置数据（价格分转元回显）
   if (id) {
     formLoading.value = true
     try {
-      formData.value = await PlugAppApi.getPlugApp(id)
+      const data = await PlugAppApi.getPlugApp(id)
+      formData.value = {
+        ...data,
+        priceHalfYear: data.priceHalfYear != null ? data.priceHalfYear / 100 : undefined,
+        priceYear: data.priceYear != null ? data.priceYear / 100 : undefined,
+        pricePermanent: data.pricePermanent != null ? data.pricePermanent / 100 : undefined
+      } as typeof formData.value
     } finally {
       formLoading.value = false
     }
@@ -101,7 +156,14 @@ const submitForm = async () => {
   // 提交请求
   formLoading.value = true
   try {
-    const data = formData.value as unknown as PlugAppApi.PlugAppVO
+    // 价格元转分（单位：分），空值传 null = 不提供该时长
+    const toFen = (v?: number) => (v == null || v === (undefined as unknown as number) ? null : Math.round(v * 100))
+    const data = {
+      ...formData.value,
+      priceHalfYear: toFen(formData.value.priceHalfYear),
+      priceYear: toFen(formData.value.priceYear),
+      pricePermanent: toFen(formData.value.pricePermanent)
+    } as unknown as PlugAppApi.PlugAppVO
     if (formType.value === 'create') {
       await PlugAppApi.createPlugApp(data)
       message.success(t('common.createSuccess'))
@@ -125,8 +187,26 @@ const resetForm = () => {
     outline: '',
     appSn: undefined,
     mainPic: undefined,
-    description: ''
+    description: '',
+    version: undefined,
+    category: undefined,
+    detail: '',
+    priceHalfYear: undefined,
+    priceYear: undefined,
+    pricePermanent: undefined
   }
   formRef.value?.resetFields()
 }
 </script>
+<style scoped>
+.price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.price-unit {
+  color: var(--el-color-info);
+  font-size: 12px;
+  margin-right: 12px;
+}
+</style>

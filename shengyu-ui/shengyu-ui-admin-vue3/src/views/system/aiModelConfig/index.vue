@@ -5,7 +5,7 @@
         <div>
           <div class="text-base font-semibold text-slate-800">AI 模型配置</div>
           <div class="mt-1 text-xs text-slate-500">
-            独立于流程引擎维护外接大模型（OpenAI 兼容接口），供流程 AI 审单等能力调用；同一租户启用多条时取最早创建的一条。
+            独立于流程引擎维护外接大模型（OpenAI 兼容接口），供流程 AI 审单等能力调用；引用处统一使用「主配置」，未设置时取最早启用的配置。
           </div>
         </div>
         <el-button type="primary" @click="openForm()">新增模型配置</el-button>
@@ -14,7 +14,12 @@
 
     <el-card shadow="never">
       <el-table v-loading="loading" :data="list" border style="width: 100%">
-        <el-table-column prop="name" label="配置名称" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="name" label="配置名称" min-width="150" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-tag v-if="row.isMaster" type="danger" size="small" class="mr-1">主配置</el-tag>
+            <span>{{ row.name }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="model" label="模型名称" min-width="140" show-overflow-tooltip />
         <el-table-column prop="baseUrl" label="接口地址" min-width="220" show-overflow-tooltip />
         <el-table-column label="API Key" width="130">
@@ -31,9 +36,18 @@
         <el-table-column label="温度 / 超时" width="120">
           <template #default="{ row }">{{ row.temperature ?? '-' }} / {{ row.timeoutSeconds ?? '-' }}s</template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="290" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" :loading="testingId === row.id" @click="handleTest(row)">测试连接</el-button>
+            <el-button
+              v-if="!row.isMaster"
+              link
+              type="warning"
+              :disabled="!row.enabled"
+              @click="handleSetMaster(row)"
+            >
+              设为主配置
+            </el-button>
             <el-button link type="primary" @click="openForm(row)">编辑</el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
           </template>
@@ -110,6 +124,7 @@
     deleteAiModelConfig,
     listAiModelConfig,
     saveAiModelConfig,
+    setAiModelConfigMaster,
     testAiModelConfig,
   } from '@/api/system/aiModelConfig';
 
@@ -202,6 +217,17 @@
     } finally {
       testingId.value = null;
     }
+  };
+
+  const handleSetMaster = async (row: any) => {
+    await ElMessageBox.confirm(
+      `确认将「${row.name}」设为主配置？所有引用处将统一使用该配置。`,
+      '设置主配置',
+      { type: 'warning' },
+    );
+    await setAiModelConfigMaster(row.id);
+    ElMessage.success('已设为主配置');
+    await loadList();
   };
 
   const handleDelete = async (row: any) => {

@@ -210,19 +210,26 @@
     }
   };
 
-  const changeComponent: (sort) => void = async (sort) => {
-    sortFlag.value = !sortFlag.value;
+  const changeComponent: (sort?: any) => Promise<void> = async (sort) => {
     if (pageType.value === 1) {
+      sortFlag.value = true;
       pageType.value = 2;
       return;
     }
     if (pageType.value === 2) {
-      if (sort === 'sort' && dyncComponent.value?.exportSortData) {
-        const data = dyncComponent.value.exportSortData();
-        await flowGroup.flowGroupSortApi(data);
-        ElMessage.success('分组排序已保存');
+      try {
+        if (sort === 'sort' && dyncComponent.value?.exportSortData) {
+          const data = dyncComponent.value.exportSortData();
+          if (Array.isArray(data) && data.length > 0) {
+            await flowGroup.flowGroupSortApi(data);
+            ElMessage.success('分组排序已保存');
+          }
+        }
+        sortFlag.value = false;
+        pageType.value = 1;
+      } catch (e: any) {
+        ElMessage.error(e?.message || e?.msg || '分组排序保存失败，请重试');
       }
-      pageType.value = 1;
     }
   };
 

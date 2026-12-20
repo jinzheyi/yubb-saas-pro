@@ -32,6 +32,20 @@ public interface TenantMenuMapper extends BaseMapperX<TenantMenuDO> {
         return selectList(TenantMenuDO::getPermission, permission);
     }
 
+    /**
+     * 查询权限对应菜单所归属的插件编码（tenant_menu.plug_app_sn，供权限热路径的插件权益防线使用）
+     *
+     * @param permission 权限标识
+     * @return 插件编码列表，菜单未归属插件时为空
+     */
+    default List<String> selectPlugSnListByPermission(String permission) {
+        return selectList(TenantMenuDO::getPermission, permission).stream()
+                .map(TenantMenuDO::getPlugAppSn)
+                .filter(sn -> sn != null && !sn.isEmpty())
+                .distinct()
+                .collect(java.util.stream.Collectors.toList());
+    }
+
     default TenantMenuDO selectByComponentName(String componentName) {
         return selectOne(TenantMenuDO::getComponentName, componentName);
     }

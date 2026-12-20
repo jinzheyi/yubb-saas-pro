@@ -41,7 +41,7 @@ public class BpmPrintTemplateServiceImpl implements IBpmPrintTemplateService {
     public List<BpmPrintTemplate> listByFormTemplate(Long formTemplateId) {
         return printTemplateMapper.selectList(Wrappers.<BpmPrintTemplate>lambdaQuery()
                 .eq(BpmPrintTemplate::getStatus, 0)
-                .and(w -> w.eq(BpmPrintTemplate::getFormTemplateId, formTemplateId)
+                .and(formTemplateId != null, w -> w.eq(BpmPrintTemplate::getFormTemplateId, formTemplateId)
                         .or().isNull(BpmPrintTemplate::getFormTemplateId))
                 .orderByDesc(BpmPrintTemplate::getIsDefault));
     }

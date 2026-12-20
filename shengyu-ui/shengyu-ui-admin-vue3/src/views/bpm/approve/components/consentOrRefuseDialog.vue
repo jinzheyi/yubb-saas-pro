@@ -285,56 +285,57 @@
     });
   };
 
-  const submitForm = debounce(() => {
+  const submitForm = debounce(async () => {
+    if (btnDisabled.value) return;
     const isAgree = props.currentType === 'agree';
     if (isAgree && nodeModelsData.value.length) {
       const areAllAssigneeListsValid = validateNodeAssigneeLists();
       form.assigneeMap = !areAllAssigneeListsValid ? null : nodeModelsData.value;
     }
     const formData = { taskId: props.taskId, ...props.formData, ...form };
-    formRef.value
-      .validate()
-      .then(async (valid) => {
-        if (valid) {
-          btnDisabled.value = true;
-          let data = null;
-          if (isAgree) {
-            // 同意
-            formData.termination = false;
-            const validNodes = nodeModelsData.value.filter((node) => node.selectMode);
-            if (validNodes.length) {
-              formData.assigneeMap = validNodes.reduce((acc, node) => {
-                acc[node.nodeKey] = { assigneeList: node.nodeAssigneeList, type: node.nodeCandidate.type };
-                return acc;
-              }, {}); // 组装成后台需要的格式
-            } else {
-              formData.assigneeMap = undefined;
-            }
-            data = await processConsentTaskApi(formData);
-          } else if (props.currentType == 'refuse') {
-            // 拒绝
-            // formData.termination = true;
-            data = await processRefuseTaskTaskApi(formData);
-          } else {
-            //驳回
-            formData.reason = formData.content;
-            data = await processRejectionTaskApi(formData);
-          }
-          if (!data) {
-            ElMessage({
-              message: '执行失败',
-              type: 'error',
-            });
-            return false;
-          }
-          $myEmit('successCb');
-          closeDialog();
-          btnDisabled.value = false;
+    btnDisabled.value = true;
+    try {
+      const valid = await formRef.value?.validate();
+      if (!valid) return;
+      let data = null;
+      if (isAgree) {
+        // 同意
+        formData.termination = false;
+        const validNodes = nodeModelsData.value.filter((node) => node.selectMode);
+        if (validNodes.length) {
+          formData.assigneeMap = validNodes.reduce((acc, node) => {
+            acc[node.nodeKey] = {
+              assigneeList: node.nodeAssigneeList,
+              type: node.nodeCandidate?.type ?? (node.selectMode === 3 ? 1 : 0),
+            };
+            return acc;
+          }, {}); // 组装成后台需要的格式
+        } else {
+          formData.assigneeMap = undefined;
         }
-      })
-      .catch((err) => {
-        btnDisabled.value = false;
-      });
+        data = await processConsentTaskApi(formData);
+      } else if (props.currentType == 'refuse') {
+        // 拒绝
+        data = await processRefuseTaskTaskApi(formData);
+      } else {
+        // 驳回
+        formData.reason = formData.content;
+        data = await processRejectionTaskApi(formData);
+      }
+      if (!data) {
+        ElMessage({
+          message: '执行失败',
+          type: 'error',
+        });
+        return;
+      }
+      $myEmit('successCb');
+      closeDialog();
+    } catch (err) {
+      // 校验或请求失败时在 finally 恢复按钮状态
+    } finally {
+      btnDisabled.value = false;
+    }
   });
 
   // 驳回 && rejectStrategy === 3
@@ -353,9 +354,13 @@
   watch(
     () => operaVisibleDialog.value,
     async (newVal) => {
-      if(newVal) {
-        const dictList = await getDictItems('bpm_quick_reply')
-        buttonLabels.value = dictList.reverse().map(e => e.text)
+      if (newVal) {
+        try {
+          const dictList = await getDictItems('bpm_quick_reply');
+          buttonLabels.value = Array.isArray(dictList) ? [...dictList].reverse().map((e) => e.label || e.text || e.value).filter(Boolean) : [];
+        } catch {
+          buttonLabels.value = [];
+        }
       }
       
       if (newVal && props.currentType === 'agree') {

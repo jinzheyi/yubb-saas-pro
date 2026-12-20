@@ -73,7 +73,7 @@
         <div v-show="tabName === 'approvalRecord'">
           <VerticalStep
             v-if="activeData.length > 0"
-            :busInstId="flowInfo.busInstId"
+            :busInstId="flowInfo.instanceId"
             :steps="activeData"
             :title="flowInfo?.processName + '审批'"
             :showGoProcessDetails="false"
@@ -124,6 +124,8 @@ import { formatTimestamp } from "@/utils/datetime";
 import { updateProcessForm, updateProcessModel, updateProcessInfo } from './api'
 import flowGroup from '@/api/bpm/group';
 import VerticalStep from "@/views/bpm/components/verticalStep.vue";
+import FlowStatusTag from "@/components/flowComponents/Flow/FlowStatusTag.vue";
+import FlowNodeAvatar from "@/components/flowComponents/Flow/FlowNodeAvatar.vue";
 import FlowDesignTab from './FlowDesign.vue';
 import ExtendSetTab from './ExtendSet.vue';
 import useFlowStore from '@/store/modules/flowMonitor';
@@ -194,26 +196,26 @@ const componentsArr = [
 
 const activeComponent = async (index) => {
   const cur = componentsArr[index];
+  if (!cur || activeTab.value === cur.value) return;
+  const prevTab = activeTab.value;
+  await saveCurrentPageData(prevTab);
+  if (prevTab === '表单设计') {
+    compRefs.value[1]?.exportJsonEv?.();
+  }
   activeTab.value = cur.value;
-  if (activeTab.value !== cur.value) {
-    await saveCurrentPageData(activeTab.value);
-    if (activeTab.value === '表单设计') {
-      compRefs.value[1]?.exportJsonEv();
+  const cachedData = flowStore.getPageData(cur.value);
+  if (cachedData) {
+    // 如果有缓存数据，直接使用缓存数据设置组件
+    const comp = compRefs.value[index];
+    if (comp && comp.setData) {
+      comp.setData(cachedData);
     }
-    const cachedData = flowStore.getPageData(cur.value);
-    if (cachedData) {
-      // 如果有缓存数据，直接使用缓存数据设置组件
-      const comp = compRefs.value[index];
-      if (comp && comp.setData) {
-        comp.setData(cachedData);
-      }
-    } else {
-      // 如果没有缓存数据，才使用详情数据初始化
-      if (!cache_components.value[index]) {
-        const updateCompInfo = compRefs.value[index]?.updateCompInfo;
-        if (updateCompInfo) {
-          updateCompInfo(flowInfo.value);
-        }
+  } else {
+    // 如果没有缓存数据，才使用详情数据初始化
+    if (!cache_components.value[index]) {
+      const updateCompInfo = compRefs.value[index]?.updateCompInfo;
+      if (updateCompInfo) {
+        updateCompInfo(flowInfo.value);
       }
     }
   }
@@ -289,7 +291,7 @@ const setData = (item) => {
         let formContent = null;
         // const { processType } = currentTaskRow.value;
         if (data.processType === "business") {
-          if (data?.formTemplate.type === 1) {
+          if (data?.formTemplate?.type === 1) {
             // 这里包裹获取到流程表单数据
             const formContentObj = JSON.parse(data.formContent);
 

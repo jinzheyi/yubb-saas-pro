@@ -21,4 +21,22 @@ public class PlugAppBaseVO {
     @NotNull(message = "应用主图地址不能为空")
     private String mainPic;
 
+    @Schema(description = "版本号", example = "v1.0.0")
+    private String version;
+
+    @Schema(description = "分类", example = "效率工具")
+    private String category;
+
+    @Schema(description = "详情（富文本）")
+    private String detail;
+
+    @Schema(description = "半年订阅价（单位：分，NULL=不提供该时长）", example = "29900")
+    private Long priceHalfYear;
+
+    @Schema(description = "一年订阅价（单位：分，NULL=不提供该时长）", example = "49900")
+    private Long priceYear;
+
+    @Schema(description = "长期订阅价（单位：分，NULL=不提供该时长）", example = "99900")
+    private Long pricePermanent;
+
 }

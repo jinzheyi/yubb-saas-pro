@@ -34,6 +34,11 @@ public interface AiModelConfigService {
     /**
      * 获取当前租户启用的模型配置（多条时取最早创建的一条）
      */
+    /**
+     * 设置主配置（每个租户仅一个；设置前该配置必须已启用）
+     */
+    void setMaster(Long id);
+
     AiModelConfigDO getEnabledConfig();
 
     /**

@@ -55,7 +55,9 @@ public class OAuth2TokenServiceImpl implements OAuth2TokenService {
     @Override
     @Transactional
     public OAuth2AccessTokenDO createAccessToken(Long userId, Integer userType, String clientId, List<String> scopes) {
-        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(clientId);
+        // 租户级客户端解析：登录请求带租户上下文时优先取租户覆盖配置，未配置回退全局默认
+        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(
+                TenantContextHolder.getTenantId(), clientId);
         // 创建刷新令牌
         OAuth2RefreshTokenDO refreshTokenDO = createOAuth2RefreshToken(userId, userType, clientRespDTO, scopes);
         // 创建访问令牌
@@ -71,8 +73,9 @@ public class OAuth2TokenServiceImpl implements OAuth2TokenService {
                 ServiceExceptionUtil.getOrDefault("oauth.refresh_token.invalid", "Invalid refresh token"));
         }
 
-        // 校验 Client 匹配
-        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(clientId);
+        // 校验 Client 匹配（按 refreshToken 归属租户解析客户端配置，刷新请求可能不携带租户头）
+        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(
+                refreshTokenDO.getTenantId(), clientId);
         if (ObjectUtil.notEqual(clientId, refreshTokenDO.getClientId())) {
             throw exception0(GlobalErrorCodeConstants.BAD_REQUEST.getCode(),
                 ServiceExceptionUtil.getOrDefault("oauth.refresh_token.client_mismatch", "Refresh token client ID is invalid"));

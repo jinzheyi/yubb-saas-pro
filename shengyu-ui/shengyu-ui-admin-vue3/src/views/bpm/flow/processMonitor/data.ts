@@ -20,7 +20,10 @@ const loadCategoryTree = async () => {
         categoryTreeCache = Array.isArray(list) ? list : [];
         return categoryTreeCache;
       })
-      .catch(() => []);
+      .catch(() => {
+        categoryOptionsPromise = null;
+        return [];
+      });
   }
   await categoryOptionsPromise;
   return categoryTreeCache;

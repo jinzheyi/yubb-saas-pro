@@ -57,7 +57,7 @@ public class DataSourceTriggerAction implements BpmTriggerActionHandler {
             throw new IllegalArgumentException("datasource 动作必须配置 dsCode");
         }
         Object res = bpmDataSourceService.executeWithSystemContext(dsCode, resolvedParams,
-                buildProcessSystemContext(execution));
+                buildProcessSystemContext(execution, resolvedParams));
         Map<String, String> audit = new HashMap<>(4);
         audit.put("status", "OK");
         audit.put("body", res != null ? JsonUtils.toJsonString(res) : "");
@@ -69,7 +69,7 @@ public class DataSourceTriggerAction implements BpmTriggerActionHandler {
      * 供数据源配置里的 ${sys.startUserId} / ${sys.startUserNickname} / ${sys.processInstanceId} 解析。
      * 实例缺失时兜底为当前登录用户（与发起单语义一致）。键名见 core 的 BpmSystemVars。
      */
-    private Map<String, Object> buildProcessSystemContext(Execution execution) {
+    private Map<String, Object> buildProcessSystemContext(Execution execution, Map<String, Object> resolvedParams) {
         Map<String, Object> sys = new HashMap<>(4);
         BpmInstance instance = execution != null ? execution.getBpmInstance() : null;
         if (instance != null) {
@@ -83,12 +83,32 @@ public class DataSourceTriggerAction implements BpmTriggerActionHandler {
             }
             sys.put("processInstanceId", String.valueOf(instance.getId()));
         } else {
-            LoginUser user = SecurityFrameworkUtils.getLoginUser();
-            if (user != null && user.getId() != null) {
-                sys.put("startUserId", String.valueOf(user.getId()));
-                if (user.getNickname() != null) {
-                    sys.put("startUserNickname", user.getNickname());
-                    sys.put("startUserName", user.getNickname());
+            // 优先从 resolvedParams 取流程发起人上下文（用于前后置/生命周期钩子等 execution == null 场景）
+            if (resolvedParams != null) {
+                Object uid = resolvedParams.get("startUserId");
+                if (uid != null && CharSequenceUtil.isNotBlank(String.valueOf(uid))) {
+                    sys.put("startUserId", String.valueOf(uid));
+                }
+                Object uname = resolvedParams.get("startUserNickname") != null
+                        ? resolvedParams.get("startUserNickname") : resolvedParams.get("startUserName");
+                if (uname != null && CharSequenceUtil.isNotBlank(String.valueOf(uname))) {
+                    sys.put("startUserNickname", String.valueOf(uname));
+                    sys.put("startUserName", String.valueOf(uname));
+                }
+                Object instId = resolvedParams.get("processInstanceId") != null
+                        ? resolvedParams.get("processInstanceId") : resolvedParams.get("instanceId");
+                if (instId != null && CharSequenceUtil.isNotBlank(String.valueOf(instId))) {
+                    sys.put("processInstanceId", String.valueOf(instId));
+                }
+            }
+            if (!sys.containsKey("startUserId")) {
+                LoginUser user = SecurityFrameworkUtils.getLoginUser();
+                if (user != null && user.getId() != null) {
+                    sys.put("startUserId", String.valueOf(user.getId()));
+                    if (user.getNickname() != null) {
+                        sys.put("startUserNickname", user.getNickname());
+                        sys.put("startUserName", user.getNickname());
+                    }
                 }
             }
         }

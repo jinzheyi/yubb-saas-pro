@@ -55,7 +55,7 @@ export const useFlowStore = defineStore({
     }
   },
   persist: {
-    key: 'flow-store',
+    key: 'flow-monitor-store',
     afterRestore: (context) => {
       context.store.ensureDataStructure();
     },

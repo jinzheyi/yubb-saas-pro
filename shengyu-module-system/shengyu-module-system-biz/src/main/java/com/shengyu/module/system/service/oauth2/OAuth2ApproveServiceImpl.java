@@ -3,6 +3,7 @@ package com.shengyu.module.system.service.oauth2;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Assert;
 import com.shengyu.framework.common.util.date.DateUtils;
+import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.module.platform.api.oauth2.PlatformOAuth2ClientApi;
 import com.shengyu.module.platform.api.oauth2.dto.client.OAuth2ClientRespDTO;
 import com.shengyu.module.system.dal.dataobject.oauth2.OAuth2ApproveDO;
@@ -42,7 +43,7 @@ public class OAuth2ApproveServiceImpl implements OAuth2ApproveService {
     @Transactional
     public boolean checkForPreApproval(Long userId, Integer userType, String clientId, Collection<String> requestedScopes) {
         // 第一步，基于 Client 的自动授权计算，如果 scopes 都在自动授权中，则返回 true 通过
-        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(clientId);
+        OAuth2ClientRespDTO clientRespDTO = auth2ClientApi.validOAuthClientFromCache(TenantContextHolder.getTenantId(), clientId);
         Assert.notNull(clientRespDTO, "客户端不能为空"); // 防御性编程
         if (CollUtil.containsAll(clientRespDTO.getAutoApproveScopes(), requestedScopes)) {
             // gh-877 - if all scopes are auto approved, approvals still need to be added to the approval store.

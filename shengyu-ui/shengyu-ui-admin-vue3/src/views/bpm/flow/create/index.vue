@@ -28,7 +28,7 @@
         </div>
       </el-scrollbar>
       <div class="create-approval-header-right">
-        <el-button v-show="!isView" type="primary" @click="submitHandler">发布</el-button>
+        <el-button v-show="!isView" type="primary" :loading="submitting" @click="submitHandler">发布</el-button>
       </div>
     </div>
     <div v-loading="loading" class="create-approval-main">
@@ -56,6 +56,7 @@
   const route = useRoute();
   const flowStore = useFlowStore();
   const loading = ref(false);
+  const submitting = ref(false);
   const { categoryId, processId, processIcon, processKey, processName, processType, formId, businessForm, remark, modelContent, processForm, processSetting, processPermissionList, oaFlowTodo, oaTodoMessage, oaRejectMessage, oaArchiveMessage, oaCcMessage, oaTransferMessage } =
     storeToRefs(flowStore);
   const compRefs = ref(); // 实例化子组件
@@ -103,56 +104,52 @@
     }
   };
   const submitHandler = async () => {
-    // 基础信息
-    // 表单设计
-    // 流程设计
-    // 扩展设置
-    let leavePageFlag = await validateTabs();
-    // let _id = queryObj.value.id
-    // if (_id) {
-    //
-    // } else {
-    // 	leavePageFlag = await validateTabs()
-    // }
-    if (!leavePageFlag) return;
-    const params = {
-      categoryId: categoryId.value,
-      processIcon: processIcon.value,
-      processType: currentProcessType.value,
-      formId: currentProcessType.value === 'business' ? (formId.value || businessForm.value?.formId) : undefined,
-      businessForm: currentProcessType.value === 'business' ? JSON.stringify(businessForm.value || {}) : undefined,
-      processKey: processKey.value,
-      processName: processName.value,
-      remark: remark.value,
-      processId: processId.value,
-      processForm: processForm.value,
-      modelContent: JSON.stringify({
-        key: processKey.value,
-        name: processName.value,
-        nodeConfig: JSON.parse(modelContent.value || '{}'),
-      }),
-      processSetting: {
-        ...processSetting.value,
-        oaMessageFlow: {
-          appId: processSetting.value.appId,
-          oaAppId: processSetting.value.oaAppId,
-          oaSysCode: processSetting.value.oaSysCode,
-          oaPcRoute: processSetting.value.oaPcRoute,
-          oaMobileRoute: processSetting.value.oaMobileRoute,
-          oaFlowTodo: oaFlowTodo.value,
-          oaTodoMessage: oaTodoMessage.value,
-          oaRejectMessage: oaRejectMessage.value,
-          oaArchiveMessage: oaArchiveMessage.value,
-          oaCcMessage: oaCcMessage.value,
-          oaTransferMessage: oaTransferMessage.value
-        }
-      },
-      processPermissionList: processPermissionList.value,
-    };
-    const res = await process.progressCreateApi(params);
-    ElMessage.success('操作成功');
-    // 创建完成 删除 当前tab页
-    removeCurTab();
+    if (submitting.value) return;
+    submitting.value = true;
+    try {
+      let leavePageFlag = await validateTabs();
+      if (!leavePageFlag) return;
+      const params = {
+        categoryId: categoryId.value,
+        processIcon: processIcon.value,
+        processType: currentProcessType.value,
+        formId: currentProcessType.value === 'business' ? (formId.value || businessForm.value?.formId) : undefined,
+        businessForm: currentProcessType.value === 'business' ? JSON.stringify(businessForm.value || {}) : undefined,
+        processKey: processKey.value,
+        processName: processName.value,
+        remark: remark.value,
+        processId: processId.value,
+        processForm: processForm.value,
+        modelContent: JSON.stringify({
+          key: processKey.value,
+          name: processName.value,
+          nodeConfig: JSON.parse(modelContent.value || '{}'),
+        }),
+        processSetting: {
+          ...processSetting.value,
+          oaMessageFlow: {
+            appId: processSetting.value.appId,
+            oaAppId: processSetting.value.oaAppId,
+            oaSysCode: processSetting.value.oaSysCode,
+            oaPcRoute: processSetting.value.oaPcRoute,
+            oaMobileRoute: processSetting.value.oaMobileRoute,
+            oaFlowTodo: oaFlowTodo.value,
+            oaTodoMessage: oaTodoMessage.value,
+            oaRejectMessage: oaRejectMessage.value,
+            oaArchiveMessage: oaArchiveMessage.value,
+            oaCcMessage: oaCcMessage.value,
+            oaTransferMessage: oaTransferMessage.value
+          }
+        },
+        processPermissionList: processPermissionList.value,
+      };
+      await process.progressCreateApi(params);
+      ElMessage.success('操作成功');
+      // 创建完成 删除 当前tab页
+      removeCurTab();
+    } finally {
+      submitting.value = false;
+    }
   };
 
   // 切换选项卡之前，做相应的保存操作

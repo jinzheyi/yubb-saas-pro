@@ -486,6 +486,8 @@
         :instance-id="String(detailRow.instanceId)"
         :task-id="String(detailRow.taskId || '')"
         :instance-state="String(detailRow.instanceState ?? '')"
+        @success="onDetailSuccess"
+        @close="detailVisible = false"
       />
     </el-drawer>
 
@@ -635,8 +637,10 @@
         ElMessage.success(`${label}完成：共处理 ${successCount} 条`);
       }
       selectedPendingRows.value = [];
-      loadTableData();
-      loadCounts();
+      loadTabTable();
+      loadPendingCount();
+      loadTabCounts();
+      loadSidebarModels();
     } catch (e) {
       if (e !== 'cancel') console.error(e);
     } finally {
@@ -1132,6 +1136,7 @@
 
   const handleTabChange = (tabName: string) => {
     window.history.replaceState(window.history.state, '', `/bpm/center?tab=${tabName}`);
+    selectedPendingRows.value = [];
     keyword.value = '';
     selectedModelId.value = '';
     selectedModelKey.value = '';
@@ -1386,9 +1391,22 @@
   };
 
   const removeDraft = async (row: any) => {
-    await ElMessageBox.confirm(`确认删除草稿「${row.processName}」？`, '提示', { type: 'warning' });
+    try {
+      await ElMessageBox.confirm(`确认删除草稿「${row.processName}」？`, '提示', { type: 'warning' });
+    } catch {
+      return;
+    }
     await processInstanceRemoveApi(row.instanceId);
     ElMessage.success('草稿已删除');
+    loadDrafts();
+  };
+
+  const onDetailSuccess = () => {
+    detailVisible.value = false;
+    loadTabTable();
+    loadPendingCount();
+    loadTabCounts();
+    loadSidebarModels();
     loadDrafts();
   };
 

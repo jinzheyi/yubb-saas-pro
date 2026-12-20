@@ -578,6 +578,7 @@
         templateId: '',
         subFormList: [],
         activeSubFormPanels: [],
+        isInitializing: false,
         aiReview: {
           enabled: false,
           confidenceThreshold: 0.8,
@@ -663,6 +664,7 @@
       'form.actionUrl': {
         deep: true,
         handler(val) {
+          if (this.isInitializing) return;
           if (!Array.isArray(val)) {
             this.subFormList = [];
             return;
@@ -701,13 +703,35 @@
 
       show() {
         if (this.disabled) return;
+        this.isInitializing = true;
         this.form = JSON.parse(JSON.stringify(this.nodeConfig));
         const { formStructure } = this.getProcessForm();
         const { formId, formName } = this.getBusinessForm();
-        const businessForm = this.getBusinessForm();
 
         const formConfig = this.form.extendConfig?.formConfig || [];
         this.parentFormStructure = formStructure || {};
+
+        // 先根据 extendConfig.subFormConfigs（兼容旧字符串 actionUrl）重构 actionUrl 数组，再初始化子表单配置
+        const savedMulti = this.form.extendConfig?.subFormConfigs;
+        const rawActionUrl = this.form?.actionUrl;
+        if (Array.isArray(savedMulti) && savedMulti.length) {
+          this.form.actionUrl = savedMulti.map((c) => ({
+            id: c.templateId,
+            name: c.templateName,
+          }));
+        } else if (typeof rawActionUrl === 'string' && rawActionUrl.length) {
+          const colonIdx = rawActionUrl.indexOf(':');
+          if (colonIdx !== -1) {
+            this.form.actionUrl = [{ id: rawActionUrl.slice(0, colonIdx), name: rawActionUrl.slice(colonIdx + 1) }];
+          } else {
+            this.form.actionUrl = [{ id: rawActionUrl, name: rawActionUrl }];
+          }
+        } else if (Array.isArray(rawActionUrl)) {
+          this.form.actionUrl = rawActionUrl;
+        } else {
+          this.form.actionUrl = [];
+        }
+
         // 初始化子表单列表：优先多挂载 subFormConfigs，兼容旧单挂载 subFormConfig
         this.initSubFormList();
         // 初始化 AI 自动预审配置（callAi + extendConfig.aiConfig）
@@ -745,34 +769,19 @@
 
         // 自定义表单新增控制节点是否可编辑参数
         if (formId) {
-          if (formConfig.length === 0) {
-            nextFormConfig = [{ label: formName, id: formId, opera: '1', required: false }];
-          } else {
-            nextFormConfig = formConfig.map((item) => {
-              let opera = '1';
-              if (item.id === formId) {
-                opera = item.opera;
-              }
-              return {
-                label: formName,
-                id: formId,
-                opera: opera,
-                required: item.id === formId ? Boolean(item.required) : false,
-              };
-            });
-          }
+          const matched = formConfig.find((item) => String(item.id) === String(formId));
+          nextFormConfig = [
+            {
+              label: formName,
+              id: formId,
+              opera: matched ? matched.opera : '1',
+              required: matched ? Boolean(matched.required) : false,
+            },
+          ];
         }
         // 只增量更新 formConfig，保留 extendConfig 上的其它键（triggerConfig / preHandlers / postHandlers / matrixConfig 等）
         patchExtendConfig(this.form, { formConfig: nextFormConfig });
 
-        // 将后台给的 actionUrl 重新组装
-        const newActionUrl = this.form?.actionUrl;
-        if (newActionUrl && newActionUrl.length !== 0) {
-          const val = newActionUrl.split(':');
-          this.form.actionUrl = [{ id: val[0], name: val[1] }];
-        } else {
-          this.form.actionUrl = [];
-        }
         // 根据 setType 给 nodeAssigneeList nodeCandidate做初始化
         const setType = this.form.setType;
         if ([1, 3, 7, 10].includes(setType)) {
@@ -808,6 +817,9 @@
             })
             .catch(() => {});
         }
+        this.$nextTick(() => {
+          this.isInitializing = false;
+        });
       },
       editTitle(refName) {
         if (this.disabled) return;
@@ -853,7 +865,7 @@
         }
         // 票签校验：仅支持指定成员/角色/部门，且权重合计需等于 100
         if (_form.examineMode === 4) {
-          if (![1, 3, 7, 10].includes(_form.setType)) {
+          if (![1, 3, 7].includes(_form.setType)) {
             return ElMessage.warning('票签仅支持「指定成员 / 角色 / 部门」审批人类型，请调整审批人类型或改用其他审批方式');
           }
           if (!_form.passWeight || Number(_form.passWeight) < 1 || Number(_form.passWeight) > 100) {
@@ -1011,6 +1023,9 @@
             sf.writeBackMappings = Array.isArray(saved.writeBackMappings)
               ? JSON.parse(JSON.stringify(saved.writeBackMappings))
               : [];
+            sf.fieldPermissions = Array.isArray(saved.fieldPermissions)
+              ? JSON.parse(JSON.stringify(saved.fieldPermissions))
+              : [];
           }
           this.loadSubFormStructure(item.id);
           return sf;
@@ -1086,7 +1101,16 @@
         return { minSelected: 1 };
       },
       selectHandle_nodeCandidate(nodeCandidate) {
-        const safeCandidate = nodeCandidate || { type: [1, 2].includes(this.form.selectMode) ? 0 : 1, assignees: [] };
+        const expectedType = [1, 2].includes(this.form.selectMode) ? 0 : 1;
+        const safeCandidate =
+          nodeCandidate && typeof nodeCandidate === 'object'
+            ? {
+                ...nodeCandidate,
+                type: nodeCandidate.type !== undefined ? nodeCandidate.type : expectedType,
+                assignees: Array.isArray(nodeCandidate.assignees) ? nodeCandidate.assignees : [],
+              }
+            : { type: expectedType, assignees: [] };
+        this.form.nodeCandidate = safeCandidate;
         const limit = this.getSelectModeLimit(this.form.selectMode);
         // form.nodeCandidate: {type: 0(用户)|1(角色), assignees: {name, id}[]}
         // select type: 1人员, 3角色 5子表单
@@ -1124,13 +1148,11 @@
           // 上次setType 为 1:选择成员 / 3:角色 / 7:部门 对 nodeAssigneeList 重置
           this.form.nodeAssigneeList = [];
         } else if (oldType === 4) {
-          // 4: 发起人自选 重置
+          // 4: 发起人自选 重置（保留 type，避免切回时 type 丢失）
           this.form.nodeCandidate = {
+            type: [1, 2].includes(this.form.selectMode) ? 0 : 1,
             assignees: [],
           };
-        } else if ([5].includes(oldType)) {
-          // 发起人自己 对 actionUrl 重置
-          this.form.actionUrl = [];
         }
         // 新数据
         if ([1, 3, 7, 10].includes(setType)) {
@@ -1143,9 +1165,9 @@
               .catch(() => {});
           }
         } else if (setType === 4) {
-          if (!Array.isArray(this.form.nodeCandidate?.assignees)) this.selectModeChange(this.form.selectMode);
-        } else if (setType === 5) {
-          if (!this.form.actionUrl) this.form.actionUrl = [];
+          if (!Array.isArray(this.form.nodeCandidate?.assignees) || this.form.nodeCandidate?.type === undefined) {
+            this.selectModeChange(this.form.selectMode);
+          }
         }
       },
       toText(nodeConfig) {
@@ -1223,30 +1245,6 @@
           }
         } catch (e) {
           this.subFormStructure = {};
-        }
-      },
-      handleInput() {
-        let value = Number(this.form.term);
-        // 如果输入的是非数字字符，重置 form.term 为空字符串
-        if (isNaN(value)) {
-          this.form.term = '';
-        } else {
-          if (value === 0) {
-            this.form.term = '';
-          } else {
-            // 取整并保留正整数部分
-            value = Math.floor(value);
-            this.$set(this, 'form.term', value);
-          }
-        }
-      },
-
-      onChangeCheckbox(event) {
-        if(!event) {
-          this.form.workDay = 1
-          this.form.workTime = '23:59'
-        } else {
-          this.form.workTime = '23:59'
         }
       },
     },

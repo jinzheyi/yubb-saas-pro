@@ -15,6 +15,7 @@
       :headers="headers"
       :file-list="fileList"
       :on-success="handleUploadSuccess"
+      :on-error="handleUploadError"
       :auto-upload="true"
       :accept="accept.join(',')"
     >
@@ -192,7 +193,6 @@
       number.value--;
       fileList.value = fileList.value.filter((item) => item.id !== file.id);
       updateModelValue();
-      emit('success', {});
       isLoading.value = false;
     } catch (e) {
       isLoading.value = false;
@@ -247,37 +247,43 @@
   }
 
   // 上传失败
-  // function handleUploadError() {
-  // ElMessage.error(`上传失败`)
-  // }
+  function handleUploadError() {
+    multipleCount = Math.max(0, multipleCount - 1);
+    if (multipleCount === 0) {
+      isLoading.value = false;
+    }
+    ElMessage.error('上传失败');
+  }
 
   // 预览
   function previewFile(file) {
-    if (!props.preview) return;
+    if (!props.preview || !file) return;
 
     const officeFiles = ['.docx', '.pptx', '.xlsx', '.doc', '.ppt', '.xls'];
     const pdfFiles = ['.pdf'];
-
-    // 根据file.url确定是否是office文件
-    const isOffice = officeFiles.some((item) => file.name.indexOf(item) > -1);
-    const isPdf = pdfFiles.some((item) => file.name.indexOf(item) > -1);
-    const isBlob = file.url.startsWith('blob:');
-
-    if (isOffice) {
-      let fileUrl = file.url;
-      if (isBlob) {
-        fileUrl = file.response.data.url;
-      }
-      dialogUrl.value = 'https://view.officeapps.live.com/op/view.aspx?src=' + encodeURIComponent(fileUrl);
-    } else if (isPdf) {
-      dialogUrl.value = isBlob ? file.response.data.url : file.url;
-    } else {
-      // window.location.href = isBlob ? file.response.data.url : file.url
-      window.open(isBlob ? file.response.data.url : file.url);
+    const fileName = file.name || '';
+    const rawUrl = file.url || file.response?.data?.url || '';
+    if (!rawUrl) {
+      ElMessage.warning('文件地址不存在，无法预览');
       return;
     }
 
-    dialogTitle.value = file.name;
+    // 根据file.url确定是否是office文件
+    const isOffice = officeFiles.some((item) => fileName.indexOf(item) > -1);
+    const isPdf = pdfFiles.some((item) => fileName.indexOf(item) > -1);
+    const isBlob = typeof file.url === 'string' && file.url.startsWith('blob:');
+    const resolvedUrl = isBlob ? file.response?.data?.url || file.url : rawUrl;
+
+    if (isOffice) {
+      dialogUrl.value = 'https://view.officeapps.live.com/op/view.aspx?src=' + encodeURIComponent(resolvedUrl);
+    } else if (isPdf) {
+      dialogUrl.value = resolvedUrl;
+    } else {
+      window.open(resolvedUrl);
+      return;
+    }
+
+    dialogTitle.value = fileName;
     dialogVisible.value = true;
   }
 

@@ -4,12 +4,15 @@ import cn.hutool.core.text.CharSequenceUtil;
 import com.shengyu.framework.bpm.core.BpmEngine;
 import com.shengyu.framework.bpm.core.core.BpmContext;
 import com.shengyu.framework.bpm.core.entity.BpmExtInstance;
+import com.shengyu.framework.bpm.core.entity.BpmHisInstance;
 import com.shengyu.framework.bpm.core.entity.BpmInstance;
+import com.shengyu.framework.bpm.core.entity.BpmProcessForm;
 import com.shengyu.framework.bpm.core.entity.BpmTask;
 import com.shengyu.framework.bpm.core.model.NodeModel;
 import com.shengyu.framework.bpm.core.model.ProcessModel;
 import com.shengyu.framework.bpm.core.spi.BpmNodeHandlerSpi;
 import com.shengyu.framework.common.exception.ServiceException;
+import com.shengyu.module.bpm.dal.mysql.BpmProcessFormExtMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -31,6 +34,10 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
     @Lazy
     @Autowired(required = false)
     private BpmEngine bpmEngine;
+
+    @Lazy
+    @Autowired(required = false)
+    private BpmProcessFormExtMapper bpmProcessFormExtMapper;
 
     @SuppressWarnings("unchecked")
     public void executePreHandlers(NodeModel nodeModel, BpmTask task) {
@@ -143,10 +150,34 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
 
     private Map<String, Object> loadInstanceVars(Long instanceId) {
         if (instanceId == null || bpmEngine == null) return new HashMap<>();
+        Map<String, Object> result = new HashMap<>();
+        // 1. 兜底加载流程表单字段（终审结束/拒绝终止后运行态实例已被移除时仍可读到表单数据）
+        if (bpmProcessFormExtMapper != null) {
+            try {
+                BpmProcessForm form = bpmProcessFormExtMapper.selectOne(
+                        new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<BpmProcessForm>()
+                                .eq(BpmProcessForm::getInstanceId, instanceId)
+                                .last("LIMIT 1"));
+                if (form != null && CharSequenceUtil.isNotBlank(form.getContent())) {
+                    Map<String, Object> formVars = FlowForm.convertArgs(form.getContent());
+                    if (formVars != null) {
+                        result.putAll(formVars);
+                    }
+                }
+            } catch (Exception ignored) {
+                // ignore
+            }
+        }
+        // 2. 加载运行态实例变量；若实例已结束则回退历史实例
         BpmInstance inst = bpmEngine.queryService().getInstance(instanceId);
-        Map<String, Object> vars = inst != null ? inst.variableToMap() : null;
-        Map<String, Object> result = vars != null ? new HashMap<>(vars) : new HashMap<>();
+        if (inst == null) {
+            inst = bpmEngine.queryService().getHistInstance(instanceId);
+        }
         if (inst != null) {
+            Map<String, Object> vars = inst.variableToMap();
+            if (vars != null) {
+                result.putAll(vars);
+            }
             result.putIfAbsent("instanceId", inst.getId());
             result.putIfAbsent("processId", inst.getProcessId());
             result.putIfAbsent("startUserId", inst.getCreateId());

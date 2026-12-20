@@ -94,6 +94,11 @@ public class ProcessController extends ApiController {
     public CommonResult<BpmProcessDTO> get(@RequestParam @Parameter(description = "id", name = "流程ID") Long id) {
         return CommonResult.success(flwProcessService.getDtoById(id));
     }
+    @Operation(summary ="普通员工发起流程时获取流程详情（校验发起范围权限）")
+    @GetMapping("/launch-detail")
+    public CommonResult<BpmProcessDTO> launchDetail(@RequestParam @Parameter(description = "id", name = "流程ID") Long id) {
+        return CommonResult.success(flwProcessService.getLaunchDtoById(id));
+    }
     @Operation(summary ="查询 key 业务流程信息")
     //@RequiresPermissions("flw:process:business")
     @GetMapping("/business")

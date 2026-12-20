@@ -163,6 +163,9 @@ export const useFlowStore = defineStore({
         }
       };
       
+      if (!this.processSetting) {
+        this.processSetting = initialState().processSetting;
+      }
       if (!this.processSetting.oaMessageFlow) {
         this.processSetting.oaMessageFlow = Object.assign({}, defaultOaMessageFlow);
       } else {

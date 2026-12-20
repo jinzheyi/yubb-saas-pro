@@ -23,8 +23,11 @@ export function pagePrintTemplateApi(params: any) {
   return defHttp.post({ url: api.page, params })
 }
 
-export function listPrintTemplateByFormApi(formTemplateId: number | string) {
-  return defHttp.get({ url: api.listByForm, params: { formTemplateId } })
+export function listPrintTemplateByFormApi(formTemplateId?: number | string) {
+  return defHttp.get({
+    url: api.listByForm,
+    params: formTemplateId != null && formTemplateId !== '' ? { formTemplateId } : undefined
+  })
 }
 
 export function getPrintTemplateApi(id: number | string) {
