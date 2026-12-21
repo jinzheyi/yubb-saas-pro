@@ -501,7 +501,14 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     public PageResult<UserRespVO> getUserPage(UserPageReqVO reqVO) {
-        PageResult<UserRespVO> userRespVOPageResult = userMapper.selectJoinPage(reqVO, getDeptConditionUserIds(reqVO.getDeptId()));
+        Set<Long> deptUserIds = null;
+        if (reqVO.getDeptId() != null) {
+            deptUserIds = getDeptConditionUserIds(reqVO.getDeptId());
+            if (CollUtil.isEmpty(deptUserIds)) {
+                return PageResult.empty();
+            }
+        }
+        PageResult<UserRespVO> userRespVOPageResult = userMapper.selectJoinPage(reqVO, deptUserIds);
         if (CollUtil.isEmpty(userRespVOPageResult.getList())) {
             return userRespVOPageResult;
         }

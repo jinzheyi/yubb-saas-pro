@@ -26,3 +26,6 @@ VITE_BASE_PATH=/
 
 # 输出路径
 VITE_OUT_DIR=dist-platform
+
+# 验证码的开关（与后端默认开启保持一致）
+VITE_APP_CAPTCHA_ENABLE=true
