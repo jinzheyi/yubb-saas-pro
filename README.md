@@ -17,6 +17,10 @@
 </p>
 
 <p>
+  <strong>简体中文</strong> | <a href="README_EN.md">English</a>
+</p>
+
+<p>
   <a href="https://shengyukj.top/">官网文档</a> ·
   <a href="https://shengyukj.top/guide/explain/experience">在线演示</a> ·
   <a href="https://shengyukj.top/guide/introduce/commercial">商业授权与证书查验</a> ·

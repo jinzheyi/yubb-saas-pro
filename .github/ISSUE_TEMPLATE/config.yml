@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 官方文档与常见问题
+    url: https://shengyukj.top/guide/explain/faq
+    about: 部署排查、账号说明与五大核心模块文档
+  - name: 开源使用登记（Gitee #IBKEPM）
+    url: https://gitee.com/jinzheyi/yubb-saas-pro/issues/IBKEPM
+    about: 登记企业或个人使用信息，免费展示在官网已登记单位墙
+  - name: 商业授权与正版查验
+    url: https://shengyukj.top/guide/introduce/commercial
+    about: 14 天全功能免费试用、商业 Token 报价与离线证书查验

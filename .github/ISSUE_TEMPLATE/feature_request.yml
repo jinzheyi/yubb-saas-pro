@@ -1,0 +1,18 @@
+name: 功能建议 / Feature Request
+description: 提出新功能想法、优化建议或行业插件需求
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 业务场景与痛点
+      description: 说明你在什么业务场景下需要这项能力。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的实现方案
+      description: 如有设计思路或参考截图，欢迎补充。
+    validations:
+      required: true

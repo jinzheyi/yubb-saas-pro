@@ -1,0 +1,33 @@
+name: Bug 反馈 / Bug Report
+description: 反馈系统异常、部署报错或界面问题
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 清晰描述你遇到的现象以及预期行为。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开页面 / 执行命令 ...
+        2. 点击 ...
+        3. 出现报错 ...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      placeholder: "例如：v1.1.0 / JDK 17 / MySQL 8.0 / Docker Compose"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 关键日志或截图（请先脱敏密码与密钥）
+      render: shell
