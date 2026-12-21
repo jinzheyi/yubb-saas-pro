@@ -2970,6 +2970,17 @@ INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cro
 SELECT '插件授权到期停用 Job', 2, 'plugExpireJob', '', '0 30 2 * * ?', 3, 0, 0, '1', '1', b'0'
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `infra_job` WHERE `handler_name` = 'plugExpireJob' AND `deleted` = b'0');
 
+-- IM 定时任务（handler_name 对应 system 模块 job/im 下的 Spring Bean）
+-- 大群未读合并是正确性任务：Redis dirty key 每 1 分钟合并一次到 DB，默认开启
+INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `updater`, `deleted`)
+SELECT 'IM 大群未读合并 Job', 1, 'imLargeGroupUnreadMergeJob', '', '0 * * * * ?', 3, 0, 0, '1', '1', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `infra_job` WHERE `handler_name` = 'imLargeGroupUnreadMergeJob' AND `deleted` = b'0');
+
+-- 语音播放状态历史清理：保留 90 天，每日 3:40 分批清理（错开 2:30/3:00 的插件任务）
+INSERT INTO `infra_job` (`name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `updater`, `deleted`)
+SELECT 'IM 语音播放清理 Job', 1, 'imVoicePlayCleanupJob', '', '0 40 3 * * ?', 3, 0, 0, '1', '1', b'0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `infra_job` WHERE `handler_name` = 'imVoicePlayCleanupJob' AND `deleted` = b'0');
+
 -- 同步 BPM 菜单（统一「流程办理」，清理分散子菜单）
 DELETE FROM `tenant_menu` WHERE `id` IN (506910000000005, 506910000000006, 506910000000007, 506910000000008, 506910000000009);
 
