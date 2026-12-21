@@ -13,9 +13,9 @@ import 'package:shengyu_ui_admin_im/core/platform/video_compression_config.dart'
 /// 4. 本文件注释使用中文，降低后续维护成本。
 ///
 /// 环境自适应规则：
-/// - 可通过 `--dart-define=IM_ENV=local` 或 `IM_ENV=prod`（别名 `dev`）显式指定环境；
-/// - 未显式指定时：Debug / Profile 构建自动使用 `local`（连接本机 mDNS 域名），
-///   Release 构建自动使用 `prod`（连接生产环境）。
+/// - 默认直连线上环境（`prod`，默认域名 `apisaas.shengyukj.top`，可通过 `--dart-define=PROD_HOST=api.your-domain.com` 一键切换私有化域名）；
+/// - 本地后端联调时显式传入 `--dart-define=IM_ENV=local --dart-define=LOCAL_HOST=192.168.x.x`（支持局域网 IP 或 `.local` 域名）；
+/// - 也可通过 `--dart-define=API_BASE_URL=...` 与 `--dart-define=SOCKET_URL=...` 精确覆写完整地址。
 ///
 /// 参考来源：
 /// - `shengyu-ui/shengyu-ui-admin-uniappx/config/app.config.uts`
@@ -28,16 +28,16 @@ abstract final class AppConfig {
   /// 应用展示名称。
   static const String appName = '钰信';
 
-  /// 显式指定的环境（`local` / `prod` / `dev`）；留空则按构建模式自适应。
+  /// 显式指定的环境（`local` / `prod`）；留空时默认连接线上 `prod`，避免开源拉取或打包误连本机地址。
   static const String _configuredEnv = String.fromEnvironment(
     'IM_ENV',
-    defaultValue: '',
+    defaultValue: 'prod',
   );
 
-  /// 本地开发机主机名（默认 mDNS `.local` 域名，运行时自动解析为当前局域网 IP，不依赖固定 IP）。
+  /// 本地开发机主机名或局域网 IP（本地联调时建议通过 `--dart-define=LOCAL_HOST=192.168.x.x` 传入）。
   static const String localHost = String.fromEnvironment(
     'LOCAL_HOST',
-    defaultValue: 'MacBook-Pro-3.local',
+    defaultValue: '127.0.0.1',
   );
 
   static String? _resolvedLocalHost;
@@ -122,8 +122,11 @@ abstract final class AppConfig {
   /// 本地 WebSocket 服务端口（对应 `application-local.yaml` 中 `shengyu.netty.port`）。
   static const int localWsPort = 9000;
 
-  /// 生产环境域名（对应后端 `dev` 生产配置）。
-  static const String prodHost = 'apisaas.shengyukj.top';
+  /// 生产环境域名（私有化交付时可通过 `--dart-define=PROD_HOST=api.example.com` 覆写，无需改源码）。
+  static const String prodHost = String.fromEnvironment(
+    'PROD_HOST',
+    defaultValue: 'apisaas.shengyukj.top',
+  );
 
   static const String _overrideApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -147,15 +150,13 @@ abstract final class AppConfig {
   );
 
   /// 当前是否处于本地联调环境。
+  ///
+  /// Release 构建始终强制走生产环境；Debug / Profile 仅在显式传入 `--dart-define=IM_ENV=local` 时走本地。
   static bool get isLocalEnv {
-    final env = _configuredEnv.trim().toLowerCase();
-    if (env == 'local') {
-      return true;
-    }
-    if (env == 'prod' || env == 'dev' || env == 'production') {
+    if (kReleaseMode) {
       return false;
     }
-    return !kReleaseMode;
+    return _configuredEnv.trim().toLowerCase() == 'local';
   }
 
   /// 当前生效的环境名称（`local` 或 `prod`）。
@@ -163,8 +164,8 @@ abstract final class AppConfig {
 
   /// App 端 HTTP 地址。
   ///
-  /// - `local` 环境：`http://MacBook-Pro-3.local:48080/app-api`
-  /// - `prod` 环境：`https://apisaas.shengyukj.top/app-api`
+  /// - `prod` 环境（默认）：`https://$prodHost/app-api`
+  /// - `local` 环境：`http://$effectiveLocalHost:$localHttpPort/app-api`
   /// - 支持通过 `--dart-define=API_BASE_URL=...` 强制覆盖。
   static String get apiBaseUrl {
     if (_overrideApiBaseUrl.isNotEmpty) {
@@ -177,8 +178,8 @@ abstract final class AppConfig {
 
   /// IM WebSocket 地址。
   ///
-  /// - `local` 环境：`ws://MacBook-Pro-3.local:9000/ws`
-  /// - `prod` 环境：`wss://apisaas.shengyukj.top/ws`
+  /// - `prod` 环境（默认）：`wss://$prodHost/ws`
+  /// - `local` 环境：`ws://$effectiveLocalHost:$localWsPort/ws`
   /// - 支持通过 `--dart-define=SOCKET_URL=...` 强制覆盖。
   static String get socketUrl {
     if (_overrideSocketUrl.isNotEmpty) {

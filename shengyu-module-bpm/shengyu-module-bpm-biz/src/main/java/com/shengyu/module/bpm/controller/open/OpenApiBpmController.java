@@ -125,6 +125,8 @@ public class OpenApiBpmController {
     // ==================== 鉴权 ====================
 
     private BpmOpenApp auth(HttpServletRequest request, String scope) {
+        com.shengyu.framework.bpm.core.license.BpmLicenseGuard.assertFeature(
+                com.shengyu.framework.bpm.core.license.BpmLicenseFeature.BPM_OPENAPI, "开放平台 OpenAPI");
         String appKey = request.getHeader("X-Bpm-AppKey");
         String timestamp = request.getHeader("X-Bpm-Timestamp");
         String nonce = request.getHeader("X-Bpm-Nonce");

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_remote_data_source.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
-import 'package:shengyu_ui_admin_im/features/profile/domain/models/tenant_item.dart';
+import 'package:shengyu_ui_admin_im/core/auth/tenant_list_item_dto.dart';
 
 /// App 端扫码登录 Web 端确认页（仿微信扫码确认）
 class QrLoginConfirmPage extends ConsumerStatefulWidget {
@@ -24,7 +24,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
   String? _errorMessage;
   String _webIp = '';
   String _webDeviceDesc = 'Web 浏览器';
-  List<TenantItem> _tenants = const [];
+  List<TenantListItemDto> _tenants = const [];
   int? _selectedTenantId;
 
   @override
@@ -41,7 +41,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
     final api = ref.read(authRemoteDataSourceProvider);
     try {
       final scanInfo = await api.scanQrCode(qrId: widget.qrId);
-      List<TenantItem> tenants = const [];
+      List<TenantListItemDto> tenants = const [];
       try {
         tenants = await api.getMyTenantList();
       } catch (_) {
@@ -213,7 +213,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
             items: _tenants
                 .map((t) => DropdownMenuItem<int>(
                       value: int.tryParse(t.id),
-                      child: Text(t.name),
+                      child: Text(t.tenantName),
                     ))
                 .where((item) => item.value != null)
                 .toList(),

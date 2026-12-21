@@ -986,6 +986,8 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateProcessModel(UpdateProcessModelDTO dto) {
+        com.shengyu.framework.bpm.core.license.BpmLicenseGuard.assertFeature(
+                com.shengyu.framework.bpm.core.license.BpmLicenseFeature.BPM_LIVE_EDIT, "流程监控热修改");
         BpmInstance flwInstance = flwInstanceMapper.selectById(dto.getInstanceId());
         BpmAssert.isTrue(null == flwInstance, "流程实例未找到或已结束");
         ProcessModel processModel = BpmContext.fromJson(dto.getModelContent(), ProcessModel.class);

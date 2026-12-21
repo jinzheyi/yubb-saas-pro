@@ -1,460 +1,269 @@
-<p align="center">
- <img src="https://img.shields.io/badge/Spring%20Boot-2.7.18-blue.svg" alt="Spring Boot">
- <img src="https://img.shields.io/badge/Vue-3.5-brightgreen.svg" alt="Vue">
- <img src="https://img.shields.io/badge/Flutter-3.x-02569B.svg" alt="Flutter">
- <img src="https://img.shields.io/badge/MySQL-8.0-blue.svg" alt="MySQL">
- <img src="https://img.shields.io/badge/LiveKit-私有化音视频-orange.svg" alt="LiveKit">
- <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="Apache-2.0 License"></a>
+<div align="center">
+
+<h1>圣钰 SaaS Pro</h1>
+
+<p>
+  <strong>真·多租户架构 · 自研 BPM 流程引擎 · 钰信企业 IM 与私有化音视频 · 全链路加密 · 插件市场商业闭环</strong>
 </p>
 
-<h1 align="center">圣钰 SaaS Pro</h1>
-
-<p align="center">
-  <b>多租户 SaaS 运营平台 + 自研工作流引擎 + 企业级 IM 与音视频，四端一体的企业数字化底座</b>
+<p>
+  <a href="https://shengyukj.top/"><img src="https://img.shields.io/badge/Docs-shengyukj.top-4f46e5.svg" alt="Official Docs"></a>
+  <img src="https://img.shields.io/badge/JDK-8%20%2F%2017-blue.svg" alt="JDK 8/17">
+  <img src="https://img.shields.io/badge/Spring%20Boot-2.7.18-6db33f.svg" alt="Spring Boot 2.7.18">
+  <img src="https://img.shields.io/badge/Vue-3.5-42b883.svg" alt="Vue 3.5">
+  <img src="https://img.shields.io/badge/Flutter-3.x-02569B.svg" alt="Flutter 3">
+  <img src="https://img.shields.io/badge/LiveKit-Private%20RTC-orange.svg" alt="LiveKit">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="Apache-2.0"></a>
 </p>
 
-<p align="center">
-  平台运营端 · 租户管理端 · 钰信 Flutter App · 统一服务端<br/>
-  一套代码，交付完整的企业级产品，而不是一堆需要拼装的后台模板
+<p>
+  <a href="https://shengyukj.top/">官网文档</a> ·
+  <a href="https://shengyukj.top/guide/explain/experience">在线演示</a> ·
+  <a href="https://shengyukj.top/guide/introduce/commercial">商业授权与证书查验</a> ·
+  <a href="https://gitee.com/jinzheyi/yubb-saas-pro/issues/IBKEPM">已登记使用单位</a>
 </p>
 
-<p align="center">
-  如果这个项目对你有启发或帮助，欢迎 <b>Star ⭐ Fork 👀</b>，这是对独立开发者最大的鼓励
-</p>
+</div>
 
 ---
 
-## 🖼 一分钟看懂这个项目
+## 为什么做这套系统
 
-| 租户工作台 | 自研可视化流程设计器 |
-| --- | --- |
-| ![租户工作台](docs/images/screenshots/tenant-dashboard.png) | ![流程设计器](docs/images/screenshots/bpm-designer.png) |
+做企业级 SaaS 产品或给客户交付私有化项目，最耗时、最容易返工的不是行业业务本身，而是底层的五块硬骨头：**多租户隔离、复杂审批流、企业内部 IM 与音视频、接口与落库安全、按模块售卖的插件体系**。
 
-| 流程监控中心 | 平台运营指挥台 |
-| --- | --- |
-| ![流程监控](docs/images/screenshots/bpm-monitor.png) | ![平台指挥台](docs/images/screenshots/platform-dashboard.png) |
+**圣钰 SaaS Pro** 把这五块放进了同一套身份体系与同一套工程里：
 
-> 以上均为系统真实运行界面截图，非概念图。
-
-## ✨ 它解决了什么问题
-
-**你是要做一个 SaaS 产品、企业内部平台，还是给客户做私有化交付？无论哪条路，你都绕不开这些底座：**
-
-| 你要做的 | 这个项目已经做好的 |
-| --- | --- |
-| 多租户 SaaS 运营 | 租户/套餐/账号体系、租户级菜单与数据隔离、OAuth2 终端租户级覆盖 |
-| 审批流与业务流程 | **自研可视化流程引擎**：拖拽设计、审批矩阵、超时自动审批/升级/转办、触发器补偿、AI 审单 |
-| 企业内部沟通协作 | 钰信 Flutter App：组织通讯录、单聊群聊、已读回执、群文件、音视频通话 |
-| 私有化音视频 | LiveKit 媒体面独立部署，信令/呼叫状态/审计由服务端统一管理，客户网络内落地 |
-| 安全与合规 | RSA 密钥协商 + AES-256-GCM 全链路加密 + 防重放 + 证书固定，四端同一租户边界 |
-| 持续扩展 | 插件市场订阅体系、表单/大屏设计器、代码生成器、开放接口（OpenAPI） |
-
-**一句话：把「从零到可交付」之间最贵的 6~12 个月底座开发，直接省掉。**
+- **平台运营端**（Vue 3）负责租户、套餐、插件上架审核与 App 版本分发；
+- **租户管理端**（Vue 3）负责组织权限、自研 BPM 审批流、插件订阅与 IM 审计；
+- **钰信客户端**（Flutter Android / iOS / Web）直接复用租户通讯录，实现单聊群聊、群文件预览与私有化音视频通话；
+- **底层核心库** `shengyu-core`（20 个 Starter 模块）独立沉淀并发布至 Maven 中央仓库（`io.github.jinzheyi:shengyu-core:1.1.0`），业务仓库保持清晰边界，适合直接二次开发与长期私有化交付。
 
 ---
 
-## 🎯 核心亮点
+## 五大核心能力
 
-### 🔄 自研工作流引擎（项目的灵魂）
+### 1. 真·多租户架构
 
-这不是简单集成开源工作流，而是基于 `shengyu-core` 独立沉淀的流程引擎内核（`shengyu-spring-boot-starter-bpm`）+ 业务层完整实现：
+不是在表里加一列 `tenant_id` 了事，本项目从前端入口到缓存和异步任务做了全链路物理与逻辑隔离：
 
-- **可视化流程设计器**：基础信息 → 表单设计 → 流程画布 → 扩展设置，四步发布；审批节点、条件分支、延迟等待、触发器节点拖拽即用
-- **审批矩阵**：按规则码 × 组织维度自动命中审批人，命中日志全程可追溯
-- **超时治理**：临近提醒（站内信）、超时自动通过/拒绝/升级上级主管/自动转办，全部留痕审计
-- **可靠性内核**：触发器失败自动退避重试 + Outbox 补偿恢复 + 分布式锁多实例安全，进程重启不丢事件
-- **AI 审单**：接入自建 AI 模型配置，审批意见智能摘要
-- **流程监控中心**：在途实例、超时/超期、触发器异常与死信、节点耗时分析，一屏总览
+- **双端物理拆分**：平台端（`shengyu-ui-platform-vue3` → `/platform-api`，`@ps.hasPermission`）与租户端（`shengyu-ui-admin-vue3` → `/admin-api`，`@ss.hasPermission`）彻底分治；移动端与钰信走 `/app-api`。
+- **数据、缓存与异步透传**：`shengyu-spring-boot-starter-biz-tenant` 通过 MyBatis-Plus 自动拼接 `tenant_id`（`platform` / `tenant` / `infra` 等全局前缀自动豁免）；`TenantRedisCacheManager` 自动追加 `:<tenantId>` 键后缀；MQ 与 `@TenantJob` 定时任务自动维护租户上下文。
+- **套餐、席位与多企业切换**：支持租户套餐菜单集、最大席位配额（`account_count`）、OAuth2 客户端租户级覆盖，以及单账号（`system_saas_user`）关联多企业后的安全切换。
 
-### 🏢 真·多租户 SaaS 架构
-
-- 平台端运营租户、套餐、平台用户与全局能力；租户端独立完成组织、权限与业务配置
-- 租户上下文贯穿全部请求链路：RBAC + 数据权限 + 租户级菜单/字典/OAuth2 客户端配置
-- 租户可以拥有自己的管理员、套餐边界、插件订阅与审计日志
-
-### 💬 钰信：长在组织架构上的企业 IM
-
-- Netty + Protobuf 高性能实时通道，会话/消息/群组/设备/推送/审计统一服务端治理
-- 微信级体验：引用回复、合并转发、@ 提及、已读回执、消息收藏、群文件、消息搜索
-- 组织即通讯录：租户端维护的部门/成员/权限直接成为协作边界，不用再维护第二套 IM 账号体系
-- 单聊/群聊语音视频，来电通知 + 原生来电界面 + 悬浮小窗/桌面画中画（PiP）
-
-### 🔐 全链路传输安全（企业级、零成本接入）
-
-- App 端 `RSA-2048-OAEP` 协商 256-bit AES 会话密钥，服务端托管 Redis，客户端零硬编码密钥
-- 请求/响应全量 `AES-256-GCM` 加密 + `HMAC-SHA256` 签名 + Timestamp/Nonce 防重放
-- Flutter Release 禁代理直连、仅信任系统 CA、支持证书指纹固定（TLS Pinning）、R8 + 符号混淆
-
-### 🔌 插件市场与订阅运营
-
-- 平台端上架插件应用、维护价格与版本；租户端浏览、订阅、续费
-- 订阅到期自动提醒（站内信模板 + 定时任务）、授权到期自动停用，形成完整商业闭环
+| 平台运营后台 | 租户与套餐治理 |
+| :---: | :---: |
+| ![平台运营后台](docs/images/screenshots/platform-dashboard.png) | ![租户管理](docs/images/screenshots/platform-tenant.png) |
 
 ---
 
-## 🧭 系统架构
+### 2. 自研 BPM 流程引擎
+
+流程内核独立沉淀在 `shengyu-spring-boot-starter-bpm`，业务层位于 `shengyu-module-bpm`（30 张 `sy_bpm_*` 表），专为国内企业复杂审批与高可靠补偿场景打造：
+
+- **四步可视化建模**：基础信息 → 表单设计 → 流程画布 → 扩展配置，支持串/并行会签、或签、条件分支、延迟节点、多种驳回策略、转办委托、套打模板及四类动态数据源（字典 / SQL / HTTP / Spring Bean）。
+- **多维审批矩阵**：`BpmMatrixRuleEngine` 按业务规则与组织维度版本化路由审批人，每次命中写入 `BpmMatrixHitLog` 审计日志。
+- **工作日历与超时治理**：支持租户级节假日与调休工作日历（`sy_bpm_work_calendar`），定时扫描临近提醒并执行超时自动通过、自动拒绝、升级主管或自动转办。
+- **触发器 Outbox 补偿**：支持无代码字段回写（`set_field`）、`@BpmAction` Bean 与 HTTP 回调；异步触发先落 `PENDING` 状态 Outbox 记录（带幂等键）再投递，失败退避重试、超限入死信监控，进程重启不丢事件。
+- **AI 审单、热编辑与 OpenAPI**：支持接入自建模型生成审批摘要与智能路由（带人工兜底降级）、运行态模型热编辑，以及基于 `HMAC-SHA256` 签名防重放的 `/open-api/bpm/**`。
+
+| 可视化流程设计器 | 流程监控中心 |
+| :---: | :---: |
+| ![流程设计器](docs/images/screenshots/bpm-designer.png) | ![流程监控中心](docs/images/screenshots/bpm-monitor.png) |
+
+<details>
+<summary>展开查看：审批办理中心界面</summary>
+
+![审批办理中心](docs/images/screenshots/bpm-center.png)
+
+</details>
+
+---
+
+### 3. 钰信企业 IM 与私有化音视频
+
+业务内置于 `shengyu-module-system`，传输层基于 `shengyu-spring-boot-starter-websocket`（Netty 4.1 + Protobuf，默认端口 `9000 /ws`），客户端为 Flutter 工程（`shengyu-ui-admin-flutter`，覆盖 Android / iOS / Web）：
+
+- **组织即通讯录**：直接消费租户端部门、成员与权限边界，切换企业时通讯录与会话列表同步切换。
+- **完整企业协同**：单聊/群聊、未读角标、已读回执、消息撤回（成员 120s / 管理员 24h）、引用回复、逐条/合并转发、@ 提及、消息收藏、全局搜索、群文件与 `kkFileView 4.4.0` 在线预览。
+- **自研呼叫控制面 + 私有化 LiveKit 媒体面**：呼叫状态机（发起/响铃/接听/拒接/取消/超时/挂断/群通话）由服务端统一控制，数据库条件更新防多端并发接听冲突，呼叫事件走事务 Outbox 防“幽灵来电”；LiveKit 仅承载音视频流与 ICE/TURN，可完全部署在客户内网。
+- **离线与跨端**：内置 Drift（SQLite）本地缓存、多设备会话管理与互踢、可选 FCM 离线推送，支持中/英/日/韩四语。
+
+![钰信移动协作与音视频通话](docs/images/product/yuxin-call-collaboration.png)
+
+| 会话列表 | 多企业切换 | 对话页 | 语音通话 | 视频通话 |
+| :---: | :---: | :---: | :---: | :---: |
+| ![会话列表](image1.png) | ![企业切换](image2.png) | ![对话页](image3.png) | ![语音通话](image4.png) | ![视频通话](image5.png) |
+
+---
+
+### 4. 全链路加密防护
+
+面向对抓包代理、重放攻击和数据库落库安全有要求的私有化项目，代码内实际落地了三层可按需开关的加密机制：
 
 ```text
-平台管理端 Vue 3 ─┐
-租户管理端 Vue 3 ─┼─ HTTPS / OAuth2 ─> shengyu-server（统一入口与应用启动）
-钰信 Flutter App ─┤                         ├─ system：租户、组织、权限、流程、IM 业务
-                  │                         ├─ platform：平台运营、租户套餐与全局配置
-                  │                         ├─ infra：文件、代码生成、任务、配置、监控日志
-                  │                         └─ framework：安全、数据权限、缓存、WebSocket 等通用能力
-                  └─ Netty WebSocket / Protobuf ─> 实时 IM 通道
+Layer 1 · App / IM 动态传输加密（ApiSecurityTransportFilter）
+  客户端 ── RSA-2048-OAEP (SHA-256) 握手 ──> 服务端签发 256-bit AES 会话密钥（Redis 托管，TTL 24h）
+  报文加密：AES-256-GCM (12B IV + 128-bit Tag + AAD) + Encrypt-then-MAC (HMAC-SHA256)
+  防重放：60s 时间窗 + Redis 一次性 Nonce；密钥过期返回 499 + X-Sec-Rekey 静默重协商
 
-MySQL 8（业务数据）  Redis（缓存/会话）  LiveKit（语音视频媒体与 TURN）
+Layer 2 · Web 注解级接口加密（@ApiEncrypt + ApiEncryptFilter）
+  敏感管理端接口按需声明 AES / RSA 请求响应加密，不影响普通接口与 Swagger 调试
+
+Layer 3 · 数据库字段透明加密（MyBatis EncryptTypeHandler）
+  敏感业务列落库自动 AES 加密、读取自动解密，业务 Service 代码零侵入
 ```
 
-```mermaid
-flowchart LR
-    P[平台管理端<br/>运营租户、套餐与全局能力] --> S[统一服务端]
-    T[租户管理端<br/>维护组织、权限、流程与业务] --> S
-    A[钰信 App<br/>员工沟通、协作与通话] --> S
-    S --> G[租户上下文 + RBAC + 数据权限]
-    S --> I[Netty + Protobuf<br/>实时 IM]
-    S --> M[LiveKit<br/>语音视频媒体]
-    S --> D[(MySQL + Redis)]
-    T -.组织、成员、权限同步.-> A
-    I -.消息与状态实时同步.-> A
-    M -.低延迟音视频.-> A
-```
-
-管理侧建立可信的组织与权限，钰信直接消费这些业务边界，服务端把消息、通话、审计和数据治理统一在同一个租户域内——这是本项目与「后台系统外挂聊天工具」的本质区别。
-
-### 技术栈
-
-**后端**：Spring Boot 2.7.18 · MyBatis-Plus · Spring Security + OAuth2 · Redis · MySQL 8.0 · Netty + Protobuf · Quartz · 自研 BPM 内核（shengyu-core 独立中央仓库依赖）
-
-**前端**：Vue 3.5 + TypeScript · Vite 5.1 · Element Plus · Pinia · ECharts
-
-**钰信 App（Flutter）**：Flutter（Android/iOS/Web）· Riverpod · GoRouter · Drift/SQLite 本地缓存 · LiveKit · Firebase 推送 · ARB 四语言国际化（中/英/日/韩）
+Flutter Release 包同时支持禁代理直连、仅信任系统 CA、证书指纹固定（TLS Pinning）以及 Android R8 + Dart 符号混淆。
 
 ---
 
-## 📸 更多真实界面
+### 5. 插件市场商业闭环
 
-| 审批中心（流程办理） | 平台端租户管理 |
-| --- | --- |
-| ![审批中心](docs/images/screenshots/bpm-center.png) | ![租户管理](docs/images/screenshots/platform-tenant.png) |
+把可售卖的行业能力从通用底座拆成独立插件，打通「平台定价上架 → 租户下单审核 → 运行时拦截 → 到期自动停用」全流程：
 
-| 平台端地区管理（行政区划级联维护） | 钰信移动协作与音视频 |
-| --- | --- |
-| ![地区管理](docs/images/screenshots/platform-area.png) | ![钰信通话](docs/images/product/yuxin-call-collaboration.png) |
+- **平台运营**：维护插件编码（`PlugAppSnEnum`）与**半年（180 天）/ 按年（365 天）/ 永久**三档定价；区分「下架停售（老租户继续用）」与「全局停用（全量即时止损）」。
+- **租户下单与灵活授权**：租户浏览下单（`plug_order`）、驳回重提（`/commit`），平台审核生效至 `plug_tenant`，同时支持平台直接赠送或试用授权。
+- **运行时校验与到期治理**：动态菜单合成与 `@ss.hasPermission` 通过 `PluginAccessChecker`（30 秒本地快照缓存，状态变更即时失效）拦截未授权或已过期访问；每日定时任务（`PlugExpireRemindJob` / `PlugExpireJob`）自动发送提醒并在到期后停用。
 
-### 钰信 App 真机截图
-
-![会话列表](image1.png)
-![企业切换](image2.png)
-![对话页](image3.png)
-![语音通话](image4.png)
-![视频通话](image5.png)
-
-> 平台端应用版本运营界面（Android/iOS/鸿蒙多渠道版本、强制更新策略、安装包校验）见 [docs/images/product/platform-app-release.jpg](docs/images/product/platform-app-release.jpg)。
+![租户工作台与插件应用入口](docs/images/screenshots/tenant-dashboard.png)
 
 ---
 
-## 🚀 快速开始
+## 系统架构与技术栈
+
+```text
+平台管理端 (Vue 3, :8081) ─┐
+租户管理端 (Vue 3, :8080) ─┼─ HTTPS (/platform-api, /admin-api, /app-api) ─> shengyu-server (:48080)
+钰信客户端 (Flutter)      ─┤                                                    ├─ shengyu-module-platform
+第三方系统 (/open-api/bpm)─┤                                                    ├─ shengyu-module-system (含 IM / 插件 / 传输加密)
+                          │                                                    ├─ shengyu-module-bpm (自研工作流引擎)
+                          │                                                    ├─ shengyu-module-infra (文件 / 任务 / 日志)
+                          │                                                    └─ shengyu-core (20 个独立 Starter)
+                          └─ Netty WebSocket + Protobuf (:9000 /ws) ─────────> 实时消息与呼叫信令
+
+基础依赖：MySQL 8.0 (兼容 DM8 / Kingbase / OpenGauss) · Redis 6 · LiveKit · kkFileView 4.4.0 (:48090)
+```
+
+| 层次 | 核心技术 |
+| --- | --- |
+| 后端 | JDK 8 / 17 · Spring Boot 2.7.18 · Spring Security 5.8 · MyBatis-Plus 3.5.15 · Redisson · Lock4j · Netty 4.1.124 · Protobuf 3.21 · Quartz · FastExcel · Knife4j |
+| Web 前端 | Vue 3.5 · TypeScript 5.3 · Vite 5.1 · Element Plus 2.14 · Pinia · UnoCSS · ECharts · LogicFlow · Monaco Editor |
+| 钰信客户端 | Flutter 3.x (Dart 3.11) · Riverpod · GoRouter · Dio · Drift (SQLite) · PointyCastle · LiveKit Client · CallKit · FCM |
+
+---
+
+## 快速开始
 
 ### 环境要求
 
-- JDK 8+ · Maven 3.6+ · MySQL 8.0+ · Redis 6.0+ · Node.js 16+ · pnpm 8.6+
+- JDK 8（编译运行兼容 JDK 17）、Maven 3.6+
+- MySQL 8.0+、Redis 6.0+
+- Node.js 18+、pnpm 8.6+
+- Flutter stable（仅运行或打包钰信客户端时需要）
 
-### 传统部署（本地 / 独立服务器）
+### 本地源码启动
 
-1. **克隆项目**
 ```bash
+# 1. 克隆仓库并导入唯一数据库基线（147 张表，已包含 30 张 BPM 表与基础数据）
 git clone https://gitee.com/jinzheyi/yubb-saas-pro.git
 cd yubb-saas-pro
-```
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS \`shengyu-saas\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p shengyu-saas < sql/mysql/shengyu-saas.sql
 
-2. **初始化数据库**
-```bash
-# 导入纯净初始化脚本（完整表结构 + 平台/租户/菜单/字典/定时任务等必备基础数据）
-mysql -u root -p < sql/mysql/shengyu-saas.sql
-```
-
-3. **编译并启动后端服务**
-```bash
-# 1) 如本地联调自研底层框架 shengyu-core（19 模块），请先在 shengyu-core 目录执行：
-#    mvn clean install -Dmaven.test.skip=true
-# 2) 修改 shengyu-server/src/main/resources/application-local.yaml 中的 MySQL / Redis 连接信息
-# 3) 编译打包并启动
-mvn clean package -Dmaven.test.skip=true
+# 2. 修改 shengyu-server/src/main/resources/application-local.yaml 中的 MySQL / Redis 配置后启动后端
+mvn clean package -DskipTests
 java -Xms512m -Xmx2048m -jar shengyu-server/target/shengyu-server.jar --spring.profiles.active=local
 ```
 
-4. **启动 Web 管理后台（Vue3）**
+另开终端启动两个 Vue 3 管理端：
 
-租户端：
 ```bash
-cd shengyu-ui/shengyu-ui-admin-vue3
-pnpm install && pnpm front
+# 租户管理端（/admin-api）
+cd shengyu-ui/shengyu-ui-admin-vue3 && pnpm install && pnpm front
+
+# 平台管理端（/platform-api）
+cd shengyu-ui/shengyu-ui-platform-vue3 && pnpm install && pnpm front
 ```
 
-平台端：
+启动钰信 Flutter 客户端（默认直连线上演示后端 `apisaas.shengyukj.top`，本地联调显式传入 `IM_ENV=local` 即可）：
+
 ```bash
-cd shengyu-ui/shengyu-ui-platform-vue3
-pnpm install && pnpm front
+cd shengyu-ui/shengyu-ui-admin-flutter && flutter pub get
+
+# 直接体验线上演示环境
+flutter run
+
+# 连接本机或局域网后端联调
+flutter run --dart-define=IM_ENV=local --dart-define=LOCAL_HOST=192.168.1.10
+
+# 私有化客户一键替换自有域名打包 Release APK（无需改源码）
+flutter build apk --release --obfuscate --split-debug-info=build/app/outputs/symbols \
+  --dart-define=PROD_HOST=api.your-domain.com
 ```
 
-> 传统 Nginx 生产部署：分别执行 `pnpm build:prod`，将生成的 `dist-admin` / `dist-platform` 静态资源交由 Nginx 托管并反向代理 `/admin-api`、`/platform-api` 至后端 `48080`、`/ws` 至 `9000`。
-
-5. **启动钰信 Flutter App**
-```bash
-cd shengyu-ui/shengyu-ui-admin-flutter
-flutter pub get && flutter run
-
-# 构建瘦身混淆版 Android Release 分架构安装包（arm64 约 26.8MB）
-flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/app/outputs/symbols
-```
-
-钰信除 HTTP API 外还需访问 IM WebSocket（默认服务端端口 `9000`）。语音视频通话联调请先按 [`deploy/livekit/README.md`](deploy/livekit/README.md) 部署 LiveKit；真机必须能路由访问 LiveKit 节点公布的地址。
-
-### Docker 一键部署
+### Docker Compose 一键启动
 
 ```bash
-# 1. 先打后端可执行 Jar 包（供 shengyu-server/Dockerfile 使用）
-mvn clean package -Dmaven.test.skip=true
-
-# 2. 按需修改 docker.env（数据库密码、LiveKit 密钥、前端 API 地址等）后一键启动全套容器
+mvn clean package -DskipTests
 docker compose --env-file docker.env up -d --build
-
-# 3. （可选）启动配套 LiveKit 实时音视频集群
+# 可选：启动私有化 LiveKit 音视频服务
 cd deploy/livekit && docker compose up -d
 ```
 
-访问地址：
-- 租户端管理后台：http://localhost:8080
-- 平台端管理后台：http://localhost:8081
-- 钰信 Flutter Web：http://localhost:8082
-- 后端 HTTP 接口：http://localhost:48080
-- IM Netty WebSocket：`ws://localhost:9000`（容器端口可通过 `IM_WEBSOCKET_HOST_PORT` 调整）
-- kkFileView 文件预览：http://localhost:48090
-
-部署细节（宿主机复用 MySQL/Redis、LiveKit 私有化与网络自检）见 [`deploy/`](deploy/) 与 [`Docker-HOWTO.md`](Docker-HOWTO.md)。
+容器默认端口：租户端 `8080` · 平台端 `8081` · 钰信 Web `8082` · 后端 `48080` · IM WebSocket `9000` · kkFileView `48090`。详见 [`Docker-HOWTO.md`](Docker-HOWTO.md) 与 [服务器部署指南](https://shengyukj.top/guide/explain/server-deploy)。
 
 ---
 
-## 🌐 在线体验
+## 在线体验与初始账号
 
-### 官网地址
-[http://shengyukj.top/](http://shengyukj.top/)
+### 线上演示入口（全站 HTTPS）
 
-### 在线演示环境
+| 入口 | 地址 | 体验账号 |
+| --- | --- | --- |
+| 官方文档与授权查验 | https://shengyukj.top/ | 公开访问 |
+| 租户管理端 | https://saas.shengyukj.top/ | 管理员：`demo@shengyukj.top` / `123456`<br/>成员号：`user1@shengyukj.top` / `123456` |
+| 钰信 Flutter Web | https://im.shengyukj.top/ | 与租户端共用上述账号（演示企业：`圣钰科技演示企业`） |
+| 平台管理端 | https://saasadmin.shengyukj.top/ | 线上不公开超管密码，体验请联系获取 |
 
-**平台端**
-- 地址：[http://saasadmin.shengyukj.top](http://saasadmin.shengyukj.top)
-- 账号：test / 123456
+> 使用 `demo@shengyukj.top` 与 `user1@shengyukj.top` 两个账号即可完整体验双人审批流转、单聊/群聊、已读回执与音视频通话。演示库会定期清空，请勿上传敏感资料。
 
-**租户端**
-- 地址：[http://saas.shengyukj.top](http://saas.shengyukj.top)
-- 账号：jin_zheyicn@qq.com / shengyukj578503
+### 钰信 Android 安装包
 
-### 钰信 Android 安装体验
+- 最新正式版下载与 SHA-256 校验值请见官网 [快速体验](https://shengyukj.top/guide/explain/experience) 页面。
+- 安装后可在「设置 → 关于钰信 → 检查更新」直接体验应用内版本更新。
 
-- 正式签名安装包：[下载钰信 Android v1.0.2（构建号 3）](https://shengyukj.top/download/yuxin-android-v1.0.2-build3.apk)
-- 首次安装：使用 Android 手机浏览器下载后，按系统提示允许该浏览器安装应用，再完成安装。已安装旧版的用户可直接覆盖安装。
-- 后续更新：在钰信中进入「设置 → 关于钰信 → 检查更新」，应用内自动获取版本提示并校验下载。
-- iOS / 鸿蒙：暂未接入正式分发渠道（TestFlight / App Store / MDM、华为签名链路），接入后按正式渠道发布。
+### 自部署初始账号
 
-安装包大小与 SHA-256 校验值以官网[快速体验](https://shengyukj.top/guide/explain/experience.html)页面为准。
-
-### 开源自部署初始账号（必读）
-
-导入 [`sql/mysql/shengyu-saas.sql`](sql/mysql/shengyu-saas.sql) 后，系统内置以下脱敏演示账号与基础配置：
-
-**初始登录账号**
-- **平台端管理后台**（默认端口 `8081` / Docker `8081`）：账号 `admin`，密码 `admin123`
-- **租户端管理后台 & 钰信 Flutter App**（演示企业：`圣钰科技演示企业`）：
-  - 管理员账号：`demo@shengyukj.top` / `123456`
-  - 成员测试账号：`user1@shengyukj.top` / `123456`（可用于双端互加好友、单聊与音视频通话测试）
-  - 通用新建用户默认初始密码（`sys.user.init-password`）：`123456`（上线前请务必全部修改）
-
-**头像与文件存储域名配置**
-- 初始化脚本已将内置账号历史头像置空（自动展示默认占位头像），登录后可在「个人中心」重新上传。
-- 脚本内置本地文件存储配置（`basePath` 为 `/tmp/shengyu-upload`，`domain` 为 `http://127.0.0.1:48080`）。部署到非本机/公网或真机联调时，请在「基础设施 → 文件配置」中将 `domain` 修改为实际后端访问地址，或切换阿里云/腾讯云/MinIO 等对象存储。
-
-**邮箱、短信与地图参数配置**
-- 脚本已预置邮件/短信模板，但**不含个人邮箱授权码与云厂商短信私钥**。使用邮箱注册/密码重置前，请在「消息中心 → 邮箱账号」添加自己的 SMTP 发信账号。
-- 生产环境使用定位与音视频通话，请替换参数 `tencent.lbs.key`（腾讯地图 Key）及 `docker.env` / `application-*.yaml` 中的 `im.call.livekit.*` 密钥。
+导入 `sql/mysql/shengyu-saas.sql` 后默认内置账号（**上线前务必修改密码**）：
+- 平台管理端：`admin` / `admin123`
+- 租户端与钰信：`demo@shengyukj.top` / `123456`、`user1@shengyukj.top` / `123456`
+- 文件存储默认 `domain` 为 `http://127.0.0.1:48080`，公网部署请在「基础设施 → 文件配置」改为实际域名或对象存储；邮箱 SMTP、短信、LiveKit 密钥均已脱敏。
 
 ---
 
-## 📋 功能模块全景
+## 开源与商业授权
 
-### 平台端（运营视角）
+- **社区开源版（Apache-2.0）**：完整开放 `yubb-saas-pro` 四端业务源码与唯一 SQL 基线；底层 `shengyu-core` 中央仓依赖免 Token 即可社区模式启动（多租户、钰信 IM、全链路加密、插件市场与基础 BPM 均完整可用）。
+- **商业授权与私有化交付**：提供离线 `ECDSA P-256` 商业 Token（解锁审批矩阵、动态数据源、AI 审单、热编辑、OpenAPI 与多租户配额，零外网依赖）、`shengyu-core` 全套无混淆源码买断及私有化实施定制。
 
-- **租户运营**：租户创建/配置/套餐管理、租户菜单、终端配置（OAuth2 客户端租户级覆盖：密钥/令牌有效期/回调地址/状态）
-- **应用运营**：插件应用上架与定价、插件订单、应用版本发布（多渠道/最低可用构建/强制更新）
-- **基础数据**：地区管理（行政区划级联维护）、字典、参数、菜单、公告
-- **认证与安全**：OAuth2 应用与令牌、验证码、三方登录、敏感词管理
-- **审计闭环**：登录日志、操作日志、API 访问日志、错误日志
-- **消息中心**：短信、邮件、站内信（模板化）
+版本对比、14 天全功能免费试用与在线证书真伪查验，请见 [商业授权与查验](https://shengyukj.top/guide/introduce/commercial)。
 
-### 租户端（业务视角）
+## 社区已登记使用单位
 
-- **组织架构**：部门、岗位、成员、外部联系人
-- **权限治理**：角色、菜单、数据权限、租户套餐边界
-- **工作流中心**：表单管理、流程模型、流程办理（发起/待办/已办/抄送/草稿）、流程监控、转办配置、套打模板、OpenAPI 应用、工作日历
-- **插件应用**：应用市场、我的插件、插件订单（订阅/续费/到期治理）
-- **IM 审计**：消息审计、敏感词、通知消息
-
-### 钰信 App（员工视角）
-
-| 能力域 | 已覆盖能力 |
-| --- | --- |
-| 账号与工作空间 | 统一登录、会话保持、多租户工作空间切换、个人资料与设备管理、工作台 |
-| 组织与联系人 | 企业通讯录、星标/关注、群创建与成员治理、邀请码/入群审批 |
-| 会话与消息 | 单聊群聊、未读角标、置顶免打扰、已读回执、引用回复、逐条/合并转发、@ 提及、收藏、历史与全局搜索 |
-| 富媒体协作 | 图片/视频/语音/文件/位置/名片/表情/合并聊天记录、群文件与预览 |
-| 通话 | 单聊/群聊语音视频、来电通知与原生来电界面、呼叫状态服务端统一记录 |
-| 可靠性 | 本地 SQLite 缓存（复合消息无损还原）、凭据安全存储、静默重连、推送设备登记 |
-| 国际化 | ARB 资源：中文/英文/日文/韩文 |
+已有 **20+ 家企业与开发者** 在 Gitee 登记使用（含泰豪软件、浙江子不语电商、江西小手软件、华云天下、博微新技术、北京颐和盛景等）。如果你的团队正在使用或评估本项目，欢迎在 [Gitee 登记贴 #IBKEPM](https://gitee.com/jinzheyi/yubb-saas-pro/issues/IBKEPM) 留言登记。
 
 ---
 
-## 📁 项目结构
+## 开源协议与合规说明
 
-```
-yubb-saas-pro/
-├── shengyu-dependencies/          # 依赖版本管理（引入远程 shengyu-core-bom）
-├── shengyu-module-system/         # 租户端业务模块（组织/权限/流程/IM/插件）
-├── shengyu-module-platform/       # 平台端业务模块（租户/套餐/运营/审计）
-├── shengyu-module-infra/          # 基础设施模块（文件/代码生成/任务/日志）
-├── shengyu-server/                # 服务启动模块
-├── shengyu-ui/
-│   ├── shengyu-ui-admin-vue3/    # 租户端前端
-│   ├── shengyu-ui-platform-vue3/ # 平台端前端
-│   └── shengyu-ui-admin-flutter/ # 钰信企业级通讯 App（Flutter）
-├── deploy/                        # Docker、LiveKit 与本地部署配置
-├── docker.env                     # Docker 一键部署环境变量模板
-├── docker-compose.yml             # 基础服务与 Web 管理端一键编排
-└── sql/mysql/shengyu-saas.sql     # 纯净数据库初始化脚本（唯一基线）
-```
+- 本项目采用 [Apache License 2.0](LICENSE)。使用、修改或再分发请保留许可证、版权声明及变更说明；Apache-2.0 不授予「圣钰」「钰信」商标与品牌素材的商业使用权。
+- 本项目定位为组织内部管理与互联网协同软件，不提供运营商网络接入、电话号码资源或公共电话服务，完整责任边界请见 [《合规使用与责任边界说明》](https://shengyukj.top/guide/explain/compliance-notice)。
 
----
+## 联系与支持
 
-## 📊 版本说明
-
-### 📓 登记开源版
-
-适合希望研究项目架构、开展学习与自主二次开发的开发者。
-
-获取方式：
-- 在 Gitee/GitHub 为项目点赞 Star
-- 在登记平台进行使用登记（仅用于宣传，不会骚扰用户）
-
-### 💎 商用 Pro 版
-
-> **面向企业交付、项目采购与长期二开。** 以「多租户企业管理 + 钰信协同通讯 + 私有化实时音视频 + 可持续交付支持」为核心，帮助团队在统一的组织、权限、业务和协作体系上快速落地产品。
-
-| 权益项 | 登记开源版 | 商用 Pro 版 | 说明 |
-| --- | :---: | :---: | --- |
-| 平台端与租户端基础业务 | ✅ | ✅ | 平台运营与租户管理基础能力 |
-| 钰信企业通讯 App 与实时协作 | 以开源仓库当前发布内容为准 | ✅ | Pro 版面向完整交付、持续集成与实施支持 |
-| 私有化 IM / 音视频部署方案 | 参考仓库文档 | ✅ | 结合客户网络、域名、证书落地 |
-| 商用授权 | ✅ | ✅ | 具体范围以双方约定为准 |
-| 二开后申请软著 | ✅ | ✅ | 材料与流程按实际项目确认 |
-| 插件市场与租户切换 | ✅ | ✅ | 支持插件体系及钉钉/企业微信模式动态切换 |
-| 二次授权给客户 | ❌ | ✅ | 登记版仅限自用 |
-| 官网新插件集成 | ❌ | ✅ | 按 Pro 版服务约定执行 |
-| 合理需求定制支持 | ❌ | ✅ | 结合项目范围评估 |
-| 二次开发问题协助 | ❌ | ✅ | 购买后半年内 |
-| 版本升级协助 | ❌ | ✅ | 购买后半年内 |
-| 专属技术交流群 | ❌ | ✅ | 交付期间协作沟通 |
-
-**推荐采购场景**
-- 交付一套包含 SaaS 运营后台、租户业务后台和员工移动协作 App 的企业数字化产品
-- 将已有业务系统接入私有化 IM、企业通讯录、群协作和音视频通话，并保留自主部署与二开能力
-- 减少从零建设多租户、权限、审计、流程和实时通信底座的周期，把研发资源投入行业业务本身
-
-采购前建议明确目标部署方式（公有云/私有化）、预计租户数量、是否需要钰信 App、音视频网络条件及行业定制范围。联系入口见文末。
-
----
-
-## 🔧 开发指南
-
-### 后端规范
-
-- 按功能模块组织：`controller`（请求响应）/ `service`（业务逻辑）/ `dal`（实体）/ `mapper`（数据库操作）
-- 控制器方法标注 `@Operation`（Swagger），返回值统一 `CommonResult`，分页统一 `PageParam`
-- 所有租户业务表必须包含标准字段：
-
-```sql
-`id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ID',
-`creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
-`create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-`updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
-`update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-`deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
-`tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
-```
-
-### 前端规范
-
-- Vue 3 + TypeScript + Vite，组件 PascalCase，统一 `<script setup>` + Composition API
-- 目录：`api/` `components/` `views/` `store/` `router/` `styles/` `utils/`
-
-### 服务端模块职责
-
-| 模块 | 主要职责 |
-| --- | --- |
-| `shengyu-module-system` | 租户侧账号、组织、角色权限、流程、通知、插件、敏感词，以及 IM 会话/消息/群组/设备/搜索/收藏/回执/通话 |
-| `shengyu-module-platform` | 平台账号、租户/套餐、平台权限、字典、公告、短信邮件、OAuth2、插件运营与平台级日志 |
-| `shengyu-module-infra` | 文件与文件配置、代码生成、数据源、定时任务、Redis 运维、API 访问与错误日志 |
-| `shengyu-core`（外部依赖） | 独立中央仓库组件库：Web、安全认证、MyBatis、Redis、数据权限、租户、WebSocket 与自研工作流内核 |
-
-### 钰信音视频通话链路
-
-- **业务控制面**：App 通过服务端创建/接听/拒接/取消/结束呼叫；服务端负责成员范围、呼叫状态、记录与 LiveKit Webhook 业务回写
-- **实时媒体面**：LiveKit 负责语音视频与 TURN/ICE 协商，独立 Compose 私有化部署
-- **交付前检查**：`deploy/livekit/verify-network.sh` 辅助检查节点发布与容器网络
-
----
-
-## 📝 开发文档
-
-- 官网文档中心：[http://shengyukj.top/](http://shengyukj.top/)
-- [LiveKit 私有化部署与网络校验](deploy/livekit/README.md)
-- [Docker 部署指南](Docker-HOWTO.md)
-- [纯净数据库初始化脚本](sql/mysql/shengyu-saas.sql)
-
-## 🤝 贡献指南
-
-欢迎提交 Issue 和 Pull Request！
-
-1. Fork 本仓库
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 提交 Pull Request
-
-## 📄 开源协议
-
-本项目采用 [Apache License 2.0](LICENSE) 开源协议。除 `LICENSE`、文件头或第三方依赖声明另有说明外，使用、修改和再分发本项目时应保留 Apache-2.0 许可证、版权声明与必要的变更说明。Apache-2.0 授予源码使用权，不授予「圣钰」「钰信」等名称、标识、商标或品牌素材的商业使用许可；第三方组件、图标、字体、音视频与云服务仍分别受其自身条款约束。
-
-## ⚖️ 使用与合规提示
-
-圣钰 SaaS Pro 面向组织内部的即时消息、协同办公、文件交换及互联网实时协作。产品不提供运营商网络接入、号码资源经营或公共电话服务能力；语音/视频功能仅用于经授权用户之间的互联网协作。
-
-部署者、集成方及实际运营者应对自身的产品、用户、数据、内容、网络安全和对外服务独立负责，并依法落实适用的主体资质、备案、隐私保护、账号治理、服务规则和风险处置要求。不得将本项目用于任何违反适用法律、损害他人合法权益或破坏网络安全的用途。
-
-完整的适用范围、运营者义务、投诉举报与责任边界，请阅读官网的[《合规使用与责任边界说明》](https://shengyukj.top/guide/explain/compliance-notice)。
-
-## 💬 联系我们
-
-- 官网：[http://shengyukj.top/](http://shengyukj.top/)
-- Gitee：[https://gitee.com/jinzheyi/yubb-saas-pro](https://gitee.com/jinzheyi/yubb-saas-pro)
-- GitHub：[https://github.com/jinzheyi/yubb-saas-pro](https://github.com/jinzheyi/yubb-saas-pro)
-
-## ⭐ Star History
+- 官网：https://shengyukj.top/
+- Gitee：https://gitee.com/jinzheyi/yubb-saas-pro
+- GitHub：https://github.com/jinzheyi/yubb-saas-pro
+- 邮箱：`jin_zheyicn@qq.com` · 微信：`jinzheyi_yyds`
 
 [![Star History Chart](https://api.star-history.com/svg?repos=jinzheyi/yubb-saas-pro&type=Date)](https://star-history.com/#jinzheyi/yubb-saas-pro&Date)
-
-如果这个项目对你有帮助，请给我们一个 Star ⭐ —— 这对独立开发者真的非常重要。
-
----
-
-**作者**：圣钰科技（独立开发者）  
-**更新时间**：2026年12月
