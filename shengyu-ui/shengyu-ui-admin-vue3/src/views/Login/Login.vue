@@ -62,7 +62,7 @@
         :style="splitLeftStyle"
       >
         <!-- 左上角的 logo + 系统标题 -->
-        <div class="relative flex items-center" :class="hasCustomSplitBg ? 'text-white' : 'text-[var(--text-color-title)]'">
+        <div class="relative flex items-center text-white">
           <img v-if="loginConfig.customStyleEnable && loginConfig.logoUrl" alt="" class="mr-10px h-48px w-48px rounded-8px object-contain bg-white/90 p-4px" :src="loginConfig.logoUrl" />
           <img v-else alt="" class="mr-10px h-48px w-48px" src="@/assets/imgs/logo.png" />
           <span class="text-20px font-bold">{{ displayTitle }}</span>
@@ -71,15 +71,15 @@
         <div class="h-[calc(100%-80px)] flex items-center justify-center">
           <TransitionGroup appear enter-active-class="animate__animated animate__bounceInLeft" tag="div">
             <img v-if="!hasCustomSplitBg" key="1" alt="" class="w-350px" src="@/assets/svgs/login-box-bg.svg" />
-            <div key="2" class="text-3xl font-bold" :class="hasCustomSplitBg ? 'text-white' : 'text-[var(--text-color-title)]'">
+            <div key="2" class="text-3xl font-bold text-white">
               {{ (loginConfig.customStyleEnable && loginConfig.welcomeTitle) || t('login.welcome') }}
             </div>
-            <div key="3" class="mt-5 text-14px font-normal" :class="hasCustomSplitBg ? 'text-white/85' : 'text-[var(--text-color-title)]'">
+            <div key="3" class="mt-5 text-14px font-normal text-white/85">
               {{ (loginConfig.customStyleEnable && loginConfig.welcomeSubtitle) || t('login.message') }}
             </div>
           </TransitionGroup>
         </div>
-        <div v-if="loginConfig.customStyleEnable && loginConfig.footerText" class="text-12px" :class="hasCustomSplitBg ? 'text-white/75' : 'text-[var(--text-color-title)]'">
+        <div v-if="loginConfig.customStyleEnable && loginConfig.footerText" class="text-12px text-white/75">
           {{ loginConfig.footerText }}
         </div>
       </div>
