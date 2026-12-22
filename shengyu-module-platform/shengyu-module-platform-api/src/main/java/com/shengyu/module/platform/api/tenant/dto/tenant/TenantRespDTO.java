@@ -48,6 +48,10 @@ public class TenantRespDTO {
      */
     private String website;
     /**
+     * 租户自定义登录配置（JSON）
+     */
+    private String loginConfig;
+    /**
      * 租户套餐编号
      */
     private Long packageId;

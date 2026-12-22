@@ -265,12 +265,43 @@ public class AdminAuthServiceImpl implements AdminAuthService {
 
     @Override
     public TenantLoginConfigRespVO getTenantLoginConfig() {
-        String raw = configApi.getConfigValueByKey(TENANT_LOGIN_CONFIG_KEY);
-        if (StrUtil.isBlank(raw)) {
-            return new TenantLoginConfigRespVO();
+        return getTenantLoginConfig(null, null);
+    }
+
+    @Override
+    public TenantLoginConfigRespVO getTenantLoginConfig(Long tenantId, String website) {
+        TenantLoginConfigRespVO base = parseGlobalTenantLoginConfig();
+        Long resolvedTenantId = tenantId != null ? tenantId : TenantContextHolder.getTenantId();
+        TenantRespDTO tenant = null;
+        if (resolvedTenantId != null) {
+            tenant = tenantService.getTenantById(resolvedTenantId);
+        } else if (StrUtil.isNotBlank(website)) {
+            tenant = tenantService.getTenantByWebsite(website);
         }
-        TenantLoginConfigRespVO parsed = JsonUtils.parseObject(raw, TenantLoginConfigRespVO.class);
-        return parsed != null ? parsed : new TenantLoginConfigRespVO();
+        if (tenant != null && StrUtil.isNotBlank(tenant.getLoginConfig())) {
+            TenantLoginConfigRespVO custom = JsonUtils.parseObject(tenant.getLoginConfig(), TenantLoginConfigRespVO.class);
+            if (custom != null && Boolean.TRUE.equals(custom.getOverrideGlobal())) {
+                if (custom.getCaptchaEnable() == null) {
+                    custom.setCaptchaEnable(base.getCaptchaEnable());
+                }
+                return custom;
+            }
+        }
+        return base;
+    }
+
+    private TenantLoginConfigRespVO parseGlobalTenantLoginConfig() {
+        String raw = configApi.getConfigValueByKey(TENANT_LOGIN_CONFIG_KEY);
+        TenantLoginConfigRespVO parsed = StrUtil.isNotBlank(raw)
+                ? JsonUtils.parseObject(raw, TenantLoginConfigRespVO.class)
+                : null;
+        if (parsed == null) {
+            parsed = new TenantLoginConfigRespVO();
+        }
+        if (parsed.getCaptchaEnable() == null) {
+            parsed.setCaptchaEnable(Boolean.TRUE.equals(captchaEnable));
+        }
+        return parsed;
     }
 
     private void createLoginLog(Long userId, String username,
@@ -313,8 +344,9 @@ public class AdminAuthServiceImpl implements AdminAuthService {
 
     @VisibleForTesting
     void validateCaptcha(AuthLoginReqVO reqVO) {
-        // 如果验证码关闭，则不进行校验
-        if (!captchaEnable) {
+        // 按当前租户（或全局租户默认配置）决定是否校验验证码，彻底与平台端隔离
+        Boolean effectiveCaptchaEnable = getTenantLoginConfig(TenantContextHolder.getTenantId(), null).getCaptchaEnable();
+        if (!Boolean.TRUE.equals(effectiveCaptchaEnable)) {
             return;
         }
         // 校验验证码

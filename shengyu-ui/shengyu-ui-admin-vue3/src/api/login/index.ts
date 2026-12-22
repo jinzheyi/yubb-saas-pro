@@ -78,9 +78,9 @@ export const smsLogin = (data: SmsLoginVO) => {
   return request.post({ url: '/system/auth/sms-login', data })
 }
 
-// 获取租户登录方式动态配置
-export const getLoginConfig = () => {
-  return request.get({ url: '/system/auth/login-config' })
+// 获取租户登录方式与风格动态配置（支持按 tenantId 或 website 匹配）
+export const getLoginConfig = (params?: { tenantId?: string | number; website?: string }) => {
+  return request.get({ url: '/system/auth/login-config', params })
 }
 
 // 发送忘记密码邮箱验证码

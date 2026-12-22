@@ -290,8 +290,16 @@ const handleLogin = async (params) => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   getCookie()
+  try {
+    const cfg = await LoginApi.getPlatformLoginConfig()
+    if (cfg && typeof cfg.captchaEnable === 'boolean') {
+      loginData.captchaEnable = String(cfg.captchaEnable)
+    }
+  } catch {
+    // 保留静态环境默认值兜底
+  }
   tryLogin()
 })
 </script>

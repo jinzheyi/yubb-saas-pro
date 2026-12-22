@@ -168,6 +168,14 @@
           </el-button>
           <el-button
             link
+            type="success"
+            @click="openLoginDesign(scope.row)"
+            v-hasPermi="['system:tenant:update']"
+          >
+            登录装修
+          </el-button>
+          <el-button
+            link
             type="danger"
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:tenant:delete']"
@@ -190,6 +198,8 @@
   <TenantForm ref="formRef" @success="getList" />
   <!-- 弹窗：租户终端配置（OAuth2 客户端覆盖） -->
   <TenantTerminalConfigForm ref="terminalConfigRef" />
+  <!-- 弹窗：租户登录页低代码装修与安全配置 -->
+  <TenantLoginDesignForm ref="loginDesignRef" />
 </template>
 <script lang="ts" setup>
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -199,6 +209,7 @@ import * as TenantApi from '@/api/system/tenant'
 import * as TenantPackageApi from '@/api/system/tenantPackage'
 import TenantForm from './TenantForm.vue'
 import TenantTerminalConfigForm from './TenantTerminalConfigForm.vue'
+import TenantLoginDesignForm from './TenantLoginDesignForm.vue'
 
 defineOptions({ name: 'SystemTenant' })
 
@@ -303,6 +314,12 @@ onMounted(async () => {
   await getList()
   packageList.value = await TenantPackageApi.getTenantPackageList()
 })
+
+/** 登录页低代码装修 */
+const loginDesignRef = ref()
+const openLoginDesign = (row: TenantApi.TenantVO) => {
+  loginDesignRef.value.open(row)
+}
 </script>
 
 <style lang="scss" scoped>

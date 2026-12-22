@@ -194,14 +194,15 @@ const socialList = [
   { icon: 'ant-design:dingtalk-circle-filled', type: 20 }
 ]
 
-// 获取验证码
+// 获取验证码（优先遵循后端按租户动态下发的 captchaEnable，与平台端隔离）
 const getCode = async () => {
-  // 情况一，未开启：则直接登录
-  if (loginData.captchaEnable === 'false') {
+  const effectiveCaptcha =
+    typeof loginConfig.value.captchaEnable === 'boolean'
+      ? loginConfig.value.captchaEnable
+      : loginData.captchaEnable !== 'false'
+  if (!effectiveCaptcha) {
     await handleLogin({})
   } else {
-    // 情况二，已开启：则展示验证码；只有完成验证码的情况，才进行登录
-    // 弹出验证码
     verify.value.show()
   }
 }

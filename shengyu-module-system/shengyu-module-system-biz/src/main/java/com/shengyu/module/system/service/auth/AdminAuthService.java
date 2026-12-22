@@ -107,11 +107,20 @@ public interface AdminAuthService {
     void resetPasswordByEmail(String email, String code, String password);
 
     /**
-     * 获取平台端动态配置的租户登录方式
+     * 获取平台端动态配置的租户登录方式（全局默认）
      *
      * @return 登录方式配置
      */
     TenantLoginConfigRespVO getTenantLoginConfig();
+
+    /**
+     * 按租户编号或绑定域名获取租户登录方式、验证码开关与低代码风格配置
+     *
+     * @param tenantId 租户编号（可选）
+     * @param website  当前访问域名（可选）
+     * @return 生效的登录配置
+     */
+    TenantLoginConfigRespVO getTenantLoginConfig(Long tenantId, String website);
 
     /**
      * 社交快捷登录，使用 code 授权码

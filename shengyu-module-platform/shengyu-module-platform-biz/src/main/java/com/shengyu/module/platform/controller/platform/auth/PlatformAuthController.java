@@ -67,6 +67,13 @@ public class PlatformAuthController {
     @Resource
     private SecurityProperties securityProperties;
 
+    @GetMapping("/login-config")
+    @PermitAll
+    @Operation(summary = "获取平台端自身登录安全配置（platform_config）")
+    public CommonResult<TenantLoginConfigController.PlatformLoginConfigVO> getLoginConfig() {
+        return success(authService.getPlatformLoginConfig());
+    }
+
     @PostMapping("/login")
     @PermitAll
     @Operation(summary = "使用账号密码登录")

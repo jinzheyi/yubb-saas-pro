@@ -59,6 +59,8 @@ public class PlatformAuthServiceImpl implements PlatformAuthService {
     private CaptchaService captchaService;
     @Resource
     private SmsCodeApi smsCodeApi;
+    @Resource
+    private com.shengyu.module.infra.api.config.ConfigApi configApi;
 
     /**
      * 验证码的开关，默认为 true
@@ -85,6 +87,25 @@ public class PlatformAuthServiceImpl implements PlatformAuthService {
             throw exception(AUTH_LOGIN_USER_DISABLED);
         }
         return user;
+    }
+
+    @Override
+    public com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.PlatformLoginConfigVO getPlatformLoginConfig() {
+        String raw = configApi.getConfigValueByKey(
+                com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.PLATFORM_CONFIG_KEY);
+        com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.PlatformLoginConfigVO vo =
+                cn.hutool.core.util.StrUtil.isNotBlank(raw)
+                        ? com.shengyu.framework.common.util.json.JsonUtils.parseObject(
+                                raw,
+                                com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.PlatformLoginConfigVO.class)
+                        : null;
+        if (vo == null) {
+            vo = new com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.PlatformLoginConfigVO();
+        }
+        if (vo.getCaptchaEnable() == null) {
+            vo.setCaptchaEnable(Boolean.TRUE.equals(captchaEnable));
+        }
+        return vo;
     }
 
     @Override
@@ -159,8 +180,9 @@ public class PlatformAuthServiceImpl implements PlatformAuthService {
 
     @VisibleForTesting
     void validateCaptcha(AuthLoginReqVO reqVO) {
-        // 如果验证码关闭，则不进行校验
-        if (!captchaEnable) {
+        // 优先读取 platform_config 动态配置，独立于租户端验证码开关
+        Boolean effectiveCaptchaEnable = getPlatformLoginConfig().getCaptchaEnable();
+        if (!Boolean.TRUE.equals(effectiveCaptchaEnable)) {
             return;
         }
         // 校验验证码

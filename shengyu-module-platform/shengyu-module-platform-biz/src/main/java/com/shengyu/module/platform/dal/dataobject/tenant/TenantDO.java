@@ -71,6 +71,10 @@ public class TenantDO extends BaseDO {
      */
     private String website;
     /**
+     * 租户自定义登录配置（JSON：验证码开关、登录方式与低代码风格）
+     */
+    private String loginConfig;
+    /**
      * 租户套餐编号
      *
      * 关联 {@link TenantPackageDO#getId()}

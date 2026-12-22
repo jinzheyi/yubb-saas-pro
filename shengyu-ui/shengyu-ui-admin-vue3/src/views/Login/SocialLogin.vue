@@ -160,7 +160,7 @@ import * as LoginApi from '@/api/login'
 import * as authUtil from '@/utils/auth'
 import { ThemeSwitch } from '@/layout/components/ThemeSwitch'
 import { LocaleDropdown } from '@/layout/components/LocaleDropdown'
-import { LoginStateEnum, useFormValid, useLoginState } from './components/useLogin'
+import { LoginStateEnum, useFormValid, useLoginConfig, useLoginState } from './components/useLogin'
 import LoginFormTitle from './components/LoginFormTitle.vue'
 import router from '@/router'
 
@@ -178,6 +178,7 @@ const iconLock = useIcon({ icon: 'ep:lock' })
 const formLogin = ref<any>()
 const { validForm } = useFormValid(formLogin)
 const { getLoginState } = useLoginState()
+const { loginConfig } = useLoginConfig()
 const { push } = useRouter()
 const permissionStore = usePermissionStore()
 const loginLoading = ref(false)
@@ -204,14 +205,15 @@ const loginData = reactive({
   }
 })
 
-// 获取验证码
+// 获取验证码（优先遵循后端按租户动态下发的 captchaEnable）
 const getCode = async () => {
-  // 情况一，未开启：则直接登录
-  if (loginData.captchaEnable === 'false') {
+  const effectiveCaptcha =
+    typeof loginConfig.value.captchaEnable === 'boolean'
+      ? loginConfig.value.captchaEnable
+      : loginData.captchaEnable !== 'false'
+  if (!effectiveCaptcha) {
     await handleLogin({})
   } else {
-    // 情况二，已开启：则展示验证码；只有完成验证码的情况，才进行登录
-    // 弹出验证码
     verify.value.show()
   }
 }

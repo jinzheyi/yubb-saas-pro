@@ -46,8 +46,19 @@
           value-format="x"
         />
       </el-form-item>
-      <el-form-item label="绑定域名" prop="website">
-        <el-input v-model="formData.website" placeholder="请输入绑定域名" />
+      <el-form-item prop="website">
+        <template #label>
+          <span class="inline-flex items-center gap-4px">
+            绑定域名
+            <el-tooltip
+              content="填写纯域名即可（如 oa.customer.com），不要带 https:// 或端口。需客户将该域名 CNAME 解析至前端入口并配置好 HTTPS 证书，访问时将自动匹配本租户的专属登录页风格与验证码策略。"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
+            </el-tooltip>
+          </span>
+        </template>
+        <el-input v-model="formData.website" placeholder="请输入纯域名，例如 oa.customer.com" />
       </el-form-item>
       <el-form-item label="租户状态" prop="status">
         <el-radio-group v-model="formData.status">

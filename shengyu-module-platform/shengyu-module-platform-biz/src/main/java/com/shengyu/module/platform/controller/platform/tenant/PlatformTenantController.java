@@ -103,6 +103,34 @@ public class PlatformTenantController {
         return success(BeanUtils.toBean(tenant, TenantRespVO.class));
     }
 
+    @GetMapping("/login-config/get")
+    @Operation(summary = "获取指定租户的自定义登录与风格配置")
+    @Parameter(name = "id", description = "租户编号", required = true)
+    @PreAuthorize("@ps.hasPermission('system:tenant:query')")
+    public CommonResult<com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.TenantLoginConfigVO> getTenantLoginConfig(
+            @RequestParam("id") Long id) {
+        TenantDO tenant = platformTenantService.getTenant(id);
+        if (tenant == null || cn.hutool.core.util.StrUtil.isBlank(tenant.getLoginConfig())) {
+            return success(new com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.TenantLoginConfigVO());
+        }
+        com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.TenantLoginConfigVO parsed =
+                com.shengyu.framework.common.util.json.JsonUtils.parseObject(
+                        tenant.getLoginConfig(),
+                        com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.TenantLoginConfigVO.class);
+        return success(parsed != null ? parsed : new com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.TenantLoginConfigVO());
+    }
+
+    @PutMapping("/login-config/update")
+    @Operation(summary = "更新指定租户的自定义登录与风格配置")
+    @PreAuthorize("@ps.hasPermission('system:tenant:update')")
+    public CommonResult<Boolean> updateTenantLoginConfig(
+            @Valid @RequestBody com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.TenantScopedLoginConfigReqVO reqVO) {
+        platformTenantService.updateTenantLoginConfig(
+                reqVO.getId(),
+                com.shengyu.framework.common.util.json.JsonUtils.toJsonString(reqVO.getLoginConfig()));
+        return success(true);
+    }
+
     @GetMapping("/page")
     @Operation(summary = "获得租户分页")
     @PreAuthorize("@ps.hasPermission('system:tenant:query')")

@@ -115,6 +115,14 @@ public interface PlatformTenantService {
     TenantDO getTenantByWebsite(String website);
 
     /**
+     * 更新租户自定义登录页与安全配置
+     *
+     * @param id          租户编号
+     * @param loginConfig 登录配置 JSON
+     */
+    void updateTenantLoginConfig(Long id, String loginConfig);
+
+    /**
      * 获得指定 SaaS 用户拥有的自有租户
      *
      * @param ownerSaasUserId 企业所有者 SaaS 用户编号

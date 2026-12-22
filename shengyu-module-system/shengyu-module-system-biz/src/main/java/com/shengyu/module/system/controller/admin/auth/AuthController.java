@@ -161,9 +161,11 @@ public class AuthController {
     @GetMapping("/login-config")
     @PermitAll
     @com.shengyu.framework.tenant.core.aop.TenantIgnore
-    @Operation(summary = "获取租户登录方式动态配置")
-    public CommonResult<com.shengyu.module.system.controller.admin.auth.vo.TenantLoginConfigRespVO> getLoginConfig() {
-        return success(adminAuthService.getTenantLoginConfig());
+    @Operation(summary = "获取租户登录方式与风格动态配置")
+    public CommonResult<com.shengyu.module.system.controller.admin.auth.vo.TenantLoginConfigRespVO> getLoginConfig(
+            @RequestParam(value = "tenantId", required = false) Long tenantId,
+            @RequestParam(value = "website", required = false) String website) {
+        return success(adminAuthService.getTenantLoginConfig(tenantId, website));
     }
 
     @PostMapping("/send-reset-email-code")

@@ -12,6 +12,11 @@ export interface SmsLoginVO {
   code: string
 }
 
+// 获取平台端自身登录安全配置（platform_config）
+export const getPlatformLoginConfig = () => {
+  return request.get<{ captchaEnable: boolean }>({ url: '/system/auth/login-config' })
+}
+
 // 登录
 export const login = (data: UserLoginVO) => {
   return request.post({ url: '/system/auth/login', data })

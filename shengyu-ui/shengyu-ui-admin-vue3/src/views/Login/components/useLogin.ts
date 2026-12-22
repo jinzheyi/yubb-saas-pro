@@ -1,5 +1,6 @@
 import { Ref } from 'vue'
 import * as LoginApi from '@/api/login'
+import * as authUtil from '@/utils/auth'
 
 export enum LoginStateEnum {
   LOGIN,
@@ -11,6 +12,8 @@ export enum LoginStateEnum {
 }
 
 export interface TenantLoginConfig {
+  overrideGlobal?: boolean
+  captchaEnable?: boolean
   primaryLoginMode: 'email' | 'mobile'
   enableEmailLogin: boolean
   enableSmsLogin: boolean
@@ -18,25 +21,51 @@ export interface TenantLoginConfig {
   enableSocialLogin: boolean
   resetPasswordMode: 'email' | 'mobile'
   registerMode: 'email' | 'mobile'
+  customStyleEnable?: boolean
+  layoutStyle?: 'classic-split' | 'centered-glass' | 'minimal-tech'
+  systemTitle?: string
+  logoUrl?: string
+  backgroundUrl?: string
+  backgroundColor?: string
+  primaryColor?: string
+  cardOpacity?: number
+  cardBlur?: number
+  welcomeTitle?: string
+  welcomeSubtitle?: string
+  footerText?: string
 }
 
 const currentState = ref(LoginStateEnum.LOGIN)
 const loginConfig = ref<TenantLoginConfig>({
+  captchaEnable: import.meta.env.VITE_APP_CAPTCHA_ENABLE !== 'false',
   primaryLoginMode: 'email',
   enableEmailLogin: true,
   enableSmsLogin: false,
   enableQrLogin: true,
   enableSocialLogin: true,
   resetPasswordMode: 'email',
-  registerMode: 'email'
+  registerMode: 'email',
+  customStyleEnable: false,
+  layoutStyle: 'classic-split'
 })
 
 export function useLoginConfig() {
   const loadLoginConfig = async () => {
     try {
-      const res = await LoginApi.getLoginConfig()
+      const searchParams = new URLSearchParams(window.location.search)
+      const queryTenantId = searchParams.get('tenantId') || undefined
+      if (queryTenantId) {
+        authUtil.setTenantId(queryTenantId as any)
+      }
+      const res = await LoginApi.getLoginConfig({
+        tenantId: queryTenantId,
+        website: window.location.host
+      })
       if (res) {
         loginConfig.value = { ...loginConfig.value, ...res }
+        if (loginConfig.value.customStyleEnable && loginConfig.value.primaryColor) {
+          document.documentElement.style.setProperty('--el-color-primary', loginConfig.value.primaryColor)
+        }
         if (
           currentState.value === LoginStateEnum.LOGIN &&
           loginConfig.value.primaryLoginMode === 'mobile' &&
@@ -46,7 +75,7 @@ export function useLoginConfig() {
         }
       }
     } catch {
-      // 获取失败时使用默认邮箱为主策略，不阻断登录
+      // 获取失败时使用默认兜底策略，不阻断登录
     }
   }
   return {

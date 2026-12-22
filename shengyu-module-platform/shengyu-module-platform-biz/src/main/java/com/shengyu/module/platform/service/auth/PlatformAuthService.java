@@ -24,6 +24,13 @@ public interface PlatformAuthService {
     PlatformUserDO authenticate(String username, String password);
 
     /**
+     * 获取平台端自身登录安全配置（platform_config）
+     *
+     * @return 登录配置
+     */
+    com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.PlatformLoginConfigVO getPlatformLoginConfig();
+
+    /**
      * 账号登录
      *
      * @param reqVO 登录信息

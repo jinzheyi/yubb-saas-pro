@@ -294,7 +294,52 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
 
     @Override
     public TenantDO getTenantByWebsite(String website) {
-        return tenantMapper.selectByWebsite(website);
+        String normalized = normalizeWebsiteHost(website);
+        if (cn.hutool.core.util.StrUtil.isBlank(normalized)) {
+            return null;
+        }
+        TenantDO matched = tenantMapper.selectByWebsite(normalized);
+        if (matched != null) {
+            return matched;
+        }
+        matched = tenantMapper.selectByWebsite("https://" + normalized);
+        if (matched != null) {
+            return matched;
+        }
+        return tenantMapper.selectByWebsite("http://" + normalized);
+    }
+
+    @Override
+    public void updateTenantLoginConfig(Long id, String loginConfig) {
+        validateUpdateTenant(id);
+        TenantDO updateObj = new TenantDO();
+        updateObj.setId(id);
+        updateObj.setLoginConfig(loginConfig);
+        tenantMapper.updateById(updateObj);
+    }
+
+    /**
+     * 规范化域名：去除协议头、路径与端口号并转小写，确保自定义域名匹配稳定。
+     */
+    private static String normalizeWebsiteHost(String website) {
+        if (cn.hutool.core.util.StrUtil.isBlank(website)) {
+            return null;
+        }
+        String host = website.trim().toLowerCase();
+        if (host.startsWith("https://")) {
+            host = host.substring(8);
+        } else if (host.startsWith("http://")) {
+            host = host.substring(7);
+        }
+        int slashIdx = host.indexOf('/');
+        if (slashIdx >= 0) {
+            host = host.substring(0, slashIdx);
+        }
+        int colonIdx = host.indexOf(':');
+        if (colonIdx >= 0) {
+            host = host.substring(0, colonIdx);
+        }
+        return host.trim();
     }
 
     @Override
