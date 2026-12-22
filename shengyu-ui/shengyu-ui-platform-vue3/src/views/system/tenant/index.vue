@@ -199,7 +199,7 @@
   <!-- 弹窗：租户终端配置（OAuth2 客户端覆盖） -->
   <TenantTerminalConfigForm ref="terminalConfigRef" />
   <!-- 弹窗：租户登录页低代码装修与安全配置 -->
-  <TenantLoginDesignForm ref="loginDesignRef" />
+  <TenantLoginDesignForm ref="loginDesignRef" @success="getList" />
 </template>
 <script lang="ts" setup>
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'

@@ -12,6 +12,8 @@ export enum LoginStateEnum {
 }
 
 export interface TenantLoginConfig {
+  tenantId?: number
+  tenantName?: string
   overrideGlobal?: boolean
   captchaEnable?: boolean
   primaryLoginMode: 'email' | 'mobile'

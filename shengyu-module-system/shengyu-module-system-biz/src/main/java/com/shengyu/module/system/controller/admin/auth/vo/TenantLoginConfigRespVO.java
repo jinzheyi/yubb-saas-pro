@@ -7,6 +7,12 @@ import lombok.Data;
 @Data
 public class TenantLoginConfigRespVO {
 
+    @Schema(description = "解析命中的租户编号（按 tenantId 或自定义域名匹配）", example = "1")
+    private Long tenantId;
+
+    @Schema(description = "解析命中的租户名称", example = "圣钰科技")
+    private String tenantName;
+
     @Schema(description = "是否覆盖全局配置", example = "false")
     private Boolean overrideGlobal = Boolean.FALSE;
 

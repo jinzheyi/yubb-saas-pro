@@ -127,7 +127,9 @@ public class PlatformTenantController {
             @Valid @RequestBody com.shengyu.module.platform.controller.platform.auth.TenantLoginConfigController.TenantScopedLoginConfigReqVO reqVO) {
         platformTenantService.updateTenantLoginConfig(
                 reqVO.getId(),
-                com.shengyu.framework.common.util.json.JsonUtils.toJsonString(reqVO.getLoginConfig()));
+                com.shengyu.framework.common.util.json.JsonUtils.toJsonString(reqVO.getLoginConfig()),
+                reqVO.getWebsite(),
+                reqVO.getUpdateWebsite());
         return success(true);
     }
 

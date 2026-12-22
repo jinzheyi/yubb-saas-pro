@@ -62,7 +62,11 @@ router.beforeEach(async (to, from, next) => {
     start()
     loadStart()
     if (to.path === '/login') {
-      next({ path: '/' })
+      if (to.query.preview === '1') {
+        next()
+      } else {
+        next({ path: '/' })
+      }
     } else {
       const dictStore = useDictStoreWithOut()
       const userStore = useUserStoreWithOut()

@@ -123,6 +123,16 @@ public interface PlatformTenantService {
     void updateTenantLoginConfig(Long id, String loginConfig);
 
     /**
+     * 更新指定租户的自定义登录配置（并可选同步更新绑定域名）
+     *
+     * @param id            租户编号
+     * @param loginConfig   登录配置 JSON
+     * @param website       绑定域名
+     * @param updateWebsite 是否同步更新绑定域名
+     */
+    void updateTenantLoginConfig(Long id, String loginConfig, String website, Boolean updateWebsite);
+
+    /**
      * 获得指定 SaaS 用户拥有的自有租户
      *
      * @param ownerSaasUserId 企业所有者 SaaS 用户编号

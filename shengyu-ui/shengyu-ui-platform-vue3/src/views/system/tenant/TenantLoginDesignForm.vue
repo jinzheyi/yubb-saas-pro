@@ -12,7 +12,7 @@
                     启用租户独立覆写
                     <el-tooltip
                       content="开启后，该租户将使用以下独立的安全策略与登录页风格；关闭则继承平台全局「租户默认登录配置」。"
-                      placement="top"
+                      placement="right"
                     >
                       <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
                     </el-tooltip>
@@ -113,6 +113,18 @@
           </el-tab-pane>
 
           <el-tab-pane label="低代码风格装修" name="style">
+            <el-alert
+              v-if="!formData.overrideGlobal"
+              type="info"
+              :closable="false"
+              show-icon
+              class="mb-12px"
+            >
+              <template #title>
+                当前未开启「启用租户独立覆写」，风格配置处于只读状态。
+                <el-button link type="primary" @click="enableCustomStyleNow">一键开启独立装修</el-button>
+              </template>
+            </el-alert>
             <el-form :model="formData" label-width="155px" size="default">
               <el-form-item>
                 <template #label>
@@ -120,7 +132,7 @@
                     启用白标风格
                     <el-tooltip
                       content="开启后，访客通过该租户绑定域名（或携带 ?tenantId= 预览链接）访问时，将呈现下方低代码设计的专属品牌登录页。"
-                      placement="top"
+                      placement="right"
                     >
                       <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
                     </el-tooltip>
@@ -157,7 +169,7 @@
                     </el-tooltip>
                   </span>
                 </template>
-                <el-input v-model="formData.systemTitle" placeholder="例如：XX 集团数字化工作台" clearable :disabled="!formData.customStyleEnable" />
+                <el-input v-model="formData.systemTitle" placeholder="例如：XX 集团数字化工作台" clearable :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
               </el-form-item>
 
               <el-form-item>
@@ -170,8 +182,8 @@
                   </span>
                 </template>
                 <div class="w-full space-y-6px">
-                  <el-input v-model="formData.logoUrl" placeholder="图片 URL 或点击下方上传" clearable :disabled="!formData.customStyleEnable" />
-                  <UploadImg v-model="formData.logoUrl" height="72px" width="72px" :disabled="!formData.customStyleEnable" />
+                  <el-input v-model="formData.logoUrl" placeholder="图片 URL 或点击下方上传" clearable :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
+                  <UploadImg v-model="formData.logoUrl" height="72px" width="72px" :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
                 </div>
               </el-form-item>
 
@@ -185,8 +197,8 @@
                   </span>
                 </template>
                 <div class="w-full space-y-6px">
-                  <el-input v-model="formData.backgroundUrl" placeholder="背景图 URL（留空使用渐变色）" clearable :disabled="!formData.customStyleEnable" />
-                  <UploadImg v-model="formData.backgroundUrl" height="84px" width="160px" :disabled="!formData.customStyleEnable" />
+                  <el-input v-model="formData.backgroundUrl" placeholder="背景图 URL（留空使用渐变色）" clearable :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
+                  <UploadImg v-model="formData.backgroundUrl" height="84px" width="160px" :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
                 </div>
               </el-form-item>
 
@@ -210,7 +222,7 @@
                       {{ preset.label }}
                     </el-tag>
                   </div>
-                  <el-input v-model="formData.backgroundColor" placeholder="CSS 颜色或渐变" :disabled="!formData.customStyleEnable" />
+                  <el-input v-model="formData.backgroundColor" placeholder="CSS 颜色或渐变" :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
                 </div>
               </el-form-item>
 
@@ -224,8 +236,8 @@
                   </span>
                 </template>
                 <div class="flex items-center gap-10px">
-                  <el-color-picker v-model="formData.primaryColor" :disabled="!formData.customStyleEnable" />
-                  <el-input v-model="formData.primaryColor" style="width: 140px" :disabled="!formData.customStyleEnable" />
+                  <el-color-picker v-model="formData.primaryColor" :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
+                  <el-input v-model="formData.primaryColor" style="width: 140px" :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
                 </div>
               </el-form-item>
 
@@ -241,36 +253,59 @@
                 <div class="w-full grid grid-cols-2 gap-12px">
                   <div>
                     <div class="text-12px text-gray-500">透明度：{{ formData.cardOpacity }}%</div>
-                    <el-slider v-model="formData.cardOpacity" :min="50" :max="100" :disabled="!formData.customStyleEnable" />
+                    <el-slider v-model="formData.cardOpacity" :min="50" :max="100" :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
                   </div>
                   <div>
                     <div class="text-12px text-gray-500">毛玻璃模糊：{{ formData.cardBlur }}px</div>
-                    <el-slider v-model="formData.cardBlur" :min="0" :max="24" :disabled="!formData.customStyleEnable" />
+                    <el-slider v-model="formData.cardBlur" :min="0" :max="24" :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
                   </div>
                 </div>
               </el-form-item>
 
               <el-form-item label="主欢迎语">
-                <el-input v-model="formData.welcomeTitle" placeholder="例如：欢迎登录数字协同门户" clearable :disabled="!formData.customStyleEnable" />
+                <el-input v-model="formData.welcomeTitle" placeholder="例如：欢迎登录数字协同门户" clearable :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
               </el-form-item>
 
               <el-form-item label="欢迎副标题">
-                <el-input v-model="formData.welcomeSubtitle" placeholder="例如：安全、高效、全链路可控的企业工作台" clearable :disabled="!formData.customStyleEnable" />
+                <el-input v-model="formData.welcomeSubtitle" placeholder="例如：安全、高效、全链路可控的企业工作台" clearable :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
               </el-form-item>
 
               <el-form-item label="页脚版权/备案">
-                <el-input v-model="formData.footerText" placeholder="例如：© 2026 XX科技有限公司 · 沪ICP备xxxxxxx号" clearable :disabled="!formData.customStyleEnable" />
+                <el-input v-model="formData.footerText" placeholder="例如：© 2026 XX科技有限公司 · 沪ICP备xxxxxxx号" clearable :disabled="!formData.overrideGlobal || !formData.customStyleEnable" />
               </el-form-item>
             </el-form>
           </el-tab-pane>
 
-          <el-tab-pane label="自定义域名注意点" name="domain-guide">
+          <el-tab-pane label="自定义域名与注意点" name="domain-guide">
+            <el-form label-width="115px" size="default" class="mb-12px">
+              <el-form-item>
+                <template #label>
+                  <span class="inline-flex items-center gap-4px">
+                    绑定域名
+                    <el-tooltip
+                      content="填写纯域名即可（如 oa.customer.com），不要带 https:// 或结尾斜杠；留空表示解绑。保存后将同步更新租户主表中的绑定域名。"
+                      placement="right"
+                    >
+                      <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
+                    </el-tooltip>
+                  </span>
+                </template>
+                <el-input
+                  v-model="tenantWebsite"
+                  placeholder="请输入纯域名，例如 oa.customer.com（留空则仅通过 ?tenantId= 预览）"
+                  clearable
+                />
+                <div v-if="normalizedWebsitePreview" class="text-12px text-gray-500 mt-4px">
+                  保存后将生效域名：<el-tag size="small" type="success">{{ normalizedWebsitePreview }}</el-tag>
+                </div>
+              </el-form-item>
+            </el-form>
             <el-alert type="warning" :closable="false" show-icon class="mb-12px">
               <template #title>客户使用独立白标域名访问前，务必核对以下 5 项配置</template>
             </el-alert>
             <ol class="text-13px leading-7 pl-18px space-y-6px text-gray-700 dark:text-gray-300">
               <li>
-                <strong>填写规范（纯主机名）</strong>：在「租户编辑 → 绑定域名」中只填纯域名（如 <code>oa.customer.com</code>），<strong>不要带 <code>https://</code>、结尾斜杠或端口号</strong>（后端已做兼容清洗，但保持规范可避免 DNS 与 SSL 核对出错）。
+                <strong>填写规范（纯主机名）</strong>：上方「绑定域名」（或「租户编辑 → 绑定域名」）中只填纯域名（如 <code>oa.customer.com</code>），<strong>不要带 <code>https://</code>、结尾斜杠或端口号</strong>（后端已做自动清洗与唯一性校验）。
               </li>
               <li>
                 <strong>DNS CNAME 解析</strong>：让客户将自己的独立域名 <code>oa.customer.com</code> 做 <strong>CNAME</strong> 指向你的前端托管入口（如 <code>saas.shengyukj.top</code> 或 Cloudflare Pages / Nginx 网关），并同时在 Cloudflare Pages 或宿主机 Nginx 绑定该自定义域名及申请 <strong>HTTPS 证书</strong>。
@@ -495,10 +530,24 @@ const previewCardStyle = computed(() => {
 })
 
 const applyBgPreset = (val: string) => {
-  if (!formData.value.customStyleEnable) return
+  if (!formData.value.overrideGlobal || !formData.value.customStyleEnable) return
   formData.value.backgroundColor = val
   formData.value.backgroundUrl = ''
 }
+
+const enableCustomStyleNow = () => {
+  formData.value.overrideGlobal = true
+  formData.value.customStyleEnable = true
+}
+
+const normalizedWebsitePreview = computed(() => {
+  if (!tenantWebsite.value || !tenantWebsite.value.trim()) return ''
+  let host = tenantWebsite.value.trim().toLowerCase()
+  host = host.replace(/^https?:\/\//, '').split('/')[0].split(':')[0].trim()
+  return host
+})
+
+const emit = defineEmits(['success'])
 
 const open = async (row: { id: number; name: string; website?: string }) => {
   tenantId.value = row.id
@@ -508,8 +557,14 @@ const open = async (row: { id: number; name: string; website?: string }) => {
   dialogVisible.value = true
   loading.value = true
   try {
-    const res = await TenantApi.getTenantScopedLoginConfig(row.id)
-    formData.value = { ...defaultConfig(), ...(res || {}) }
+    const [configRes, tenantRes] = await Promise.all([
+      TenantApi.getTenantScopedLoginConfig(row.id),
+      TenantApi.getTenant(row.id).catch(() => null)
+    ])
+    formData.value = { ...defaultConfig(), ...(configRes || {}) }
+    if (tenantRes && typeof tenantRes.website === 'string') {
+      tenantWebsite.value = tenantRes.website
+    }
   } finally {
     loading.value = false
   }
@@ -520,18 +575,27 @@ const resetDefault = () => {
 }
 
 const openRealPreview = () => {
-  const baseUrl = tenantWebsite.value && !tenantWebsite.value.includes('127.0.0.1')
-    ? (tenantWebsite.value.startsWith('http') ? tenantWebsite.value : `https://${tenantWebsite.value}`)
-    : 'https://saas.shengyukj.top'
-  window.open(`${baseUrl.replace(/\/+$/, '')}/login?tenantId=${tenantId.value}`, '_blank')
+  const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  const fallbackBase = isLocal ? 'http://localhost:5174' : 'https://saas.shengyukj.top'
+  const domain = normalizedWebsitePreview.value
+  const baseUrl = domain && !domain.includes('127.0.0.1') && !isLocal
+    ? `https://${domain}`
+    : fallbackBase
+  window.open(`${baseUrl.replace(/\/+$/, '')}/login?tenantId=${tenantId.value}&preview=1`, '_blank')
 }
 
 const submitForm = async () => {
   saving.value = true
   try {
-    await TenantApi.updateTenantScopedLoginConfig(tenantId.value, formData.value)
-    message.success('租户登录页与安全配置保存成功')
+    await TenantApi.updateTenantScopedLoginConfig(
+      tenantId.value,
+      formData.value,
+      normalizedWebsitePreview.value,
+      true
+    )
+    message.success('租户登录页、绑定域名与安全配置保存成功')
     dialogVisible.value = false
+    emit('success')
   } finally {
     saving.value = false
   }

@@ -113,12 +113,14 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     public Long createTenant(TenantCreateReqVO createReqVO) {
         // 校验租户名称是否重复
         validTenantNameDuplicate(createReqVO.getName(), null);
-        // 校验租户域名是否重复
-        validTenantWebsiteDuplicate(createReqVO.getWebsite(), null);
+        // 规范化并校验租户域名是否重复
+        String normalizedWebsite = normalizeWebsiteHost(createReqVO.getWebsite());
+        validTenantWebsiteDuplicate(normalizedWebsite, null);
         // 校验套餐被禁用
         TenantPackageDO tenantPackage = tenantPackageService.validTenantPackage(createReqVO.getPackageId());
         // 创建租户
         TenantDO tenant = BeanUtils.toBean(createReqVO, TenantDO.class);
+        tenant.setWebsite(normalizedWebsite != null ? normalizedWebsite : "");
         tenant.setContactUserName(createReqVO.getUsername());
         tenant.setOwnerSaasUserId(createReqVO.getOwnerSaasUserId());
         if (createReqVO.getOwnerSaasUserId() != null
@@ -164,13 +166,15 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
         TenantDO tenant = validateUpdateTenant(updateReqVO.getId());
         // 校验租户名称是否重复
         validTenantNameDuplicate(updateReqVO.getName(), updateReqVO.getId());
-        // 校验租户域名是否重复
-        validTenantWebsiteDuplicate(updateReqVO.getWebsite(), updateReqVO.getId());
+        // 规范化并校验租户域名是否重复
+        String normalizedWebsite = normalizeWebsiteHost(updateReqVO.getWebsite());
+        validTenantWebsiteDuplicate(normalizedWebsite, updateReqVO.getId());
         // 校验套餐被禁用
         TenantPackageDO tenantPackage = tenantPackageService.validTenantPackage(updateReqVO.getPackageId());
 
         // 更新租户
         TenantDO updateObj = BeanUtils.toBean(updateReqVO, TenantDO.class);
+        updateObj.setWebsite(normalizedWebsite != null ? normalizedWebsite : "");
         tenantMapper.updateById(updateObj);
         // 如果套餐发生变化，则修改其角色的权限
         if (ObjectUtil.notEqual(tenant.getPackageId(), updateReqVO.getPackageId())) {
@@ -310,11 +314,23 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateTenantLoginConfig(Long id, String loginConfig) {
+        updateTenantLoginConfig(id, loginConfig, null, Boolean.FALSE);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateTenantLoginConfig(Long id, String loginConfig, String website, Boolean updateWebsite) {
         validateUpdateTenant(id);
         TenantDO updateObj = new TenantDO();
         updateObj.setId(id);
         updateObj.setLoginConfig(loginConfig);
+        if (Boolean.TRUE.equals(updateWebsite)) {
+            String normalizedWebsite = normalizeWebsiteHost(website);
+            validTenantWebsiteDuplicate(normalizedWebsite, id);
+            updateObj.setWebsite(normalizedWebsite != null ? normalizedWebsite : "");
+        }
         tenantMapper.updateById(updateObj);
     }
 

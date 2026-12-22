@@ -284,8 +284,14 @@ public class AdminAuthServiceImpl implements AdminAuthService {
                 if (custom.getCaptchaEnable() == null) {
                     custom.setCaptchaEnable(base.getCaptchaEnable());
                 }
+                custom.setTenantId(tenant.getId());
+                custom.setTenantName(tenant.getName());
                 return custom;
             }
+        }
+        if (tenant != null) {
+            base.setTenantId(tenant.getId());
+            base.setTenantName(tenant.getName());
         }
         return base;
     }

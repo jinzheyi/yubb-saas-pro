@@ -112,6 +112,11 @@ public class TenantLoginConfigController {
     public static class TenantScopedLoginConfigReqVO {
         @NotNull(message = "租户编号不能为空")
         private Long id;
+        /**
+         * 绑定域名（仅在 updateWebsite 为 true 时同步更新 tenant.website）
+         */
+        private String website;
+        private Boolean updateWebsite;
         @Valid
         @NotNull(message = "登录配置不能为空")
         private TenantLoginConfigVO loginConfig;

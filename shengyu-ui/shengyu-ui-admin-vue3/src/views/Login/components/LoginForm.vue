@@ -226,8 +226,12 @@ const getCookie = () => {
     }
   }
 }
-// 根据域名，获得租户信息
+// 根据域名，获得租户信息（若 URL 显式指定 ?tenantId= 则优先由 loginConfig 解析，不以当前 host 覆盖）
 const getTenantByWebsite = async () => {
+  const queryTenantId = new URLSearchParams(window.location.search).get('tenantId')
+  if (queryTenantId) {
+    return
+  }
   const website = location.host
   const res = await LoginApi.getTenantByWebsite(website)
   if (res) {
@@ -321,6 +325,19 @@ watch(
     immediate: true
   }
 )
+watch(
+  () => loginConfig.value,
+  (cfg) => {
+    if (cfg?.tenantName) {
+      loginData.loginForm.tenantName = cfg.tenantName
+    }
+    if (cfg?.tenantId) {
+      authUtil.setTenantId(cfg.tenantId as any)
+    }
+  },
+  { immediate: true, deep: true }
+)
+
 onMounted(() => {
   getCookie()
   getTenantByWebsite()

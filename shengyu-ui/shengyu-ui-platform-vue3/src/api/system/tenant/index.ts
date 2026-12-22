@@ -83,7 +83,15 @@ export const getTenantScopedLoginConfig = (id: number) => {
   return request.get({ url: '/system/tenant/login-config/get?id=' + id })
 }
 
-// 更新指定租户的自定义登录与风格配置
-export const updateTenantScopedLoginConfig = (id: number, loginConfig: any) => {
-  return request.put({ url: '/system/tenant/login-config/update', data: { id, loginConfig } })
+// 更新指定租户的自定义登录与风格配置（可选同步更新绑定域名）
+export const updateTenantScopedLoginConfig = (
+  id: number,
+  loginConfig: any,
+  website?: string,
+  updateWebsite = false
+) => {
+  return request.put({
+    url: '/system/tenant/login-config/update',
+    data: { id, loginConfig, website, updateWebsite }
+  })
 }
