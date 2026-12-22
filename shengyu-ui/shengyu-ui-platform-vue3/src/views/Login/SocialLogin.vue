@@ -101,7 +101,7 @@
                         </el-checkbox>
                       </el-col>
                       <el-col :offset="6" :span="12">
-                        <el-link style="float: right" type="primary">{{
+                        <el-link style="float: right" type="primary" @click="router.push('/login?forget=1')">{{
                           t('login.forgetPassword')
                         }}</el-link>
                       </el-col>

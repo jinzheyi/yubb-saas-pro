@@ -227,6 +227,11 @@ public class PlatformUserServiceImpl implements PlatformUserService {
     }
 
     @Override
+    public PlatformUserDO getUserByEmail(String email) {
+        return userMapper.selectByEmail(email);
+    }
+
+    @Override
     public PageResult<PlatformUserDO> getUserPage(UserPageReqVO reqVO) {
         return userMapper.selectPage(reqVO, getDeptCondition(reqVO.getDeptId()));
     }

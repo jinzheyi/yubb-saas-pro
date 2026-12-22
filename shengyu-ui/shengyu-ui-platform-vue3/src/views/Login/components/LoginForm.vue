@@ -48,7 +48,9 @@
               </el-checkbox>
             </el-col>
             <el-col :offset="6" :span="12">
-              <el-link style="float: right" type="primary">{{ t('login.forgetPassword') }}</el-link>
+              <el-link style="float: right" type="primary" @click="setLoginState(LoginStateEnum.RESET_PASSWORD)">
+                {{ t('login.forgetPassword') }}
+              </el-link>
             </el-col>
           </el-row>
         </el-form-item>
@@ -285,6 +287,9 @@ watch(
   }
 )
 onMounted(async () => {
+  if (currentRoute.value?.query?.forget === '1') {
+    setLoginState(LoginStateEnum.RESET_PASSWORD)
+  }
   getCookie()
   try {
     const cfg = await LoginApi.getPlatformLoginConfig()

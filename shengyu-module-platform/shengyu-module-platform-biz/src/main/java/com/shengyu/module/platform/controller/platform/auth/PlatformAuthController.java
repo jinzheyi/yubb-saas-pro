@@ -157,4 +157,32 @@ public class PlatformAuthController {
         return success(true);
     }
 
+    @PostMapping("/send-email-code")
+    @PermitAll
+    @Operation(summary = "发送找回密码邮箱验证码")
+    @OperateLog(enable = false)
+    public CommonResult<Boolean> sendResetPasswordEmailCode(
+            @RequestBody @Valid com.shengyu.module.platform.controller.platform.auth.vo.AuthResetPasswordEmailSendReqVO reqVO) {
+        authService.sendResetPasswordEmailCode(reqVO.getEmail());
+        return success(true);
+    }
+
+    @PostMapping("/reset-password")
+    @PermitAll
+    @Operation(summary = "忘记密码重置（支持邮箱验证码或手机短信验证码）")
+    @OperateLog(enable = false)
+    public CommonResult<Boolean> resetPassword(
+            @RequestBody @Valid com.shengyu.module.platform.controller.platform.auth.vo.AuthResetPasswordReqVO reqVO) {
+        if (StrUtil.isNotBlank(reqVO.getEmail())) {
+            authService.resetPasswordByEmail(reqVO.getEmail(), reqVO.getCode(), reqVO.getPassword());
+        } else if (StrUtil.isNotBlank(reqVO.getMobile())) {
+            authService.resetPasswordByMobile(reqVO.getMobile(), reqVO.getCode(), reqVO.getPassword());
+        } else {
+            throw com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception0(
+                    com.shengyu.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST.getCode(),
+                    "邮箱或手机号不能为空");
+        }
+        return success(true);
+    }
+
 }

@@ -61,6 +61,13 @@ public class PlatformAuthServiceImpl implements PlatformAuthService {
     private SmsCodeApi smsCodeApi;
     @Resource
     private com.shengyu.module.infra.api.config.ConfigApi configApi;
+    @Resource
+    private org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
+    @Resource
+    private com.shengyu.module.platform.api.mail.MailSendApi mailSendApi;
+
+    private static final String RESET_PWD_EMAIL_CODE_PREFIX = "platform:auth:reset-pwd:email-code:";
+    private static final String RESET_PWD_EMAIL_LOCK_PREFIX = "platform:auth:reset-pwd:email-lock:";
 
     /**
      * 验证码的开关，默认为 true
@@ -244,6 +251,66 @@ public class PlatformAuthServiceImpl implements PlatformAuthService {
         }
         PlatformUserDO user = platformUserService.getUser(userId);
         return user != null ? user.getUsername() : null;
+    }
+
+    @Override
+    public void sendResetPasswordEmailCode(String email) {
+        String normalizedEmail = cn.hutool.core.util.StrUtil.trim(email).toLowerCase();
+        PlatformUserDO user = platformUserService.getUserByEmail(normalizedEmail);
+        if (user == null) {
+            throw exception(USER_NOT_EXISTS);
+        }
+        Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(
+                RESET_PWD_EMAIL_LOCK_PREFIX + normalizedEmail, "1", 60, java.util.concurrent.TimeUnit.SECONDS);
+        if (!Boolean.TRUE.equals(locked)) {
+            throw exception(USER_EMAIL_CODE_FREQUENT);
+        }
+        String code = cn.hutool.core.util.RandomUtil.randomNumbers(6);
+        stringRedisTemplate.opsForValue().set(
+                RESET_PWD_EMAIL_CODE_PREFIX + normalizedEmail, code, 10, java.util.concurrent.TimeUnit.MINUTES);
+        java.util.Map<String, Object> params = new java.util.HashMap<>();
+        params.put("code", code);
+        params.put("expireMinutes", 10L);
+        try {
+            mailSendApi.sendSingleMail(normalizedEmail, user.getId(), UserTypeEnum.ADMIN.getValue(),
+                    "app-register-code", params);
+        } catch (RuntimeException ex) {
+            stringRedisTemplate.delete(RESET_PWD_EMAIL_CODE_PREFIX + normalizedEmail);
+            stringRedisTemplate.delete(RESET_PWD_EMAIL_LOCK_PREFIX + normalizedEmail);
+            throw ex;
+        }
+    }
+
+    @Override
+    public void resetPasswordByEmail(String email, String code, String password) {
+        String normalizedEmail = cn.hutool.core.util.StrUtil.trim(email).toLowerCase();
+        String key = RESET_PWD_EMAIL_CODE_PREFIX + normalizedEmail;
+        String expected = stringRedisTemplate.opsForValue().get(key);
+        if (cn.hutool.core.util.StrUtil.isBlank(expected)
+                || !cn.hutool.core.util.StrUtil.equals(expected, cn.hutool.core.util.StrUtil.trim(code))) {
+            throw exception(USER_EMAIL_CODE_INVALID);
+        }
+        PlatformUserDO user = platformUserService.getUserByEmail(normalizedEmail);
+        if (user == null) {
+            throw exception(USER_NOT_EXISTS);
+        }
+        stringRedisTemplate.delete(key);
+        platformUserService.updateUserPassword(user.getId(), password);
+    }
+
+    @Override
+    public void resetPasswordByMobile(String mobile, String code, String password) {
+        SmsCodeUseReqDTO useReqDTO = new SmsCodeUseReqDTO()
+                .setMobile(mobile)
+                .setScene(SmsSceneEnum.ADMIN_MEMBER_LOGIN.getScene())
+                .setCode(code)
+                .setUsedIp(getClientIP());
+        smsCodeApi.useSmsCode(useReqDTO);
+        PlatformUserDO user = platformUserService.getUserByMobile(mobile);
+        if (user == null) {
+            throw exception(USER_NOT_EXISTS);
+        }
+        platformUserService.updateUserPassword(user.getId(), password);
     }
 
     private UserTypeEnum getUserType() {

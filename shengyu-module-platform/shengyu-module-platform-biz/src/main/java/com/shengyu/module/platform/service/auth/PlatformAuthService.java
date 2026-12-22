@@ -69,4 +69,29 @@ public interface PlatformAuthService {
      */
     AuthLoginRespVO refreshToken(String refreshToken);
 
+    /**
+     * 发送平台账号找回密码邮箱验证码
+     *
+     * @param email 邮箱地址
+     */
+    void sendResetPasswordEmailCode(String email);
+
+    /**
+     * 通过邮箱验证码重置平台账号密码
+     *
+     * @param email 邮箱地址
+     * @param code 验证码
+     * @param password 新密码
+     */
+    void resetPasswordByEmail(String email, String code, String password);
+
+    /**
+     * 通过手机短信验证码重置平台账号密码
+     *
+     * @param mobile 手机号
+     * @param code 验证码
+     * @param password 新密码
+     */
+    void resetPasswordByMobile(String mobile, String code, String password);
+
 }

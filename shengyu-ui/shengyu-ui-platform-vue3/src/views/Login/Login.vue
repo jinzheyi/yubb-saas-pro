@@ -56,6 +56,8 @@
             <RegisterForm class="m-auto h-auto p-20px lt-xl:(rounded-6px light:bg-white border border-[#E5E7EB])" />
             <!-- 三方登录 -->
             <SSOLoginVue class="m-auto h-auto p-20px lt-xl:(rounded-6px light:bg-white border border-[#E5E7EB])" />
+            <!-- 忘记密码 -->
+            <ForgetPasswordForm class="m-auto h-auto p-20px lt-xl:(rounded-6px light:bg-white border border-[#E5E7EB])" />
           </div>
         </Transition>
       </div>
@@ -70,7 +72,7 @@ import { useAppStore } from '@/store/modules/app'
 import { ThemeSwitch } from '@/layout/components/ThemeSwitch'
 import { LocaleDropdown } from '@/layout/components/LocaleDropdown'
 
-import { LoginForm, MobileForm, QrCodeForm, RegisterForm, SSOLoginVue } from './components'
+import { LoginForm, MobileForm, QrCodeForm, RegisterForm, SSOLoginVue, ForgetPasswordForm } from './components'
 
 defineOptions({ name: 'Login' })
 

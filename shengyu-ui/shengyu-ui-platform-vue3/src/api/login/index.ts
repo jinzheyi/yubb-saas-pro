@@ -74,3 +74,18 @@ export const getCode = (data) => {
 export const reqCheck = (data) => {
   return request.postOriginal({ url: 'system/captcha/check', data })
 }
+
+// 发送找回密码邮箱验证码
+export const sendResetPasswordEmailCode = (email: string) => {
+  return request.post({ url: '/system/auth/send-email-code', data: { email } })
+}
+
+// 忘记密码重置（支持邮箱验证码或手机短信验证码）
+export const resetPassword = (data: {
+  email?: string
+  mobile?: string
+  code: string
+  password: string
+}) => {
+  return request.post({ url: '/system/auth/reset-password', data })
+}
