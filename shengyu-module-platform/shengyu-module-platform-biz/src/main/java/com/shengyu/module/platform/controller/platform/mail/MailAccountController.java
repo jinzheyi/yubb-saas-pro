@@ -29,6 +29,8 @@ public class MailAccountController {
 
     @Resource
     private MailAccountService mailAccountService;
+    @Resource
+    private com.shengyu.module.platform.framework.demo.DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/create")
     @Operation(summary = "创建邮箱账号")
@@ -60,7 +62,9 @@ public class MailAccountController {
     @PreAuthorize("@ps.hasPermission('system:mail-account:get')")
     public CommonResult<MailAccountRespVO> getMailAccount(@RequestParam("id") Long id) {
         MailAccountDO account = mailAccountService.getMailAccount(id);
-        return success(BeanUtils.toBean(account, MailAccountRespVO.class));
+        return success(demoSecretMasker.maskField(
+                BeanUtils.toBean(account, MailAccountRespVO.class),
+                MailAccountRespVO::getPassword, MailAccountRespVO::setPassword));
     }
 
     @GetMapping("/page")
@@ -68,7 +72,9 @@ public class MailAccountController {
     @PreAuthorize("@ps.hasPermission('system:mail-account:query')")
     public CommonResult<PageResult<MailAccountRespVO>> getMailAccountPage(@Valid MailAccountPageReqVO pageReqVO) {
         PageResult<MailAccountDO> pageResult = mailAccountService.getMailAccountPage(pageReqVO);
-        return success(BeanUtils.toBean(pageResult, MailAccountRespVO.class));
+        PageResult<MailAccountRespVO> resp = BeanUtils.toBean(pageResult, MailAccountRespVO.class);
+        demoSecretMasker.maskFields(resp.getList(), MailAccountRespVO::getPassword, MailAccountRespVO::setPassword);
+        return success(resp);
     }
 
     @GetMapping({"/list-all-simple", "simple-list"})

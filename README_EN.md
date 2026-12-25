@@ -173,7 +173,7 @@ docker compose --env-file docker.env up -d --build
 | Docs & License Verifier | https://shengyukj.top/en/ | Public |
 | Tenant Console | https://saas.shengyukj.top/ | `demo@shengyukj.top` / `123456`<br/>`user1@shengyukj.top` / `123456` |
 | Yuxin Flutter Web | https://im.shengyukj.top/ | Same as Tenant Console |
-| Platform Console | https://saasadmin.shengyukj.top/ | Self-hosted default: `admin` / `admin123` (change before production) |
+| Platform Console | https://saasadmin.shengyukj.top/ | Read-only demo: `demo` / `123456` (`DemoFilter PLATFORM_ONLY` + secret masking; self-hosted super-admin: `admin` / `admin123`) |
 
 Download the latest signed Android APK (`v1.0.3`, 64.0 MB) and verify its SHA-256 on [Quick Experience](https://shengyukj.top/en/guide/explain/experience).
 

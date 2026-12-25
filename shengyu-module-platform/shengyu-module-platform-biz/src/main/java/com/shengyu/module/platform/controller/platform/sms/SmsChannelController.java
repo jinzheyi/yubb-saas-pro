@@ -29,6 +29,8 @@ public class SmsChannelController {
 
     @Resource
     private SmsChannelService smsChannelService;
+    @Resource
+    private com.shengyu.module.platform.framework.demo.DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/create")
     @Operation(summary = "创建短信渠道")
@@ -60,7 +62,9 @@ public class SmsChannelController {
     @PreAuthorize("@ps.hasPermission('system:sms-channel:query')")
     public CommonResult<SmsChannelRespVO> getSmsChannel(@RequestParam("id") Long id) {
         SmsChannelDO channel = smsChannelService.getSmsChannel(id);
-        return success(BeanUtils.toBean(channel, SmsChannelRespVO.class));
+        return success(demoSecretMasker.maskField(
+                BeanUtils.toBean(channel, SmsChannelRespVO.class),
+                SmsChannelRespVO::getApiSecret, SmsChannelRespVO::setApiSecret));
     }
 
     @GetMapping("/page")
@@ -68,7 +72,9 @@ public class SmsChannelController {
     @PreAuthorize("@ps.hasPermission('system:sms-channel:query')")
     public CommonResult<PageResult<SmsChannelRespVO>> getSmsChannelPage(@Valid SmsChannelPageReqVO pageVO) {
         PageResult<SmsChannelDO> pageResult = smsChannelService.getSmsChannelPage(pageVO);
-        return success(BeanUtils.toBean(pageResult, SmsChannelRespVO.class));
+        PageResult<SmsChannelRespVO> resp = BeanUtils.toBean(pageResult, SmsChannelRespVO.class);
+        demoSecretMasker.maskFields(resp.getList(), SmsChannelRespVO::getApiSecret, SmsChannelRespVO::setApiSecret);
+        return success(resp);
     }
 
     @GetMapping({"/list-all-simple", "/simple-list"})

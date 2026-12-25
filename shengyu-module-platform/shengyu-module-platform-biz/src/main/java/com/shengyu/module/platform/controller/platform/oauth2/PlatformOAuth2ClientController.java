@@ -35,6 +35,8 @@ public class PlatformOAuth2ClientController {
 
     @Resource
     private PlatformOAuth2ClientService platformOAuth2ClientService;
+    @Resource
+    private com.shengyu.module.platform.framework.demo.DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/create")
     @Operation(summary = "创建 OAuth2 客户端")
@@ -66,7 +68,9 @@ public class PlatformOAuth2ClientController {
     @PreAuthorize("@ps.hasPermission('system:oauth2-client:query')")
     public CommonResult<OAuth2ClientRespVO> getOAuth2Client(@RequestParam("id") Long id) {
         PlatformOAuth2ClientDO oAuth2Client = platformOAuth2ClientService.getOAuth2Client(id);
-        return success(BeanUtils.toBean(oAuth2Client, OAuth2ClientRespVO.class));
+        return success(demoSecretMasker.maskField(
+                BeanUtils.toBean(oAuth2Client, OAuth2ClientRespVO.class),
+                OAuth2ClientRespVO::getSecret, OAuth2ClientRespVO::setSecret));
     }
 
     @GetMapping("/page")
@@ -74,7 +78,9 @@ public class PlatformOAuth2ClientController {
     @PreAuthorize("@ps.hasPermission('system:oauth2-client:query')")
     public CommonResult<PageResult<OAuth2ClientRespVO>> getOAuth2ClientPage(@Valid OAuth2ClientPageReqVO pageVO) {
         PageResult<PlatformOAuth2ClientDO> pageResult = platformOAuth2ClientService.getOAuth2ClientPage(pageVO);
-        return success(BeanUtils.toBean(pageResult, OAuth2ClientRespVO.class));
+        PageResult<OAuth2ClientRespVO> resp = BeanUtils.toBean(pageResult, OAuth2ClientRespVO.class);
+        demoSecretMasker.maskFields(resp.getList(), OAuth2ClientRespVO::getSecret, OAuth2ClientRespVO::setSecret);
+        return success(resp);
     }
 
 }

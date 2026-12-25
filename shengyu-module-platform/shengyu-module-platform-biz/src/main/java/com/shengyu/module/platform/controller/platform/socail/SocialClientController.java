@@ -28,6 +28,8 @@ public class SocialClientController {
 
     @Resource
     private SocialClientService socialClientService;
+    @Resource
+    private com.shengyu.module.platform.framework.demo.DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/create")
     @Operation(summary = "创建社交客户端")
@@ -59,7 +61,9 @@ public class SocialClientController {
     @PreAuthorize("@ps.hasPermission('system:social-client:query')")
     public CommonResult<SocialClientRespVO> getSocialClient(@RequestParam("id") Long id) {
         SocialClientDO client = socialClientService.getSocialClient(id);
-        return success(BeanUtils.toBean(client, SocialClientRespVO.class));
+        return success(demoSecretMasker.maskField(
+                BeanUtils.toBean(client, SocialClientRespVO.class),
+                SocialClientRespVO::getClientSecret, SocialClientRespVO::setClientSecret));
     }
 
     @GetMapping("/page")
@@ -67,7 +71,9 @@ public class SocialClientController {
     @PreAuthorize("@ps.hasPermission('system:social-client:query')")
     public CommonResult<PageResult<SocialClientRespVO>> getSocialClientPage(@Valid SocialClientPageReqVO pageVO) {
         PageResult<SocialClientDO> pageResult = socialClientService.getSocialClientPage(pageVO);
-        return success(BeanUtils.toBean(pageResult, SocialClientRespVO.class));
+        PageResult<SocialClientRespVO> resp = BeanUtils.toBean(pageResult, SocialClientRespVO.class);
+        demoSecretMasker.maskFields(resp.getList(), SocialClientRespVO::getClientSecret, SocialClientRespVO::setClientSecret);
+        return success(resp);
     }
 
     @GetMapping("/list-by-tenant")
@@ -75,7 +81,10 @@ public class SocialClientController {
     @Parameter(name = "tenantId", description = "租户编号", required = true)
     @PreAuthorize("@ps.hasPermission('system:tenant:update')")
     public CommonResult<java.util.List<SocialClientRespVO>> getTenantSocialClientList(@RequestParam("tenantId") Long tenantId) {
-        return success(BeanUtils.toBean(socialClientService.getTenantSocialClientList(tenantId), SocialClientRespVO.class));
+        java.util.List<SocialClientRespVO> list = BeanUtils.toBean(
+                socialClientService.getTenantSocialClientList(tenantId), SocialClientRespVO.class);
+        demoSecretMasker.maskFields(list, SocialClientRespVO::getClientSecret, SocialClientRespVO::setClientSecret);
+        return success(list);
     }
 
     @PostMapping("/save-tenant-client")

@@ -229,7 +229,7 @@ cd deploy/livekit && docker compose up -d
 | 官方文档与授权查验 | https://shengyukj.top/ | 公开访问 |
 | 租户管理端 | https://saas.shengyukj.top/ | 管理员：`demo@shengyukj.top` / `123456`<br/>成员号：`user1@shengyukj.top` / `123456` |
 | 钰信 Flutter Web | https://im.shengyukj.top/ | 与租户端共用上述账号（演示企业：`圣钰科技演示企业`） |
-| 平台管理端 | https://saasadmin.shengyukj.top/ | 线上不公开超管密码，体验请联系获取 |
+| 平台管理端 | https://saasadmin.shengyukj.top/ | 只读体验：`demo` / `123456`（写操作与敏感密钥自动脱敏保护） |
 
 > 使用 `demo@shengyukj.top` 与 `user1@shengyukj.top` 两个账号即可完整体验双人审批流转、单聊/群聊、已读回执与音视频通话。演示库会定期清空，请勿上传敏感资料。
 
