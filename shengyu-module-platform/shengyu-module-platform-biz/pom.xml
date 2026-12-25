@@ -68,6 +68,13 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- 邮件发送（Hutool MailUtil 依赖 javax.mail） -->
+        <dependency>
+            <groupId>com.sun.mail</groupId>
+            <artifactId>javax.mail</artifactId>
+            <version>1.6.2</version>
+        </dependency>
+
         <!-- DB 相关 -->
         <dependency>
             <groupId>io.github.jinzheyi</groupId>
