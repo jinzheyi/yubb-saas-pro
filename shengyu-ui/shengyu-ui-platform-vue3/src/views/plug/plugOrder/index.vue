@@ -8,28 +8,28 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="订单编号" prop="orderNo">
+      <el-form-item :label="$t('ui.orderNo')" prop="orderNo">
         <el-input
           v-model="queryParams.orderNo"
-          placeholder="请输入订单编号"
+          :placeholder="$t('v.k0694')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="租户编号" prop="tenantId">
+      <el-form-item :label="$t('ui.tenantId')" prop="tenantId">
         <el-input
           v-model="queryParams.tenantId"
-          placeholder="请输入租户编号"
+          :placeholder="$t('v.k0684')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="订单状态" prop="orderStatus">
+      <el-form-item :label="$t('ui.orderStatus')" prop="orderStatus">
         <el-select
           v-model="queryParams.orderStatus"
-          placeholder="请选择订单状态"
+          :placeholder="$t('v.k0740')"
           clearable
           class="!w-240px"
         >
@@ -41,13 +41,13 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           value-format="yyyy-MM-dd HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
@@ -56,11 +56,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon icon="ep:search" class="mr-5px" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon icon="ep:refresh" class="mr-5px" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -70,29 +70,29 @@
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
       <el-table-column label="id" align="center" prop="id" />
-      <el-table-column label="订单编号" align="center" prop="orderNo" />
-      <el-table-column label="租户编号" align="center" prop="tenantId" />
-      <el-table-column label="订单状态" align="center" prop="orderStatus">
+      <el-table-column :label="$t('ui.orderNo')" align="center" prop="orderNo" />
+      <el-table-column :label="$t('ui.tenantId')" align="center" prop="tenantId" />
+      <el-table-column :label="$t('ui.orderStatus')" align="center" prop="orderStatus">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.PLUG_ORDER_STATUS" :value="scope.row.orderStatus" />
         </template>
       </el-table-column>
-      <el-table-column label="用户 IP" align="center" prop="userIp" />
-      <el-table-column label="申请者编号" align="center" prop="userId" />
+      <el-table-column :label="$t('ui.userIp')" align="center" prop="userIp" />
+      <el-table-column :label="$t('v.k0502')" align="center" prop="userId" />
       <el-table-column
-        label="申请成功时间"
+        :label="$t('v.k0501')"
         align="center"
         prop="successTime"
         :formatter="dateFormatter"
       />
-      <el-table-column label="订单备注" align="center" prop="note" />
+      <el-table-column :label="$t('v.k0591')" align="center" prop="note" />
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center">
+      <el-table-column :label="$t('ui.actions')" align="center">
         <template #default="scope">
           <el-button
             link
@@ -100,7 +100,7 @@
             @click="openAuditForm(scope.row.id)"
             v-hasPermi="['plug:plug-order:audit']"
           >
-            审核
+            {{ $t('v.k0245') }}
           </el-button>
           <el-button
             link
@@ -108,7 +108,7 @@
             @click="openDetailForm(scope.row.id)"
             v-hasPermi="['plug:plug-order:query']"
           >
-            详情
+            {{ $t('ui.detail') }}
           </el-button>
         </template>
       </el-table-column>

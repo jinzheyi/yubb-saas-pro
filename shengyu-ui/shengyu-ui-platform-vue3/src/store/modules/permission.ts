@@ -58,6 +58,11 @@ export const usePermissionStore = defineStore('permission', {
     },
     setMenuTabRouters(routers: AppRouteRecordRaw[]): void {
       this.menuTabRouters = routers
+    },
+    resetState(): void {
+      this.routers = []
+      this.addRouters = []
+      this.menuTabRouters = []
     }
   }
 })

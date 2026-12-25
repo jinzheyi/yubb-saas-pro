@@ -5,7 +5,7 @@
       <el-timeline-item v-for="(v, index) in processTimelineList" :key="index">
         <template v-if="v.conditionNodes">
           <el-radio-group v-model="processChecked[v.nodeKey]" size="small">
-            <el-radio-button v-for="c of v.conditionNodes" :key="c.nodeKey" :label="c.nodeKey">{{ c.nodeName }}</el-radio-button>
+            <el-radio-button v-for="c of v.conditionNodes" :key="c.nodeKey" :value="c.nodeKey">{{ c.nodeName }}</el-radio-button>
           </el-radio-group>
         </template>
         <template v-else>
@@ -13,7 +13,7 @@
           <span v-if="v.type === 5" class="text-gray-500">调用子流程 [ {{ v.callProcess.split(':')[1] }} ]</span>
           <div v-if="assigneeMap[v.nodeKey]" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
             <template v-if="assigneeMap[v.nodeKey].type === 1">
-              <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" content="添加用户" placement="left">
+              <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" :content="$t('bpm.k0939')" placement="left">
                 <el-button style="width: 32px" @click="selectHandler(v.nodeKey, 1)">
                   <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
                 </el-button>
@@ -21,7 +21,7 @@
               <FlowNodeAvatar v-for="(item, index) in assigneeMap[v.nodeKey].assignees" :key="index" :name="item.name" style="margin-top: 5px" />
             </template>
             <template v-else>
-              <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" content="添加角色" placement="left">
+              <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" :content="$t('bpm.k0940')" placement="left">
                 <el-button style="width: 32px" @click="selectHandler(v.nodeKey, 3)">
                   <svg-icon style="font-size: 18px" icon-class="flow-group-add" />
                 </el-button>
@@ -51,6 +51,7 @@
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import UseSelect from '@/components/flowComponents/scWorkflow/select.vue';
   import { setTypeOptions_config } from '@/components/flowComponents/scWorkflow/nodes/config';
+  import { bt } from '@/utils/bpmI18n';
   import type { ModelContentConfig } from '@/views/bpm/approve/components/config.ts';
   type Props = {
     modelValue: object;
@@ -172,7 +173,7 @@
                   user_fn();
                   break;
                 case 5: // 发起人自己 (不能选择)
-                  assigneeDesc.value[config.nodeKey] = setTypeOptions_config[5];
+                  assigneeDesc.value[config.nodeKey] = bt(setTypeOptions_config[5]);
                   break;
                 case 6:
                   // 连续多级主管 (不能选择)

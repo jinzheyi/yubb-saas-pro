@@ -5,7 +5,7 @@ import com.shengyu.module.platform.controller.platform.mail.vo.account.MailAccou
 import com.shengyu.module.platform.controller.platform.mail.vo.account.MailAccountSaveReqVO;
 import com.shengyu.module.platform.dal.dataobject.mail.MailAccountDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.List;
 
 /**

@@ -8,7 +8,7 @@ import com.shengyu.module.system.service.oauth2.OAuth2TokenService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * System 模块 - WebSocket 认证服务实现

@@ -1,6 +1,10 @@
 package com.shengyu.module.system.config;
 
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.tenant.core.util.TenantUtils;
+import org.springframework.context.annotation.Primary;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -105,26 +109,32 @@ public class AsyncConfiguration {
         return executor;
     }
 
+    /**
+     * 专用定时任务调度器（@Primary 防止 Spring @Scheduled 误绑 Netty 4.2 EventLoopGroup）
+     */
+    @Bean
+    @Primary
+    public TaskScheduler taskScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(8);
+        scheduler.setThreadNamePrefix("shengyu-sched-");
+        scheduler.setWaitForTasksToCompleteOnShutdown(true);
+        scheduler.setAwaitTerminationSeconds(30);
+        scheduler.initialize();
+        return scheduler;
+    }
+
     private org.springframework.core.task.TaskDecorator createTenantTaskDecorator() {
         return runnable -> {
             Long tenantId = TenantContextHolder.getTenantId();
             boolean ignore = TenantContextHolder.isIgnore();
             return () -> {
-                Long prevTenantId = TenantContextHolder.getTenantId();
-                boolean prevIgnore = TenantContextHolder.isIgnore();
-                try {
-                    if (tenantId != null) {
-                        TenantContextHolder.setTenantId(tenantId);
-                    }
-                    TenantContextHolder.setIgnore(ignore);
+                if (ignore) {
+                    TenantUtils.executeIgnore(runnable);
+                } else if (tenantId != null) {
+                    TenantUtils.execute(tenantId, runnable);
+                } else {
                     runnable.run();
-                } finally {
-                    if (prevTenantId != null) {
-                        TenantContextHolder.setTenantId(prevTenantId);
-                    } else {
-                        TenantContextHolder.clear();
-                    }
-                    TenantContextHolder.setIgnore(prevIgnore);
                 }
             };
         };

@@ -6,8 +6,9 @@ const appStore = useAppStoreWithOut()
 
 export const useTitle = (newTitle?: string) => {
   const { t } = useI18n()
+  const appTitle = t('common.appTitle') || appStore.getTitle
   const title = ref(
-    newTitle ? `${appStore.getTitle} - ${t(newTitle as string)}` : appStore.getTitle
+    newTitle ? `${appTitle} - ${t(newTitle as string)}` : appTitle
   )
 
   watch(

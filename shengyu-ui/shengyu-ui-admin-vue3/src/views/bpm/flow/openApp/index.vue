@@ -2,65 +2,60 @@
   <div class="p-4">
     <el-card shadow="never">
       <div class="mb-3 flex flex-wrap items-center gap-2">
-        <el-input v-model="query.name" placeholder="应用名称" clearable style="width: 220px" @keyup.enter="handleSearch" />
-        <el-button type="primary" @click="handleSearch">查询</el-button>
-        <el-button type="success" @click="openCreate">新增应用</el-button>
+        <el-input v-model="query.name" :placeholder="$t('ui.appName')" clearable style="width: 220px" @keyup.enter="handleSearch" />
+        <el-button type="primary" @click="handleSearch">{{ $t('ui.query') }}</el-button>
+        <el-button type="success" @click="openCreate">{{ $t('bpm.k0759') }}</el-button>
       </div>
       <el-card shadow="never" class="mb-3" style="background: var(--el-fill-color-light)">
         <div class="flex items-start gap-3">
           <el-icon :size="22" class="mt-0.5" style="color: var(--el-color-primary)"><Link /></el-icon>
           <div class="leading-6">
-            <div class="font-bold mb-1">OpenAPI 应用是什么：给外部系统开的流程操作接口（发起 / 查询 / 审批）</div>
+            <div class="font-bold mb-1">{{ $t('bpm.k0025') }}</div>
             <div class="text-sm" style="color: var(--el-text-color-secondary)">
-              典型场景：员工在公司 ERP / OA 里点「报销」，ERP 后端自动调用这里的接口，在流程引擎发起审批；审批进度、结果也能实时回查——不用两边系统来回抄数据。
+              {{ $t('bpm.k0196') }}
             </div>
             <div class="text-sm mt-1" style="color: var(--el-text-color-secondary)">
-              <b>使用步骤：</b>
-              ① 下方「新增应用」拿到 AppKey / AppSecret → ② 把密钥和签名规则交给对接系统的开发同事 →
-              ③ 对方系统即可调用 <span class="font-mono">/open-api/bpm/process/start</span> 等接口。
+              <b>{{ $t('bpm.k0129') }}</b>
+              {{ $t('bpm.k0034') }} <span class="font-mono">/open-api/bpm/process/start</span> {{ $t('bpm.k1031') }}
             </div>
           </div>
         </div>
         <el-collapse class="mt-2">
-          <el-collapse-item title="开发对接细节：签名规则与接口清单">
+          <el-collapse-item :title="$t('bpm.k0549')">
             <div class="text-sm leading-6" style="color: var(--el-text-color-secondary)">
-              <div>请求头携带 <span class="font-mono">X-Bpm-AppKey / X-Bpm-Timestamp / X-Bpm-Nonce / X-Bpm-Signature</span>。</div>
-              <div>签名 = HMAC-SHA256(appSecret, METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256(body)) 的十六进制小写；时间戳误差 ≤ 300 秒（防重放），支持 IP 白名单与授权范围限制。</div>
-              <div class="mt-1">接口（前缀 <span class="font-mono">/open-api/bpm</span>）：
-                发起 <span class="font-mono">POST process/start</span>、
-                查询 <span class="font-mono">GET process/get?instanceId=</span>、
-                同意 <span class="font-mono">POST task/approve</span>、
-                拒绝 <span class="font-mono">POST task/reject</span>。
+              <div>{{ $t('bpm.k1217') }} <span class="font-mono">X-Bpm-AppKey / X-Bpm-Timestamp / X-Bpm-Nonce / X-Bpm-Signature</span>。</div>
+              <div>{{ $t('bpm.k1032') }}</div>
+              <div class="mt-1">{{ $t('bpm.k0686') }} <span class="font-mono">/open-api/bpm</span>{{ $t('bpm.k1478') }} <span class="font-mono">POST process/start</span>{{ $t('bpm.k0046') }} <span class="font-mono">GET process/get?instanceId=</span>{{ $t('bpm.k0044') }} <span class="font-mono">POST task/approve</span>{{ $t('bpm.k0045') }} <span class="font-mono">POST task/reject</span>。
               </div>
             </div>
           </el-collapse-item>
         </el-collapse>
       </el-card>
       <el-table v-loading="loading" :data="list" border stripe>
-        <el-table-column prop="name" label="应用名称" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="name" :label="$t('ui.appName')" min-width="140" show-overflow-tooltip />
         <el-table-column prop="appKey" label="AppKey" min-width="220" show-overflow-tooltip />
         <el-table-column prop="appSecret" label="AppSecret" min-width="180">
           <template #default="{ row }">
             <span class="font-mono text-xs">{{ row.appSecret }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="授权范围" min-width="220" show-overflow-tooltip>
+        <el-table-column :label="$t('ui.authScope')" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             {{ scopeLabels(row.scopes) }}
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
+        <el-table-column :label="$t('ui.status')" width="90">
           <template #default="{ row }">
-            <el-tag :type="row.status === 0 ? 'success' : 'info'" size="small">{{ row.status === 0 ? '启用' : '禁用' }}</el-tag>
+            <el-tag :type="row.status === 0 ? 'success' : 'info'" size="small">{{ row.status === 0 ? $t('bpm.k0346') : $t('bpm.k1022') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column :label="$t('ui.actions')" width="230" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="warning" @click="handleReset(row)">重置密钥</el-button>
-            <el-popconfirm title="确定删除该应用？删除后第三方将无法调用。" @confirm="handleDelete(row)">
+            <el-button link type="primary" @click="openEdit(row)">{{ $t('ui.edit') }}</el-button>
+            <el-button link type="warning" @click="handleReset(row)">{{ $t('bpm.k1434') }}</el-button>
+            <el-popconfirm :title="$t('bpm.k1001')" @confirm="handleDelete(row)">
               <template #reference>
-                <el-button link type="danger">删除</el-button>
+                <el-button link type="danger">{{ $t('ui.delete') }}</el-button>
               </template>
             </el-popconfirm>
           </template>
@@ -78,48 +73,48 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="editVisible" :title="editForm.id ? '编辑应用' : '新增应用'" width="560px" append-to-body>
+    <el-dialog v-model="editVisible" :title="editForm.id ? $t('bpm.k1071') : $t('bpm.k0759')" width="560px" append-to-body>
       <el-form :model="editForm" label-width="110px">
-        <el-form-item label="应用名称" required>
+        <el-form-item :label="$t('ui.appName')" required>
           <el-input v-model="editForm.name" maxlength="100" />
         </el-form-item>
-        <el-form-item label="授权范围">
+        <el-form-item :label="$t('ui.authScope')">
           <div class="w-full">
             <el-checkbox-group v-model="scopeList">
               <el-checkbox v-for="s in SCOPE_OPTIONS" :key="s.value" :label="s.value">{{ s.label }}</el-checkbox>
             </el-checkbox-group>
             <div class="text-xs leading-5" style="color: var(--el-text-color-secondary)">
-              只勾选该应用真正需要的操作；全部勾选等同于「不限制」。
+              {{ $t('bpm.k0308') }}
             </div>
           </div>
         </el-form-item>
-        <el-form-item label="IP 白名单">
-          <el-input v-model="editForm.allowedIps" placeholder="逗号分隔，留空表示不限制" />
+        <el-form-item :label="$t('bpm.k0022')">
+          <el-input v-model="editForm.allowedIps" :placeholder="$t('bpm.k1410')" />
         </el-form-item>
-        <el-form-item label="选项">
-          <el-checkbox v-model="editForm.enabled">启用</el-checkbox>
+        <el-form-item :label="$t('ui.options')">
+          <el-checkbox v-model="editForm.enabled">{{ $t('bpm.k0346') }}</el-checkbox>
         </el-form-item>
-        <el-form-item label="备注">
+        <el-form-item :label="$t('ui.remark')">
           <el-input v-model="editForm.remark" type="textarea" :rows="2" maxlength="500" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+        <el-button @click="editVisible = false">{{ $t('ui.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSave">{{ $t('ui.save') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="secretVisible" title="密钥信息（请妥善保存，仅展示一次）" width="520px" append-to-body>
+    <el-dialog v-model="secretVisible" :title="$t('bpm.k0483')" width="520px" append-to-body>
       <el-alert type="success" :closable="false" class="mb-3" show-icon>
         <template #title>
-          下一步：把 AppKey / AppSecret 交给对接系统的开发同事，配合「开发对接细节」里的签名规则即可调用流程接口。
+          {{ $t('bpm.k0055') }}
         </template>
       </el-alert>
       <el-descriptions :column="1" border>
         <el-descriptions-item label="AppKey">{{ secretInfo.appKey }}</el-descriptions-item>
         <el-descriptions-item label="AppSecret">
           <span class="font-mono">{{ secretInfo.appSecret }}</span>
-          <el-button link type="primary" size="small" class="ml-2" @click="copySecret">复制</el-button>
+          <el-button link type="primary" size="small" class="ml-2" @click="copySecret">{{ $t('ui.copy') }}</el-button>
         </el-descriptions-item>
       </el-descriptions>
     </el-dialog>
@@ -128,6 +123,7 @@
 
 <script setup lang="ts">
   defineOptions({ name: 'BpmOpenApp' })
+import { bt } from '@/utils/bpmI18n'
   import { reactive, ref, onMounted } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { Link } from '@element-plus/icons-vue'
@@ -149,14 +145,14 @@
   const secretInfo = reactive({ appKey: '', appSecret: '' })
   /** 授权范围：固定可选项，避免手工输入英文编码 */
   const SCOPE_OPTIONS = [
-    { value: 'process:start', label: '发起流程' },
-    { value: 'process:query', label: '查询流程' },
-    { value: 'task:approve', label: '审批通过' },
-    { value: 'task:reject', label: '审批驳回' }
+    { value: 'process:start', label: bt('bpm.k0284') },
+    { value: 'process:query', label: bt('bpm.k0851') },
+    { value: 'task:approve', label: bt('bpm.k0480') },
+    { value: 'task:reject', label: bt('bpm.k0481') }
   ]
   const scopeList = ref<string[]>([])
   const scopeLabels = (scopes?: string) => {
-    if (!scopes || scopes === '*') return '不限制'
+    if (!scopes || scopes === '*') return bt('bpm.k0072')
     const set = new Set(String(scopes).split(',').map((v) => v.trim()))
     return SCOPE_OPTIONS.filter((s) => set.has(s.value)).map((s) => s.label).join('、') || scopes
   }
@@ -213,11 +209,11 @@
 
   const handleSave = async () => {
     if (!editForm.name) {
-      ElMessage.warning('请填写应用名称')
+      ElMessage.warning(bt('bpm.k1203'))
       return
     }
     if (!scopeList.value.length) {
-      ElMessage.warning('请至少勾选一项授权范围')
+      ElMessage.warning(bt('bpm.k1223'))
       return
     }
     saving.value = true
@@ -231,7 +227,7 @@
       }
       if (editForm.id) {
         await updateOpenAppApi({ id: editForm.id, ...payload })
-        ElMessage.success('已更新')
+        ElMessage.success(bt('bpm.k0525'))
       } else {
         const res = await saveOpenAppApi(payload as any)
         secretInfo.appKey = res?.appKey || ''
@@ -247,7 +243,7 @@
 
   const handleReset = async (row: any) => {
     try {
-      await ElMessageBox.confirm(`确定重置「${row.name}」的密钥？旧密钥将立即失效，第三方需更换配置。`, '重置密钥', {
+      await ElMessageBox.confirm(`确定重置「${row.name}」的密钥？旧密钥将立即失效，第三方需更换配置。`, bt('bpm.k1434'), {
         type: 'warning'
       })
     } catch (e) {
@@ -262,16 +258,16 @@
 
   const handleDelete = async (row: any) => {
     await deleteOpenAppApi(row.id)
-    ElMessage.success('已删除')
+    ElMessage.success(bt('bpm.k0509'))
     await loadData()
   }
 
   const copySecret = async () => {
     try {
       await navigator.clipboard.writeText(secretInfo.appSecret)
-      ElMessage.success('已复制')
+      ElMessage.success(bt('bpm.k0517'))
     } catch (e) {
-      ElMessage.warning('复制失败，请手动选中复制')
+      ElMessage.warning(bt('bpm.k0387'))
     }
   }
 

@@ -10,7 +10,7 @@ import com.shengyu.module.bpm.service.IBpmProcessFormService;
 import com.shengyu.framework.bpm.core.core.BaseServiceImpl;
 import java.util.HashMap;
 import java.util.Map;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

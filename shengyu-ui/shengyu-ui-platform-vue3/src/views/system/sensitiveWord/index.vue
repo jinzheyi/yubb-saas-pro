@@ -8,28 +8,28 @@
       class="-mb-15px"
       label-width="68px"
     >
-      <el-form-item label="敏感词" prop="name">
+      <el-form-item :label="$t('ui.sensitiveWord')" prop="name">
         <el-input
           v-model="queryParams.name"
           class="!w-240px"
           clearable
-          placeholder="请输入敏感词"
+          :placeholder="$t('v.k0659')"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="标签" prop="tag">
+      <el-form-item :label="$t('ui.label')" prop="tag">
         <el-select
           v-model="queryParams.tag"
           class="!w-240px"
           clearable
-          placeholder="请选择标签"
+          :placeholder="$t('v.k0727')"
           @keyup.enter="handleQuery"
         >
           <el-option v-for="tag in tagList" :key="tag" :label="tag" :value="tag" />
         </el-select>
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" clearable placeholder="请选择启用状态">
+      <el-form-item :label="$t('ui.status')" prop="status">
+        <el-select v-model="queryParams.status" class="!w-240px" clearable :placeholder="$t('v.k0713')">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -39,19 +39,19 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="同步状态" prop="syncStatus">
-        <el-select v-model="queryParams.syncStatus" clearable placeholder="请选择同步状态" class="!w-240px">
-          <el-option label="已同步" :value="1" />
-          <el-option label="未同步" :value="0" />
+      <el-form-item :label="$t('v.k0190')" prop="syncStatus">
+        <el-select v-model="queryParams.syncStatus" clearable :placeholder="$t('v.k0712')" class="!w-240px">
+          <el-option :label="$t('v.k0274')" :value="1" />
+          <el-option :label="$t('v.k0438')" :value="0" />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
-          end-placeholder="结束日期"
-          start-placeholder="开始日期"
+          :end-placeholder="$t('ui.endDate')"
+          :start-placeholder="$t('ui.startDate')"
           type="daterange"
           value-format="YYYY-MM-DD HH:mm:ss"
         />
@@ -59,11 +59,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon class="mr-5px" icon="ep:search" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon class="mr-5px" icon="ep:refresh" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
         <el-button
           v-hasPermi="['system:sensitive-word:create']"
@@ -72,7 +72,7 @@
           @click="openForm('create')"
         >
           <Icon class="mr-5px" icon="ep:plus" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
         <el-button
           v-hasPermi="['system:sensitive-word:sync']"
@@ -82,7 +82,7 @@
           @click="handleSyncBatch(true)"
         >
           <Icon class="mr-5px" icon="ep:refresh-right" />
-          批量同步
+          {{ $t('v.k0335') }}
         </el-button>
         <el-button
           v-hasPermi="['system:sensitive-word:sync']"
@@ -92,7 +92,7 @@
           @click="handleSyncBatch(false)"
         >
           <Icon class="mr-5px" icon="ep:remove" />
-          批量取消同步
+          {{ $t('v.k0334') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -102,15 +102,15 @@
   <ContentWrap>
     <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" />
-      <el-table-column align="center" label="编号" prop="id" />
-      <el-table-column align="center" label="敏感词" prop="name" />
-      <el-table-column align="center" label="状态" prop="status">
+      <el-table-column align="center" :label="$t('ui.id')" prop="id" />
+      <el-table-column align="center" :label="$t('ui.sensitiveWord')" prop="name" />
+      <el-table-column align="center" :label="$t('ui.status')" prop="status">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
-      <el-table-column align="center" label="描述" prop="description" />
-      <el-table-column align="center" label="标签" prop="tags">
+      <el-table-column align="center" :label="$t('ui.description')" prop="description" />
+      <el-table-column align="center" :label="$t('ui.label')" prop="tags">
         <template #default="scope">
           <el-tag
             v-for="tag in scope.row.tags"
@@ -122,20 +122,20 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column align="center" label="同步状态" prop="syncStatus" width="100">
+      <el-table-column align="center" :label="$t('v.k0190')" prop="syncStatus" width="100">
         <template #default="scope">
-          <el-tag v-if="scope.row.syncStatus === 1" type="success" size="small">已同步</el-tag>
-          <el-tag v-else type="info" size="small">未同步</el-tag>
+          <el-tag v-if="scope.row.syncStatus === 1" type="success" size="small">{{ $t('v.k0274') }}</el-tag>
+          <el-tag v-else type="info" size="small">{{ $t('v.k0438') }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column
         :formatter="dateFormatter"
         align="center"
-        label="创建时间"
+        :label="$t('ui.createTime')"
         prop="createTime"
         width="180"
       />
-      <el-table-column align="center" label="操作">
+      <el-table-column align="center" :label="$t('ui.actions')">
         <template #default="scope">
           <el-button
             v-hasPermi="['system:sensitive-word:update']"
@@ -143,7 +143,7 @@
             type="primary"
             @click="openForm('update', scope.row.id)"
           >
-            编辑
+            {{ $t('ui.edit') }}
           </el-button>
           <el-button
             v-if="scope.row.syncStatus === 1"
@@ -152,7 +152,7 @@
             type="warning"
             @click="handleSync([scope.row.id], false)"
           >
-            取消同步
+            {{ $t('v.k0174') }}
           </el-button>
           <el-button
             v-else
@@ -161,7 +161,7 @@
             type="success"
             @click="handleSync([scope.row.id], true)"
           >
-            同步
+            {{ $t('ui.sync') }}
           </el-button>
           <el-button
             v-hasPermi="['system:sensitive-word:delete']"
@@ -169,7 +169,7 @@
             type="danger"
             @click="handleDelete(scope.row.id)"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

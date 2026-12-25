@@ -3,37 +3,37 @@
     <!-- 分组模式：分支节点 conditionList = [[{field, operator, value}], ...]，组内且、组间或 -->
     <template v-if="mode === 'groups'">
       <div class="top-tips">
-        满足以下条件时进入当前分支
+        {{ $t('bpm.k0946') }}
         <span class="ml-1 inline-flex items-center">
           <el-tooltip
             placement="top"
             effect="dark"
             :max-width="360"
-            content="条件规则：多个条件组之间是「或」关系（任一组满足即命中），组内多行是「且」关系（组内全部满足才算命中）。字段下拉=主表/明细表的表单字段（也可输入自定义变量Key）；选了下拉类字段后「值」会自动列出候选项（含数据源选项，显示选项文案、可搜索、可手输兜底），提交时按选项的值参与比较。"
+            :content="$t('bpm.k0838')"
           >
             <el-icon class="cursor-help align-middle text-[14px] text-slate-400 hover:text-indigo-500"><QuestionFilled /></el-icon>
           </el-tooltip>
         </span>
       </div>
       <template v-for="(group, groupIdx) in safeGroups" :key="groupIdx">
-        <div v-if="groupIdx !== 0" class="or-branch-link-tip">或满足</div>
+        <div v-if="groupIdx !== 0" class="or-branch-link-tip">{{ $t('bpm.k0628') }}</div>
         <div class="condition-group-editor">
           <div class="header">
             <span>条件组 {{ groupIdx + 1 }}</span>
-            <div title="删除条件组" @click="removeGroup(groupIdx)">
+            <div :title="$t('bpm.k0229')" @click="removeGroup(groupIdx)">
               <el-icon class="condition-delete-icon"><Delete /></el-icon>
             </div>
           </div>
           <div class="main-content">
             <div class="condition-content-box cell-box">
-              <div>条件字段</div>
-              <div>运算符</div>
-              <div>值</div>
+              <div>{{ $t('bpm.k0836') }}</div>
+              <div>{{ $t('bpm.k1345') }}</div>
+              <div>{{ $t('bpm.k0148') }}</div>
             </div>
             <div v-for="(cond, idx) in group" :key="idx" class="condition-content">
               <div class="condition-relation">
-                <span>{{ idx === 0 ? '当' : '且' }}</span>
-                <div v-if="group.length > 1" title="删除条件" @click="removeCondition(groupIdx, idx)">
+                <span>{{ idx === 0 ? $t('bpm.k0573') : $t('bpm.k0076') }}</span>
+                <div v-if="group.length > 1" :title="$t('bpm.k0228')" @click="removeCondition(groupIdx, idx)">
                   <el-icon class="condition-delete-icon"><Delete /></el-icon>
                 </div>
               </div>
@@ -42,11 +42,11 @@
                   <FlowFieldSelect
                     v-model="cond.field"
                     :form-structure="formStructure"
-                    placeholder="选择表单字段或输入自定义变量"
+                    :placeholder="$t('bpm.k1401')"
                     @select-meta="(meta) => (cond.label = meta?.label || cond.field)"
                   />
-                  <el-select v-model="cond.operator" placeholder="请选择表达式">
-                    <el-option v-for="op in branchOperators" :key="op.value" :label="op.label" :value="op.value" />
+                  <el-select v-model="cond.operator" :placeholder="$t('bpm.k1287')">
+                    <el-option v-for="op in branchOperators" :key="op.value" :label="$t(op.label)" :value="op.value" />
                   </el-select>
                   <el-select
                     v-if="optionsOf(cond.field).length > 0"
@@ -55,7 +55,7 @@
                     allow-create
                     default-first-option
                     clearable
-                    placeholder="请选择选项值（支持输入）"
+                    :placeholder="$t('bpm.k1297')"
                     @change="emitChange()"
                   >
                     <el-option
@@ -65,41 +65,41 @@
                       :value="opt.value"
                     />
                   </el-select>
-                  <el-input v-else v-model="cond.value" placeholder="值" />
+                  <el-input v-else v-model="cond.value" :placeholder="$t('bpm.k0148')" />
                 </div>
               </div>
             </div>
           </div>
           <div class="sub-content">
-            <el-button link type="primary" icon="Plus" @click="addCondition(groupIdx)">添加条件</el-button>
+            <el-button link type="primary" icon="Plus" @click="addCondition(groupIdx)">{{ $t('bpm.k0935') }}</el-button>
           </div>
         </div>
       </template>
-      <el-button style="width: 100%" type="info" icon="Plus" text bg @click="addGroup">添加条件组</el-button>
+      <el-button style="width: 100%" type="info" icon="Plus" text bg @click="addGroup">{{ $t('bpm.k0936') }}</el-button>
     </template>
 
     <!-- 扁平模式：处理器 conditions = [{field, op, valueType, value}] + conditionLogic -->
     <div v-else class="condition-builder__flat">
       <div class="flex items-center gap-2 text-[12px] text-slate-600">
-        <span>匹配逻辑：</span>
+        <span>{{ $t('bpm.k0255') }}</span>
         <el-tooltip
           placement="top"
           effect="dark"
           :max-width="360"
-          content="处理器动作执行前先按这里的条件判断，不满足则跳过本次动作。字段下拉=主表/明细表的表单字段（也可输入自定义变量Key）；值来源可选固定值或对比另一个表单字段；下拉类字段的候选项自动枚举（含数据源选项，显示文案、可手输）。"
+          :content="$t('bpm.k0380')"
         >
           <el-icon class="cursor-help align-middle text-[14px] text-slate-400 hover:text-indigo-500"><QuestionFilled /></el-icon>
         </el-tooltip>
         <el-radio-group :model-value="logic" size="small" @update:model-value="(v) => emit('update:logic', v)">
-          <el-radio label="AND">满足全部条件 (且)</el-radio>
-          <el-radio label="OR">满足任一条件 (或)</el-radio>
+          <el-radio value="AND">{{ $t('bpm.k0949') }}</el-radio>
+          <el-radio value="OR">{{ $t('bpm.k0948') }}</el-radio>
         </el-radio-group>
       </div>
       <div v-for="(cond, idx) in flatList" :key="idx" class="flex items-center gap-2">
         <FlowFieldSelect
           v-model="cond.field"
           :form-structure="formStructure"
-          placeholder="选择表单字段或输入自定义Key"
+          :placeholder="$t('bpm.k1400')"
           size="small"
           style="width: 210px"
           @update:model-value="() => onFlatFieldChange(cond)"
@@ -109,14 +109,14 @@
         </el-select>
         <template v-if="cond.op !== 'empty' && cond.op !== 'not_empty'">
           <el-select v-model="cond.valueType" size="small" style="width: 92px" @change="cond.value = ''">
-            <el-option label="固定值" value="fixed" />
-            <el-option label="表单字段" value="field" />
+            <el-option :label="$t('bpm.k0365')" value="fixed" />
+            <el-option :label="$t('bpm.k1126')" value="field" />
           </el-select>
           <FlowFieldSelect
             v-if="cond.valueType === 'field'"
             v-model="cond.value"
             :form-structure="formStructure"
-            placeholder="选择对比字段"
+            :placeholder="$t('bpm.k1382')"
             size="small"
             class="flex-1"
           />
@@ -127,7 +127,7 @@
             filterable
             allow-create
             default-first-option
-            placeholder="请选择选项（支持多选或输入）"
+            :placeholder="$t('bpm.k1298')"
             size="small"
             class="flex-1"
             @update:model-value="(vals) => (cond.value = joinCommaValues(vals))"
@@ -145,7 +145,7 @@
             filterable
             allow-create
             default-first-option
-            placeholder="请选择选项值"
+            :placeholder="$t('bpm.k1296')"
             size="small"
             class="flex-1"
           >
@@ -164,10 +164,10 @@
             class="flex-1"
           />
         </template>
-        <span v-else class="flex-1 text-[12px] text-slate-400">无需填写比较值</span>
+        <span v-else class="flex-1 text-[12px] text-slate-400">{{ $t('bpm.k0770') }}</span>
         <el-button link type="danger" size="small" :icon="Delete" @click="removeFlat(idx)" />
       </div>
-      <el-button link type="primary" size="small" :icon="Plus" @click="addFlat">添加条件</el-button>
+      <el-button link type="primary" size="small" :icon="Plus" @click="addFlat">{{ $t('bpm.k0935') }}</el-button>
     </div>
   </div>
 </template>
@@ -177,6 +177,7 @@
   import { Delete, Plus, QuestionFilled } from '@element-plus/icons-vue';
   import FlowFieldSelect from './FlowFieldSelect.vue';
   import { operatorType } from '../nodes/config';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: {
@@ -208,16 +209,16 @@
   const branchOperators = operatorType;
 
   const flatOperators = [
-    { label: '等于 (=)', value: 'eq' },
-    { label: '不等于 (!=)', value: 'ne' },
-    { label: '大于 (>)', value: 'gt' },
-    { label: '大于等于 (>=)', value: 'gte' },
-    { label: '小于 (<)', value: 'lt' },
-    { label: '小于等于 (<=)', value: 'lte' },
-    { label: '包含文本', value: 'contains' },
-    { label: '属于集合 (IN)', value: 'in' },
-    { label: '为空', value: 'empty' },
-    { label: '不为空', value: 'not_empty' },
+    { label: bt('bpm.k1028'), value: 'eq' },
+    { label: bt('bpm.k0066'), value: 'ne' },
+    { label: bt('bpm.k0399'), value: 'gt' },
+    { label: bt('bpm.k0401'), value: 'gte' },
+    { label: bt('bpm.k0493'), value: 'lt' },
+    { label: bt('bpm.k0495'), value: 'lte' },
+    { label: bt('bpm.k0254'), value: 'contains' },
+    { label: bt('bpm.k0500'), value: 'in' },
+    { label: bt('bpm.k0088'), value: 'empty' },
+    { label: bt('bpm.k0060'), value: 'not_empty' },
   ];
 
   const safeGroups = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []));

@@ -7,17 +7,17 @@
       :rules="formRules"
       label-width="130px"
     >
-      <el-form-item label="配置名" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入配置名" />
+      <el-form-item :label="$t('ui.storageConfigName')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('v.k0699')" />
       </el-form-item>
-      <el-form-item label="备注" prop="remark">
-        <el-input v-model="formData.remark" placeholder="请输入备注" />
+      <el-form-item :label="$t('ui.remark')" prop="remark">
+        <el-input v-model="formData.remark" :placeholder="$t('ui.enterRemark')" />
       </el-form-item>
-      <el-form-item label="存储器" prop="storage">
+      <el-form-item :label="$t('ui.storageType')" prop="storage">
         <el-select
           v-model="formData.storage"
           :disabled="formData.id !== undefined"
-          placeholder="请选择存储器"
+          :placeholder="$t('v.k0716')"
         >
           <el-option
             v-for="dict in getDictOptions(DICT_TYPE.INFRA_FILE_STORAGE)"
@@ -31,94 +31,94 @@
       <!-- Local / FTP / SFTP -->
       <el-form-item
         v-if="formData.storage >= 10 && formData.storage <= 12"
-        label="基础路径"
+        :label="$t('v.k0211')"
         prop="config.basePath"
       >
-        <el-input v-model="formData.config.basePath" placeholder="请输入基础路径" />
+        <el-input v-model="formData.config.basePath" :placeholder="$t('v.k0633')" />
       </el-form-item>
       <el-form-item
         v-if="formData.storage >= 11 && formData.storage <= 12"
-        label="主机地址"
+        :label="$t('v.k0079')"
         prop="config.host"
       >
-        <el-input v-model="formData.config.host" placeholder="请输入主机地址" />
+        <el-input v-model="formData.config.host" :placeholder="$t('v.k0621')" />
       </el-form-item>
       <el-form-item
         v-if="formData.storage >= 11 && formData.storage <= 12"
-        label="主机端口"
+        :label="$t('v.k0080')"
         prop="config.port"
       >
-        <el-input-number v-model="formData.config.port" :min="0" placeholder="请输入主机端口" />
+        <el-input-number v-model="formData.config.port" :min="0" :placeholder="$t('v.k0622')" />
       </el-form-item>
       <el-form-item
         v-if="formData.storage >= 11 && formData.storage <= 12"
-        label="用户名"
+        :label="$t('ui.userName')"
         prop="config.username"
       >
-        <el-input v-model="formData.config.username" placeholder="请输入密码" />
+        <el-input v-model="formData.config.username" :placeholder="$t('ui.enterPassword')" />
       </el-form-item>
       <el-form-item
         v-if="formData.storage >= 11 && formData.storage <= 12"
-        label="密码"
+        :label="$t('ui.password')"
         prop="config.password"
       >
-        <el-input v-model="formData.config.password" placeholder="请输入密码" />
+        <el-input v-model="formData.config.password" :placeholder="$t('ui.enterPassword')" />
       </el-form-item>
-      <el-form-item v-if="formData.storage === 11" label="连接模式" prop="config.mode">
+      <el-form-item v-if="formData.storage === 11" :label="$t('v.k0765')" prop="config.mode">
         <el-radio-group v-model="formData.config.mode">
-          <el-radio key="Active" value="Active">主动模式</el-radio>
-          <el-radio key="Passive" value="Passive">被动模式</el-radio>
+          <el-radio key="Active" value="Active">{{ $t('v.k0077') }}</el-radio>
+          <el-radio key="Passive" value="Passive">{{ $t('v.k0588') }}</el-radio>
         </el-radio-group>
       </el-form-item>
       <!-- S3 -->
-      <el-form-item v-if="formData.storage === 20" label="节点地址" prop="config.endpoint">
-        <el-input v-model="formData.config.endpoint" placeholder="请输入节点地址" />
+      <el-form-item v-if="formData.storage === 20" :label="$t('v.k0576')" prop="config.endpoint">
+        <el-input v-model="formData.config.endpoint" :placeholder="$t('v.k0691')" />
       </el-form-item>
-      <el-form-item v-if="formData.storage === 20" label="存储 bucket" prop="config.bucket">
-        <el-input v-model="formData.config.bucket" placeholder="请输入 bucket" />
+      <el-form-item v-if="formData.storage === 20" :label="$t('v.k0237')" prop="config.bucket">
+        <el-input v-model="formData.config.bucket" :placeholder="$t('v.k0620')" />
       </el-form-item>
       <el-form-item v-if="formData.storage === 20" label="accessKey" prop="config.accessKey">
-        <el-input v-model="formData.config.accessKey" placeholder="请输入 accessKey" />
+        <el-input v-model="formData.config.accessKey" :placeholder="$t('v.k0618')" />
       </el-form-item>
       <el-form-item v-if="formData.storage === 20" label="accessSecret" prop="config.accessSecret">
-        <el-input v-model="formData.config.accessSecret" placeholder="请输入 accessSecret" />
+        <el-input v-model="formData.config.accessSecret" :placeholder="$t('v.k0619')" />
       </el-form-item>
       <el-form-item
         v-if="formData.storage === 20"
-        label="是否 Path Style"
+        :label="$t('v.k0404')"
         prop="config.enablePathStyleAccess"
       >
         <el-radio-group v-model="formData.config.enablePathStyleAccess">
-          <el-radio key="true" :value="true">启用</el-radio>
-          <el-radio key="false" :value="false">禁用</el-radio>
+          <el-radio key="true" :value="true">{{ $t('v.k0196') }}</el-radio>
+          <el-radio key="false" :value="false">{{ $t('v.k0529') }}</el-radio>
         </el-radio-group>
       </el-form-item>
       <el-form-item
         v-if="formData.storage === 20"
-        label="公开访问"
+        :label="$t('v.k0130')"
         prop="config.enablePublicAccess"
       >
         <el-radio-group v-model="formData.config.enablePublicAccess">
-          <el-radio key="true" :value="true">公开</el-radio>
-          <el-radio key="false" :value="false">私有</el-radio>
+          <el-radio key="true" :value="true">{{ $t('v.k0129') }}</el-radio>
+          <el-radio key="false" :value="false">{{ $t('v.k0530') }}</el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item v-if="formData.storage === 20" label="区域">
+      <el-form-item v-if="formData.storage === 20" :label="$t('v.k0157')">
         <!-- 选填，无需参数校验 -->
-        <el-input v-model="formData.config.region" placeholder="请填写区域，一般仅 AWS 需要填写" />
+        <el-input v-model="formData.config.region" :placeholder="$t('v.k0606')" />
       </el-form-item>
       <!-- 通用 -->
-      <el-form-item v-if="formData.storage === 20" label="自定义域名">
+      <el-form-item v-if="formData.storage === 20" :label="$t('v.k0573')">
         <!-- 无需参数校验，所以去掉 prop -->
-        <el-input v-model="formData.config.domain" placeholder="请输入自定义域名" />
+        <el-input v-model="formData.config.domain" :placeholder="$t('v.k0690')" />
       </el-form-item>
-      <el-form-item v-else-if="formData.storage" label="自定义域名" prop="config.domain">
-        <el-input v-model="formData.config.domain" placeholder="请输入自定义域名" />
+      <el-form-item v-else-if="formData.storage" :label="$t('v.k0573')" prop="config.domain">
+        <el-input v-model="formData.config.domain" :placeholder="$t('v.k0690')" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

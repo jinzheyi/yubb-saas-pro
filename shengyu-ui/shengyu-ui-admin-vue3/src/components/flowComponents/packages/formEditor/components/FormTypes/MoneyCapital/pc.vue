@@ -7,6 +7,7 @@
 </script>
 <script setup>
   import { inject, watch } from 'vue';
+import { bt } from '@/utils/bpmI18n'
   const props = defineProps(['data', 'params']);
   const ER = inject('Everright', null);
 
@@ -14,7 +15,7 @@
     const num = Number(n);
     if (!Number.isFinite(num)) return '';
     const totalCents = Math.round(Math.abs(num) * 100);
-    if (totalCents === 0) return '零元整';
+    if (totalCents === 0) return bt('bpm.k1447');
     const digit = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
     const unit = [['元', '万', '亿'], ['', '拾', '佰', '仟']];
     const head = num < 0 ? '负' : '';
@@ -61,6 +62,6 @@
   <el-input
     :model-value="data.options.defaultValue"
     readonly
-    :placeholder="params?.placeholder || '自动转换大写金额'"
+    :placeholder="params?.placeholder || $t('bpm.k1092')"
   />
 </template>

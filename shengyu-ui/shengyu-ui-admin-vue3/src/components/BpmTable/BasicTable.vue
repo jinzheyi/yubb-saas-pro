@@ -6,7 +6,7 @@
         <el-form-item
           v-for="item in searchSchemas"
           :key="item.field"
-          :label="item.label"
+          :label="translateIfKey(item.label)"
         >
           <el-select
             v-if="item.component === 'Select' || item.component === 'JDictSelectTag' || item.component === 'JSelectUserByDept'"
@@ -15,13 +15,13 @@
             clearable
             filterable
             style="width: 180px"
-            :placeholder="getCompProps(item).placeholder || '请选择' + item.label"
+            :placeholder="translateIfKey(getCompProps(item).placeholder) || ($t('common.selectText') + ' ' + translateIfKey(item.label))"
             @change="handleSearch"
           >
             <el-option
               v-for="opt in getFieldOptions(item)"
               :key="opt.value"
-              :label="opt.label"
+              :label="translateIfKey(opt.label)"
               :value="opt.value"
             />
           </el-select>
@@ -37,20 +37,20 @@
             v-model="searchModel[item.field]"
             clearable
             style="width: 180px"
-            :placeholder="getCompProps(item).placeholder || '请输入' + item.label"
+            :placeholder="translateIfKey(getCompProps(item).placeholder) || ($t('common.inputText') + ' ' + translateIfKey(item.label))"
             @keyup.enter="handleSearch"
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
+          <el-button type="primary" @click="handleSearch">{{ $t('ui.query') }}</el-button>
+          <el-button @click="handleReset">{{ $t('ui.reset') }}</el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
     <el-card shadow="never">
       <div v-if="$slots.toolbar || tableProps.title" class="mb-3 flex items-center justify-between">
-        <div class="text-base font-medium">{{ tableProps.title }}</div>
+        <div class="text-base font-medium">{{ translateIfKey(tableProps.title) }}</div>
         <div class="flex items-center gap-2">
           <slot name="toolbar"></slot>
         </div>
@@ -67,12 +67,12 @@
         @selection-change="handleSelectionChange"
       >
         <el-table-column v-if="tableProps.rowSelection" type="selection" width="48" align="center" />
-        <el-table-column v-if="showIndexColumn" type="index" label="序号" width="64" align="center" />
+        <el-table-column v-if="showIndexColumn" type="index" :label="$t('ui.index')" width="64" align="center" />
         <el-table-column
           v-for="col in columns"
           :key="col.dataIndex || col.key"
           :prop="col.dataIndex"
-          :label="col.title"
+          :label="translateIfKey(col.title)"
           :width="col.width"
           :min-width="col.minWidth || 120"
           :align="col.align || 'left'"
@@ -84,7 +84,7 @@
             </slot>
           </template>
         </el-table-column>
-        <el-table-column v-if="$slots.action" label="操作" fixed="right" :width="actionWidth" align="center">
+        <el-table-column v-if="$slots.action" :label="$t('ui.actions')" fixed="right" :width="actionWidth" align="center">
           <template #default="{ row }">
             <slot name="action" :record="row"></slot>
           </template>
@@ -108,6 +108,7 @@
 <script lang="ts" setup>
 import { computed, defineComponent, h, isVNode, onMounted, reactive, ref } from 'vue'
 import userApi from '@/api/bpm/system/user'
+import { bt, translateIfKey } from '@/utils/bpmI18n'
 
 const CellRenderer = defineComponent({
   props: {
@@ -153,19 +154,19 @@ const columns = computed(() => tableProps.value.columns || [])
 const searchSchemas = computed(() => tableProps.value.formConfig?.schemas || [])
 const actionWidth = computed(() => tableProps.value.actionColumn?.width || 220)
 
-const INSTANCE_STATE_OPTIONS = [
-  { label: '作废', value: '-3' },
-  { label: '已暂停', value: '-2' },
-  { label: '暂存待审', value: '-1' },
-  { label: '审批中', value: '0' },
-  { label: '审批完成', value: '1' },
-  { label: '审批拒绝', value: '2' },
-  { label: '撤销审批', value: '3' },
-  { label: '超时结束', value: '4' },
-  { label: '强制终止', value: '5' },
-  { label: '自动通过', value: '6' },
-  { label: '自动拒绝', value: '7' }
-]
+const INSTANCE_STATE_OPTIONS = computed(() => [
+  { label: bt('bpm.k0126'), value: '-3' },
+  { label: bt('bpm.k0524'), value: '-2' },
+  { label: bt('bpm.k0781'), value: '-1' },
+  { label: bt('bpm.k0445'), value: '0' },
+  { label: bt('bpm.k0462'), value: '1' },
+  { label: bt('bpm.k0466'), value: '2' },
+  { label: bt('bpm.k0721'), value: '3' },
+  { label: bt('bpm.k1317'), value: '4' },
+  { label: bt('bpm.k0571'), value: '5' },
+  { label: bt('bpm.k1093'), value: '6' },
+  { label: bt('bpm.k1085'), value: '7' }
+])
 
 function getCompProps(item: any) {
   if (typeof item.componentProps === 'function') {
@@ -180,7 +181,9 @@ function getDateProps(item: any) {
     type: compProps.type || 'datetime',
     valueFormat: compProps.valueFormat || 'YYYY-MM-DD HH:mm:ss',
     format: compProps.format || 'YYYY-MM-DD HH:mm:ss',
-    placeholder: compProps.placeholder || '请选择' + item.label,
+    placeholder:
+      translateIfKey(compProps.placeholder) ||
+      bt('common.selectText') + ' ' + translateIfKey(item.label),
     clearable: true
   }
 }
@@ -190,7 +193,7 @@ function getFieldOptions(item: any) {
   if (Array.isArray(compProps.options)) return compProps.options
   if (apiOptions[item.field]?.length) return apiOptions[item.field]
   if (item.component === 'JSelectUserByDept') return userOptions.value
-  if (compProps.dictCode === 'flow_instance_state') return INSTANCE_STATE_OPTIONS
+  if (compProps.dictCode === 'flow_instance_state') return INSTANCE_STATE_OPTIONS.value
   return []
 }
 

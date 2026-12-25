@@ -5,8 +5,8 @@ import com.shengyu.framework.common.validation.Mobile;
 import com.shengyu.framework.common.enums.sms.SmsSceneEnum;
 import lombok.Data;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * 短信验证码的发送 Request DTO

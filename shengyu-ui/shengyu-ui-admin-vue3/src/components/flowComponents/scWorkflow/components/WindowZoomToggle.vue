@@ -1,5 +1,5 @@
 <template>
-  <el-tooltip :content="modelValue ? '还原窗口大小' : '放大至全屏'" placement="bottom">
+  <el-tooltip :content="modelValue ? $t('bpm.k1360') : $t('bpm.k0738')" placement="bottom">
     <el-button
       link
       class="ml-2 inline-flex items-center text-slate-500 hover:text-indigo-600"

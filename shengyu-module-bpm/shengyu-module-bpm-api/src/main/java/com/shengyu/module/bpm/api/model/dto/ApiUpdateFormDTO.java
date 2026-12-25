@@ -2,8 +2,8 @@ package com.shengyu.module.bpm.api.model.dto;
 
 import com.shengyu.framework.bpm.common.core.FormStructure;
 import io.swagger.v3.oas.annotations.media.Schema;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 

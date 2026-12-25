@@ -15,6 +15,6 @@
     <van-tag v-for="item in selectedItems" :key="item.instanceId" type="primary" plain>
       {{ item.processName }}
     </van-tag>
-    <span v-if="!selectedItems.length" class="text-xs text-slate-400">请在 PC 端选择关联审批单</span>
+    <span v-if="!selectedItems.length" class="text-xs text-slate-400">{{ $t('bpm.k1201') }}</span>
   </div>
 </template>

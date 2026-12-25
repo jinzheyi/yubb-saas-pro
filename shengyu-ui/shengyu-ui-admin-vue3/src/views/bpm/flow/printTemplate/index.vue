@@ -4,51 +4,50 @@
       <div class="flex items-start gap-3">
         <el-icon :size="22" class="mt-0.5" style="color: var(--el-color-primary)"><Printer /></el-icon>
         <div class="leading-6">
-          <div class="font-bold mb-1">套打模板是什么：把流程数据自动套进公司固定格式的文书里，打印或存成 PDF</div>
+          <div class="font-bold mb-1">{{ $t('bpm.k0409') }}</div>
           <div class="text-sm" style="color: var(--el-text-color-secondary)">
-            典型场景：请假、报销审批通过后，打印一张带公司抬头的《审批单》交给 HR / 财务存档——表单数据、发起人、审批记录会自动填进格式，不用手工誊写。
+            {{ $t('bpm.k0198') }}
           </div>
           <div class="text-sm mt-1" style="color: var(--el-text-color-secondary)">
-            <b>使用步骤：</b>
-            ① 下方「新增套打模板」写好文书格式（用 <span class="font-mono">${字段Key}</span> 占位）→
-            ② 打开任意流程详情页点「打印」→ ③ 选这个模板，浏览器打印或另存 PDF。
+            <b>{{ $t('bpm.k0129') }}</b>
+            {{ $t('bpm.k0033') }} <span class="font-mono">${字段Key}</span> {{ $t('bpm.k0261') }}
           </div>
         </div>
       </div>
     </el-card>
     <el-card shadow="never">
       <div class="mb-3 flex flex-wrap items-center gap-2">
-        <el-input v-model="query.name" placeholder="模板名称" clearable style="width: 220px" @keyup.enter="handleSearch" />
-        <el-button type="primary" @click="handleSearch">查询</el-button>
-        <el-button type="success" @click="openEdit()">新增套打模板</el-button>
+        <el-input v-model="query.name" :placeholder="$t('ui.templateName')" clearable style="width: 220px" @keyup.enter="handleSearch" />
+        <el-button type="primary" @click="handleSearch">{{ $t('ui.query') }}</el-button>
+        <el-button type="success" @click="openEdit()">{{ $t('bpm.k0758') }}</el-button>
       </div>
       <el-table v-loading="loading" :data="list" border stripe>
-        <el-table-column prop="name" label="模板名称" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="formTemplateId" label="关联表单模板" width="130">
+        <el-table-column prop="name" :label="$t('ui.templateName')" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="formTemplateId" :label="$t('ui.linkedFormTemplate')" width="130">
           <template #default="{ row }">
             <el-tag v-if="row.formTemplateId" size="small">{{ templateName(row.formTemplateId) || `#${row.formTemplateId}` }}</el-tag>
-            <el-tag v-else size="small" type="info">通用</el-tag>
+            <el-tag v-else size="small" type="info">{{ $t('bpm.k1411') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="paper" label="纸张" width="90" />
-        <el-table-column label="默认" width="80">
+        <el-table-column prop="paper" :label="$t('ui.paperSize')" width="90" />
+        <el-table-column :label="$t('bpm.k1466')" width="80">
           <template #default="{ row }">
-            <el-tag v-if="row.isDefault" size="small" type="success">默认</el-tag>
+            <el-tag v-if="row.isDefault" size="small" type="success">{{ $t('bpm.k1466') }}</el-tag>
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
+        <el-table-column :label="$t('ui.status')" width="90">
           <template #default="{ row }">
-            <el-tag :type="row.status === 0 ? 'success' : 'info'" size="small">{{ row.status === 0 ? '启用' : '禁用' }}</el-tag>
+            <el-tag :type="row.status === 0 ? 'success' : 'info'" size="small">{{ row.status === 0 ? $t('bpm.k0346') : $t('bpm.k1022') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="updateTime" label="更新时间" width="170" />
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column prop="updateTime" :label="$t('ui.updateTime')" width="170" />
+        <el-table-column :label="$t('ui.actions')" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-popconfirm title="确定删除该套打模板？" @confirm="handleDelete(row)">
+            <el-button link type="primary" @click="openEdit(row)">{{ $t('ui.edit') }}</el-button>
+            <el-popconfirm :title="$t('bpm.k1000')" @confirm="handleDelete(row)">
               <template #reference>
-                <el-button link type="danger">删除</el-button>
+                <el-button link type="danger">{{ $t('ui.delete') }}</el-button>
               </template>
             </el-popconfirm>
           </template>
@@ -66,41 +65,41 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="editVisible" :title="editForm.id ? '编辑套打模板' : '新增套打模板'" width="760px" append-to-body>
+    <el-dialog v-model="editVisible" :title="editForm.id ? $t('bpm.k1070') : $t('bpm.k0758')" width="760px" append-to-body>
       <el-form :model="editForm" label-width="110px">
-        <el-form-item label="模板名称" required>
-          <el-input v-model="editForm.name" placeholder="如：出差申请单套打" maxlength="100" />
+        <el-form-item :label="$t('ui.templateName')" required>
+          <el-input v-model="editForm.name" :placeholder="$t('bpm.k0412')" maxlength="100" />
         </el-form-item>
-        <el-form-item label="关联表单模板">
+        <el-form-item :label="$t('ui.linkedFormTemplate')">
           <el-select
             v-model="editForm.formTemplateId"
             filterable
             clearable
-            placeholder="通用模板（任意流程都可使用）"
+            :placeholder="$t('bpm.k1413')"
             style="width: 100%"
             @change="onTemplateChange"
           >
             <el-option v-for="t in formTemplateOptions" :key="t.id" :label="t.name" :value="t.id" />
           </el-select>
           <div class="text-xs leading-5" style="color: var(--el-text-color-secondary)">
-            关联后，此模板只会出现在使用该表单的流程「打印」列表中；留空则所有流程通用。
+            {{ $t('bpm.k0189') }}
           </div>
         </el-form-item>
-        <el-form-item label="纸张">
+        <el-form-item :label="$t('ui.paperSize')">
           <el-select v-model="editForm.paper" style="width: 160px">
             <el-option value="A4" label="A4" />
             <el-option value="A5" label="A5" />
             <el-option value="letter" label="Letter" />
           </el-select>
         </el-form-item>
-        <el-form-item label="选项">
-          <el-checkbox v-model="editForm.isDefault">设为该表单默认套打模板</el-checkbox>
-          <el-checkbox v-model="editForm.enabled">启用</el-checkbox>
+        <el-form-item :label="$t('ui.options')">
+          <el-checkbox v-model="editForm.isDefault">{{ $t('bpm.k1160') }}</el-checkbox>
+          <el-checkbox v-model="editForm.enabled">{{ $t('bpm.k0346') }}</el-checkbox>
         </el-form-item>
-        <el-form-item label="套打模板内容" required>
+        <el-form-item :label="$t('bpm.k0408')" required>
           <div class="mb-2 w-full rounded" style="background: var(--el-fill-color-lighter); padding: 8px 12px">
             <div class="mb-2 flex flex-wrap items-center gap-2">
-              <span class="text-xs" style="color: var(--el-text-color-secondary)"><b>点击插入变量：</b></span>
+              <span class="text-xs" style="color: var(--el-text-color-secondary)"><b>{{ $t('bpm.k0954') }}</b></span>
               <el-button
                 v-for="v in SYSTEM_PRINT_VARS"
                 :key="v.key"
@@ -124,29 +123,29 @@
                 </template>
               </el-dropdown>
               <span v-else class="text-xs" style="color: var(--el-text-color-secondary)">
-                先在上方选择「关联表单模板」，即可按字段插入
+                {{ $t('bpm.k0166') }}
               </span>
             </div>
             <div class="text-xs leading-5" style="color: var(--el-text-color-secondary)">
-              变量写成 <span class="font-mono">${'{字段标识}'}</span>，打印时自动替换为对应内容。字段标识可在「表单设计器」字段属性中查看。
+              {{ $t('bpm.k0304') }} <span class="font-mono">${$t('bpm.k0032')}</span>{{ $t('bpm.k1481') }}
             </div>
-            <el-button link type="primary" size="small" class="mt-1" @click="fillSample">填入示例模板（请假审批单）</el-button>
+            <el-button link type="primary" size="small" class="mt-1" @click="fillSample">{{ $t('bpm.k0378') }}</el-button>
           </div>
           <el-input
             ref="contentRef"
             v-model="editForm.content"
             type="textarea"
             :rows="12"
-            placeholder="HTML 模板，点击上方按钮即可插入变量"
+            :placeholder="$t('bpm.k0020')"
           />
         </el-form-item>
-        <el-form-item label="备注">
+        <el-form-item :label="$t('ui.remark')">
           <el-input v-model="editForm.remark" type="textarea" :rows="2" maxlength="500" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+        <el-button @click="editVisible = false">{{ $t('ui.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSave">{{ $t('ui.save') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -166,13 +165,14 @@
   import formTemplateApi from '@/api/bpm/formtemplate'
   import { extractFlatFormFields } from '@/components/flowComponents/scWorkflow/utils/formFields'
   import { insertAtCursor } from '@/components/flowComponents/scWorkflow/utils/codeField'
+import { bt } from '@/utils/bpmI18n'
 
   /** 套打可用的系统变量 */
   const SYSTEM_PRINT_VARS = [
-    { key: 'processName', label: '流程名称' },
-    { key: 'createBy', label: '发起人' },
-    { key: 'createTime', label: '发起时间' },
-    { key: 'processNo', label: '实例编号' }
+    { key: 'processName', label: bt('bpm.k0887') },
+    { key: 'createBy', label: bt('bpm.k0270') },
+    { key: 'createTime', label: bt('bpm.k0283') },
+    { key: 'processNo', label: bt('bpm.k0442') }
   ]
 
   const contentRef = ref<any>()
@@ -287,7 +287,7 @@
 
   const handleSave = async () => {
     if (!editForm.name || !editForm.content) {
-      ElMessage.warning('请填写模板名称与套打内容')
+      ElMessage.warning(bt('bpm.k1209'))
       return
     }
     saving.value = true
@@ -302,7 +302,7 @@
         status: editForm.enabled ? 0 : 1,
         remark: editForm.remark
       })
-      ElMessage.success('保存成功')
+      ElMessage.success(bt('bpm.k0136'))
       editVisible.value = false
       await loadData()
     } finally {
@@ -312,7 +312,7 @@
 
   const handleDelete = async (row: any) => {
     await deletePrintTemplateApi(row.id)
-    ElMessage.success('已删除')
+    ElMessage.success(bt('bpm.k0509'))
     await loadData()
   }
 

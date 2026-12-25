@@ -8,7 +8,6 @@ const include = [
   'pinia',
   'dayjs',
   'qrcode',
-  'unocss',
   'vue-router',
   'vue-types',
   'vue-i18n',
@@ -115,6 +114,6 @@ const include = [
   'element-plus/es/components/progress/style/css'
 ]
 
-const exclude = ['@iconify/json']
+const exclude = ['@iconify/json', 'unocss', 'oxc-parser', '@oxc-parser/binding-wasm32-wasip1']
 
 export { include, exclude }

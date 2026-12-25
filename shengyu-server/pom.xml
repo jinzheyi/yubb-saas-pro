@@ -100,6 +100,22 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- 远端多数据源驱动（MySQL 8 已默认内置，补充 PostgreSQL 与国产达梦 DM8 + SSH 隧道） -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.dameng</groupId>
+            <artifactId>DmJdbcDriver18</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.github.mwiede</groupId>
+            <artifactId>jsch</artifactId>
+        </dependency>
+
         <!-- 服务保障相关 -->
         <dependency>
             <groupId>io.github.jinzheyi</groupId>

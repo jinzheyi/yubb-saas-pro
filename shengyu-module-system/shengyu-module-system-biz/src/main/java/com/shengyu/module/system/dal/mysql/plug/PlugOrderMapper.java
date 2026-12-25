@@ -6,6 +6,7 @@ import com.shengyu.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.shengyu.module.system.api.plug.dto.order.PlugOrderPageReqDTO;
 import com.shengyu.module.system.controller.admin.plug.vo.order.PlugOrderPageReqVO;
 import com.shengyu.module.system.dal.dataobject.plug.PlugOrderDO;
+import com.shengyu.framework.tenant.core.datasource.MasterDS;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
@@ -14,6 +15,7 @@ import org.apache.ibatis.annotations.Mapper;
  * @author 圣钰科技
  */
 @Mapper
+@MasterDS
 public interface PlugOrderMapper extends BaseMapperX<PlugOrderDO> {
 
     default PageResult<PlugOrderDO> selectPage(PlugOrderPageReqVO reqVO) {

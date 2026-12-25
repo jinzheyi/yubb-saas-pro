@@ -6,7 +6,7 @@ import com.shengyu.module.infra.controller.platform.job.vo.job.JobSaveReqVO;
 import com.shengyu.module.infra.dal.dataobject.job.JobDO;
 import org.quartz.SchedulerException;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 定时任务 Service 接口

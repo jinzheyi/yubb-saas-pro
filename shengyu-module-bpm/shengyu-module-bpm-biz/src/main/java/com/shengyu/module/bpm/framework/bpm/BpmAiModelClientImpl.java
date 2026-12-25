@@ -9,7 +9,7 @@ import com.shengyu.module.system.api.ai.dto.AiChatReqDTO;
 import com.shengyu.module.system.api.ai.dto.AiChatRespDTO;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * 业务侧 AI 模型客户端实现：把 core 的 AI 审单 SPI 适配到系统管理的「AI 模型配置」。

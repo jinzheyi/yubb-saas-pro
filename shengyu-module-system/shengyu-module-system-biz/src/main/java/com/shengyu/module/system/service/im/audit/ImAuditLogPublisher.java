@@ -5,7 +5,7 @@ import com.shengyu.framework.websocket.core.session.AuditLogPublisher;
 import com.shengyu.module.system.service.im.ImAuditLogService;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * IM 审计日志发布器实现

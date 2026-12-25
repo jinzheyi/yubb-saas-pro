@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="上传下载" url="https://doc.iocoder.cn/file/" />
   <!-- 搜索 -->
   <ContentWrap>
     <el-form
@@ -9,28 +8,28 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="文件路径" prop="path">
+      <el-form-item :label="$t('v.k0394')" prop="path">
         <el-input
           v-model="queryParams.path"
-          placeholder="请输入文件路径"
+          :placeholder="$t('v.k0663')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="文件类型" prop="type" width="80">
+      <el-form-item :label="$t('v.k0393')" prop="type" width="80">
         <el-input
           v-model="queryParams.type"
-          placeholder="请输入文件类型"
+          :placeholder="$t('v.k0662')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="所属租户" prop="tenantId">
+      <el-form-item :label="$t('v.k0325')" prop="tenantId">
         <el-select
           v-model="queryParams.tenantId"
-          placeholder="全部租户"
+          :placeholder="$t('v.k0126')"
           clearable
           filterable
           class="!w-240px"
@@ -43,22 +42,22 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button type="primary" plain @click="openForm">
-          <Icon icon="ep:upload" class="mr-5px" /> 上传文件
+          <Icon icon="ep:upload" class="mr-5px" /> {{ $t('ui.uploadFile') }}
         </el-button>
         <el-button
           type="danger"
@@ -67,7 +66,7 @@
           @click="handleDeleteBatch"
           v-hasPermi="['infra:file:delete']"
         >
-          <Icon icon="ep:delete" class="mr-5px" /> 批量删除
+          <Icon icon="ep:delete" class="mr-5px" /> {{ $t('ui.batchDelete') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -77,26 +76,26 @@
   <ContentWrap>
     <el-table v-loading="loading" :data="list" @selection-change="handleRowCheckboxChange">
       <el-table-column type="selection" width="55" />
-      <el-table-column label="文件名" align="center" prop="name" :show-overflow-tooltip="true" />
-      <el-table-column label="文件路径" align="center" prop="path" :show-overflow-tooltip="true" />
+      <el-table-column :label="$t('v.k0391')" align="center" prop="name" :show-overflow-tooltip="true" />
+      <el-table-column :label="$t('v.k0394')" align="center" prop="path" :show-overflow-tooltip="true" />
       <el-table-column label="URL" align="center" prop="url" :show-overflow-tooltip="true" />
       <el-table-column
-        label="文件大小"
+        :label="$t('v.k0392')"
         align="center"
         prop="size"
         width="120"
         :formatter="fileSizeFormatter"
       />
-      <el-table-column label="文件类型" align="center" prop="type" width="180px" />
-      <el-table-column label="所属租户" align="center" prop="tenantId" width="140">
+      <el-table-column :label="$t('v.k0393')" align="center" prop="type" width="180px" />
+      <el-table-column :label="$t('v.k0325')" align="center" prop="tenantId" width="140">
         <template #default="{ row }">
           <el-tag v-if="row.tenantId" type="primary" disable-transitions>
             {{ tenantNameMap[row.tenantId] || `租户${row.tenantId}` }}
           </el-tag>
-          <el-tag v-else type="info" disable-transitions>平台/历史</el-tag>
+          <el-tag v-else type="info" disable-transitions>{{ $t('v.k0280') }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="文件内容" align="center" prop="url" width="110px">
+      <el-table-column :label="$t('v.k0390')" align="center" prop="url" width="110px">
         <template #default="{ row }">
           <el-image
             v-if="row.type.includes('image')"
@@ -113,24 +112,24 @@
             :href="row.url"
             :underline="false"
             target="_blank"
-          >预览</el-link
+          >{{ $t('v.k0806') }}</el-link
           >
           <el-link v-else type="primary" download :href="row.url" :underline="false" target="_blank"
-          >下载</el-link
+          >{{ $t('v.k0068') }}</el-link
           >
         </template>
       </el-table-column>
       <el-table-column
-        label="上传时间"
+        :label="$t('v.k0064')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center">
+      <el-table-column :label="$t('ui.actions')" align="center">
         <template #default="scope">
           <el-button link type="primary" @click="copyToClipboard(scope.row.url)">
-            复制链接
+            {{ $t('ui.copyLink') }}
           </el-button>
           <el-button
             link
@@ -138,7 +137,7 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['infra:file:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

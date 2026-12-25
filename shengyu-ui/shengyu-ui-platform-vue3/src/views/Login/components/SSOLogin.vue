@@ -8,7 +8,7 @@
     <div>
       <el-form :model="formData" class="login-form">
         <!-- 授权范围的选择 -->
-        此第三方应用请求获得以下权限：
+        {{ $t('sys.login.ssoPermissionPrompt') }}
         <el-form-item prop="scopes">
           <el-checkbox-group v-model="formData.scopes">
             <el-checkbox
@@ -29,10 +29,10 @@
             type="primary"
             @click.prevent="handleAuthorize(true)"
           >
-            <span v-if="!formLoading">同意授权</span>
-            <span v-else>授 权 中...</span>
+            <span v-if="!formLoading">{{ $t('v.k0189') }}</span>
+            <span v-else>{{ $t('v.k0344') }}</span>
           </el-button>
-          <el-button class="w-3/10" @click.prevent="handleAuthorize(false)">拒绝</el-button>
+          <el-button class="w-3/10" @click.prevent="handleAuthorize(false)">{{ $t('v.k0342') }}</el-button>
         </el-form-item>
       </el-form>
     </div>

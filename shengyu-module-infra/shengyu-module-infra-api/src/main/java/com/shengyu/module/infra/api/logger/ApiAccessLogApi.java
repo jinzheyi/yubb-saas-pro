@@ -2,7 +2,7 @@ package com.shengyu.module.infra.api.logger;
 
 import com.shengyu.module.infra.api.logger.dto.ApiAccessLogCreateReqDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * API 访问日志的 API 接口

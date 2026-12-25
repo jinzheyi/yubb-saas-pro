@@ -40,6 +40,6 @@
   <el-input
     :model-value="data.options.defaultValue"
     readonly
-    :placeholder="params?.placeholder || '提交时自动填充'"
+    :placeholder="params?.placeholder || $t('bpm.k0695')"
   />
 </template>

@@ -23,8 +23,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import javax.annotation.Resource;
-import javax.validation.Valid;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 import java.util.List;
 
 import static com.shengyu.framework.common.pojo.CommonResult.success;
@@ -86,12 +86,14 @@ public class AppImConversationController {
     }
 
     @GetMapping("/sync")
-    @Operation(summary = "会话增量同步（cursorVersion 版）")
+    @Operation(summary = "会话增量同步（cursorVersion + dataEpoch 纪元自愈版）")
     @Parameter(name = "cursorVersion", description = "同步游标（用户维度版本号）", required = false)
     @Parameter(name = "limit", description = "拉取条数", required = false)
+    @Parameter(name = "clientDataEpoch", description = "客户端本地记录的租户数据纪元", required = false)
     public ResponseEntity<CommonResult<AppImConversationSyncRespVO>> syncConversations(
             @RequestParam(value = "cursorVersion", required = false) Long cursorVersion,
-            @RequestParam(value = "limit", required = false) Integer limit) {
+            @RequestParam(value = "limit", required = false) Integer limit,
+            @RequestParam(value = "clientDataEpoch", required = false) String clientDataEpoch) {
         Long userId = SecurityFrameworkUtils.getLoginUserId();
         Long tenantId = TenantContextHolder.getTenantId();
         ImConversationSyncRateLimitService.CheckResult checkResult = conversationSyncRateLimitService.check(tenantId, userId);
@@ -100,7 +102,7 @@ public class AppImConversationController {
                     .header("Retry-After", String.valueOf(checkResult.getRetryAfterSeconds()))
                     .body(CommonResult.error(TOO_MANY_REQUESTS));
         }
-        return ResponseEntity.ok(success(conversationService.syncConversations(userId, cursorVersion, limit)));
+        return ResponseEntity.ok(success(conversationService.syncConversations(userId, cursorVersion, limit, clientDataEpoch)));
     }
 
     @GetMapping("/list-by-type")

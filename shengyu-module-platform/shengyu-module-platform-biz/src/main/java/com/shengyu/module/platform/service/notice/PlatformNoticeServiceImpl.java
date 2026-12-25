@@ -11,7 +11,7 @@ import com.shengyu.module.platform.controller.platform.notice.vo.NoticeUpdateReq
 import com.shengyu.module.platform.dal.dataobject.notice.PlatformNoticeDO;
 import com.shengyu.module.platform.dal.mysql.notice.PlatformNoticeMapper;
 import com.google.common.annotations.VisibleForTesting;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

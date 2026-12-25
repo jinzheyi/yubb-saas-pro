@@ -11,6 +11,9 @@ public class BpmHisTaskActorVO {
     @Schema(description = "任务ID")
     protected Long taskId;
 
+    @Schema(description = "参与者ID")
+    private String actorId;
+
     @Schema(description = "参与者")
     private String actorName;
 

@@ -74,7 +74,7 @@
 <!--        &lt;!&ndash; Bpm 工作流相关 &ndash;&gt;-->
 <!--        <flowable.version>6.8.0</flowable.version>-->
 <!--        &lt;!&ndash; 工具类相关 &ndash;&gt;-->
-<!--        <captcha-plus.version>1.0.10</captcha-plus.version>-->
+<!--        <captcha-plus.version>2.0.3</captcha-plus.version>-->
 <!--        <jsoup.version>1.17.2</jsoup.version>-->
 <!--        <lombok.version>1.18.30</lombok.version>-->
 <!--        <mapstruct.version>1.5.5.Final</mapstruct.version>-->
@@ -109,46 +109,43 @@
 <!--    </properties>-->
 
     <properties>
-        <revision>2025.09-jdk8-SNAPSHOT</revision>
-        <shengyu.core.version>1.1.0</shengyu.core.version>
+        <revision>2026.12-jdk25-SNAPSHOT</revision>
+        <shengyu.core.version>2.0.0</shengyu.core.version>
         <flatten-maven-plugin.version>1.5.0</flatten-maven-plugin.version>
-        <!-- 统一依赖管理 -->
-        <spring.framework.version>5.3.39</spring.framework.version>
-        <spring.security.version>5.8.16</spring.security.version>
-        <spring.boot.version>2.7.18</spring.boot.version>
+        <!-- 统一依赖管理：JDK 25 + Spring Boot 4.2.1 -->
+        <spring.boot.version>4.2.1</spring.boot.version>
+        <jackson2.version>2.18.3</jackson2.version>
         <!-- Web 相关 -->
-        <springdoc.version>1.6.15</springdoc.version>
-        <knife4j.version>4.3.0</knife4j.version>
-        <servlet.versoin>2.5</servlet.versoin>
+        <springdoc.version>3.3.0</springdoc.version>
+        <knife4j.version>5.0.0</knife4j.version>
         <!-- DB 相关 -->
-        <druid.version>1.2.27</druid.version>
+        <druid.version>1.2.28</druid.version>
         <mybatis.version>3.5.19</mybatis.version>
-        <mybatis-plus.version>3.5.15</mybatis-plus.version>
-        <mybatis-plus-join.version>1.5.5</mybatis-plus-join.version>
-        <dynamic-datasource.version>4.5.0</dynamic-datasource.version>
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
+        <mybatis-plus-join.version>1.5.11</mybatis-plus-join.version>
+        <dynamic-datasource.version>4.6.0</dynamic-datasource.version>
         <easy-trans.version>3.0.6</easy-trans.version>
-        <redisson.version>3.51.0</redisson.version>
+        <redisson.version>4.9.0</redisson.version>
+        <caffeine.version>3.3.1</caffeine.version>
         <dm8.jdbc.version>8.1.3.140</dm8.jdbc.version>
         <kingbase.jdbc.version>8.6.0</kingbase.jdbc.version>
         <opengauss.jdbc.version>5.1.0</opengauss.jdbc.version>
         <taos.version>3.7.9</taos.version>
         <!-- 消息队列 -->
-        <rocketmq-spring.version>2.3.5</rocketmq-spring.version>
+        <rocketmq-spring.version>2.3.6</rocketmq-spring.version>
         <!-- 服务保障相关 -->
         <lock4j.version>2.2.7</lock4j.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
         <!-- 监控相关 -->
         <skywalking.version>8.12.0</skywalking.version>
         <opentracing.version>0.33.0</opentracing.version>
         <!-- Test 测试相关 -->
-        <podam.version>7.2.11.RELEASE</podam.version> <!-- Spring Boot 2.X 最多使用 7.2.11 版本 -->
+        <podam.version>7.2.11.RELEASE</podam.version>
         <jedis-mock.version>1.1.11</jedis-mock.version>
-        <mockito-inline.version>4.11.0</mockito-inline.version>
-        <!-- Bpm 工作流相关 -->
-        <flowable.version>6.8.0</flowable.version>
         <!-- 工具类相关 -->
         <anji-plus-captcha.version>1.4.0</anji-plus-captcha.version>
         <jsoup.version>1.21.2</jsoup.version>
-        <lombok.version>1.18.42</lombok.version>
+        <lombok.version>1.18.48</lombok.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <hutool-5.version>5.8.42</hutool-5.version>
         <fastexcel.version>1.3.0</fastexcel.version>
@@ -157,14 +154,9 @@
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
         <commons-net.version>3.11.1</commons-net.version>
         <commons-lang3.version>3.18.0</commons-lang3.version>
-        <!--<jsch.version>2.27.3</jsch.version>-->
-        <tika-core.version>2.9.3</tika-core.version> <!-- JDK8 不能从 2.9.3 升级到 3.X，会报 JDK8 不支持 -->
+        <tika-core.version>3.2.3</tika-core.version>
         <ip2region.version>2.7.0</ip2region.version>
         <bizlog-sdk.version>3.0.6</bizlog-sdk.version>
-        <!-- Spring Boot 2.7、Reactor Netty 1.0 与 Redisson 3.x 均基于 Netty 4.1。
-             4.2 移除了 4.1 中仍被这些组件调用的内部类，导致首个 WebSocket
-             连接抛出 NoClassDefFoundError 并使 boss event loop 失效。 -->
-        <netty.version>4.1.124.Final</netty.version>
         <protobuf.version>3.21.7</protobuf.version>
         <mqtt.version>1.2.5</mqtt.version>
         <pf4j-spring.version>0.9.0</pf4j-spring.version>
@@ -173,62 +165,36 @@
         <zxing.version>3.5.3</zxing.version>
         <!-- 三方云服务相关 -->
         <awssdk.version>2.40.15</awssdk.version>
-        <!--<justauth.version>1.16.7</justauth.version>-->
         <justauth-starter.version>1.4.0</justauth-starter.version>
         <jimureport.version>2.1.1</jimureport.version>
         <jimubi.version>2.3.0</jimubi.version>
         <weixin-java.version>4.7.9-20251224.161447</weixin-java.version>
-        <!-- 专属于 JDK8 安全漏洞升级 -->
-        <logback.version>1.2.13</logback.version> <!-- 无法使用 1.3.X 版本，启动会报错 -->
         <jodd.version>5.1.6</jodd.version>
-
-
         <jsch.version>2.27.7</jsch.version>
-<!--        <commons-io.version>2.15.1</commons-io.version>-->
-        <captcha-plus.version>1.0.10</captcha-plus.version>
-<!--        <okio.version>3.5.0</okio.version>-->
-<!--        <okhttp3.version>4.11.0</okhttp3.version>-->
-<!--        <aliyun-java-sdk-core.version>4.6.4</aliyun-java-sdk-core.version>-->
-<!--        <aliyun-java-sdk-dysmsapi.version>2.2.1</aliyun-java-sdk-dysmsapi.version>-->
-<!--        <tencentcloud-sdk-java.version>3.1.880</tencentcloud-sdk-java.version>-->
+        <captcha-plus.version>2.0.3</captcha-plus.version>
         <justauth.version>1.0.8</justauth.version>
         <minio.version>8.5.7</minio.version>
-
     </properties>
 
     <dependencyManagement>
         <dependencies>
             <!-- 统一依赖管理 -->
             <dependency>
-                <groupId>io.netty</groupId>
-                <artifactId>netty-bom</artifactId>
-                <version>${netty.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
                 <groupId>com.google.protobuf</groupId>
                 <artifactId>protobuf-java</artifactId>
                 <version>${protobuf.version}</version>
             </dependency>
             <dependency>
-                <groupId>org.springframework</groupId>
-                <artifactId>spring-framework-bom</artifactId> <!-- JDK8 版本独有：保证 Spring Framework 尽量高 -->
-                <version>${spring.framework.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.springframework.security</groupId>
-                <artifactId>spring-security-bom</artifactId> <!-- JDK8 版本独有：保证 Spring Security 尽量高 -->
-                <version>${spring.security.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
                 <version>${spring.boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson2.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -266,30 +232,29 @@
             <!-- Web 相关 -->
             <dependency>
                 <groupId>com.github.xiaoymin</groupId>
-                <artifactId>knife4j-openapi3-spring-boot-starter</artifactId>
+                <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
                 <version>${knife4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springdoc</groupId>
-                <artifactId>springdoc-openapi-ui</artifactId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
                 <version>${springdoc.version}</version>
             </dependency>
 
             <!-- DB 相关 -->
             <dependency>
                 <groupId>com.alibaba</groupId>
-                <artifactId>druid-spring-boot-starter</artifactId>
+                <artifactId>druid-spring-boot-4-starter</artifactId>
                 <version>${druid.version}</version>
             </dependency>
             <dependency>
-                <!-- 注意：必须声明，避免 flowable 和 mybatis-plus 引入的 mybatis 版本不一致！！！ -->
                 <groupId>org.mybatis</groupId>
                 <artifactId>mybatis</artifactId>
                 <version>${mybatis.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>
-                <artifactId>mybatis-plus-boot-starter</artifactId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
                 <version>${mybatis-plus.version}</version>
             </dependency>
             <dependency>
@@ -299,7 +264,7 @@
             </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>
-                <artifactId>dynamic-datasource-spring-boot-starter</artifactId> <!-- 多数据源 -->
+                <artifactId>dynamic-datasource-spring-boot4-starter</artifactId> <!-- 多数据源 -->
                 <version>${dynamic-datasource.version}</version>
             </dependency>
             <dependency>
@@ -345,17 +310,12 @@
                         <groupId>org.springframework.boot</groupId>
                         <artifactId>spring-boot-starter-actuator</artifactId>
                     </exclusion>
-                    <exclusion>
-                        <groupId>org.redisson</groupId>
-                        <!-- 使用 redisson-spring-data-27 替代，解决 Tuple NoClassDefFoundError 报错 -->
-                        <artifactId>redisson-spring-data-35</artifactId>
-                    </exclusion>
                 </exclusions>
             </dependency>
             <dependency>
-                <groupId>org.redisson</groupId>
-                <artifactId>redisson-spring-data-27</artifactId>
-                <version>${redisson.version}</version>
+                <groupId>com.github.ben-manes.caffeine</groupId>
+                <artifactId>caffeine</artifactId>
+                <version>${caffeine.version}</version>
             </dependency>
 
             <dependency>
@@ -400,6 +360,11 @@
                         <groupId>org.redisson</groupId>
                     </exclusion>
                 </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-spring-boot4</artifactId>
+                <version>${resilience4j.version}</version>
             </dependency>
 
             <!-- 监控相关 -->
@@ -446,25 +411,9 @@
 
             <!-- Test 测试相关 -->
             <dependency>
-                <groupId>org.mockito</groupId>
-                <artifactId>mockito-inline</artifactId>
-                <version>${mockito-inline.version}</version> <!-- 支持 Mockito 的 final 类与 static 方法的 mock -->
-            </dependency>
-
-            <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-starter-test</artifactId>
                 <version>${spring.boot.version}</version>
-                <exclusions>
-                    <exclusion>
-                        <artifactId>asm</artifactId>
-                        <groupId>org.ow2.asm</groupId>
-                    </exclusion>
-                    <exclusion>
-                        <groupId>org.mockito</groupId>
-                        <artifactId>mockito-core</artifactId>
-                    </exclusion>
-                </exclusions>
             </dependency>
 
             <dependency>
@@ -479,18 +428,7 @@
                 <version>${podam.version}</version>
             </dependency>
 
-            <!-- 工作流相关 -->
-            <dependency>
-                <groupId>org.flowable</groupId>
-                <artifactId>flowable-spring-boot-starter-process</artifactId>
-                <version>${flowable.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.flowable</groupId>
-                <artifactId>flowable-spring-boot-starter-actuator</artifactId>
-                <version>${flowable.version}</version>
-            </dependency>
-            <!-- 工作流相关结束 -->
+            <!-- 已由自研 shengyu-spring-boot-starter-bpm 引擎替代，移除历史 flowable 依赖 -->
 
             <!-- 工具类相关 -->
             <dependency>
@@ -761,18 +699,6 @@
 <!--                <artifactId>org.eclipse.paho.client.mqttv3</artifactId>-->
 <!--                <version>${mqtt.version}</version>-->
 <!--            </dependency>-->
-
-            <!-- 专属于 JDK8 安全漏洞升级 -->
-            <dependency>
-                <groupId>ch.qos.logback</groupId>
-                <artifactId>logback-core</artifactId>
-                <version>${logback.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ch.qos.logback</groupId>
-                <artifactId>logback-classic</artifactId>
-                <version>${logback.version}</version>
-            </dependency>
 
             <dependency>
                 <groupId>org.jodd</groupId>

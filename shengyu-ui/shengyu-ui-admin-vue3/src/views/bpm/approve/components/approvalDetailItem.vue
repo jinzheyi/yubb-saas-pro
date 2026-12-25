@@ -3,7 +3,7 @@
     <div class="flow-detail-container">
       <!-- 值为空 -->
       <div v-if="!currentDataDetail?.instanceId" class="flow-empty-detail-box">
-        <el-empty description="暂无数据" />
+        <el-empty :description="$t('bpm.k0797')" />
       </div>
 
       <!-- 值不为空 -->
@@ -18,7 +18,7 @@
           <div class="flow-no">编号：{{ currentDataDetail?.instanceId }}</div>
           <div class="action-area">
             <div class="action-item" @click="openPrintModal">
-              <el-tooltip effect="dark" content="打印" placement="bottom">
+              <el-tooltip effect="dark" :content="$t('bpm.k0642')" placement="bottom">
                 <el-icon :style="{ color: 'var(--el-color-primary)' }" :size="16"><Printer /> </el-icon>
               </el-tooltip>
             </div>
@@ -31,7 +31,7 @@
             <div class="summary-info">
               <div class="title">
                 {{ currentDataDetail?.title || currentDataDetail?.processName }}
-                <el-tag v-if="currentDataDetail?.urgent" size="small" type="danger" effect="dark" class="ml-2">加急</el-tag>
+                <el-tag v-if="currentDataDetail?.urgent" size="small" type="danger" effect="dark" class="ml-2">{{ $t('ui.urgent') }}</el-tag>
                 <span
                   v-if="currentDataDetail?.title && currentDataDetail?.processName && currentDataDetail.title !== currentDataDetail.processName"
                   class="ml-1 text-xs font-normal text-slate-400"
@@ -56,9 +56,9 @@
           >
             <template #title>
               <span>
-                本流程有 {{ failedTriggerLogs.length }} 条触发器执行失败<template v-if="deadTriggerLogs.length">（其中 {{ deadTriggerLogs.length }} 条已彻底失败）</template>，可能影响外部系统数据同步。
+                本流程有 {{ failedTriggerLogs.length }} 条触发器执行失败<template v-if="deadTriggerLogs.length">（其中 {{ deadTriggerLogs.length }} 条已彻底失败）</template>{{ $t('bpm.k1480') }}
               </span>
-              <el-button link type="primary" size="small" @click="tabName = 'TriggerLogs'">查看并重试</el-button>
+              <el-button link type="primary" size="small" @click="tabName = 'TriggerLogs'">{{ $t('bpm.k0846') }}</el-button>
             </template>
           </el-alert>
           <!-- AI 自动预审结果 -->
@@ -102,7 +102,7 @@
                 size="small"
                 :loading="earlyReleaseTaskId === t.taskId"
                 @click="handleEarlyRelease(t)"
-              >提前放行</el-button>
+              >{{ $t('bpm.k0698') }}</el-button>
             </div>
           </div>
           <!-- 父子流程关联穿透条 -->
@@ -111,13 +111,13 @@
             class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-[13px]"
           >
             <template v-if="currentDataDetail?.parentInstanceId">
-              <span class="text-slate-600">来自主流程：</span>
+              <span class="text-slate-600">{{ $t('bpm.k0841') }}</span>
               <el-link type="primary" :underline="false" @click="openLinkedInstance(currentDataDetail.parentInstanceId, currentDataDetail.parentProcessName)">
                 {{ currentDataDetail.parentProcessName || `流程 #${currentDataDetail.parentInstanceId}` }}（查看主流程）
               </el-link>
             </template>
             <template v-if="currentDataDetail?.subInstances && currentDataDetail.subInstances.length">
-              <span class="text-slate-600">关联子流程：</span>
+              <span class="text-slate-600">{{ $t('bpm.k0190') }}</span>
               <el-tag
                 v-for="sub in currentDataDetail.subInstances"
                 :key="sub.instanceId"
@@ -158,7 +158,7 @@
                   <el-tag size="small" type="info" class="mr-2">补充表单 {{ sfIdx + 1 }}/{{ visibleSubForms.length }}</el-tag>
                   {{ sf.name }}
                 </span>
-                <el-tag size="small" type="primary" effect="light">当前节点填报</el-tag>
+                <el-tag size="small" type="primary" effect="light">{{ $t('bpm.k0601') }}</el-tag>
               </div>
               <er-form-preview
                 :ref="(el) => setSubFormRef(sfIdx, el)"
@@ -171,9 +171,9 @@
           <div v-show="tabName === 'FlowChart'" class="scroll-wrap">
             <div class="tags-desc">
               <!--0: 已执行  1正在执行-->
-              <el-tag style="margin-left: 4px" type="success" size="small">已执行</el-tag>
-              <el-tag style="margin-left: 4px" type="warning" size="small">执行中</el-tag>
-              <el-tag style="margin-left: 4px" type="info" size="small">未执行</el-tag>
+              <el-tag style="margin-left: 4px" type="success" size="small">{{ $t('ui.executed') }}</el-tag>
+              <el-tag style="margin-left: 4px" type="warning" size="small">{{ $t('ui.running') }}</el-tag>
+              <el-tag style="margin-left: 4px" type="info" size="small">{{ $t('ui.unexecuted') }}</el-tag>
             </div>
             <ScWorkflow style="overflow-x: auto" :model-value="modelContentConfig" :process-form="localProcessForm" disabled />
           </div>
@@ -183,34 +183,34 @@
               v-if="activeData.length > 0"
               :busInstId="currentDataDetail.instanceId"
               :steps="activeData"
-              :title="(currentDataDetail?.processName || '流程') + '审批'"
+              :title="(currentDataDetail?.processName || $t('bpm.k0878')) + $t('bpm.k0443')"
               :showGoProcessDetails="false"
             />
-            <el-empty v-else description="暂无审批记录" style="margin: 40px 0" />
+            <el-empty v-else :description="$t('bpm.k0792')" style="margin: 40px 0" />
           </div>
           <!-- 触发器审计日志 -->
           <div v-show="tabName === 'TriggerLogs'" class="scroll-wrap">
             <el-table :data="triggerLogs" border size="small" style="width: 100%">
-              <el-table-column prop="nodeName" label="触发节点" min-width="120" />
-              <el-table-column prop="actionCode" label="动作编码" width="120" />
-              <el-table-column label="执行状态" width="110">
+              <el-table-column prop="nodeName" :label="$t('bpm.k1154')" min-width="120" />
+              <el-table-column prop="actionCode" :label="$t('bpm.k0249')" width="120" />
+              <el-table-column :label="$t('bpm.k0649')" width="110">
                 <template #default="{ row }">
-                  <el-tag v-if="row.execStatus === 1" type="success" size="small">成功</el-tag>
-                  <el-tag v-else-if="row.execStatus === 2" type="warning" size="small">失败待重试</el-tag>
-                  <el-tag v-else-if="row.execStatus === 3" type="danger" size="small">彻底失败</el-tag>
-                  <el-tag v-else type="info" size="small">执行中</el-tag>
+                  <el-tag v-if="row.execStatus === 1" type="success" size="small">{{ $t('bpm.k0618') }}</el-tag>
+                  <el-tag v-else-if="row.execStatus === 2" type="warning" size="small">{{ $t('bpm.k0404') }}</el-tag>
+                  <el-tag v-else-if="row.execStatus === 3" type="danger" size="small">{{ $t('bpm.k0609') }}</el-tag>
+                  <el-tag v-else type="info" size="small">{{ $t('ui.running') }}</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="retryCount" label="重试次数" width="80" align="center" />
-              <el-table-column prop="durationMs" label="耗时(ms)" width="85" align="center" />
-              <el-table-column prop="requestUrl" label="请求目标" min-width="160" show-overflow-tooltip />
-              <el-table-column label="响应 / 异常摘要" min-width="180" show-overflow-tooltip>
+              <el-table-column prop="retryCount" :label="$t('bpm.k1439')" width="80" align="center" />
+              <el-table-column prop="durationMs" :label="$t('bpm.k1078')" width="85" align="center" />
+              <el-table-column prop="requestUrl" :label="$t('bpm.k1220')" min-width="160" show-overflow-tooltip />
+              <el-table-column :label="$t('bpm.k0354')" min-width="180" show-overflow-tooltip>
                 <template #default="{ row }">
                   <span v-if="row.errorMsg" class="text-red-500">{{ row.errorMsg }}</span>
                   <span v-else>{{ row.responseStatus ? `[${row.responseStatus}] ` : '' }}{{ row.responseBody || '-' }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="100" fixed="right">
+              <el-table-column :label="$t('ui.actions')" width="100" fixed="right">
                 <template #default="{ row }">
                   <el-button
                     v-if="row.execStatus === 2 || row.execStatus === 3"
@@ -220,7 +220,7 @@
                     :loading="retryingLogId === row.id"
                     @click="handleRetryTrigger(row)"
                   >
-                    一键重试
+                    {{ $t('bpm.k0050') }}
                   </el-button>
                   <span v-else class="text-slate-400">-</span>
                 </template>
@@ -237,16 +237,16 @@
             4、我收到的任务显示评论
             -->
         <div class="flow-actions">
-          <el-button :icon="MagicStick" :loading="aiReviewLoading" @click="openAiReview">AI 审单</el-button>
+          <el-button :icon="MagicStick" :loading="aiReviewLoading" @click="openAiReview">{{ $t('bpm.k0014') }}</el-button>
           <el-button
             v-if="Number(currentDataDetail?.instanceState) === 0 && (currentTaskType === 'myApplication' || currentDataDetail?.allowReclaim)"
             :icon="Bell"
             @click="openUrgeModal"
-            >催办</el-button
+            >{{ $t('bpm.k0153') }}</el-button
           >
-          <el-button :icon="ChatLineSquare" @click="openComment('reviewVisible', 'review')">评论</el-button>
+          <el-button :icon="ChatLineSquare" @click="openComment('reviewVisible', 'review')">{{ $t('ui.comment') }}</el-button>
           <el-button v-if="currentDataDetail.currentHandler" :icon="Check" type="primary" @click="handleFormValid"
-            >同意</el-button
+            >{{ $t('bpm.k0325') }}</el-button
           >
           <el-button
             :icon="Check"
@@ -254,75 +254,75 @@
             :loading="resubmitLoading"
             type="primary"
             @click="handleFormValid('launch')"
-            >重新提交</el-button
+            >{{ $t('bpm.k1429') }}</el-button
           >
           <el-button
             v-if="currentDataDetail.allowRefuse"
             :icon="Close"
             type="danger"
-            title="拒绝后流程直接终止，不可恢复"
+            :title="$t('bpm.k0664')"
             @click="openComment('consentOrRefuseVisible', 'refuse')"
-            >拒绝（终止）</el-button
+            >{{ $t('bpm.k0665') }}</el-button
           >
           <el-button
             v-if="!!currentDataDetail.reclaimTaskId"
             :icon="Close"
             type="warning"
-            title="收回后回到上一处理人重新处理"
+            :title="$t('bpm.k0733')"
             @click="openComment('TakeBack', 'back')"
-            >收回</el-button
+            >{{ $t('bpm.k0732') }}</el-button
           >
           <el-button
             v-if="currentDataDetail.allowRejection"
             :icon="Close"
             type="warning"
-            title="驳回到指定节点重新处理，流程继续流转"
+            :title="$t('bpm.k1459')"
             @click="openComment('consentOrRefuseVisible', 'reject')"
-            >驳回</el-button
+            >{{ $t('bpm.k1455') }}</el-button
           >
           <el-button
             v-if="currentDataDetail.allowReclaim"
             :icon="Close"
             type="warning"
-            title="撤回本人发起的流程"
+            :title="$t('bpm.k0718')"
             @click="openComment('reviewVisible', 'revoke')"
-            >撤回</el-button
+            >{{ $t('bpm.k0717') }}</el-button
           >
-          <el-popconfirm title="确认删除该流程吗？" @confirm="onDeleteFLow" v-if="currentDataDetail.allowDelete">
+          <el-popconfirm :title="$t('bpm.k1008')" @confirm="onDeleteFLow" v-if="currentDataDetail.allowDelete">
             <template #reference>
-              <el-button :icon="Close" type="danger">删除</el-button>
+              <el-button :icon="Close" type="danger">{{ $t('ui.delete') }}</el-button>
             </template>
           </el-popconfirm>
           
             <!-- <el-button v-if="currentTaskType === 'pendingClaim'" :icon="Close" @click="claimTaskEv">认领</el-button> -->
 
             <template v-if="currentDataDetail?.instanceState === -1">
-              <el-button :icon="Check" type="primary" @click="handleFormValid('launch')">发起审批</el-button>
-              <el-button type="danger" icon="Delete" @click="handleDelete">删除</el-button>
+              <el-button :icon="Check" type="primary" @click="handleFormValid('launch')">{{ $t('ui.startApproval') }}</el-button>
+              <el-button type="danger" icon="Delete" @click="handleDelete">{{ $t('ui.delete') }}</el-button>
             </template>
 
             <el-dropdown
               v-if="currentDataDetail.allowCc || currentDataDetail.allowRollback || currentDataDetail.allowAppendNode || currentDataDetail.allowTransfer"
               style="margin-left: 12px"
             >
-              <el-button :icon="More">更多</el-button>
+              <el-button :icon="More">{{ $t('ui.more') }}</el-button>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item v-if="currentDataDetail.allowCc" @click="openComment('makeCopyVisible', 'makeCopy')">
                     <el-icon><DArrowLeft /></el-icon>
-                    抄送
+                    {{ $t('ui.cc') }}
                   </el-dropdown-item>
                   <el-dropdown-item v-if="currentDataDetail.allowTransfer" @click="openComment('deliverToReviewVisible')">
                     <el-icon><DArrowLeft /></el-icon>
-                    转交
+                    {{ $t('bpm.k1329') }}
                   </el-dropdown-item>
                   <el-dropdown-item v-if="currentDataDetail.allowRollback" @click="openComment('rollbackVisible')">
                     <el-icon><Switch /></el-icon>
-                    回退
+                    {{ $t('bpm.k0361') }}
                   </el-dropdown-item>
                   <el-dropdown-item v-if="currentDataDetail.allowAppendNode" @click="openComment('addSignVisible')">
                     <el-icon><Plus /></el-icon>
-                    加签
+                    {{ $t('bpm.k0242') }}
                   </el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -332,10 +332,10 @@
     </div>
 
     <!-- AI 审单助手抽屉 -->
-    <el-drawer v-model="aiReviewVisible" title="AI 审单助手" size="440px" append-to-body>
+    <el-drawer v-model="aiReviewVisible" :title="$t('bpm.k0015')" size="440px" append-to-body>
       <div v-if="aiReviewLoading" class="flex flex-col items-center justify-center py-12 text-slate-500">
         <el-icon class="is-loading" :size="28"><Loading /></el-icon>
-        <div class="mt-3 text-sm">正在分析单据，请稍候...</div>
+        <div class="mt-3 text-sm">{{ $t('bpm.k0868') }}</div>
       </div>
       <el-alert
         v-else-if="aiReviewError"
@@ -346,9 +346,9 @@
         class="mb-3"
       />
       <div v-else-if="aiReviewResult && !aiReviewResult.success" class="py-6">
-        <el-alert type="warning" :closable="false" show-icon :title="aiReviewResult.errorMessage || 'AI 审单暂不可用'" />
+        <el-alert type="warning" :closable="false" show-icon :title="aiReviewResult.errorMessage || $t('bpm.k0016')" />
         <div class="mt-3 text-xs text-slate-400">
-          请管理员检查「系统管理 - AI 模型配置」是否已启用可用模型；AI 审单仅作辅助参考。
+          {{ $t('bpm.k1222') }}
         </div>
       </div>
       <div v-else-if="aiReviewResult" class="space-y-4">
@@ -358,36 +358,36 @@
           <el-tag v-if="aiReviewResult.confidence != null" size="small" type="info">
             置信度 {{ Math.round((aiReviewResult.confidence || 0) * 100) }}%
           </el-tag>
-          <el-tag v-if="aiReviewResult.degraded" size="small" type="warning">降级结果</el-tag>
+          <el-tag v-if="aiReviewResult.degraded" size="small" type="warning">{{ $t('bpm.k1445') }}</el-tag>
         </div>
         <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-          <div class="mb-1 text-xs font-semibold text-slate-500">单据摘要</div>
+          <div class="mb-1 text-xs font-semibold text-slate-500">{{ $t('bpm.k0260') }}</div>
           <div class="text-sm leading-6 text-slate-800">{{ aiReviewResult.summary || '-' }}</div>
         </div>
         <div>
-          <div class="mb-1 text-xs font-semibold text-slate-500">风险点</div>
+          <div class="mb-1 text-xs font-semibold text-slate-500">{{ $t('bpm.k1454') }}</div>
           <ul v-if="aiReviewResult.riskPoints && aiReviewResult.riskPoints.length" class="m-0 list-disc space-y-1 pl-5 text-sm text-slate-700">
             <li v-for="(point, idx) in aiReviewResult.riskPoints" :key="idx">{{ point }}</li>
           </ul>
-          <div v-else class="text-sm text-slate-400">未识别到明显风险点</div>
+          <div v-else class="text-sm text-slate-400">{{ $t('bpm.k0831') }}</div>
         </div>
         <div class="rounded-lg border border-blue-100 bg-blue-50/60 p-3">
           <div class="mb-1 flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-500">建议审批意见</span>
-            <el-button link type="primary" size="small" @click="copyAiComment">复制意见</el-button>
+            <span class="text-xs font-semibold text-slate-500">{{ $t('bpm.k0547') }}</span>
+            <el-button link type="primary" size="small" @click="copyAiComment">{{ $t('bpm.k0389') }}</el-button>
           </div>
           <div class="whitespace-pre-wrap text-sm leading-6 text-slate-800">{{ aiReviewResult.suggestedComment || '-' }}</div>
         </div>
         <div class="flex items-center justify-between text-xs text-slate-400">
           <span>模型：{{ aiReviewResult.model || '-' }}<template v-if="aiReviewResult.totalTimeMs"> · 耗时 {{ aiReviewResult.totalTimeMs }} ms</template></span>
-          <el-button link type="primary" size="small" @click="openAiReview">重新分析</el-button>
+          <el-button link type="primary" size="small" @click="openAiReview">{{ $t('bpm.k1427') }}</el-button>
         </div>
         <div class="text-xs leading-5 text-slate-400">
-          提示：AI 审单仅基于当前表单与审批历史生成参考建议，不替代人工审批决策，请结合业务实际情况判断。
+          {{ $t('bpm.k0702') }}
         </div>
       </div>
-      <el-empty v-else description="点击下方按钮开始 AI 审单" :image-size="64">
-        <el-button type="primary" @click="openAiReview">开始分析</el-button>
+      <el-empty v-else :description="$t('bpm.k0950')" :image-size="64">
+        <el-button type="primary" @click="openAiReview">{{ $t('bpm.k0556') }}</el-button>
       </el-empty>
     </el-drawer>
 
@@ -446,7 +446,7 @@
     <!--审批记录-->
     <ApprovedRecordDrawer ref="approvedRecordDrawerRef" :activeData="activeData" />
 
-    <div class="float-right" @click="handleMouseEnter" v-if="currentDataDetail?.processType === 'business' && currentObj?.formTemplate?.type === 1">审批记录</div>
+    <div class="float-right" @click="handleMouseEnter" v-if="currentDataDetail?.processType === 'business' && currentObj?.formTemplate?.type === 1">{{ $t('bpm.k0479') }}</div>
   </div>
 </template>
 
@@ -501,9 +501,9 @@
     try {
       const ok = await retryTriggerLogApi(row.id);
       if (ok) {
-        ElMessage.success('补偿重试成功');
+        ElMessage.success(bt('bpm.k1118'));
       } else {
-        ElMessage.warning('重试仍未成功，请查看最新异常摘要');
+        ElMessage.warning(bt('bpm.k1438'));
       }
       await loadTriggerLogs();
     } finally {
@@ -527,7 +527,7 @@
     const target = new Date(expireTime).getTime();
     if (Number.isNaN(target)) return '';
     const diff = target - nowTs.value;
-    if (diff <= 0) return '已到点，等待调度执行';
+    if (diff <= 0) return bt('bpm.k0510');
     const totalSec = Math.floor(diff / 1000);
     const days = Math.floor(totalSec / 86400);
     const hours = Math.floor((totalSec % 86400) / 3600);
@@ -552,7 +552,7 @@
     earlyReleaseTaskId.value = t.taskId;
     try {
       await earlyReleaseTimerApi(String(t.taskId));
-      ElMessage.success('已提前放行，流程继续流转');
+      ElMessage.success(bt('bpm.k0522'));
       await getTaskDetail();
     } catch (e: any) {
       ElMessage.error(e?.message || e?.msg || '提前放行失败');
@@ -658,6 +658,7 @@
   import { deleteFlow } from '@/api/bpm/processTask';
   import { convertToChinese } from '@/utils/common/compUtils'
   import html2pdf from 'html2pdf.js';
+import { bt } from '@/utils/bpmI18n'
 
   
   const emit = defineEmits(['success', 'close']);
@@ -695,11 +696,11 @@
   const tabList = computed(() => {
     const list = [
       {
-        label: '审批信息',
+        label: bt('bpm.k0458'),
         value: 'ApprovalInfo',
       },
       {
-        label: '流程图',
+        label: bt('bpm.k0888'),
         value: 'FlowChart',
       },
       {
@@ -786,14 +787,14 @@
   const copyAiComment = async () => {
     const text = aiReviewResult.value?.suggestedComment || '';
     if (!text) {
-      ElMessage.warning('暂无建议意见可复制');
+      ElMessage.warning(bt('bpm.k0793'));
       return;
     }
     try {
       await navigator.clipboard.writeText(text);
-      ElMessage.success('已复制建议审批意见');
+      ElMessage.success(bt('bpm.k0519'));
     } catch (e) {
-      ElMessage.warning('当前环境不支持自动复制，请手动选择文本复制');
+      ElMessage.warning(bt('bpm.k0593'));
     }
   };
 
@@ -1136,7 +1137,7 @@
 
               dyVueForm.value = {
                 ...formContentObj,
-                flowFormConfig: data.formConfig ?? [{ label: '默认已读', id: '1', opera: '0' }],
+                flowFormConfig: data.formConfig ?? [{ label: bt('bpm.k1468'), id: '1', opera: '0' }],
                 allData: data,
               };
               // dyVueComponent.value = markRaw(defineAsyncComponent(() => import('@/views/bpm/test/test1.vue')))
@@ -1301,7 +1302,7 @@
    */
   const closeDetailEv = () => {
     ElMessage({
-      message: '操作成功',
+      message: bt('bpm.k0726'),
       type: 'success',
     });
     setTimeout(() => {
@@ -1321,9 +1322,9 @@
 
   /** 认领任务 **/
   const claimTaskEv = async () => {
-    ElMessageBox.confirm('确定认领当前审批流程？', '提示', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(bt('bpm.k1004'), bt('bpm.k0700'), {
+      confirmButtonText: bt('bpm.k1005'),
+      cancelButtonText: bt('bpm.k0293'),
       type: 'warning',
       buttonSize: 'default',
     })
@@ -1337,9 +1338,9 @@
   };
 
   const handleDelete = () => {
-    ElMessageBox.confirm(`删除后流程将无法恢复，确定删除流程“${currentDataDetail.value?.processName}”吗？`, '提示', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(`删除后流程将无法恢复，确定删除流程“${currentDataDetail.value?.processName}”吗？`, bt('bpm.k0700'), {
+      confirmButtonText: bt('bpm.k1005'),
+      cancelButtonText: bt('bpm.k0293'),
       type: 'warning',
       buttonSize: 'default',
     })
@@ -1363,15 +1364,15 @@
 
   const openUrgeModal = () => {
     const item = currentDataDetail.value;
-    ElMessageBox.confirm(`是否对流程${item.processName} 发起催办？`, '提示', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(`是否对流程${item.processName} 发起催办？`, bt('bpm.k0700'), {
+      confirmButtonText: bt('bpm.k1005'),
+      cancelButtonText: bt('bpm.k0293'),
       type: 'warning',
       buttonSize: 'default',
     })
       .then(async () => {
         await progressUrgeApi(currentDataDetail.value?.instanceId);
-        ElMessage.success('催办提醒已发送至当前审批人站内信');
+        ElMessage.success(bt('bpm.k0154'));
       })
       .catch(() => {
         // Handle the cancel action if needed

@@ -1,5 +1,5 @@
 <template>
-  <div class="p-6 text-center text-slate-400 text-sm">正在跳转至流程办理...</div>
+  <div class="p-6 text-center text-slate-400 text-sm">{{ $t('bpm.k0870') }}</div>
 </template>
 
 <script setup lang="ts">

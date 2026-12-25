@@ -12,6 +12,8 @@
   };
 </script>
 <script setup>
+import { bt } from '@/utils/bpmI18n'
+
   const props = defineProps({
     multiple: {
       type: Boolean,
@@ -54,7 +56,7 @@
     Namespace: 'region',
     menus: [
       {
-        label: '全部',
+        label: bt('bpm.k0180'),
         name: 'all',
         nodes: store.getNodes(),
       },

@@ -7,29 +7,29 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="关键词" prop="keyword">
+      <el-form-item :label="$t('v.k0134')" prop="keyword">
         <el-input
           v-model="queryParams.keyword"
-          placeholder="请输入表情标题或标签"
+          :placeholder="$t('v.k0692')"
           clearable
           class="!w-240px"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="请选择状态" clearable class="!w-160px">
-          <el-option label="正常" :value="0" />
-          <el-option label="停用" :value="1" />
+      <el-form-item :label="$t('ui.status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="$t('ui.selectStatus')" clearable class="!w-160px">
+          <el-option :label="$t('v.k0465')" :value="0" />
+          <el-option :label="$t('v.k0114')" :value="1" />
         </el-select>
       </el-form-item>
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon icon="ep:search" class="mr-5px" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon icon="ep:refresh" class="mr-5px" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
         <el-button
           type="primary"
@@ -38,7 +38,7 @@
           v-hasPermi="['system:im-meme:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
         <el-button
           type="success"
@@ -48,7 +48,7 @@
           v-hasPermi="['system:im-meme:import']"
         >
           <Icon icon="ep:download" class="mr-5px" />
-          初始化导入斗图表情包资源
+          {{ $t('v.k0145') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -56,8 +56,8 @@
 
   <ContentWrap>
     <el-table v-loading="loading" :data="list" stripe>
-      <el-table-column label="编号" align="center" prop="id" width="80" />
-      <el-table-column label="表情预览" align="center" width="110">
+      <el-table-column :label="$t('ui.id')" align="center" prop="id" width="80" />
+      <el-table-column :label="$t('v.k0587')" align="center" width="110">
         <template #default="scope">
           <el-image
             class="h-60px w-60px rounded-6px border border-gray-200 bg-gray-50"
@@ -68,8 +68,8 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="标题" align="center" prop="title" min-width="140" show-overflow-tooltip />
-      <el-table-column label="搜索标签" align="center" min-width="220">
+      <el-table-column :label="$t('v.k0452')" align="center" prop="title" min-width="140" show-overflow-tooltip />
+      <el-table-column :label="$t('v.k0367')" align="center" min-width="220">
         <template #default="scope">
           <div class="flex flex-wrap items-center justify-center gap-4px">
             <el-tag
@@ -90,7 +90,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="尺寸 / 类型" align="center" width="160">
+      <el-table-column :label="$t('v.k0262')" align="center" width="160">
         <template #default="scope">
           <div class="text-12px text-gray-600">
             {{ scope.row.width || 0 }} × {{ scope.row.height || 0 }}
@@ -100,9 +100,9 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="排序" align="center" prop="sortNo" width="80" />
-      <el-table-column label="使用次数" align="center" prop="usageCount" width="95" />
-      <el-table-column label="状态" align="center" width="95">
+      <el-table-column :label="$t('ui.sort')" align="center" prop="sortNo" width="80" />
+      <el-table-column :label="$t('v.k0093')" align="center" prop="usageCount" width="95" />
+      <el-table-column :label="$t('ui.status')" align="center" width="95">
         <template #default="scope">
           <el-switch
             v-model="scope.row.status"
@@ -114,13 +114,13 @@
         </template>
       </el-table-column>
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="175"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" fixed="right" width="140">
+      <el-table-column :label="$t('ui.actions')" align="center" fixed="right" width="140">
         <template #default="scope">
           <el-button
             link
@@ -128,7 +128,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['system:im-meme:update']"
           >
-            编辑
+            {{ $t('ui.edit') }}
           </el-button>
           <el-button
             link
@@ -136,7 +136,7 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:im-meme:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

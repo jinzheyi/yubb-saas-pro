@@ -21,7 +21,7 @@
       </div>
       <div class="content" @click="show">
         <span v-if="toText(nodeConfig)">{{ toText(nodeConfig) }}</span>
-        <span v-else class="placeholder">请选择延时处理规则</span>
+        <span v-else class="placeholder">{{ $t('bpm.k1269') }}</span>
       </div>
     </div>
     <!-- 节点显示 end -->
@@ -31,7 +31,7 @@
     <!-- 添加节点 end -->
 
     <!-- 打开侧边弹窗 start -->
-    <el-drawer v-model="drawer" title="延时处理设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
+    <el-drawer v-model="drawer" :title="$t('bpm.k0542')" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
       <template #header>
         <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
@@ -46,9 +46,9 @@
       <el-container>
         <el-main>
           <el-form label-position="top">
-            <el-form-item label="延时方式">
+            <el-form-item :label="$t('bpm.k0543')">
               <el-radio-group v-model="form.delayType">
-                <el-radio-button v-for="v of delayProcessSelfOptions" :key="v.value" :label="v.value">{{ v.label }}</el-radio-button>
+                <el-radio-button v-for="v of delayProcessSelfOptions" :key="v.value" :value="v.value">{{ $t(v.label) }}</el-radio-button>
               </el-radio-group>
             </el-form-item>
 
@@ -59,18 +59,18 @@
                     <el-option v-for="item in options" :key="item.value" :label="item.label" :value="item.value"/>
                   </el-select>
                 </template> </el-input
-              ><span>后进入下一步</span>
+              ><span>{{ $t('bpm.k0342') }}</span>
             </el-form-item>
 
             <el-form-item v-if="form.delayType === 2">
-              <el-time-picker v-model="automaticComputed" placeholder="时间点" value-format="HH:mm:ss" />
-              <span>后进入下一步</span>
+              <el-time-picker v-model="automaticComputed" :placeholder="$t('bpm.k0774')" value-format="HH:mm:ss" />
+              <span>{{ $t('bpm.k0342') }}</span>
             </el-form-item>
           </el-form>
         </el-main>
         <el-footer>
-          <el-button type="primary" @click="save">保存</el-button>
-          <el-button @click="drawer = false">取消</el-button>
+          <el-button type="primary" @click="save">{{ $t('bpm.k0131') }}</el-button>
+          <el-button @click="drawer = false">{{ $t('bpm.k0293') }}</el-button>
         </el-footer>
       </el-container>
     </el-drawer>
@@ -85,6 +85,7 @@
   import { delayProcessSelfOptions } from './config';
   import { ElMessage } from 'element-plus';
   import { patchExtendConfig, generateNodeKey } from '../utils/extendConfig.js';
+import { bt } from '@/utils/bpmI18n'
   const mapTip = {
     d: '天',
     h: '小时',
@@ -111,9 +112,9 @@
         isEditTitle: false,
         form: {},
         options: [
-          { label: '天', value: 'd' },
-          { label: '小时', value: 'h' },
-          { label: '分钟', value: 'm' },
+          { label: bt('bpm.k0403'), value: 'd' },
+          { label: bt('bpm.k0497'), value: 'h' },
+          { label: bt('bpm.k0218'), value: 'm' },
         ],
         // 固定时长 start
         fixedDuration: 1,
@@ -173,7 +174,7 @@
       saveTitle() {
         const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
         if (!title) {
-          return ElMessage.warning('标题不能为空');
+          return ElMessage.warning(bt('bpm.k0854'));
         }
         this.isEditTitle = false;
       },
@@ -183,10 +184,10 @@
         }
         this.form.delayType = Number(this.form.delayType ?? 1);
         if (this.form.delayType === 1 && !Number(this.fixedDuration)) {
-          return ElMessage.warning('等待时间数值最小为1');
+          return ElMessage.warning(bt('bpm.k1029'));
         }
         if (this.form.delayType === 2 && !this.automaticComputed) {
-          return ElMessage.warning('请选择自动计算的等待时刻');
+          return ElMessage.warning(bt('bpm.k1283'));
         }
         // 只更新 time 键，保留 extendConfig 上的其它扩展配置
         patchExtendConfig(this.form, {
@@ -205,7 +206,7 @@
           const parts = String(timeStr).split(':');
           const num = parts[0];
           const unit = parts[1] || 'm';
-          if (!num) return '等待时间未设置';
+          if (!num) return bt('bpm.k1030');
           return `等待${num}${mapTip[unit] || unit}`;
         } else if (delayType === 2) {
           const time = nodeConfig?.extendConfig?.time;

@@ -10,7 +10,7 @@ import com.shengyu.module.system.convert.plug.PlugOrderConvert;
 import com.shengyu.module.system.service.plug.PlugOrderService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * @author 圣钰科技

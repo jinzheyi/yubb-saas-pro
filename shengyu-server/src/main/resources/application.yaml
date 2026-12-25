@@ -2,6 +2,15 @@ spring:
   application:
     name: shengyu-server
 
+  messages:
+    basename: messages,i18n/messages_system,i18n/messages_infra,i18n/messages_bpm
+    encoding: UTF-8
+    fallback-to-system-locale: false
+
+  threads:
+    virtual:
+      enabled: true # JDK 25 虚拟线程（JEP 491 消除 synchronized Pinning，显著提升多远端数据源与 IM 并发 I/O 吞吐）
+
   profiles:
     # dev: 生产环境
     # local: 本地开发环境
@@ -17,13 +26,15 @@ spring:
       max-file-size: 200MB # 单个文件大小
       max-request-size: 256MB # 设置总上传的文件大小
 
-  # Jackson 配置项
+  # Jackson 3 配置项（Spring Boot 4）
   jackson:
     serialization:
-      write-dates-as-timestamps: true # 设置 Date 的格式，使用时间戳
-      write-date-timestamps-as-nanoseconds: false # 设置不使用 nanoseconds 的格式。例如说 1611460870.401，而是直接 1611460870401
-      write-durations-as-timestamps: true # 设置 Duration 的格式，使用时间戳
       fail-on-empty-beans: false # 允许序列化无属性的 Bean
+    datatype:
+      datetime:
+        write-dates-as-timestamps: true # 设置 Date 的格式，使用时间戳
+        write-date-timestamps-as-nanoseconds: false # 不使用 nanoseconds 格式
+        write-durations-as-timestamps: true # 设置 Duration 的格式，使用时间戳
 
   # Cache 配置项
   cache:
@@ -160,32 +171,6 @@ aj:
     req-check-minute-limit: 60 # check 接口一分钟内请求数限制
     req-verify-minute-limit: 60 # verify 接口一分钟内请求数限制
 
---- #################### 消息队列相关 ####################
-
-# rocketmq 配置项，对应 RocketMQProperties 配置类
-rocketmq:
-  # Producer 配置项
-  producer:
-    group: ${spring.application.name}_PRODUCER # 生产者分组
-
-spring:
-  # Kafka 配置项，对应 KafkaProperties 配置类
-  kafka:
-    # Kafka Producer 配置项
-    producer:
-      acks: 1 # 0-不应答。1-leader 应答。all-所有 leader 和 follower 应答。
-      retries: 3 # 发送失败时，重试发送的次数
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer # 消息的 value 的序列化
-    # Kafka Consumer 配置项
-    consumer:
-      auto-offset-reset: earliest # 设置消费者分组最初的消费进度为 earliest 。可参考博客 https://blog.csdn.net/lishuangzhe7047/article/details/74530417 理解
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: '*'
-    # Kafka Consumer Listener 监听器配置
-    listener:
-      missing-topics-fatal: false # 消费监听接口监听的主题不存在时，默认会报错。所以通过设置为 false ，解决报错
-
 --- #################### 圣钰相关配置 ####################
 
 shengyu:
@@ -211,7 +196,6 @@ shengyu:
       - /open-api/bpm/** # 流程 OpenAPI（HMAC-SHA256 签名鉴权，不走登录令牌）
       - /app-api/system/security/** # App 端传输安全公钥与握手协商接口
       - /admin-api/system/security/** # 传输安全公钥与握手协商接口
-      - /admin-api/mp/open/** # 微信公众号开放平台，微信回调接口，不需要登录
       - /platform-api/infra/file/** # 租户端也需要操作图片，不需要登录
       - /app-api/system/im/sticker/categories # 斗图分类列表
       - /app-api/system/im/sticker/search # 斗图搜索接口
@@ -339,10 +323,6 @@ shengyu:
       # 文件下载（所有端）
       - /admin-api/infra/file/*/get/** # 管理端文件下载，公开访问
       - /app-api/infra/file/*/get/** # 移动端文件下载，公开访问
-      # 插件
-      - /admin-api/pay/notify/** # 支付回调通知，不携带租户编号
-      - /jmreport/* # 积木报表，无法携带租户编号
-      - /admin-api/mp/open/** # 微信公众号开放平台，微信回调接口，无法携带租户编号
     #忽略多租户的表
     ignore-tables:
       - system_saas_user
@@ -356,30 +336,26 @@ shengyu:
     ignore-caches:
       - platform_oauth_client # OAuth2 全局客户端，key=clientId
       - tenant_oauth_client   # OAuth2 租户级覆盖配置，key=tenantId:clientId
+    datasource: # 混合多租户动态多数据源与远端数据源治理配置
+      enable: true
+      default-ds-key: master
+      route-cache-expire-seconds: 300
+      idle-evict-minutes: 30 # 空闲独立/远端数据源连接池 LRU 自动驱逐时间（分钟）
+      default-connection-timeout-ms: 3000 # 获取连接严格超时（毫秒）
+      default-socket-timeout-ms: 15000 # JDBC Socket 读写超时（毫秒）
+      default-max-pool-size: 10
+      default-min-idle: 1
+      crypto-key: ${SHENGYU_TENANT_DS_CRYPTO_KEY:ShengyuTenantDsCryptoKey2026!@#}
+      circuit-breaker-failure-rate-threshold: 50.0 # 远端数据源熔断阈值（%）
+      circuit-breaker-wait-duration-seconds: 30 # 熔断打开持续时间（秒）
+      bulkhead-max-concurrent-calls: 32 # 单远端数据源并发舱壁上限
+      sync-channel: shengyu:tenant:ds:sync
   sms-code: # 短信验证码相关的配置项
     expire-times: 10m
     send-frequency: 1m
     send-maximum-quantity-per-day: 10
     begin-code: ${SHENGYU_SMS_BEGIN_CODE:100000} # 生产默认 6 位随机码；本地/测试可通过环境变量或 profile 覆盖
     end-code: ${SHENGYU_SMS_END_CODE:999999}
-  trade:
-    order:
-      pay-expire-time: 2h # 支付的过期时间
-      receive-expire-time: 14d # 收货的过期时间
-      comment-expire-time: 7d # 评论的过期时间
-      status-sync-to-wxa-enable: true # 是否同步订单状态到微信小程序
-    express:
-      client: kd_100
-      kd-niao:
-        api-key: cb022f1e-48f1-4c4a-a723-9001ac9676b8
-        business-id: 1809751
-        request-type: 1002 # 免费版 1002；付费版 8001
-      kd100:
-        key: pLXUGAwK5305
-        customer: E77DF18BE109F454A5CD319E44BF5177
-  iot:
-    message-bus:
-      type: redis # 消息总线的类型
   file:
     upload: # SEC-08 附件上传安全校验（服务端统一生效，前端限制不可绕过）
       max-size: 52428800 # 单文件大小上限（字节），默认 50MB；<=0 表示不限制大小

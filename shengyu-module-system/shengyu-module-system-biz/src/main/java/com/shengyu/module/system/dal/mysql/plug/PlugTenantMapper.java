@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import com.shengyu.module.system.enums.plug.PlugSubscribeStatusEnum;
+import com.shengyu.framework.tenant.core.datasource.MasterDS;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
@@ -20,6 +21,7 @@ import org.apache.ibatis.annotations.Mapper;
  * @author 圣钰科技
  */
 @Mapper
+@MasterDS
 public interface PlugTenantMapper extends BaseMapperX<PlugTenantDO> {
 
     default PageResult<PlugTenantDO> selectPage(PlugTenantPageReqVO reqVO) {

@@ -246,22 +246,23 @@ public interface ImCallRecordMapper extends BaseMapperX<ImCallRecordDO> {
         return update(null, wrapper) == 1;
     }
 
-    @Update("UPDATE im_call_record SET state_version = LAST_INSERT_ID(COALESCE(state_version, 0) + 1) WHERE call_id = #{callId}")
-    int bumpStateVersion(@Param("callId") String callId);
+    @Select("SELECT state_version FROM im_call_record WHERE call_id = #{callId} FOR UPDATE")
+    Integer selectStateVersionForUpdate(@Param("callId") String callId);
 
-    @Select("SELECT LAST_INSERT_ID()")
-    Integer selectLastInsertStateVersion();
-
-    /** 为同一通话原子分配严格递增的业务事件版本，消除高并发群聊 CAS 重试冲突。 */
+    /** 为同一通话原子分配严格递增的业务事件版本（MySQL 8 / PostgreSQL / 达梦 DM8 全兼容行锁递增）。 */
     default int allocateNextStateVersion(String callId) {
         if (callId == null || callId.isEmpty()) {
             return 0;
         }
-        if (bumpStateVersion(callId) <= 0) {
+        Integer current = selectStateVersionForUpdate(callId);
+        if (current == null) {
             return 0;
         }
-        Integer next = selectLastInsertStateVersion();
-        return next != null ? next : 0;
+        int next = current + 1;
+        int updated = update(null, new LambdaUpdateWrapper<ImCallRecordDO>()
+                .set(ImCallRecordDO::getStateVersion, next)
+                .eq(ImCallRecordDO::getCallId, callId));
+        return updated > 0 ? next : 0;
     }
 
 }

@@ -29,16 +29,24 @@ const emit = defineEmits(['update:modelValue'])
 const dialogVisible = computed({
   get: () => props.modelValue,
   set: (val) => {
-    console.log('set: ', val)
     emit('update:modelValue', val)
   }
 })
 
-const dialogTitle = ref(t('lock.lockScreen'))
+const dialogTitle = computed(() => t('lock.lockScreen'))
 
-const formData = ref({
+const formData = ref<{ password: string | undefined }>({
   password: undefined
 })
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (val) {
+      formData.value.password = undefined
+      formRef.value?.clearValidate()
+    }
+  }
+)
 const formRules = reactive({
   password: [required()]
 })
@@ -62,7 +70,7 @@ const handleLock = async () => {
   <Dialog
     v-model="dialogVisible"
     width="500px"
-    max-height="170px"
+    max-height="220px"
     :class="prefixCls"
     :title="dialogTitle"
   >
@@ -77,9 +85,10 @@ const handleLock = async () => {
         <el-input
           type="password"
           v-model="formData.password"
-          :placeholder="'请输入' + t('lock.lockPassword')"
+          :placeholder="t('common.inputText') + t('lock.lockPassword')"
           clearable
           show-password
+          @keyup.enter="handleLock"
         />
       </el-form-item>
     </el-form>

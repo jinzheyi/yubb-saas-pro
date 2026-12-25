@@ -41,7 +41,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.Executor;
@@ -1830,10 +1830,7 @@ public class ImMessageServiceImpl implements ImMessageService {
         final List<Long> targets = new ArrayList<>(userIds);
         final Long capturedTenantId = tenantId;
         runAfterCommitAsync(() -> {
-            try {
-                if (capturedTenantId != null) {
-                    TenantContextHolder.setTenantId(capturedTenantId);
-                }
+            Runnable task = () -> {
                 for (Long userId : targets) {
                     try {
                         imBadgeService.pushBadgeUpdate(userId);
@@ -1841,8 +1838,11 @@ public class ImMessageServiceImpl implements ImMessageService {
                         log.warn("[ImMessageService] 异步推送群成员角标失败, userId: {}", userId, e);
                     }
                 }
-            } finally {
-                TenantContextHolder.clear();
+            };
+            if (capturedTenantId != null) {
+                com.shengyu.framework.tenant.core.util.TenantUtils.execute(capturedTenantId, task);
+            } else {
+                task.run();
             }
         });
     }
@@ -2733,7 +2733,7 @@ public class ImMessageServiceImpl implements ImMessageService {
                 .set(ImChatMessageDO::getStatus, ImMessageStatusEnum.RECALLED.getStatus())
                 .set(ImChatMessageDO::getRecallTime, recallTime)
                 .set(ImChatMessageDO::getRecallBy, userId)
-                .setSql("rev = IFNULL(rev, 1) + 1");
+                .setSql("rev = COALESCE(rev, 1) + 1");
         if (StrUtil.isNotBlank(recallExtra)) {
             recallUpdate.set(ImChatMessageDO::getExtra, recallExtra);
         }

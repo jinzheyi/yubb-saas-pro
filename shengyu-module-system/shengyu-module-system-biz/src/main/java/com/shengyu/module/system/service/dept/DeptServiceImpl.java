@@ -18,6 +18,8 @@ import com.shengyu.module.system.dal.dataobject.dept.DeptDO;
 import com.shengyu.module.system.dal.mysql.dept.DeptMapper;
 import com.shengyu.module.system.dal.mysql.dept.UserDeptMapper;
 import com.shengyu.module.system.dal.mysql.user.AdminUserMapper;
+import com.shengyu.module.system.service.user.AdminUserService;
+import org.springframework.context.annotation.Lazy;
 import com.shengyu.module.system.dal.redis.RedisKeyConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
@@ -25,7 +27,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -49,6 +51,10 @@ public class DeptServiceImpl implements DeptService {
 
     @Resource
     private AdminUserMapper adminUserMapper;
+
+    @Resource
+    @Lazy
+    private AdminUserService adminUserService;
 
     @Resource
     private UserDeptMapper userDeptMapper;
@@ -310,13 +316,13 @@ public class DeptServiceImpl implements DeptService {
             return Collections.emptyList();
         }
         if (Objects.nonNull(current.getLeaderUserId())) {
-            leaders.add(adminUserMapper.selectJoinOne(current.getLeaderUserId()));
+            leaders.add(adminUserService.getUser(current.getLeaderUserId()));
         }
         while (current.getParentId() != null) {
             DeptDO parent = departmentMap.get(current.getParentId());
             if (parent != null) {
                 if (Objects.nonNull(parent.getLeaderUserId())) {
-                    leaders.add(adminUserMapper.selectJoinOne(parent.getLeaderUserId()));
+                    leaders.add(adminUserService.getUser(parent.getLeaderUserId()));
                 }
                 current = parent;
             } else {
@@ -335,7 +341,7 @@ public class DeptServiceImpl implements DeptService {
             return Collections.emptyList();
         }
         if (Objects.nonNull(current.getLeaderUserId())) {
-            leaders.add(adminUserMapper.selectJoinOne(current.getLeaderUserId()));
+            leaders.add(adminUserService.getUser(current.getLeaderUserId()));
         }
         //因为maxLevels默认等于1，所以这里从1开始计算，避免多算本身自己的部门
         int level = 1;
@@ -343,7 +349,7 @@ public class DeptServiceImpl implements DeptService {
             DeptDO parent = departmentMap.get(current.getParentId());
             if (parent != null) {
                 if (Objects.nonNull(parent.getLeaderUserId())) {
-                    leaders.add(adminUserMapper.selectJoinOne(parent.getLeaderUserId()));
+                    leaders.add(adminUserService.getUser(parent.getLeaderUserId()));
                 }
                 current = parent;
                 level++;

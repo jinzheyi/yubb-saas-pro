@@ -3,9 +3,9 @@ package com.shengyu.module.bpm.controller.admin.vo.dto;
 import com.shengyu.framework.bpm.common.core.FileArgs;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.PositiveOrZero;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Getter;
 import lombok.Setter;
 

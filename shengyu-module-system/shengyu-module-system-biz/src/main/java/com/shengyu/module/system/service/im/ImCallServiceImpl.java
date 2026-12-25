@@ -40,7 +40,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -1088,19 +1088,7 @@ public class ImCallServiceImpl implements ImCallService {
             }
 
             Long chatId = message.getChatId();
-            
-            // 【关键修复】查询会话参与者前，先保存并恢复租户上下文
-            // 因为此方法可能在异步回调或非请求线程中被调用，TenantContextHolder 可能为空
-            Long savedTenantId = com.shengyu.framework.tenant.core.context.TenantContextHolder.getTenantId();
-            boolean needRestoreTenant = false;
-            if (savedTenantId == null && tenantId != null) {
-                // 从入口方法传递的 tenantId 设置到上下文
-                com.shengyu.framework.tenant.core.context.TenantContextHolder.setTenantId(tenantId);
-                needRestoreTenant = true;
-                log.debug("[broadcastCallRecordMessage] 临时设置租户上下文, tenantId={}", tenantId);
-            }
-            
-            try {
+            Runnable body = () -> {
                 // 查询会话的所有参与者（使用 LambdaQueryWrapper）
                 List<ImChatUserDO> chatUsers = chatUserMapper.selectList(
                     new LambdaQueryWrapper<ImChatUserDO>()
@@ -1187,16 +1175,11 @@ public class ImCallServiceImpl implements ImCallService {
 
                 log.info("[broadcastCallRecordMessage] 广播通话记录消息完成, messageId={}, chatId={}, participantCount={}",
                     message.getId(), chatId, chatUsers.size());
-            } finally {
-                // 【关键修复】如果是我们临时设置的租户上下文，用完必须恢复原状
-                if (needRestoreTenant) {
-                    if (savedTenantId != null) {
-                        com.shengyu.framework.tenant.core.context.TenantContextHolder.setTenantId(savedTenantId);
-                    } else {
-                        com.shengyu.framework.tenant.core.context.TenantContextHolder.clear();
-                    }
-                    log.debug("[broadcastCallRecordMessage] 恢复租户上下文, tenantId={}", savedTenantId);
-                }
+            };
+            if (tenantId != null && com.shengyu.framework.tenant.core.context.TenantContextHolder.getTenantId() == null) {
+                com.shengyu.framework.tenant.core.util.TenantUtils.execute(tenantId, body);
+            } else {
+                body.run();
             }
 
         } catch (Exception e) {
@@ -1216,18 +1199,9 @@ public class ImCallServiceImpl implements ImCallService {
      */
     private void updateConversationStateAfterCallRecord(ImChatMessageDO message, ImCallRecordDO callRecord, Long tenantId) {
         try {
-            // 【关键修复】查询会话参与者前，先保存并恢复租户上下文
-            // 因为此方法可能在异步回调或非请求线程中被调用，TenantContextHolder 可能为空
-            Long savedTenantId = com.shengyu.framework.tenant.core.context.TenantContextHolder.getTenantId();
-            boolean needRestoreTenant = false;
-            if (savedTenantId == null && tenantId != null) {
-                // 从入口方法传递的 tenantId 设置到上下文
-                com.shengyu.framework.tenant.core.context.TenantContextHolder.setTenantId(tenantId);
-                needRestoreTenant = true;
-                log.debug("[updateConversationStateAfterCallRecord] 临时设置租户上下文, tenantId={}", tenantId);
-            }
-            
-            try {
+            // 【关键修复】使用 TenantUtils.execute 同时绑定租户上下文与多租户动态数据源（独立库路由），
+            // 避免异步回调或非请求线程中仅设置 TenantContextHolder 而误查平台共享主库
+            Runnable updateAction = () -> {
                 Long chatId = message.getChatId();
                 Long senderId = message.getSenderId();
                 LocalDateTime sendTime = message.getSendTime();
@@ -1336,16 +1310,11 @@ public class ImCallServiceImpl implements ImCallService {
 
                 log.info("[updateConversationStateAfterCallRecord] 更新会话状态成功, messageId={}, chatId={}, participantCount={}",
                     messageId, chatId, chatUsers.size());
-            } finally {
-                // 【关键修复】如果是我们临时设置的租户上下文，用完必须恢复原状
-                if (needRestoreTenant) {
-                    if (savedTenantId != null) {
-                        com.shengyu.framework.tenant.core.context.TenantContextHolder.setTenantId(savedTenantId);
-                    } else {
-                        com.shengyu.framework.tenant.core.context.TenantContextHolder.clear();
-                    }
-                    log.debug("[updateConversationStateAfterCallRecord] 恢复租户上下文, tenantId={}", savedTenantId);
-                }
+            };
+            if (tenantId != null) {
+                com.shengyu.framework.tenant.core.util.TenantUtils.execute(tenantId, updateAction);
+            } else {
+                updateAction.run();
             }
 
         } catch (Exception e) {

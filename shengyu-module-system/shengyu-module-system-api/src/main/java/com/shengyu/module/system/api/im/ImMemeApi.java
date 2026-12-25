@@ -7,7 +7,7 @@ import com.shengyu.module.system.api.im.dto.ImMemePageReqDTO;
 import com.shengyu.module.system.api.im.dto.ImMemeRespDTO;
 import com.shengyu.module.system.api.im.dto.ImMemeUpdateReqDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * IM 斗图表情素材 API 接口

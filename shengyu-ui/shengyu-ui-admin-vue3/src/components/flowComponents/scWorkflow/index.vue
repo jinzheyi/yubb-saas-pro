@@ -1,13 +1,13 @@
 <template>
   <div class="sc-workflow-design" @wheel.ctrl.prevent="onWheelZoom">
     <div class="zoom-scale">
-      <el-button circle icon="RefreshLeft" :disabled="disabled || !undoStack.length" title="撤销 (Ctrl+Z)" @click="undo" />
-      <el-button circle icon="RefreshRight" :disabled="disabled || !redoStack.length" title="重做 (Ctrl+Y)" @click="redo" />
-      <el-button circle icon="plus" :disabled="zoom >= 150" title="放大" @click="onZoom(1)" />
+      <el-button circle icon="RefreshLeft" :disabled="disabled || !undoStack.length" :title="$t('bpm.k0720')" @click="undo" />
+      <el-button circle icon="RefreshRight" :disabled="disabled || !redoStack.length" :title="$t('bpm.k1424')" @click="redo" />
+      <el-button circle icon="plus" :disabled="zoom >= 150" :title="$t('bpm.k0737')" @click="onZoom(1)" />
       <span>{{ zoom }}%</span>
-      <el-button circle icon="minus" :disabled="zoom <= 40" title="缩小" @click="onZoom(-1)" />
-      <el-button circle icon="FullScreen" title="适应画布" @click="fitCanvas" />
-      <el-button circle icon="Aim" title="重置 100%" @click="resetZoom" />
+      <el-button circle icon="minus" :disabled="zoom <= 40" :title="$t('bpm.k1074')" @click="onZoom(-1)" />
+      <el-button circle icon="FullScreen" :title="$t('bpm.k1365')" @click="fitCanvas" />
+      <el-button circle icon="Aim" :title="$t('bpm.k1433')" @click="resetZoom" />
     </div>
     <div class="box-scale" :style="{ zoom: zoom / 100 }">
       <node-wrap v-if="nodeConfig" v-model="nodeConfig" :disabled="disabled"/>
@@ -241,13 +241,14 @@
       align-items: center;
       padding: 4px 8px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.9);
+      background: var(--el-bg-color-overlay);
+      border: 1px solid var(--el-border-color-lighter);
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 
       span {
         margin: 0 8px;
         font-size: 14px;
-        color: #475569;
+        color: var(--el-text-color-regular);
         width: 44px;
         text-align: center;
       }
@@ -893,7 +894,7 @@
     position: absolute;
     bottom: -20px;
     right: 50%;
-    background-color: rgb(255, 255, 255);
+    background-color: var(--el-bg-color);
     padding: 10px;
     border-radius: 50%;
     margin-right: -18px;

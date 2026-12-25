@@ -67,8 +67,7 @@
       fhi.business_key,
       fei.process_name,
       fei.process_type,
-      fei.task_key,
-      (SELECT GROUP_CONCAT(ft.id ORDER BY ft.create_time DESC SEPARATOR ',') FROM sy_bpm_task ft WHERE ft.instance_id = fhi.id AND ft.deleted = 0) as task_id
+      fei.task_key
       FROM
       sy_bpm_his_instance fhi
       INNER JOIN sy_bpm_ext_instance fei ON ( fei.id = fhi.id )
@@ -267,8 +266,7 @@
         i.expire_time,
         i.end_time,
         i.duration,
-        i.business_key,
-        (SELECT GROUP_CONCAT(ft.id ORDER BY ft.create_time DESC SEPARATOR ',') FROM sy_bpm_task ft WHERE ft.instance_id = i.id AND ft.deleted = 0) as task_id
+        i.business_key
     FROM sy_bpm_his_instance i
         LEFT JOIN sy_bpm_ext_instance p ON i.id=p.id
     WHERE EXISTS (
@@ -283,8 +281,8 @@
   <select id="selectListHisTaskActorVOByInstanceId"
     resultType="com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskActorVO">
     SELECT a.task_id,
+           a.actor_id,
            a.actor_name,
-           (SELECT avatar FROM system_users WHERE a.actor_id REGEXP '^[0-9]+$' AND id = CAST(a.actor_id AS UNSIGNED) AND deleted = 0 LIMIT 1) AS avatar,
            a.weight
     FROM sy_bpm_his_task_actor a
     WHERE a.instance_id = #{instanceId} and a.deleted=0

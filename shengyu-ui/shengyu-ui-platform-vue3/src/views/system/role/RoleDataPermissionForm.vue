@@ -1,13 +1,13 @@
 <template>
-  <Dialog v-model="dialogVisible" title="菜单权限" width="800">
+  <Dialog v-model="dialogVisible" :title="$t('ui.menuPermission')" width="800">
     <el-form ref="formRef" v-loading="formLoading" :model="formData" label-width="80px">
-      <el-form-item label="角色名称">
+      <el-form-item :label="$t('ui.roleName')">
         <el-tag>{{ formData.name }}</el-tag>
       </el-form-item>
-      <el-form-item label="角色标识">
+      <el-form-item :label="$t('ui.roleCode')">
         <el-tag>{{ formData.code }}</el-tag>
       </el-form-item>
-      <el-form-item label="权限范围">
+      <el-form-item :label="$t('v.k0446')">
         <el-select v-model="formData.dataScope">
           <el-option
             v-for="item in getIntDictOptions(DICT_TYPE.SYSTEM_DATA_SCOPE)"
@@ -20,29 +20,29 @@
     </el-form>
     <el-form-item
       v-if="formData.dataScope === SystemDataScopeEnum.DEPT_CUSTOM"
-      label="权限范围"
+      :label="$t('v.k0446')"
       style="display: flex"
     >
       <el-card class="card" shadow="never">
         <template #header>
-          全选/全不选:
+          {{ $t('v.k0124') }}
           <el-switch
             v-model="treeNodeAll"
-            active-text="是"
-            inactive-text="否"
+            :active-text="$t('v.k0403')"
+            :inactive-text="$t('v.k0195')"
             inline-prompt
             @change="handleCheckedTreeNodeAll()"
           />
-          全部展开/折叠:
+          {{ $t('v.k0125') }}
           <el-switch
             v-model="deptExpand"
-            active-text="展开"
-            inactive-text="折叠"
+            :active-text="$t('v.k0265')"
+            :inactive-text="$t('v.k0341')"
             inline-prompt
             @change="handleCheckedTreeExpand"
           />
-          父子联动(选中父节点，自动选择子节点):
-          <el-switch v-model="checkStrictly" active-text="是" inactive-text="否" inline-prompt />
+          {{ $t('v.k0482') }}
+          <el-switch v-model="checkStrictly" :active-text="$t('v.k0403')" :inactive-text="$t('v.k0195')" inline-prompt />
         </template>
         <el-tree
           ref="treeRef"
@@ -50,15 +50,15 @@
           :data="deptOptions"
           :props="defaultProps"
           default-expand-all
-          empty-text="加载中，请稍后"
+          :empty-text="$t('v.k0153')"
           node-key="id"
           show-checkbox
         />
       </el-card>
     </el-form-item>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

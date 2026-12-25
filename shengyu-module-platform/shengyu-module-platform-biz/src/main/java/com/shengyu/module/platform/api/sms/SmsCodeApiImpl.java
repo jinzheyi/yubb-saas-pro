@@ -4,7 +4,7 @@ import com.shengyu.module.platform.api.sms.dto.code.SmsCodeSendReqDTO;
 import com.shengyu.module.platform.api.sms.dto.code.SmsCodeUseReqDTO;
 import com.shengyu.module.platform.api.sms.dto.code.SmsCodeValidateReqDTO;
 import com.shengyu.module.platform.service.sms.SmsCodeService;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 

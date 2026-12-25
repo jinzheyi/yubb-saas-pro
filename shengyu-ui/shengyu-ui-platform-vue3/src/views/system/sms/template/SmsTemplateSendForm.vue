@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model="dialogVisible" title="测试">
+  <Dialog v-model="dialogVisible" :title="$t('ui.test')">
     <el-form
       ref="formRef"
       v-loading="formLoading"
@@ -7,16 +7,16 @@
       :rules="formRules"
       label-width="140px"
     >
-      <el-form-item label="模板内容" prop="content">
+      <el-form-item :label="$t('ui.templateContent')" prop="content">
         <el-input
           v-model="formData.content"
-          placeholder="请输入模板内容"
+          :placeholder="$t('ui.enterTemplateContent')"
           readonly
           type="textarea"
         />
       </el-form-item>
-      <el-form-item label="手机号" prop="mobile">
-        <el-input v-model="formData.mobile" placeholder="请输入手机号" />
+      <el-form-item :label="$t('ui.mobile')" prop="mobile">
+        <el-input v-model="formData.mobile" :placeholder="$t('v.k0652')" />
       </el-form-item>
       <el-form-item
         v-for="param in formData.params"
@@ -31,8 +31,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

@@ -3,27 +3,27 @@
     <div class="mb-2 flex items-center justify-between gap-2">
       <span class="inline-flex items-center gap-1 text-xs text-slate-500">
         <span>{{ description }}</span>
-        <FieldHelpTip content="支持多情况条件分流、免代码表单赋值/规则校验、动态数据源、内部业务服务及 Webhook 回调，并支持在线沙箱试算。" />
+        <FieldHelpTip :content="$t('bpm.k0730')" />
       </span>
       <div class="flex items-center gap-2 shrink-0">
         <el-dropdown trigger="click" @command="applyPreset">
-          <el-button size="small" plain>场景模板</el-button>
+          <el-button size="small" plain>{{ $t('bpm.k0374') }}</el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="set_field">表单字段赋值（免代码状态回写）</el-dropdown-item>
-              <el-dropdown-item command="validate_rule">规则校验拦截（免代码防呆校验）</el-dropdown-item>
-              <el-dropdown-item command="ds_sync">业务台账同步（数据源 · 失败阻断）</el-dropdown-item>
-              <el-dropdown-item command="ds_async">余额/额度异步核销（数据源 · 异步补偿）</el-dropdown-item>
-              <el-dropdown-item command="webhook">外部系统通知（HTTP Webhook）</el-dropdown-item>
+              <el-dropdown-item command="set_field">{{ $t('bpm.k1128') }}</el-dropdown-item>
+              <el-dropdown-item command="validate_rule">{{ $t('bpm.k1139') }}</el-dropdown-item>
+              <el-dropdown-item command="ds_sync">{{ $t('bpm.k0080') }}</el-dropdown-item>
+              <el-dropdown-item command="ds_async">{{ $t('bpm.k0125') }}</el-dropdown-item>
+              <el-dropdown-item command="webhook">{{ $t('bpm.k0394') }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        <el-button type="primary" plain size="small" :icon="Plus" @click="openAdd">添加动作</el-button>
+        <el-button type="primary" plain size="small" :icon="Plus" @click="openAdd">{{ $t('bpm.k0927') }}</el-button>
       </div>
     </div>
 
     <div v-if="!localList.length" class="rounded-lg border border-dashed border-slate-200 py-4 text-center text-xs text-slate-400">
-      暂未配置动作，点击右上角「添加动作」或选择「场景模板」快速开始
+      {{ $t('bpm.k0808') }}
     </div>
 
     <div v-else class="space-y-2">
@@ -40,13 +40,13 @@
               {{ item.label || getTargetSummary(item) }}
             </span>
             <el-tag v-if="showOnAction" size="small" type="info" effect="plain">
-              {{ item.onAction === 'reject' ? '仅驳回' : item.onAction === 'all' ? '全部操作' : '仅同意' }}
+              {{ item.onAction === 'reject' ? '仅驳回' : item.onAction === 'all' ? $t('bpm.k0182') : '仅同意' }}
             </el-tag>
             <el-tag v-if="showSyncMode" size="small" :type="item.syncMode === 'async' ? 'warning' : 'success'" effect="plain">
-              {{ item.syncMode === 'async' ? '异步补偿' : '同步事务' }}
+              {{ item.syncMode === 'async' ? $t('bpm.k0563') : $t('bpm.k0328') }}
             </el-tag>
             <el-tag v-if="showOnError" size="small" :type="item.onError === 'ignore' ? 'info' : 'danger'" effect="plain">
-              {{ item.onError === 'ignore' ? '失败忽略' : '失败阻断' }}
+              {{ item.onError === 'ignore' ? $t('bpm.k0405') : $t('bpm.k0406') }}
             </el-tag>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
@@ -59,15 +59,15 @@
         <div class="flex items-center gap-1 shrink-0">
           <el-button link size="small" :disabled="idx === 0" @click="moveItem(idx, -1)">↑</el-button>
           <el-button link size="small" :disabled="idx === localList.length - 1" @click="moveItem(idx, 1)">↓</el-button>
-          <el-button link type="primary" size="small" @click="openEdit(idx)">配置 / 试算</el-button>
-          <el-button link type="info" size="small" @click="duplicateHook(idx)">复制</el-button>
+          <el-button link type="primary" size="small" @click="openEdit(idx)">{{ $t('bpm.k1422') }}</el-button>
+          <el-button link type="info" size="small" @click="duplicateHook(idx)">{{ $t('bpm.k0385') }}</el-button>
           <el-button link type="danger" size="small" :icon="Delete" @click="removeHook(idx)" />
         </div>
       </div>
     </div>
 
     <div v-if="localList.length" class="mt-2 text-[11px] text-slate-400">
-      提示：所有动作执行记录与失败重试均可在「流程监控 -> 详情 -> 触发器审计日志」中查看与一键补偿。
+      提示：所有动作执行记录与失败重试均可在「流程监控 -> 详情 -> {{ $t('bpm.k1146') }}
     </div>
 
     <HandlerRuleDialog
@@ -92,6 +92,7 @@
   import bpmDataSourceApi from '@/api/bpm/datasource';
   import FieldHelpTip from './FieldHelpTip.vue';
   import HandlerRuleDialog from './HandlerRuleDialog.vue';
+import { bt } from '@/utils/bpmI18n'
 
   const props = withDefaults(
     defineProps<{
@@ -115,12 +116,12 @@
   const emit = defineEmits(['update:modelValue']);
 
   const actionOptions = ref<any[]>([
-    { actionCode: 'set_field', actionName: '表单字段赋值', description: '免代码回写表单/流程变量' },
-    { actionCode: 'validate_rule', actionName: '规则校验拦截', description: '免代码条件校验与错误提示' },
-    { actionCode: 'datasource', actionName: '动态数据源执行', description: '调用已注册 SQL/HTTP/Bean 数据源' },
-    { actionCode: 'spring_bean', actionName: 'Spring Bean 内部服务', description: '调用内部业务服务方法' },
-    { actionCode: 'http_webhook', actionName: 'HTTP Webhook 回调', description: '推送通知至外部 HTTP 接口' },
-    { actionCode: 'system_log', actionName: '系统审计日志', description: '记录审计日志' },
+    { actionCode: 'set_field', actionName: bt('bpm.actionSetFieldName'), description: bt('bpm.k0169') },
+    { actionCode: 'validate_rule', actionName: '规则校验拦截', description: bt('bpm.k0170') },
+    { actionCode: 'datasource', actionName: '动态数据源执行', description: bt('bpm.k1306') },
+    { actionCode: 'spring_bean', actionName: 'Spring Bean 内部服务', description: bt('bpm.k1304') },
+    { actionCode: 'http_webhook', actionName: 'HTTP Webhook 回调', description: bt('bpm.k0691') },
+    { actionCode: 'system_log', actionName: '系统审计日志', description: bt('bpm.k1158') },
   ]);
   const dataSourceOptions = ref<any[]>([]);
   const beanOptions = ref<any[]>([]);
@@ -168,7 +169,7 @@
   };
 
   const getConditionSummary = (item: any) => {
-    if (!Array.isArray(item.conditions) || item.conditions.length === 0) return '无条件始终生效';
+    if (!Array.isArray(item.conditions) || item.conditions.length === 0) return bt('bpm.k0767');
     const joiner = item.conditionLogic === 'OR' ? ' 或 ' : ' 且 ';
     return item.conditions
       .map((c: any) => {
@@ -218,15 +219,15 @@
   const applyPreset = (cmd: string) => {
     editingIndex.value = -1;
     if (cmd === 'set_field') {
-      editingRule.value = { order: localList.value.length + 1, label: '回写审批状态', actionCode: 'set_field', syncMode: 'sync', onAction: 'approve', onError: 'block' };
+      editingRule.value = { order: localList.value.length + 1, label: bt('bpm.k0357'), actionCode: 'set_field', syncMode: 'sync', onAction: 'approve', onError: 'block' };
     } else if (cmd === 'validate_rule') {
-      editingRule.value = { order: localList.value.length + 1, label: '业务防呆校验', actionCode: 'validate_rule', syncMode: 'sync', onAction: 'approve', onError: 'block' };
+      editingRule.value = { order: localList.value.length + 1, label: bt('bpm.k0084'), actionCode: 'validate_rule', syncMode: 'sync', onAction: 'approve', onError: 'block' };
     } else if (cmd === 'ds_sync') {
-      editingRule.value = { order: localList.value.length + 1, label: '业务台账同步', actionCode: 'datasource', syncMode: 'sync', onAction: 'approve', onError: 'block', paramMappings: [] };
+      editingRule.value = { order: localList.value.length + 1, label: bt('bpm.k0079'), actionCode: 'datasource', syncMode: 'sync', onAction: 'approve', onError: 'block', paramMappings: [] };
     } else if (cmd === 'ds_async') {
-      editingRule.value = { order: localList.value.length + 1, label: '异步额度核销', actionCode: 'datasource', syncMode: 'async', onAction: 'approve', onError: 'ignore', paramMappings: [] };
+      editingRule.value = { order: localList.value.length + 1, label: bt('bpm.k0565'), actionCode: 'datasource', syncMode: 'async', onAction: 'approve', onError: 'ignore', paramMappings: [] };
     } else if (cmd === 'webhook') {
-      editingRule.value = { order: localList.value.length + 1, label: '外部系统回调', actionCode: 'http_webhook', url: 'https://', syncMode: 'async', onAction: 'all', onError: 'ignore', paramMappings: [] };
+      editingRule.value = { order: localList.value.length + 1, label: bt('bpm.k0393'), actionCode: 'http_webhook', url: 'https://', syncMode: 'async', onAction: 'all', onError: 'ignore', paramMappings: [] };
     }
     dialogVisible.value = true;
   };

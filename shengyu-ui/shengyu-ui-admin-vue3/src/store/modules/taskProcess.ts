@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia'
 
 // 审核条目
-export const useTaskProcessStore = defineStore({
-	id: 'taskProcess',
+export const useTaskProcessStore = defineStore('taskProcess', {
 	state: () => {
 		return {
 			storeInfoName: '',

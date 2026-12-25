@@ -33,7 +33,12 @@ export default {
 			field: 'Basic field',
 			defaultField: 'Default field',
 			subform: 'Sub-form',
-			iframe: 'Web Iframe'
+			iframe: 'Web Iframe',
+			formula: 'Formula',
+			moneyCapital: 'Amount in Words',
+			systemField: 'System Info',
+			serialNo: 'Serial No.',
+			relateProcess: 'Related Process'
 		},
 		layout: {
 			tabsCol: 'Tab panel',

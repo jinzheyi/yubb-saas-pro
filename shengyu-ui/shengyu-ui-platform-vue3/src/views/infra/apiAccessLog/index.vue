@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <ContentWrap>
     <!-- 搜索工作栏 -->
@@ -10,19 +9,19 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="用户编号" prop="userId">
+      <el-form-item :label="$t('ui.userId')" prop="userId">
         <el-input
           v-model="queryParams.userId"
-          placeholder="请输入用户编号"
+          :placeholder="$t('ui.enterUserId')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="用户类型" prop="userType">
+      <el-form-item :label="$t('ui.userType')" prop="userType">
         <el-select
           v-model="queryParams.userType"
-          placeholder="请选择用户类型"
+          :placeholder="$t('ui.selectUserType')"
           clearable
           class="!w-240px"
         >
@@ -34,47 +33,47 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="应用名" prop="applicationName">
+      <el-form-item :label="$t('ui.appName')" prop="applicationName">
         <el-input
           v-model="queryParams.applicationName"
-          placeholder="请输入应用名"
+          :placeholder="$t('ui.enterAppName')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="请求时间" prop="beginTime">
+      <el-form-item :label="$t('ui.requestTime')" prop="beginTime">
         <el-date-picker
           v-model="queryParams.beginTime"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="执行时长" prop="duration">
+      <el-form-item :label="$t('ui.duration')" prop="duration">
         <el-input
           v-model="queryParams.duration"
-          placeholder="请输入执行时长"
+          :placeholder="$t('v.k0653')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="结果码" prop="resultCode">
+      <el-form-item :label="$t('v.k0560')" prop="resultCode">
         <el-input
           v-model="queryParams.resultCode"
-          placeholder="请输入结果码"
+          :placeholder="$t('v.k0688')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="success"
           plain
@@ -82,7 +81,7 @@
           :loading="exportLoading"
           v-hasPermi="['infra:api-error-log:export']"
         >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
+          <Icon icon="ep:download" class="mr-5px" /> {{ $t('ui.export') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -91,30 +90,30 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="日志编号" align="center" prop="id" />
-      <el-table-column label="用户编号" align="center" prop="userId" />
-      <el-table-column label="用户类型" align="center" prop="userType">
+      <el-table-column :label="$t('ui.logId')" align="center" prop="id" />
+      <el-table-column :label="$t('ui.userId')" align="center" prop="userId" />
+      <el-table-column :label="$t('ui.userType')" align="center" prop="userType">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.USER_TYPE" :value="scope.row.userType" />
         </template>
       </el-table-column>
-      <el-table-column label="应用名" align="center" prop="applicationName" />
-      <el-table-column label="请求方法" align="center" prop="requestMethod" width="80" />
-      <el-table-column label="请求地址" align="center" prop="requestUrl" width="250" />
-      <el-table-column label="请求时间" align="center" prop="beginTime" width="180">
+      <el-table-column :label="$t('ui.appName')" align="center" prop="applicationName" />
+      <el-table-column :label="$t('v.k0611')" align="center" prop="requestMethod" width="80" />
+      <el-table-column :label="$t('v.k0610')" align="center" prop="requestUrl" width="250" />
+      <el-table-column :label="$t('ui.requestTime')" align="center" prop="beginTime" width="180">
         <template #default="scope">
           <span>{{ formatDate(scope.row.beginTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="执行时长" align="center" prop="duration" width="180">
+      <el-table-column :label="$t('ui.duration')" align="center" prop="duration" width="180">
         <template #default="scope"> {{ scope.row.duration }} ms </template>
       </el-table-column>
-      <el-table-column label="操作结果" align="center" prop="status">
+      <el-table-column :label="$t('ui.operateResult')" align="center" prop="status">
         <template #default="scope">
           {{ scope.row.resultCode === 0 ? '成功' : '失败(' + scope.row.resultMsg + ')' }}
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center">
+      <el-table-column :label="$t('ui.actions')" align="center">
         <template #default="scope">
           <el-button
             link
@@ -122,7 +121,7 @@
             @click="openDetail(scope.row)"
             v-hasPermi="['infra:api-access-log:query']"
           >
-            详细
+            {{ $t('ui.detail') }}
           </el-button>
         </template>
       </el-table-column>

@@ -3,7 +3,7 @@
     <template v-for="(action, idx) in visibleActions" :key="idx">
       <el-popconfirm
         v-if="action.popConfirm"
-        :title="action.popConfirm.title || '确认执行该操作？'"
+        :title="action.popConfirm.title || $t('bpm.k1013')"
         @confirm="action.popConfirm.confirm?.()"
       >
         <template #reference>

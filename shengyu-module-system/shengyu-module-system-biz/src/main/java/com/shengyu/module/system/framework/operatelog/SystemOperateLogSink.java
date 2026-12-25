@@ -4,6 +4,7 @@ import cn.hutool.core.bean.BeanUtil;
 import com.shengyu.framework.common.enums.UserTypeEnum;
 import com.shengyu.framework.operatelog.core.service.OperateLog;
 import com.shengyu.framework.operatelog.core.service.OperateLogSink;
+import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.system.api.logger.OperateLogApi;
 import com.shengyu.module.system.api.logger.dto.OperateLogCreateReqDTO;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +26,13 @@ public class SystemOperateLogSink implements OperateLogSink {
 
     @Override
     public void append(OperateLog operateLog) {
-        operateLogApi.createOperateLog(BeanUtil.toBean(operateLog, OperateLogCreateReqDTO.class));
+        OperateLogCreateReqDTO reqDTO = BeanUtil.toBean(operateLog, OperateLogCreateReqDTO.class);
+        if (operateLog.getTenantId() != null) {
+            // 异步操作日志线程（@Async）不具备请求线程的租户上下文与动态数据源栈，必须通过 TenantUtils.execute 同步切换
+            TenantUtils.execute(operateLog.getTenantId(), () -> operateLogApi.createOperateLog(reqDTO));
+        } else {
+            operateLogApi.createOperateLog(reqDTO);
+        }
     }
 
 }

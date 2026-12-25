@@ -25,6 +25,6 @@
   <el-input
     :model-value="data.options.defaultValue"
     readonly
-    :placeholder="params?.placeholder || '自动生成流水号'"
+    :placeholder="params?.placeholder || $t('bpm.k1087')"
   />
 </template>

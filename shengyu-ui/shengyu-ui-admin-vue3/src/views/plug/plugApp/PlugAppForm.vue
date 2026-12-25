@@ -1,22 +1,22 @@
 <template>
-  <Dialog title="详情" v-model="dialogVisible">
+  <Dialog :title="$t('ui.detail')" v-model="dialogVisible">
     <el-form :model="formData" label-width="100px" v-loading="formLoading">
-      <el-form-item label="应用名称：" prop="name">
+      <el-form-item :label="$t('v.k0294')" prop="name">
         {{ formData.name }}
       </el-form-item>
-      <el-form-item label="概要描述：" prop="outline">
+      <el-form-item :label="$t('v.k0457')" prop="outline">
         {{ formData.outline }}
       </el-form-item>
-      <el-form-item label="应用主图：">
+      <el-form-item :label="$t('v.k0292')">
         <!-- 图片的显示 -->
         <img :src="formData.mainPic" width="200" height="200" />
       </el-form-item>
-      <el-form-item label="描述：">
+      <el-form-item :label="$t('v.k0361')">
         <Editor :model-value="formData.description" height="150px" readonly />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

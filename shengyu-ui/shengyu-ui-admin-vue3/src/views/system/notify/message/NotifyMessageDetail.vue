@@ -1,40 +1,40 @@
 <template>
-  <Dialog v-model="dialogVisible" :max-height="500" :scroll="true" title="详情">
+  <Dialog v-model="dialogVisible" :max-height="500" :scroll="true" :title="$t('ui.detail')">
     <el-descriptions :column="1" border>
-      <el-descriptions-item label="编号" min-width="120">
+      <el-descriptions-item :label="$t('ui.id')" min-width="120">
         {{ detailData.id }}
       </el-descriptions-item>
-      <el-descriptions-item label="用户类型">
+      <el-descriptions-item :label="$t('ui.userType')">
         <dict-tag :type="DICT_TYPE.USER_TYPE" :value="detailData.userType" />
       </el-descriptions-item>
-      <el-descriptions-item label="用户编号">
+      <el-descriptions-item :label="$t('ui.userId')">
         {{ detailData.userId }}
       </el-descriptions-item>
-      <el-descriptions-item label="模版编号">
+      <el-descriptions-item :label="$t('v.k0462')">
         {{ detailData.templateId }}
       </el-descriptions-item>
-      <el-descriptions-item label="模板编码">
+      <el-descriptions-item :label="$t('ui.templateCode')">
         {{ detailData.templateCode }}
       </el-descriptions-item>
-      <el-descriptions-item label="发送人名称">
+      <el-descriptions-item :label="$t('ui.senderName')">
         {{ detailData.templateNickname }}
       </el-descriptions-item>
-      <el-descriptions-item label="模版内容">
+      <el-descriptions-item :label="$t('ui.templateContent')">
         {{ detailData.templateContent }}
       </el-descriptions-item>
-      <el-descriptions-item label="模版参数">
+      <el-descriptions-item :label="$t('ui.templateParams')">
         {{ detailData.templateParams }}
       </el-descriptions-item>
-      <el-descriptions-item label="模版类型">
+      <el-descriptions-item :label="$t('ui.templateType')">
         <dict-tag :type="DICT_TYPE.SYSTEM_NOTIFY_TEMPLATE_TYPE" :value="detailData.templateType" />
       </el-descriptions-item>
-      <el-descriptions-item label="是否已读">
+      <el-descriptions-item :label="$t('ui.readStatus')">
         <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="detailData.readStatus" />
       </el-descriptions-item>
-      <el-descriptions-item label="阅读时间">
+      <el-descriptions-item :label="$t('ui.readTime')">
         {{ formatDate(detailData.readTime) }}
       </el-descriptions-item>
-      <el-descriptions-item label="创建时间">
+      <el-descriptions-item :label="$t('ui.createTime')">
         {{ formatDate(detailData.createTime) }}
       </el-descriptions-item>
     </el-descriptions>

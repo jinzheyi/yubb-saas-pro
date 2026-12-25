@@ -27,7 +27,7 @@
       </div>
     </div>
     <add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
-    <el-drawer v-model="drawer" title="路由分支设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760" class="aDrawer">
+    <el-drawer v-model="drawer" :title="$t('bpm.k1323')" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760" class="aDrawer">
       <template #header>
         <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
@@ -68,9 +68,9 @@
                   <el-form-item
                     style="margin-bottom: 0; width: 220px; flex-shrink: 0"
                     :prop="`routeNodes.${index}.nodeKey`"
-                    :rules="[{ required: true, message: '请选择跳转目标节点' }]"
+                    :rules="[{ required: true, message: $t('bpm.k1292') }]"
                   >
-                    <el-select v-model="route.nodeKey" size="small" placeholder="请选择跳转目标节点" class="w-full">
+                    <el-select v-model="route.nodeKey" size="small" :placeholder="$t('bpm.k1292')" class="w-full">
                       <el-option v-for="item in validNodeList" :key="item.nodeKey" :label="item.nodeName" :value="item.nodeKey">
                         <div class="w-[230px] flex justify-between -ml-[8px] -mr-[20px]">
                           <le-text :value="item.nodeName || '-'"/>
@@ -80,8 +80,8 @@
                     </el-select>
                   </el-form-item>
                   <div class="ml-auto flex items-center gap-1 shrink-0">
-                    <el-button link size="small" :disabled="index === 0" @click="moveRouteNode(index, -1)">上移</el-button>
-                    <el-button link size="small" :disabled="index === form.routeNodes.length - 1" @click="moveRouteNode(index, 1)">下移</el-button>
+                    <el-button link size="small" :disabled="index === 0" @click="moveRouteNode(index, -1)">{{ $t('bpm.k0053') }}</el-button>
+                    <el-button link size="small" :disabled="index === form.routeNodes.length - 1" @click="moveRouteNode(index, 1)">{{ $t('bpm.k0057') }}</el-button>
                     <el-button link type="danger" icon="Delete" @click="removeRouteNode(index)" />
                   </div>
                 </div>
@@ -99,19 +99,19 @@
                         <el-form-item label="">
                           <el-checkbox v-model="form.allowSelection" label="允许发起人自选抄送人"></el-checkbox>
                         </el-form-item>-->
-            <el-button style="width: 100%" type="primary" icon="Plus" @click="addRouteNode"> 添加路由分支</el-button>
+            <el-button style="width: 100%" type="primary" icon="Plus" @click="addRouteNode"> {{ $t('bpm.k0942') }}</el-button>
             <el-alert
               class="mt-3"
               type="info"
               :closable="false"
               show-icon
-              title="兜底流转：以上条件均不满足时，流程将自动沿着当前节点下方的默认连线继续执行。"
+              :title="$t('bpm.k0172')"
             />
           </el-form>
         </el-main>
         <el-footer>
-          <el-button type="primary" @click="save">保存</el-button>
-          <el-button @click="drawer = false">取消</el-button>
+          <el-button type="primary" @click="save">{{ $t('bpm.k0131') }}</el-button>
+          <el-button @click="drawer = false">{{ $t('bpm.k0293') }}</el-button>
         </el-footer>
       </el-container>
     </el-drawer>
@@ -129,6 +129,7 @@
   import { generateNodeKey } from '../utils/extendConfig.js';
   import { getNodeKey } from '@/utils/workflow';
   import { $log } from '@/utils';
+import { bt } from '@/utils/bpmI18n'
 
   export default {
     components: {
@@ -246,7 +247,7 @@
       saveTitle() {
         const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
         if (!title) {
-          return ElMessage.warning('标题不能为空');
+          return ElMessage.warning(bt('bpm.k0854'));
         }
         this.isEditTitle = false;
       },
@@ -264,7 +265,7 @@
             this.$emit('update:modelValue', this.form);
             this.drawer = false;
           } else {
-            ElMessage.warning('请先为每个路由分支选择跳转目标节点');
+            ElMessage.warning(bt('bpm.k1189'));
           }
         });
       },

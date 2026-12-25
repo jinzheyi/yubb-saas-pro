@@ -3,6 +3,7 @@ package com.shengyu.module.system.service.im;
 import cn.hutool.core.util.StrUtil;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.system.controller.app.im.vo.contact.AppImContactRespVO;
 import com.shengyu.module.system.controller.app.im.vo.conversation.AppImConversationRespVO;
 import com.shengyu.module.system.controller.app.im.vo.conversation.AppImConversationSearchReqVO;
@@ -14,7 +15,7 @@ import com.shengyu.module.system.enums.im.ImMessageTypeEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
@@ -187,14 +188,10 @@ public class ImGlobalSearchService {
 
     private <T> CompletableFuture<T> supplySearchAsync(Long tenantId, Supplier<T> supplier) {
         return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (tenantId != null) {
-                    TenantContextHolder.setTenantId(tenantId);
-                }
-                return supplier.get();
-            } finally {
-                TenantContextHolder.clear();
+            if (tenantId != null) {
+                return TenantUtils.execute(tenantId, supplier::get);
             }
+            return supplier.get();
         }, imTaskExecutor);
     }
 

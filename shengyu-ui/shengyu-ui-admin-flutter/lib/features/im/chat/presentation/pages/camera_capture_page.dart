@@ -196,7 +196,15 @@ class _CameraCapturePageState extends State<CameraCapturePage>
     final isUrl = rawValue.startsWith('http://') || rawValue.startsWith('https://');
 
     if (qrId != null && qrId.isNotEmpty) {
-      await context.pushNamed(RouteNames.qrLoginConfirm, extra: qrId);
+      final confirmed = await context.pushNamed<bool>(
+        RouteNames.qrLoginConfirm,
+        extra: qrId,
+      );
+      if (!mounted) return;
+      if (confirmed == true) {
+        context.pop();
+        return;
+      }
     } else if (isUrl) {
       // 外部URL，跳转到浏览器页面
       await context.pushNamed(

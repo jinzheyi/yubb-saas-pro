@@ -22,7 +22,7 @@
       </div>
     </div>
     <add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
-    <el-drawer v-model="drawer" title="发起人" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
+    <el-drawer v-model="drawer" :title="$t('bpm.k0270')" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
       <template #header>
         <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
@@ -37,25 +37,25 @@
       <el-container>
         <el-main>
           <el-form label-position="top">
-            <el-alert v-if="!form.nodeAssigneeList?.length" title="不指定则默认所有人都可发起此审批" type="info" :closable="false" />
+            <el-alert v-if="!form.nodeAssigneeList?.length" :title="$t('bpm.k0064')" type="info" :closable="false" />
 
-            <el-form-item label="谁可以发起此审批">
-              <el-button type="primary" icon="plus" round @click="selectHandle(3, form.nodeAssigneeList)">选择角色</el-button>
+            <el-form-item :label="$t('bpm.k1303')">
+              <el-button type="primary" icon="plus" round @click="selectHandle(3, form.nodeAssigneeList)">{{ $t('bpm.k1406') }}</el-button>
               <div class="tags-list">
                 <el-tag v-for="(role, index) in form.nodeAssigneeList" :key="role.id" type="info" closable @close="delRole(index)">{{ role.name }}</el-tag>
               </div>
             </el-form-item>
 
-            <el-form-item v-if="processType === 'main'" label="表单权限">
+            <el-form-item v-if="processType === 'main'" :label="$t('bpm.k1131')">
               <el-table ref="multipleTableRef" :data="form.extendConfig.formConfig" style="width: 100%" border>
-                <el-table-column property="label" label="表单字段" align="center" />
+                <el-table-column property="label" :label="$t('bpm.k1126')" align="center" />
                 <el-table-column align="center">
-                  <template #header>操作权限</template>
+                  <template #header>{{ $t('bpm.k0728') }}</template>
                   <template #default="scope">
                     <el-radio-group v-model="scope.row.opera">
-                      <el-radio label="0" size="small">只读</el-radio>
-                      <el-radio label="1" size="small">编辑</el-radio>
-                      <el-radio label="2" size="small">隐藏</el-radio>
+                      <el-radio value="0" size="small">{{ $t('bpm.k0311') }}</el-radio>
+                      <el-radio value="1" size="small">{{ $t('bpm.k1067') }}</el-radio>
+                      <el-radio value="2" size="small">{{ $t('bpm.k1446') }}</el-radio>
                     </el-radio-group>
                   </template>
                 </el-table-column>
@@ -64,8 +64,8 @@
           </el-form>
         </el-main>
         <el-footer>
-          <el-button type="primary" @click="save">保存</el-button>
-          <el-button @click="drawer = false">取消</el-button>
+          <el-button type="primary" @click="save">{{ $t('bpm.k0131') }}</el-button>
+          <el-button @click="drawer = false">{{ $t('bpm.k0293') }}</el-button>
         </el-footer>
       </el-container>
     </el-drawer>
@@ -79,6 +79,7 @@
   import { mapState } from 'pinia';
   import useFlowStore from '@/store/modules/flow';
   import { patchExtendConfig, generateNodeKey } from '../utils/extendConfig.js';
+import { bt } from '@/utils/bpmI18n'
   export default {
     components: {
       addNode,
@@ -158,7 +159,7 @@
       saveTitle() {
         const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
         if (!title) {
-          return ElMessage.warning('标题不能为空');
+          return ElMessage.warning(bt('bpm.k0854'));
         }
         this.isEditTitle = false;
       },
@@ -179,7 +180,7 @@
         if (nodeConfig.nodeAssigneeList && nodeConfig.nodeAssigneeList.length > 0) {
           return nodeConfig.nodeAssigneeList.map((item) => item.name).join('、');
         } else {
-          return '所有人';
+          return bt('bpm.k0635');
         }
       },
     },

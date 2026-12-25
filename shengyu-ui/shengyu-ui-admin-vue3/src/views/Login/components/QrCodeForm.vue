@@ -14,9 +14,9 @@
             <el-avatar v-if="scannedAvatar" :size="48" :src="scannedAvatar" class="mb-8px" />
             <Icon v-else icon="ep:circle-check-filled" :size="44" class="mb-8px text-green-500" />
             <div class="text-14px font-600">
-              {{ scannedNickname ? `${scannedNickname} 已扫码` : '已扫码' }}
+              {{ scannedNickname ? `${scannedNickname} ${t('login.qrScanned')}` : t('login.qrScanned') }}
             </div>
-            <div class="mt-4px text-12px text-gray-500">请在手机 App 上点击确认登录</div>
+            <div class="mt-4px text-12px text-gray-500">{{ t('login.qrConfirmOnApp') }}</div>
           </div>
           <div
             v-else-if="qrStatus === 'EXPIRED' || qrStatus === 'CANCELLED'"
@@ -25,14 +25,14 @@
           >
             <Icon icon="ep:refresh-right" :size="40" class="mb-8px text-gray-600" />
             <div class="text-14px font-600">
-              {{ qrStatus === 'CANCELLED' ? '已取消登录' : '二维码已过期' }}
+              {{ qrStatus === 'CANCELLED' ? t('login.qrCancelled') : t('login.qrExpired') }}
             </div>
-            <el-button class="mt-8px" type="primary" size="small">点击刷新二维码</el-button>
+            <el-button class="mt-8px" type="primary" size="small">{{ t('login.qrRefresh') }}</el-button>
           </div>
         </div>
       </el-card>
     </el-col>
-    <el-divider class="enter-x">请使用圣钰 App 扫一扫登录</el-divider>
+    <el-divider class="enter-x">{{ t('login.qrScanTip') }}</el-divider>
     <el-col :span="24" style="padding-right: 10px; padding-left: 10px">
       <div class="mt-15px w-[100%]">
         <XButton :title="t('login.backLogin')" class="w-[100%]" @click="handleBackLogin()" />

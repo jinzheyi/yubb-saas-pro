@@ -3,7 +3,7 @@ package com.shengyu.module.system.controller.app.im.vo.group;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotBlank;
 
 @Schema(description = "移动端 - IM 通过邀请码加入群 Request VO")
 @Data

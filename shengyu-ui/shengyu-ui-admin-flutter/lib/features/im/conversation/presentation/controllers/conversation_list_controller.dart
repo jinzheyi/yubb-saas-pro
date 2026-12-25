@@ -333,15 +333,36 @@ class ConversationListController extends StateNotifier<ConversationListState> {
     state = state.copyWith(status: ConversationListStatus.loading, error: null);
 
     try {
+      final localEpoch = await _cursorVersionStore.getDataEpoch(_currentUserId);
       final result = await _conversationSyncCoordinator.bootstrap(
         cursorVersion: state.cursorVersion,
+        clientDataEpoch: localEpoch,
       );
       if (!mounted) return null;
-      // When bootstrap returns empty items, it means the cursor is already up-to-date.
-      // Preserve existing conversations instead of replacing them with an empty list.
-      final nextConversations = result.items.isEmpty
-          ? state.conversations
-          : _replaceSyncedConversations(result.items);
+
+      // 【清库/换库/纪元变更自愈】服务端返回 needFullReset 或 dataEpoch 发生变化时，
+      // 立即清空本地全部 IM 缓存并从 0 全量重建，彻底消除清库后残留旧数据
+      final epochChanged =
+          result.dataEpoch.isNotEmpty &&
+          localEpoch.isNotEmpty &&
+          result.dataEpoch != localEpoch;
+      if (result.needFullReset || epochChanged) {
+        await resetLocalCacheAndFullReload(
+          newDataEpoch: result.dataEpoch,
+          reason: result.resetReason.isNotEmpty
+              ? result.resetReason
+              : 'EPOCH_MISMATCH',
+        );
+        return null;
+      }
+
+      // 首次 bootstrap(cursor=0) 服务端返回空列表时，直接落空列表而非保留僵尸状态
+      final nextConversations =
+          (state.cursorVersion == '0' || state.cursorVersion.isEmpty)
+              ? _replaceSyncedConversations(result.items)
+              : (result.items.isEmpty
+                  ? state.conversations
+                  : _replaceSyncedConversations(result.items));
       state = state.copyWith(
         status: ConversationListStatus.ready,
         conversations: nextConversations,
@@ -362,6 +383,11 @@ class ConversationListController extends StateNotifier<ConversationListState> {
           result.cursorVersion,
         ),
       );
+      if (result.dataEpoch.isNotEmpty) {
+        unawaited(
+          _cursorVersionStore.setDataEpoch(_currentUserId, result.dataEpoch),
+        );
+      }
       // ========== 【新增结束】 ==========
 
       return null;
@@ -414,10 +440,29 @@ class ConversationListController extends StateNotifier<ConversationListState> {
 
   Future<AppError?> _syncIncrementallyInternal() async {
     try {
+      final localEpoch = await _cursorVersionStore.getDataEpoch(_currentUserId);
       final result = await _syncConversationsIncrementallyUseCase(
         cursorVersion: state.cursorVersion,
+        clientDataEpoch: localEpoch,
       );
       if (!mounted) return null;
+
+      // 【清库/换库/游标回退自愈】检测到服务端要求全量重置或 dataEpoch 变化时，
+      // 立即原子清空本地 SQLite/内存/预览缓存并重新从 0 全量拉取
+      final epochChanged =
+          result.dataEpoch.isNotEmpty &&
+          localEpoch.isNotEmpty &&
+          result.dataEpoch != localEpoch;
+      if (result.needFullReset || epochChanged) {
+        await resetLocalCacheAndFullReload(
+          newDataEpoch: result.dataEpoch,
+          reason: result.resetReason.isNotEmpty
+              ? result.resetReason
+              : 'EPOCH_MISMATCH',
+        );
+        return null;
+      }
+
       // Only update conversations if server returns new data
       // When cursorVersion is up-to-date, server returns empty items
       // We should preserve existing conversations instead of clearing them
@@ -449,6 +494,11 @@ class ConversationListController extends StateNotifier<ConversationListState> {
           ),
         );
       }
+      if (result.dataEpoch.isNotEmpty) {
+        unawaited(
+          _cursorVersionStore.setDataEpoch(_currentUserId, result.dataEpoch),
+        );
+      }
       // ========== 【新增结束】 ==========
 
       return null;
@@ -460,6 +510,75 @@ class ConversationListController extends StateNotifier<ConversationListState> {
         error: appError,
       );
       return appError;
+    }
+  }
+
+  /// 全量清空本地 IM 缓存并从服务端重新引导同步
+  /// 触发场景：
+  /// 1. 服务端 `/conversation/sync` 返回 `needFullReset=true`（清库、游标回退、独立库重建）
+  /// 2. 服务端下发 WebSocket `SYNC_RESET_REQUIRED` 实时强清指令（独立库初始化、数据源切换、企业切换）
+  Future<void> resetLocalCacheAndFullReload({
+    String newDataEpoch = '',
+    String reason = '',
+  }) async {
+    debugPrint(
+      '[ConversationList] Executing full local cache reset (reason=$reason, newDataEpoch=$newDataEpoch)',
+    );
+    await _unifiedCacheManager.clearAllForUser(_currentUserId);
+    if (newDataEpoch.trim().isNotEmpty) {
+      await _cursorVersionStore.setDataEpoch(_currentUserId, newDataEpoch);
+    }
+    if (!mounted) return;
+
+    state = state.copyWith(
+      status: ConversationListStatus.loading,
+      conversations: const [],
+      cursorVersion: '0',
+      error: null,
+    );
+
+    try {
+      final result = await _conversationSyncCoordinator.bootstrap(
+        cursorVersion: '0',
+      );
+      if (!mounted) return;
+      final freshConversations = _replaceSyncedConversations(result.items);
+      state = state.copyWith(
+        status: ConversationListStatus.ready,
+        conversations: freshConversations,
+        cursorVersion: result.cursorVersion,
+      );
+      unawaited(
+        _unifiedCacheManager.setConversationList(
+          _currentUserId,
+          freshConversations,
+          result.cursorVersion,
+        ),
+      );
+      unawaited(
+        _cursorVersionStore.setConversationListCursor(
+          _currentUserId,
+          result.cursorVersion,
+        ),
+      );
+      final epochToSave = result.dataEpoch.isNotEmpty
+          ? result.dataEpoch
+          : newDataEpoch;
+      if (epochToSave.isNotEmpty) {
+        unawaited(
+          _cursorVersionStore.setDataEpoch(_currentUserId, epochToSave),
+        );
+      }
+      debugPrint(
+        '[ConversationList] Full reset reload completed: ${freshConversations.length} conversations, cursor=${result.cursorVersion}, epoch=$epochToSave',
+      );
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      final appError = AppErrorMapper.map(error, stackTrace);
+      state = state.copyWith(
+        status: ConversationListStatus.failed,
+        error: appError,
+      );
     }
   }
 

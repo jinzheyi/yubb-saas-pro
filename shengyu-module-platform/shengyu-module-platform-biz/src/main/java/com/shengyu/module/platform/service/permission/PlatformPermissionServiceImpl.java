@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -67,6 +67,9 @@ public class PlatformPermissionServiceImpl implements PlatformPermissionService 
         // 如果为空，说明已经有权限
         if (ArrayUtil.isEmpty(permissions)) {
             return true;
+        }
+        if (userId == null) {
+            return false;
         }
 
         if (platformUserService.hasSuperAdmin(userId)) {
@@ -120,6 +123,9 @@ public class PlatformPermissionServiceImpl implements PlatformPermissionService 
         // 如果为空，说明已经有权限
         if (ArrayUtil.isEmpty(roles)) {
             return true;
+        }
+        if (userId == null) {
+            return false;
         }
 
         if (platformUserService.hasSuperAdmin(userId)) {

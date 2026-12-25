@@ -44,7 +44,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -126,6 +126,9 @@ public class ImConversationServiceImpl implements ImConversationService {
 
     @Resource
     private ImCursorVersionService cursorVersionService;
+
+    @Resource
+    private ImSyncEpochService imSyncEpochService;
 
     @Resource
     private ImBadgeService imBadgeService;
@@ -211,12 +214,35 @@ public class ImConversationServiceImpl implements ImConversationService {
     }
 
     @Override
-    public AppImConversationSyncRespVO syncConversations(Long userId, Long cursorVersion, Integer limit) {
+    public AppImConversationSyncRespVO syncConversations(Long userId, Long cursorVersion, Integer limit, String clientDataEpoch) {
         long cursor = cursorVersion != null && cursorVersion > 0 ? cursorVersion : 0L;
         int pageSize = limit != null && limit > 0 ? Math.min(limit, 200) : 100;
         Long tenantId = TenantContextHolder.getTenantId();
         if (tenantId == null) {
             tenantId = 0L;
+        }
+
+        // 【大厂标准自愈协议】1. 获取租户当前业务库的数据纪元与服务端最大游标
+        String serverDataEpoch = imSyncEpochService.getOrCreateDataEpoch(tenantId);
+        long serverMaxCursor = conversationUserStateMapper.selectMaxCursorVersion(tenantId, userId);
+
+        // 2. 检测纪元不一致（清库/换独立库/运维轮换）或游标回退（clientCursor > serverMaxCursor）
+        String normalizedClientEpoch = clientDataEpoch != null ? clientDataEpoch.trim() : "";
+        boolean epochMismatch = !normalizedClientEpoch.isEmpty() && !normalizedClientEpoch.equals(serverDataEpoch);
+        boolean cursorRegression = cursor > 0L && cursor > serverMaxCursor;
+        if (epochMismatch || cursorRegression) {
+            String resetReason = epochMismatch ? "EPOCH_MISMATCH" : "CURSOR_REGRESSION";
+            log.warn("[syncConversations] 触发客户端全量重置: tenantId={}, userId={}, reason={}, clientEpoch={}, serverEpoch={}, clientCursor={}, serverMaxCursor={}",
+                    tenantId, userId, resetReason, normalizedClientEpoch, serverDataEpoch, cursor, serverMaxCursor);
+            AppImConversationSyncRespVO resetResp = new AppImConversationSyncRespVO();
+            resetResp.setNextCursorVersion(0L);
+            resetResp.setHasMore(false);
+            resetResp.setItems(Collections.emptyList());
+            resetResp.setDataEpoch(serverDataEpoch);
+            resetResp.setServerMaxCursorVersion(serverMaxCursor);
+            resetResp.setNeedFullReset(true);
+            resetResp.setResetReason(resetReason);
+            return resetResp;
         }
 
         List<ImConversationUserStateDO> states = conversationUserStateMapper.selectSyncList(tenantId, userId, cursor, pageSize);
@@ -419,6 +445,9 @@ public class ImConversationServiceImpl implements ImConversationService {
         respVO.setNextCursorVersion(next);
         respVO.setHasMore(states != null && states.size() >= pageSize);
         respVO.setItems(items);
+        respVO.setDataEpoch(serverDataEpoch);
+        respVO.setServerMaxCursorVersion(serverMaxCursor);
+        respVO.setNeedFullReset(false);
         return respVO;
     }
 

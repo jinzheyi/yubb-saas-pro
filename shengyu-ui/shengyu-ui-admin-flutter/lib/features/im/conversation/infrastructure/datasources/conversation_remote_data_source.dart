@@ -24,10 +24,19 @@ class ConversationRemoteDataSource {
   Future<ConversationSyncResponseDto> syncConversationList({
     required String cursorVersion,
     int limit = 200,
+    String? clientDataEpoch,
   }) async {
+    final query = <String, dynamic>{
+      'cursorVersion': cursorVersion,
+      'limit': limit,
+    };
+    final normalizedEpoch = clientDataEpoch?.trim() ?? '';
+    if (normalizedEpoch.isNotEmpty) {
+      query['clientDataEpoch'] = normalizedEpoch;
+    }
     final response = await dio.get(
       '/system/im/conversation/sync',
-      queryParameters: {'cursorVersion': cursorVersion, 'limit': limit},
+      queryParameters: query,
     );
     final result = ApiResult.fromJson<ConversationSyncResponseDto>(
       response.data as Map<String, dynamic>,

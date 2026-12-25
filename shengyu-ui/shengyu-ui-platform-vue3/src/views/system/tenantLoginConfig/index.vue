@@ -2,13 +2,13 @@
   <ContentWrap class="mb-16px">
     <template #header>
       <div class="flex items-center justify-between">
-        <span class="font-bold text-15px">平台端自身登录安全配置（platform_config）</span>
-        <el-tag type="success" size="small">不与租户端共享 · 实时下发</el-tag>
+        <span class="font-bold text-15px">{{ $t('v.k0284') }}</span>
+        <el-tag type="success" size="small">{{ $t('v.k0071') }}</el-tag>
       </div>
     </template>
     <el-alert
       class="mb-16px"
-      title="此配置通过 platform_config 独立下发给平台运营端登录页（saasadmin），与各租户的验证码策略完全隔离。"
+      :title="$t('v.k0468')"
       type="warning"
       :closable="false"
       show-icon
@@ -17,9 +17,9 @@
       <el-form-item prop="captchaEnable">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            平台端开启图形滑动验证码
+            {{ $t('v.k0283') }}
             <el-tooltip
-              content="控制平台超级管理员/运营人员登录时是否弹出滑动拼图验证码（仅作用于平台端自身，不影响租户端）。由后台 platform_config 动态下发，前后端始终一致。"
+              :content="$t('v.k0358')"
               placement="top"
             >
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
@@ -35,7 +35,7 @@
           :loading="platformSaving"
           @click="handleSavePlatform"
         >
-          保存平台端安全配置
+          {{ $t('v.k0105') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -44,13 +44,13 @@
   <ContentWrap>
     <template #header>
       <div class="flex items-center justify-between">
-        <span class="font-bold text-15px">租户端全局默认登录配置（tenant.login.config）</span>
-        <el-tag type="info" size="small">未单独覆写的租户默认继承此处配置</el-tag>
+        <span class="font-bold text-15px">{{ $t('v.k0536') }}</span>
+        <el-tag type="info" size="small">{{ $t('v.k0437') }}</el-tag>
       </div>
     </template>
     <el-alert
       class="mb-16px"
-      title="说明：此处为所有租户的默认兜底策略；如需为某个客户单独开启/关闭验证码或定制低代码登录页风格，请前往「租户管理 → 登录装修」。"
+      :title="$t('v.k0604')"
       type="info"
       :closable="false"
       show-icon
@@ -65,9 +65,9 @@
       <el-form-item prop="captchaEnable">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            租户端默认开启图形验证码
+            {{ $t('v.k0538') }}
             <el-tooltip
-              content="控制未单独定制的租户在 Web 登录时是否必须完成图形滑动验证。与平台端 platform_config 完全独立，互不干扰。"
+              :content="$t('v.k0359')"
               placement="top"
             >
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
@@ -80,9 +80,9 @@
       <el-form-item prop="primaryLoginMode">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            第一主登录方式
+            {{ $t('v.k0541') }}
             <el-tooltip
-              content="决定租户 Web 端与 App 端默认展示的首屏登录方式（推荐 email 邮箱账号密码，零短信通道成本）。"
+              :content="$t('v.k0140')"
               placement="top"
             >
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
@@ -90,16 +90,16 @@
           </span>
         </template>
         <el-radio-group v-model="formData.primaryLoginMode">
-          <el-radio value="email">邮箱账号密码登录（推荐/默认）</el-radio>
-          <el-radio value="mobile">手机短信验证码登录</el-radio>
+          <el-radio value="email">{{ $t('v.k0781') }}</el-radio>
+          <el-radio value="mobile">{{ $t('v.k0328') }}</el-radio>
         </el-radio-group>
       </el-form-item>
 
       <el-form-item prop="enableEmailLogin">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            启用邮箱密码登录
-            <el-tooltip content="是否允许租户员工通过邮箱/账号 + 密码登录系统。" placement="top">
+            {{ $t('v.k0202') }}
+            <el-tooltip :content="$t('v.k0407')" placement="top">
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
             </el-tooltip>
           </span>
@@ -110,9 +110,9 @@
       <el-form-item prop="enableSmsLogin">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            启用手机验证码登录
+            {{ $t('v.k0198') }}
             <el-tooltip
-              content="开启后将在 Web 端和 App 端展示「手机号登录」入口（需提前在消息中心配置好短信通道与签名模板）。"
+              :content="$t('v.k0302')"
               placement="top"
             >
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
@@ -125,8 +125,8 @@
       <el-form-item prop="enableQrLogin">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            启用 App 扫码登录
-            <el-tooltip content="是否允许租户 Web 登录页展示二维码，供员工使用「钰信」App 扫一扫确认快捷登录。" placement="top">
+            {{ $t('v.k0197') }}
+            <el-tooltip :content="$t('v.k0406')" placement="top">
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
             </el-tooltip>
           </span>
@@ -137,8 +137,8 @@
       <el-form-item prop="enableSocialLogin">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            启用第三方社交登录
-            <el-tooltip content="是否在租户登录页底部展示微信、钉钉等第三方 OAuth2 快捷登录入口。" placement="top">
+            {{ $t('v.k0201') }}
+            <el-tooltip :content="$t('v.k0410')" placement="top">
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
             </el-tooltip>
           </span>
@@ -151,9 +151,9 @@
       <el-form-item prop="resetPasswordMode">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            找回密码验证方式
+            {{ $t('v.k0337') }}
             <el-tooltip
-              content="租户员工点击「忘记密码」时使用的验证码通道：email（邮箱验证码，零成本）或 mobile（短信验证码）。"
+              :content="$t('v.k0532')"
               placement="top"
             >
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
@@ -161,17 +161,17 @@
           </span>
         </template>
         <el-radio-group v-model="formData.resetPasswordMode">
-          <el-radio value="email">邮箱验证码重置（推荐/默认）</el-radio>
-          <el-radio value="mobile">手机短信验证码重置</el-radio>
+          <el-radio value="email">{{ $t('v.k0784') }}</el-radio>
+          <el-radio value="mobile">{{ $t('v.k0329') }}</el-radio>
         </el-radio-group>
       </el-form-item>
 
       <el-form-item prop="registerMode">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            自助注册验证方式
+            {{ $t('v.k0572') }}
             <el-tooltip
-              content="新用户自助注册或加入企业时使用的验证码通道：email（邮箱验证码）或 mobile（短信验证码）。"
+              :content="$t('v.k0400')"
               placement="top"
             >
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
@@ -179,8 +179,8 @@
           </span>
         </template>
         <el-radio-group v-model="formData.registerMode">
-          <el-radio value="email">邮箱验证码注册（推荐/默认）</el-radio>
-          <el-radio value="mobile">手机短信验证码注册</el-radio>
+          <el-radio value="email">{{ $t('v.k0783') }}</el-radio>
+          <el-radio value="mobile">{{ $t('v.k0327') }}</el-radio>
         </el-radio-group>
       </el-form-item>
 
@@ -191,9 +191,9 @@
           :loading="saving"
           @click="handleSave"
         >
-          保存租户全局默认配置
+          {{ $t('v.k0107') }}
         </el-button>
-        <el-button @click="loadAll">重置/刷新</el-button>
+        <el-button @click="loadAll">{{ $t('v.k0790') }}</el-button>
       </el-form-item>
     </el-form>
   </ContentWrap>

@@ -320,12 +320,15 @@ body.semi {
   .el-fade-in-linear-enter-active,
   .el-fade-in-linear-leave-active,
   .el-fade-in-enter-active,
-  .el-fade-in-leave-active,
+  .el-fade-in-leave-active {
+    transition: opacity 0.16s var(--antd-transition-timing) !important;
+  }
+
   .el-zoom-in-enter-active,
   .el-zoom-in-leave-active,
   .el-zoom-in-top-enter-active,
   .el-zoom-in-top-leave-active {
-    transition: all var(--antd-transition-duration) var(--antd-transition-timing) !important;
+    transition: opacity 0.16s var(--antd-transition-timing) !important;
   }
 }
 
@@ -713,4 +716,28 @@ html.dark .platform-workbench {
   .tenant-status { background: #452d17 !important; color: #ffc36a !important; }
   .tenant-status.healthy { background: #163a31 !important; color: #69d9ae !important; }
   .progress { background: #303956 !important; }
+}
+
+/* 全局表单标签与输入框/选择框垂直居中对齐 */
+body.semi {
+  .el-form:not(.el-form--label-top) .el-form-item:not(.is-label-top) {
+    > .el-form-item__label {
+      display: inline-flex !important;
+      align-items: center !important;
+      min-height: var(--el-component-size, 32px) !important;
+      height: auto !important;
+      line-height: 1.4 !important;
+    }
+
+    > .el-form-item__content {
+      min-height: var(--el-component-size, 32px) !important;
+      align-items: center !important;
+    }
+  }
+
+  .el-form:not(.el-form--label-top):not(.el-form--small)
+    .el-form-item:not(.el-form-item--small):not(.is-label-top)
+    > .el-form-item__label {
+    min-height: 36px !important;
+  }
 }

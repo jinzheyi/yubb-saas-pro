@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Assert;
 import com.shengyu.framework.common.util.date.DateUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.tenant.core.datasource.MasterDS;
 import com.shengyu.module.platform.api.oauth2.PlatformOAuth2ClientApi;
 import com.shengyu.module.platform.api.oauth2.dto.client.OAuth2ClientRespDTO;
 import com.shengyu.module.system.dal.dataobject.oauth2.OAuth2ApproveDO;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -26,6 +27,7 @@ import static com.shengyu.framework.common.util.collection.CollectionUtils.conve
  */
 @Service
 @Validated
+@MasterDS
 public class OAuth2ApproveServiceImpl implements OAuth2ApproveService {
 
     /**

@@ -2,7 +2,7 @@ package com.shengyu.module.system.api.sensitiveword;
 
 import com.shengyu.module.system.service.sensitiveword.SensitiveWordService;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

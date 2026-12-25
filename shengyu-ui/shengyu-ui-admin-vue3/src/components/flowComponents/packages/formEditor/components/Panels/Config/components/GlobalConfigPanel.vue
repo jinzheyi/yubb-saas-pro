@@ -125,8 +125,8 @@
           {{ t('er.config.globalConfig.sync.warning') }}
         </div>
         <el-radio-group v-model="radio1" :class="[ns.e('syncType')]" class="ml-4">
-          <el-radio label="pc">pc</el-radio>
-          <el-radio label="mobile">mobile</el-radio>
+          <el-radio value="pc">pc</el-radio>
+          <el-radio value="mobile">mobile</el-radio>
         </el-radio-group>
       </div>
       <div :class="[ns.e('syncActions')]">
@@ -205,8 +205,8 @@
     </el-form-item>
     <PanelsConfigComponentsLogicComponent />
     <div class="mt-2.5 flex gap-2">
-      <el-button class="flex-1" plain type="primary" @click="enhanceModalRef?.open('dataSources')">数据联动</el-button>
-      <el-button class="flex-1" plain type="success" @click="enhanceModalRef?.open('jsEnhance')">脚本扩展</el-button>
+      <el-button class="flex-1" plain type="primary" @click="enhanceModalRef?.open('dataSources')">{{ $t('bpm.k0751') }}</el-button>
+      <el-button class="flex-1" plain type="success" @click="enhanceModalRef?.open('jsEnhance')">{{ $t('bpm.k1079') }}</el-button>
     </div>
     <DataSourceEnhanceModal ref="enhanceModalRef" />
   </div>

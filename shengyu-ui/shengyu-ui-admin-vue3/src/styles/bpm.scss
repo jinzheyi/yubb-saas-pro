@@ -241,3 +241,258 @@
     line-height: 1.5;
   }
 }
+
+/* ==========================================================================
+ * 暗黑模式全链路适配（BPM 工作流中心 / 表单设计器 / 弹窗与抽屉）
+ * ========================================================================== */
+html.dark {
+  /* 1. 流程模型列表（group/index.vue & CategoryItem.vue） */
+  .ApprovalList {
+    .toolbar-panel,
+    .group_list,
+    .guide-card {
+      background-color: var(--el-bg-color) !important;
+      border-color: var(--el-border-color) !important;
+    }
+
+    .toolbar__title,
+    .category-name,
+    .process-name,
+    .guide-card__title {
+      color: var(--el-text-color-primary) !important;
+    }
+
+    .toolbar__subtitle,
+    .process-intro,
+    .guide-card__desc {
+      color: var(--el-text-color-secondary) !important;
+    }
+
+    .type-tabs {
+      background-color: var(--el-fill-color) !important;
+      border-color: var(--el-border-color) !important;
+
+      .type-tab {
+        color: var(--el-text-color-regular) !important;
+      }
+      .type-tab.is-active {
+        background-color: var(--el-bg-color-overlay) !important;
+        color: var(--el-color-primary) !important;
+      }
+      .type-tab__count {
+        background-color: var(--el-fill-color-dark) !important;
+        color: var(--el-text-color-secondary) !important;
+      }
+    }
+
+    .group_header {
+      background-color: var(--el-fill-color-light) !important;
+      border-bottom-color: var(--el-border-color) !important;
+    }
+
+    .group_count_pill,
+    .version-pill,
+    .key-pill {
+      background-color: var(--el-fill-color) !important;
+      color: var(--el-text-color-regular) !important;
+      border-color: var(--el-border-color) !important;
+    }
+
+    .group_item {
+      background-color: var(--el-bg-color) !important;
+      border-bottom-color: var(--el-border-color-lighter) !important;
+      &:hover {
+        background-color: var(--el-fill-color-light) !important;
+      }
+    }
+  }
+
+  /* 2. 流程办理中心（approve/center/index.vue） */
+  .center-top-header,
+  .launch-workspace,
+  .process-center-sidebar,
+  .launch-toolbar {
+    background-color: var(--el-bg-color) !important;
+    border-color: var(--el-border-color) !important;
+  }
+
+  .launch-total-pill,
+  .category-pill:not(.is-active),
+  .category-section__count {
+    background-color: var(--el-fill-color) !important;
+    color: var(--el-text-color-regular) !important;
+    border-color: var(--el-border-color) !important;
+  }
+
+  .category-section__title,
+  .launch-process-card__title,
+  .sidebar-title {
+    color: var(--el-text-color-primary) !important;
+  }
+
+  .launch-process-card {
+    background-color: var(--el-bg-color-overlay) !important;
+    border-color: var(--el-border-color) !important;
+    &:hover {
+      border-color: var(--el-color-primary) !important;
+      background-color: var(--el-fill-color-light) !important;
+    }
+  }
+
+  .launch-process-card__desc {
+    color: var(--el-text-color-secondary) !important;
+  }
+
+  /* 3. 流程监控 KPI 卡片与图表卡（processMonitor/index.vue） */
+  .process-monitor-page {
+    .metric-card,
+    .insight-card {
+      background-color: var(--el-bg-color) !important;
+      border-color: var(--el-border-color) !important;
+    }
+
+    .metric-label,
+    .metric-sub,
+    .trend-date {
+      color: var(--el-text-color-secondary) !important;
+    }
+
+    .insight-title,
+    .node-top-name {
+      color: var(--el-text-color-primary) !important;
+    }
+
+    .node-top-item {
+      background-color: var(--el-fill-color-light) !important;
+      border-color: var(--el-border-color) !important;
+    }
+  }
+
+  /* 4. 表单设计器 & 流程设计器（仅作用于外层容器，严禁通配覆盖 selectElement__mask 遮罩） */
+  .Everright-formEditor-Main,
+  .Everright-formEditor-Fields,
+  .Everright-formEditor-Config,
+  .Everright-formEditor-Canves,
+  .Everright-formEditor-Main__operation {
+    background-color: var(--el-bg-color) !important;
+    color: var(--el-text-color-primary) !important;
+    border-color: var(--el-border-color) !important;
+  }
+
+  .Everright-formEditor-Canves__subject {
+    background-color: var(--el-bg-color-overlay) !important;
+    box-shadow: 0 0 0 1px var(--el-border-color) !important;
+  }
+
+  .Everright-formEditor-selectElement__mask {
+    background: transparent !important;
+  }
+
+  .Everright-formEditor-Fields {
+    .el-menu,
+    .el-sub-menu__title {
+      background-color: var(--el-bg-color) !important;
+      color: var(--el-text-color-primary) !important;
+    }
+
+    .Everright-formEditor-Fields__dragContent li {
+      background-color: var(--el-fill-color-light) !important;
+      color: var(--el-text-color-primary) !important;
+      border-color: var(--el-border-color) !important;
+    }
+  }
+
+  .Everright-formEditor-Config {
+    .el-form-item__label,
+    .subhead {
+      color: var(--el-text-color-regular) !important;
+    }
+
+    .el-tabs__nav {
+      background-color: var(--el-fill-color) !important;
+    }
+  }
+
+  /* 5. BPM 视图、弹窗与抽屉内的浅色 Tailwind 工具类 & 代码编辑器兜底 */
+  .el-dialog,
+  .el-drawer,
+  .ApprovalList,
+  .process-monitor-page,
+  .form-design-wrap,
+  .flow-create-container {
+    .el-dialog__title,
+    .el-drawer__title {
+      color: var(--el-text-color-primary) !important;
+    }
+
+    [class*='bg-white'] {
+      background-color: var(--el-bg-color) !important;
+    }
+    [class*='bg-slate-50'],
+    [class*='bg-gray-50'],
+    [class*='bg-slate-100'],
+    [class*='bg-gray-100'] {
+      background-color: var(--el-fill-color-light) !important;
+    }
+    [class*='bg-indigo-50'],
+    [class*='bg-blue-50'] {
+      background-color: var(--el-color-primary-light-9) !important;
+    }
+    [class*='text-slate-900'],
+    [class*='text-slate-800'],
+    [class*='text-slate-700'],
+    [class*='text-gray-900'],
+    [class*='text-gray-800'],
+    [class*='text-gray-700'],
+    [class*='text-indigo-900'],
+    [class*='text-blue-900'] {
+      color: var(--el-text-color-primary) !important;
+    }
+    [class*='text-slate-600'],
+    [class*='text-slate-500'],
+    [class*='text-gray-600'],
+    [class*='text-gray-500'] {
+      color: var(--el-text-color-secondary) !important;
+    }
+    [class*='border-slate-200'],
+    [class*='border-slate-100'],
+    [class*='border-gray-200'],
+    [class*='border-gray-100'],
+    [class*='border-indigo-100'],
+    [class*='border-blue-100'] {
+      border-color: var(--el-border-color) !important;
+    }
+
+    /* JSON 查看器 / CodeMirror 暗黑适配 */
+    .cm-editor,
+    .cm-gutters,
+    .CodeMirror,
+    .CodeMirror-gutters {
+      background-color: var(--el-fill-color-darker) !important;
+      color: var(--el-text-color-primary) !important;
+      border-color: var(--el-border-color) !important;
+    }
+    .cm-content,
+    .cm-line {
+      color: var(--el-text-color-primary) !important;
+    }
+  }
+
+  /* 6. 流程设计器画布背景与顶部缩放工具栏 */
+  .sc-workflow-design,
+  .sc-workflow-design .box-scale,
+  .sc-workflow-design .top-bar,
+  .sc-workflow-design .zoom-box,
+  .sc-workflow-design .sc-workflow-design__header {
+    background-color: var(--el-bg-color-page) !important;
+    border-color: var(--el-border-color) !important;
+  }
+
+  /* 7. 全局 teleports（如 el-select 下拉框内的 code/badge bg-slate-100）暗黑适配 */
+  .bg-slate-100,
+  .el-select-dropdown .bg-slate-100,
+  code.bg-slate-100 {
+    background-color: var(--el-fill-color-dark) !important;
+    color: var(--el-text-color-regular) !important;
+  }
+}

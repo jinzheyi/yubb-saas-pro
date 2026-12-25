@@ -1,24 +1,24 @@
 <template>
   <!-- 减签审批弹窗 -->
-  <el-dialog v-model="reviewVisibleDialog" class="le-dialog" title="审批减签" width="700" destroy-on-close :close-on-click-modal="false">
+  <el-dialog v-model="reviewVisibleDialog" class="le-dialog" :title="$t('bpm.k0460')" width="700" destroy-on-close :close-on-click-modal="false">
     <el-form ref="formRef" v-loading="uploadLoading" label-position="top" element-loading-text="图片上传中..." :model="form" label-width="80px">
-      <el-form-item label="给谁减签" prop="review" :rules="[{ required: true, message: '请选择减签人员' }]">
-        <el-select v-model="form.deliverTo" placeholder="请选择减签人员">
+      <el-form-item :label="$t('bpm.k1062')" prop="review" :rules="[{ required: true, message: $t('bpm.k1256') }]">
+        <el-select v-model="form.deliverTo" :placeholder="$t('bpm.k1256')">
           <el-option v-for="item in options" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
-      <el-form-item label="审批意见" prop="review">
-        <el-input v-model="form.review" type="textarea" placeholder="请输入内容" maxlength="64" show-word-limit/>
+      <el-form-item :label="$t('ui.approvalComment')" prop="review">
+        <el-input v-model="form.review" type="textarea" :placeholder="$t('ui.enterContent')" maxlength="64" show-word-limit/>
       </el-form-item>
-      <el-form-item prop="attachment" label="附件" class="example-img-box">
+      <el-form-item prop="attachment" :label="$t('ui.attachment')" class="example-img-box">
         <!--'.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls', '.zip', '.csv', '.pdf', '.png', '.jpg'  因前端不支持图片以外格式,所以注释 -->
         <FileUpload v-model="form.attachment" source="project" return="array" :limit="5" :file-size="10" :accept="['.png', '.jpg']" @success="clearValidate" />
       </el-form-item>
     </el-form>
     <template #footer>
       <span class="dialog-footer">
-        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">取 消</el-button>
-        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">确 定</el-button>
+        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">{{ $t('bpm.k0290') }}</el-button>
+        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">{{ $t('bpm.k0997') }}</el-button>
       </span>
     </template>
   </el-dialog>

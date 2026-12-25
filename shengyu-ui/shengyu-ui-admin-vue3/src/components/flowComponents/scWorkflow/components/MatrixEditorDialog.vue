@@ -10,7 +10,7 @@
   >
     <template #header>
       <div class="flex items-center justify-between pr-6">
-        <span class="text-base font-semibold text-slate-800">{{ editorForm.id ? '编辑二维审批矩阵' : '新建二维审批矩阵' }}</span>
+        <span class="text-base font-semibold text-slate-800">{{ editorForm.id ? $t('bpm.k1069') : $t('bpm.k0763') }}</span>
         <WindowZoomToggle v-model="isFullscreen" />
       </div>
     </template>
@@ -18,11 +18,11 @@
     <div class="space-y-4">
       <!-- ① 基础信息与维度配置 -->
       <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-4">
-        <div class="mb-3 text-[13px] font-semibold text-slate-800">基础信息与维度定义</div>
-        <el-form label-width="96px" :model="editorForm">
+        <div class="mb-3 text-[13px] font-semibold text-slate-800">{{ $t('bpm.k0376') }}</div>
+        <el-form label-position="top" :model="editorForm">
           <div class="grid grid-cols-3 gap-4">
             <el-form-item required>
-              <template #label><span>矩阵编码</span></template>
+              <template #label><span>{{ $t('bpm.k0996') }}</span></template>
               <CodeField
                 v-model="editorForm.matrixCode"
                 :allow-custom="!editorForm.id"
@@ -32,17 +32,17 @@
                 :help="CODE_FIELD_HELP.matrixCode"
               />
             </el-form-item>
-            <el-form-item label="矩阵名称" required>
-              <el-input v-model="editorForm.matrixName" placeholder="如：费用报销审批矩阵" />
+            <el-form-item :label="$t('bpm.k0995')" required>
+              <el-input v-model="editorForm.matrixName" :placeholder="$t('bpm.k0416')" />
             </el-form-item>
             <el-form-item>
               <template #label>
                 <span class="inline-flex items-center gap-1">
-                  <span>启用状态</span>
-                  <FieldHelpTip content="停用后，引用该矩阵的流程节点将自动降级路由给节点配置的兜底审批人。" />
+                  <span>{{ $t('bpm.k0351') }}</span>
+                  <FieldHelpTip :content="$t('bpm.k0151')" />
                 </span>
               </template>
-              <el-switch v-model="editorForm.status" :active-value="0" :inactive-value="1" active-text="启用" inactive-text="停用" />
+              <el-switch v-model="editorForm.status" :active-value="0" :inactive-value="1" :active-text="$t('bpm.k0346')" :inactive-text="$t('bpm.k0150')" />
             </el-form-item>
           </div>
 
@@ -50,15 +50,15 @@
             <el-form-item class="!mb-0">
               <template #label>
                 <span class="inline-flex items-center gap-1">
-                  <span>条件列</span>
-                  <FieldHelpTip content="决策矩阵的输入条件列（行匹配依据）。支持组织维度、金额区间或当前表单字段，从下拉中选择即可。" />
+                  <span>{{ $t('bpm.k0834') }}</span>
+                  <FieldHelpTip :content="$t('bpm.k0204')" />
                 </span>
               </template>
               <el-select
                 v-model="editorForm.dimensions"
                 multiple
                 filterable
-                placeholder="选择条件维度"
+                :placeholder="$t('bpm.k1391')"
                 style="width: 100%"
               >
                 <el-option v-for="opt in dimensionOptions" :key="opt.key" :label="opt.label" :value="opt.key">
@@ -73,8 +73,8 @@
             <el-form-item class="!mb-0">
               <template #label>
                 <span class="inline-flex items-center gap-1">
-                  <span>结果列</span>
-                  <FieldHelpTip content="对标泛微多结果列：一张矩阵可同时维护多个职能审批人列（如部门经理、财务BP、分管副总），流程节点引用时可指定取其中一列。" />
+                  <span>{{ $t('bpm.k1060') }}</span>
+                  <FieldHelpTip :content="$t('bpm.k0486')" />
                 </span>
               </template>
               <div class="flex flex-wrap items-center gap-2">
@@ -89,12 +89,12 @@
                 </el-tag>
                 <el-popover placement="bottom" :width="280" trigger="click">
                   <template #reference>
-                    <el-button size="small" type="primary" plain>+ 新增结果列</el-button>
+                    <el-button size="small" type="primary" plain>{{ $t('bpm.k0004') }}</el-button>
                   </template>
                   <div class="space-y-2.5 p-1">
-                    <el-input v-model="newOutputCol.label" placeholder="列名称（如 财务负责人）" size="small" maxlength="20" @keyup.enter="addOutputCol" />
+                    <el-input v-model="newOutputCol.label" :placeholder="$t('bpm.k0220')" size="small" maxlength="20" @keyup.enter="addOutputCol" />
                     <div class="text-xs leading-5 text-slate-400">{{ CODE_FIELD_HELP.outputColKey }}</div>
-                    <el-button type="primary" size="small" class="w-full" @click="addOutputCol">确认添加</el-button>
+                    <el-button type="primary" size="small" class="w-full" @click="addOutputCol">{{ $t('bpm.k1014') }}</el-button>
                   </div>
                 </el-popover>
               </div>
@@ -107,10 +107,10 @@
       <div class="rounded-lg border border-slate-200 bg-white p-4">
         <div class="mb-3 flex items-center justify-between">
           <div class="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
-            <span>二维决策规则表</span>
-            <FieldHelpTip content="遵循「精确条件放最前、宽泛/兜底条件放最后」原则：系统按优先级从上到下扫描，命中第一条后立即停止。某单元格留空表示该维度不限制。" />
+            <span>{{ $t('bpm.k0093') }}</span>
+            <FieldHelpTip :content="$t('bpm.k1416')" />
           </div>
-          <el-button type="primary" plain size="small" @click="addEditorRow">+ 添加规则行</el-button>
+          <el-button type="primary" plain size="small" @click="addEditorRow">{{ $t('bpm.k0007') }}</el-button>
         </div>
 
         <el-alert
@@ -123,7 +123,7 @@
         />
 
         <el-table :data="editorForm.rows" border stripe :max-height="isFullscreen ? 'calc(100vh - 440px)' : 380" class="w-full">
-          <el-table-column label="优先级" width="128" align="center" fixed="left">
+          <el-table-column :label="$t('bpm.k0118')" width="128" align="center" fixed="left">
             <template #default="{ row, $index }">
               <div class="flex items-center justify-center gap-1">
                 <el-input-number v-model="row.priority" :min="1" :max="9999" :controls="false" size="small" style="width: 54px" />
@@ -137,7 +137,7 @@
           <el-table-column
             v-for="dim in editorForm.dimensions"
             :key="'dim-' + dim"
-            :label="`[条件] ${getDimLabel(dim)}`"
+            :label="`${$t('bpm.condTagPrefix')} ${getDimLabel(dim)}`"
             :min-width="getDimType(dim) === 'number_range' ? 290 : getDimType(dim) === 'dept' ? 260 : 240"
           >
             <template #default="{ row }">
@@ -147,19 +147,19 @@
                   :model-value="getCondVal(row.conditions, dim)"
                   filterable
                   clearable
-                  placeholder="不限部门"
+                  :placeholder="$t('bpm.k0073')"
                   size="small"
                   style="flex: 1; min-width: 130px"
                   @update:model-value="(v) => setDeptCond(row.conditions, dim, v, getDeptIncludeChildren(row.conditions, dim))"
                 >
                   <el-option v-for="d in treeDeptOptions" :key="d.id" :label="d.treeLabel" :value="String(d.id)" />
                 </el-select>
-                <el-tooltip content="勾选后，选择上级部门可自动匹配其所有下级子部门发起的流程">
+                <el-tooltip :content="$t('bpm.k0251')">
                   <el-checkbox
                     :model-value="getDeptIncludeChildren(row.conditions, dim)"
                     size="small"
                     @update:model-value="(chk) => setDeptCond(row.conditions, dim, getCondVal(row.conditions, dim), Boolean(chk))"
-                  >含下级</el-checkbox>
+                  >{{ $t('bpm.k0345') }}</el-checkbox>
                 </el-tooltip>
               </div>
 
@@ -169,7 +169,7 @@
                   :model-value="getCondVal(row.conditions, dim)"
                   filterable
                   clearable
-                  placeholder="不限人员"
+                  :placeholder="$t('bpm.k0071')"
                   size="small"
                   class="w-full"
                   @update:model-value="(v) => setSimpleCond(row.conditions, dim, 'eq', v)"
@@ -191,7 +191,7 @@
                 </el-select>
                 <el-input
                   :model-value="getRangeField(row.conditions, dim, 'min', '')"
-                  placeholder="下限"
+                  :placeholder="$t('bpm.k0059')"
                   size="small"
                   style="flex: 1; min-width: 62px"
                   @update:model-value="(v) => setRangeField(row.conditions, dim, 'min', v)"
@@ -208,7 +208,7 @@
                 </el-select>
                 <el-input
                   :model-value="getRangeField(row.conditions, dim, 'max', '')"
-                  placeholder="上限"
+                  :placeholder="$t('bpm.k0054')"
                   size="small"
                   style="flex: 1; min-width: 62px"
                   @update:model-value="(v) => setRangeField(row.conditions, dim, 'max', v)"
@@ -223,10 +223,10 @@
                   style="width: 82px"
                   @update:model-value="(op) => setSimpleCond(row.conditions, dim, op, getCondVal(row.conditions, dim))"
                 >
-                  <el-option label="等于" value="eq" />
-                  <el-option label="不等于" value="ne" />
-                  <el-option label="包含于" value="in" />
-                  <el-option label="模糊" value="like" />
+                  <el-option :label="$t('bpm.k1027')" value="eq" />
+                  <el-option :label="$t('bpm.k0065')" value="ne" />
+                  <el-option :label="$t('bpm.k0253')" value="in" />
+                  <el-option :label="$t('bpm.k0867')" value="like" />
                 </el-select>
                 <el-input
                   :model-value="getCondVal(row.conditions, dim)"
@@ -240,7 +240,7 @@
           </el-table-column>
 
           <!-- 动态多结果列 -->
-          <el-table-column v-for="col in editorForm.outputs" :key="'out-' + col.key" :label="`[结果] ${col.label}`" min-width="240">
+          <el-table-column v-for="col in editorForm.outputs" :key="'out-' + col.key" :label="`${$t('bpm.resultTagPrefix')} ${col.label}`" min-width="240">
             <template #default="{ row }">
               <div class="py-1">
                 <el-select
@@ -249,21 +249,21 @@
                   filterable
                   collapse-tags
                   collapse-tags-tooltip
-                  placeholder="选择审批人或角色"
+                  :placeholder="$t('bpm.k1380')"
                   size="small"
                   class="w-full"
                 >
-                  <el-option-group label="动态组织角色（自动读取系统「部门管理」的部门负责人，无需写死）">
-                    <el-option label="发起人部门负责人（系统部门管理配置）" value="dynamic:start_dept_leader" />
-                    <el-option label="发起人上级部门负责人（系统部门管理配置）" value="dynamic:start_dept_parent_leader" />
+                  <el-option-group :label="$t('bpm.k0250')">
+                    <el-option :label="$t('bpm.k0280')" value="dynamic:start_dept_leader" />
+                    <el-option :label="$t('bpm.k0273')" value="dynamic:start_dept_parent_leader" />
                   </el-option-group>
-                  <el-option-group label="指定人员">
+                  <el-option-group :label="$t('bpm.k0669')">
                     <el-option v-for="u in userOptions" :key="'u-' + u.id" :label="u.nickname" :value="String(u.id)" />
                   </el-option-group>
-                  <el-option-group label="指定角色（运行时自动展开）">
+                  <el-option-group :label="$t('bpm.k0671')">
                     <el-option v-for="r in roleOptions" :key="'r-' + r.id" :label="`[角色] ${r.name}`" :value="`role:${r.id}`" />
                   </el-option-group>
-                  <el-option-group label="指定部门负责人">
+                  <el-option-group :label="$t('bpm.k0672')">
                     <el-option v-for="d in treeDeptOptions" :key="'dl-' + d.id" :label="`[部门负责人] ${d.name}`" :value="`dept_leader:${d.id}`" />
                   </el-option-group>
                 </el-select>
@@ -271,13 +271,13 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="176" align="center" fixed="right">
+          <el-table-column :label="$t('bpm.k0723')" width="176" align="center" fixed="right">
             <template #default="{ row, $index }">
               <el-button link type="warning" size="small" @click="openOrDialog(row, $index)">
-                或组{{ (row.conditions?._or || []).length ? `(${(row.conditions._or || []).length})` : '' }}
+                {{ $t('bpm.orGroup') }}{{ (row.conditions?._or || []).length ? `(${(row.conditions._or || []).length})` : '' }}
               </el-button>
-              <el-button link type="primary" size="small" @click="duplicateRow($index)">复制</el-button>
-              <el-button link type="danger" size="small" @click="editorForm.rows.splice($index, 1)">删除</el-button>
+              <el-button link type="primary" size="small" @click="duplicateRow($index)">{{ $t('bpm.k0385') }}</el-button>
+              <el-button link type="danger" size="small" @click="editorForm.rows.splice($index, 1)">{{ $t('bpm.k0223') }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -287,82 +287,82 @@
       <div v-if="editorForm.id && editorForm.dimensions.length > 0" class="rounded-lg border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1.5 text-[13px] font-semibold text-indigo-900">
-            <span>规则在线试算（先保存再试算最新规则）</span>
-            <FieldHelpTip content="输入模拟业务数据并选择目标结果列，即可实时验证当前矩阵会命中哪一行规则、路由给哪位审批人。" />
+            <span>{{ $t('bpm.k1138') }}</span>
+            <FieldHelpTip :content="$t('bpm.k1342')" />
           </div>
-          <el-select v-model="simOutputKey" size="small" placeholder="试算目标结果列" style="width: 200px">
+          <el-select v-model="simOutputKey" size="small" :placeholder="$t('bpm.k1169')" style="width: 200px">
             <el-option v-for="col in editorForm.outputs" :key="col.key" :label="`结果列：${col.label}`" :value="col.key" />
           </el-select>
         </div>
         <div class="grid grid-cols-3 gap-3">
           <div v-for="dim in editorForm.dimensions" :key="dim" class="flex items-center gap-2">
             <span class="text-[12px] text-slate-600 w-28 truncate" :title="getDimLabel(dim)">{{ getDimLabel(dim) }}</span>
-            <el-select v-if="getDimType(dim) === 'dept'" v-model="simVars[dim]" filterable clearable placeholder="测试部门" size="small" style="flex: 1">
+            <el-select v-if="getDimType(dim) === 'dept'" v-model="simVars[dim]" filterable clearable :placeholder="$t('bpm.k0921')" size="small" style="flex: 1">
               <el-option v-for="d in deptOptions" :key="d.id" :label="d.name" :value="String(d.id)" />
             </el-select>
-            <el-select v-else-if="getDimType(dim) === 'user'" v-model="simVars[dim]" filterable clearable placeholder="测试人员" size="small" style="flex: 1">
+            <el-select v-else-if="getDimType(dim) === 'user'" v-model="simVars[dim]" filterable clearable :placeholder="$t('bpm.k0919')" size="small" style="flex: 1">
               <el-option v-for="u in userOptions" :key="u.id" :label="u.nickname" :value="String(u.id)" />
             </el-select>
-            <el-input v-else v-model="simVars[dim]" placeholder="测试值" size="small" style="flex: 1" />
+            <el-input v-else v-model="simVars[dim]" :placeholder="$t('bpm.k0920')" size="small" style="flex: 1" />
           </div>
         </div>
         <div class="flex items-center justify-between pt-1">
-          <el-button type="primary" plain size="small" :loading="simulating" @click="runSimulate">试算命中结果</el-button>
+          <el-button type="primary" plain size="small" :loading="simulating" @click="runSimulate">{{ $t('bpm.k1168') }}</el-button>
           <div v-if="simResult" class="text-[12px]">
             <el-tag v-if="simResult.matched" type="success" size="small">
-              命中第 {{ simResult.matchedRowIndex }} 行 (优先级 #{{ simResult.matchedPriority }}) → {{ (simResult.actors || []).map((a: any) => a.name).join('、') || '空' }}
+              命中第 {{ simResult.matchedRowIndex }} 行 (优先级 #{{ simResult.matchedPriority }}) → {{ (simResult.actors || []).map((a: any) => a.name).join('、') || $t('bpm.k1024') }}
             </el-tag>
-            <el-tag v-else type="warning" size="small">未命中任何规则行（运行时将走节点兜底审批人）</el-tag>
+            <el-tag v-else type="warning" size="small">{{ $t('bpm.k0819') }}</el-tag>
           </div>
         </div>
       </div>
     </div>
 
-    <el-dialog v-model="orDialogVisible" title="或条件组（组间为「或」，组内为「且」）" width="700px" append-to-body>
+    <el-dialog v-model="orDialogVisible" :title="$t('bpm.k0627')" width="700px" append-to-body>
       <el-alert
         type="info"
         :closable="false"
         show-icon
         class="mb-3"
-        title="规则行命中 = 普通条件列全部满足 且 至少一个或条件组满足；未配置或条件组时只看普通条件列。"
+        :title="$t('bpm.k1140')"
       />
       <div v-for="(group, gi) in orGroups" :key="gi" class="mb-3 rounded border border-slate-200 p-3">
         <div class="mb-2 flex items-center justify-between">
           <span class="text-[13px] font-medium text-slate-700">或条件组 {{ gi + 1 }}</span>
-          <el-button link type="danger" size="small" @click="orGroups.splice(gi, 1)">删除该组</el-button>
+          <el-button link type="danger" size="small" @click="orGroups.splice(gi, 1)">{{ $t('bpm.k0232') }}</el-button>
         </div>
         <div v-for="(cond, ci) in group" :key="ci" class="mb-2 flex items-center gap-2">
-          <el-select v-model="cond.field" placeholder="条件列" size="small" style="width: 150px">
+          <el-select v-model="cond.field" :placeholder="$t('bpm.k0834')" size="small" style="width: 150px">
             <el-option v-for="dim in editorForm.dimensions" :key="dim" :label="getDimLabel(dim)" :value="dim" />
           </el-select>
           <el-select v-model="cond.op" size="small" style="width: 108px">
-            <el-option label="等于" value="eq" />
-            <el-option label="不等于" value="ne" />
-            <el-option label="包含于" value="in" />
-            <el-option label="大于等于" value="gte" />
-            <el-option label="大于" value="gt" />
-            <el-option label="小于等于" value="lte" />
-            <el-option label="小于" value="lt" />
-            <el-option label="包含" value="contains" />
+            <el-option :label="$t('bpm.k1027')" value="eq" />
+            <el-option :label="$t('bpm.k0065')" value="ne" />
+            <el-option :label="$t('bpm.k0253')" value="in" />
+            <el-option :label="$t('bpm.k0400')" value="gte" />
+            <el-option :label="$t('bpm.k0398')" value="gt" />
+            <el-option :label="$t('bpm.k0494')" value="lte" />
+            <el-option :label="$t('bpm.k0492')" value="lt" />
+            <el-option :label="$t('bpm.k0252')" value="contains" />
           </el-select>
-          <el-input v-model="cond.value" placeholder="值（in 用逗号分隔）" size="small" style="flex: 1" />
-          <el-button link type="danger" size="small" @click="group.splice(ci, 1)">删</el-button>
+          <el-input v-model="cond.value" :placeholder="$t('bpm.k0149')" size="small" style="flex: 1" />
+          <el-button link type="danger" size="small" @click="group.splice(ci, 1)">{{ $t('bpm.k0222') }}</el-button>
         </div>
         <el-button link type="primary" size="small" @click="group.push({ field: '', op: 'eq', value: '' })">
-          + 组内条件（且）
+          {{ $t('bpm.k0008') }}
         </el-button>
       </div>
       <el-button type="primary" plain size="small" @click="orGroups.push([{ field: '', op: 'eq', value: '' }])">
-        + 添加或条件组
+        {{ $t('bpm.k0006') }}
       </el-button>
       <template #footer>
-        <el-button @click="orDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="applyOrGroups">确定</el-button>
+        <el-button @click="orDialogVisible = false">{{ $t('bpm.k0293') }}</el-button>
+        <el-button type="primary" @click="applyOrGroups">{{ $t('bpm.k0999') }}</el-button>
       </template>
     </el-dialog>
     <template #footer>
-      <el-button @click="$emit('update:modelValue', false)">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="saveEditor">保存矩阵</el-button>
+      <el-button @click="$emit('update:modelValue', false)">{{ $t('bpm.k0293') }}</el-button>
+      <el-button type="primary" :loading="saving" @click="saveEditor">{{ $t('bpm.k0138') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -378,6 +378,7 @@ import FieldHelpTip from './FieldHelpTip.vue';
 import WindowZoomToggle from './WindowZoomToggle.vue';
 import CodeField from './CodeField.vue';
 import { CODE_FIELD_HELP, deriveCodeFromName, generateCode } from '../utils/codeField.js';
+import { bt } from '@/utils/bpmI18n'
 
 const props = defineProps<{
   modelValue: boolean;
@@ -452,10 +453,10 @@ const applyOrGroups = () => {
 };
 
 const ENTERPRISE_PRESETS = [
-  { key: 'startDeptId', label: '发起人部门', type: 'dept' },
-  { key: 'startUserId', label: '发起人', type: 'user' },
-  { key: 'amount', label: '金额区间', type: 'number_range' },
-  { key: 'bizType', label: '业务/费用类型', type: 'text' },
+  { key: 'startDeptId', label: bt('bpm.k0279'), type: 'dept' },
+  { key: 'startUserId', label: bt('bpm.k0270'), type: 'user' },
+  { key: 'amount', label: bt('bpm.k1440'), type: 'number_range' },
+  { key: 'bizType', label: bt('bpm.k0077'), type: 'text' },
 ];
 
 const dimensionOptions = computed(() => {
@@ -615,18 +616,18 @@ const editorForm = reactive<{
   matrixName: '',
   status: 0,
   dimensions: [],
-  outputs: [{ key: 'default', label: '审批人' }],
+  outputs: [{ key: 'default', label: bt('bpm.k0447') }],
   rows: [],
 });
 
 const addOutputCol = () => {
   const label = newOutputCol.label.trim();
   if (!label) {
-    ElMessage.warning('请填写结果列名称');
+    ElMessage.warning(bt('bpm.k1211'));
     return;
   }
   if (editorForm.outputs.some((o) => o.label === label)) {
-    ElMessage.warning('已有同名结果列');
+    ElMessage.warning(bt('bpm.k0526'));
     return;
   }
   // 英文 Key 由系统生成，运维只需填写中文名称
@@ -686,7 +687,7 @@ watch(
       editorForm.dimensions = detail.dimensions || [];
       editorForm.outputs = Array.isArray(detail.outputs) && detail.outputs.length
         ? detail.outputs
-        : [{ key: 'default', label: '审批人' }];
+        : [{ key: 'default', label: bt('bpm.k0447') }];
       editorForm.rows = (detail.rows || []).map((r: any) => {
         const outMap: Record<string, string[]> = { ...(r.outputs || {}) };
         if ((!outMap.default || !outMap.default.length) && Array.isArray(r.actorIds) && r.actorIds.length) {
@@ -709,8 +710,8 @@ watch(
       editorForm.status = 0;
       editorForm.dimensions = props.formFields?.length ? [props.formFields[0].key] : ['startDeptId', 'amount'];
       editorForm.outputs = [
-        { key: 'deptManager', label: '部门经理' },
-        { key: 'financeOwner', label: '财务负责人' },
+        { key: 'deptManager', label: bt('bpm.k1419') },
+        { key: 'financeOwner', label: bt('bpm.k1312') },
       ];
       editorForm.rows = [{ priority: 10, conditions: {}, actorIds: [], outputs: { deptManager: [], financeOwner: [] } }];
     }
@@ -738,7 +739,7 @@ const duplicateRow = (idx: number) => {
 
 const saveEditor = async () => {
   if (!editorForm.matrixCode || !editorForm.matrixName) {
-    ElMessage.warning('请填写矩阵编码和名称');
+    ElMessage.warning(bt('bpm.k1210'));
     return;
   }
   saving.value = true;
@@ -762,7 +763,7 @@ const saveEditor = async () => {
         rows,
       },
     });
-    ElMessage.success('审批矩阵保存成功');
+    ElMessage.success(bt('bpm.k0474'));
     emit('saved', editorForm.matrixCode);
     emit('update:modelValue', false);
   } finally {

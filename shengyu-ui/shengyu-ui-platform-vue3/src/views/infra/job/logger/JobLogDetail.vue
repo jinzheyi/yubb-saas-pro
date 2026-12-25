@@ -1,31 +1,31 @@
 <template>
-  <Dialog v-model="dialogVisible" title="任务详细" width="700px">
+  <Dialog v-model="dialogVisible" :title="$t('ui.jobDetail')" width="700px">
     <el-descriptions :column="1" border>
-      <el-descriptions-item label="日志编号" min-width="60">
+      <el-descriptions-item :label="$t('ui.logId')" min-width="60">
         {{ detailData.id }}
       </el-descriptions-item>
-      <el-descriptions-item label="任务编号">
+      <el-descriptions-item :label="$t('ui.jobId')">
         {{ detailData.jobId }}
       </el-descriptions-item>
-      <el-descriptions-item label="处理器的名字">
+      <el-descriptions-item :label="$t('ui.jobHandlerName')">
         {{ detailData.handlerName }}
       </el-descriptions-item>
-      <el-descriptions-item label="处理器的参数">
+      <el-descriptions-item :label="$t('ui.jobHandlerParam')">
         {{ detailData.handlerParam }}
       </el-descriptions-item>
-      <el-descriptions-item label="第几次执行">
+      <el-descriptions-item :label="$t('v.k0544')">
         {{ detailData.executeIndex }}
       </el-descriptions-item>
-      <el-descriptions-item label="执行时间">
+      <el-descriptions-item :label="$t('v.k0330')">
         {{ formatDate(detailData.beginTime) + ' ~ ' + formatDate(detailData.endTime) }}
       </el-descriptions-item>
-      <el-descriptions-item label="执行时长">
+      <el-descriptions-item :label="$t('ui.duration')">
         {{ detailData.duration + ' 毫秒' }}
       </el-descriptions-item>
-      <el-descriptions-item label="任务状态">
+      <el-descriptions-item :label="$t('ui.jobStatus')">
         <dict-tag :type="DICT_TYPE.INFRA_JOB_LOG_STATUS" :value="detailData.status" />
       </el-descriptions-item>
-      <el-descriptions-item label="执行结果">
+      <el-descriptions-item :label="$t('v.k0331')">
         {{ detailData.duration + ' result' }}
       </el-descriptions-item>
     </el-descriptions>

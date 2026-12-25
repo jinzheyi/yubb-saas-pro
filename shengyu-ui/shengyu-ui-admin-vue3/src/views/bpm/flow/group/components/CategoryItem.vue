@@ -5,7 +5,7 @@
       <div class="group_list">
         <div class="group_header flex items-center justify-between px-4">
           <div class="group_header_title" @click="!item.editor && (collapsed = !collapsed)">
-            <span class="group_drag_handle" title="按住拖拽排序" @click.stop>
+            <span class="group_drag_handle" :title="$t('bpm.k0676')" @click.stop>
               <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
                 <circle cx="5" cy="3.5" r="1.2" />
                 <circle cx="11" cy="3.5" r="1.2" />
@@ -27,33 +27,33 @@
                   v-model="item.categoryName"
                   v-autoFocus
                   size="small"
-                  placeholder="请输入流程组名称"
+                  :placeholder="$t('bpm.k1246')"
                   @click.stop
                   @blur="$emit('edit-save', item)"
                   @keyup.enter="($event.target as HTMLElement)?.blur()"
                 />
               </template>
             </span>
-            <span class="group_count_pill">{{ visibleProcessList.length }} 个流程</span>
+            <span class="group_count_pill">{{ $t('bpm.processCountPill', { count: visibleProcessList.length }) }}</span>
           </div>
 
           <div class="group_header_nameOperate">
-            <el-tooltip effect="dark" content="添加子分类" placement="top">
+            <el-tooltip effect="dark" :content="$t('bpm.k0933')" placement="top">
               <button type="button" class="header-op-btn" @click.stop="$emit('add-classify', item)">
                 <el-icon><Plus /></el-icon>
               </button>
             </el-tooltip>
-            <el-tooltip effect="dark" content="重命名分组" placement="top">
+            <el-tooltip effect="dark" :content="$t('bpm.k1426')" placement="top">
               <button type="button" class="header-op-btn" @click.stop="$emit('edit-start', item)">
                 <LeIcon class="text-base" icon-class="icon-processInfo-mage--edit" />
               </button>
             </el-tooltip>
-            <el-tooltip effect="dark" content="删除分组" placement="top">
+            <el-tooltip effect="dark" :content="$t('bpm.k0224')" placement="top">
               <button type="button" class="header-op-btn is-danger" @click.stop="$emit('delete', item)">
                 <LeIcon class="text-base" icon-class="icon-processInfo-iconoir--trash" />
               </button>
             </el-tooltip>
-            <el-tooltip effect="dark" content="分组管理员：设置后仅管理员可维护本分组下的流程" placement="top">
+            <el-tooltip effect="dark" :content="$t('bpm.k0217')" placement="top">
               <button type="button" class="header-op-btn" @click.stop="$emit('admin', item)">
                 <el-icon><User /></el-icon>
               </button>
@@ -94,8 +94,8 @@
                       <div class="process-name" :title="element.processName">
                         {{ element.processName }}
                       </div>
-                      <div class="process-intro" :title="element.title || '暂无流程说明'">
-                        {{ element.title || '暂无流程说明' }}
+                      <div class="process-intro" :title="element.title || $t('bpm.k0800')">
+                        {{ element.title || $t('bpm.k0800') }}
                       </div>
                     </div>
                   </div>
@@ -108,13 +108,13 @@
                     <span class="version-pill">V{{ element.processVersion }}</span>
                     <span class="status-pill" :class="element.processState === 0 ? 'is-off' : 'is-on'">
                       <span class="status-dot"></span>
-                      {{ element.processState === 0 ? '已停用' : '启用中' }}
+                      {{ element.processState === 0 ? $t('bpm.k0508') : $t('bpm.k0348') }}
                     </span>
                   </div>
 
                   <!-- 中右：流程 Key（点击复制） -->
                   <div class="process-row__key">
-                    <el-tooltip effect="dark" content="点击复制流程 Key" placement="top">
+                    <el-tooltip effect="dark" :content="$t('bpm.k0953')" placement="top">
                       <button type="button" class="key-pill" @click="copyProcessKey(element.processKey)">
                         <span class="key-text">{{ element.processKey }}</span>
                         <el-icon class="key-copy-icon"><DocumentCopy /></el-icon>
@@ -131,23 +131,23 @@
                       class="design-btn"
                       @click="$emit('update', element)"
                     >
-                      设计流程
+                      {{ $t('bpm.k1165') }}
                     </el-button>
 
                     <div class="ops-icon-group">
-                      <el-tooltip v-if="element.processVersion > 1" effect="dark" content="版本控制" placement="top">
+                      <el-tooltip v-if="element.processVersion > 1" effect="dark" :content="$t('bpm.k0962')" placement="top">
                         <button type="button" class="op-icon-btn" @click="$emit('history', element)">
                           <LeIcon icon-class="icon-processInfo-hugeicons--git-merge" />
                         </button>
                       </el-tooltip>
 
-                      <el-tooltip effect="dark" content="复制流程" placement="top">
+                      <el-tooltip effect="dark" :content="$t('bpm.k0391')" placement="top">
                         <button type="button" class="op-icon-btn" @click="$emit('copy', element)">
                           <LeIcon icon-class="icon-processInfo-lucide--copy" />
                         </button>
                       </el-tooltip>
 
-                      <el-tooltip effect="dark" content="导出模型 JSON" placement="top">
+                      <el-tooltip effect="dark" :content="$t('bpm.k0489')" placement="top">
                         <button type="button" class="op-icon-btn" @click="exportModelJson(element)">
                           <el-icon><Download /></el-icon>
                         </button>
@@ -156,7 +156,7 @@
                       <el-tooltip
                         v-if="element.processState === 1"
                         effect="dark"
-                        content="停用流程"
+                        :content="$t('bpm.k0152')"
                         placement="top"
                       >
                         <button type="button" class="op-icon-btn" @click="$emit('enabled', element, 0)">
@@ -167,7 +167,7 @@
                       <el-tooltip
                         v-if="element.processState === 0"
                         effect="dark"
-                        content="启用流程"
+                        :content="$t('bpm.k0350')"
                         placement="top"
                       >
                         <button type="button" class="op-icon-btn is-success" @click="$emit('enabled', element, 1)">
@@ -175,7 +175,7 @@
                         </button>
                       </el-tooltip>
 
-                      <el-tooltip effect="dark" content="删除流程" placement="top">
+                      <el-tooltip effect="dark" :content="$t('bpm.k0230')" placement="top">
                         <button type="button" class="op-icon-btn is-danger" @click="$emit('stop', element)">
                           <LeIcon icon-class="icon-processInfo-iconoir--trash" />
                         </button>
@@ -187,7 +187,7 @@
             </template>
           </draggable>
           <div v-else class="group-empty-hint">
-            该分组下暂无流程模型，点击右上角「创建流程」即可添加
+            {{ $t('bpm.k1176') }}
           </div>
         </div>
       </div>
@@ -239,6 +239,7 @@
   import { ArrowDown, DocumentCopy, Download, Plus, User } from '@element-plus/icons-vue';
   import processApi from '@/api/bpm/process';
   import { ElMessage } from 'element-plus';
+import { bt } from '@/utils/bpmI18n'
 
   defineOptions({
     name: 'CategoryItem',
@@ -322,9 +323,9 @@
 
   const getTypeLabel = (type?: string) => {
     const normalized = normalizeType(type);
-    if (normalized === 'child') return '公共子流程';
-    if (normalized === 'business') return '业务流程';
-    return '自主审批';
+    if (normalized === 'child') return bt('bpm.k0187');
+    if (normalized === 'business') return bt('bpm.k0083');
+    return bt('bpm.k1081');
   };
 
   const getTypeClass = (element: any) => {
@@ -355,7 +356,7 @@
       a.download = `${element.processName || element.processKey || 'bpm-model'}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      ElMessage.success('模型 JSON 已导出');
+      ElMessage.success(bt('bpm.k0859'));
     } catch (e) {
       console.error(e);
     }

@@ -9,28 +9,28 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="系统模块" prop="module">
+      <el-form-item :label="$t('v.k0549')" prop="module">
         <el-input
           v-model="queryParams.module"
-          placeholder="请输入系统模块"
+          :placeholder="$t('v.k0685')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="操作人员" prop="userNickname">
+      <el-form-item :label="$t('v.k0371')" prop="userNickname">
         <el-input
           v-model="queryParams.userNickname"
-          placeholder="请输入操作人员"
+          :placeholder="$t('v.k0657')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="操作类型" prop="type">
+      <el-form-item :label="$t('ui.operateType')" prop="type">
         <el-select
           v-model="queryParams.type"
-          placeholder="请选择操作类型"
+          :placeholder="$t('v.k0724')"
           clearable
           class="!w-240px"
         >
@@ -42,31 +42,31 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="操作状态" prop="success">
+      <el-form-item :label="$t('v.k0375')" prop="success">
         <el-select
           v-model="queryParams.success"
-          placeholder="请选择操作状态"
+          :placeholder="$t('v.k0723')"
           clearable
           class="!w-240px"
         >
-          <el-option :key="true" label="成功" :value="true" />
-          <el-option :key="false" label="失败" :value="false" />
+          <el-option :key="true" :label="$t('v.k0322')" :value="true" />
+          <el-option :key="false" :label="$t('v.k0220')" :value="false" />
         </el-select>
       </el-form-item>
-      <el-form-item label="操作时间" prop="startTime">
+      <el-form-item :label="$t('ui.operateTime')" prop="startTime">
         <el-date-picker
           v-model="queryParams.startTime"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="success"
           plain
@@ -74,7 +74,7 @@
           :loading="exportLoading"
           v-hasPermi="['infra:config:export']"
         >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
+          <Icon icon="ep:download" class="mr-5px" /> {{ $t('ui.export') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -83,33 +83,33 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="日志编号" align="center" prop="id" />
-      <el-table-column label="操作模块" align="center" prop="module" width="180" />
-      <el-table-column label="操作名" align="center" prop="name" width="180" />
-      <el-table-column label="操作类型" align="center" prop="type">
+      <el-table-column :label="$t('ui.logId')" align="center" prop="id" />
+      <el-table-column :label="$t('ui.operateModule')" align="center" prop="module" width="180" />
+      <el-table-column :label="$t('ui.operateName')" align="center" prop="name" width="180" />
+      <el-table-column :label="$t('ui.operateType')" align="center" prop="type">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.SYSTEM_OPERATE_TYPE" :value="scope.row.type" />
         </template>
       </el-table-column>
-      <el-table-column label="操作人" align="center" prop="userNickname" />
-      <el-table-column label="操作结果" align="center" prop="status">
+      <el-table-column :label="$t('ui.operator')" align="center" prop="userNickname" />
+      <el-table-column :label="$t('ui.operateResult')" align="center" prop="status">
         <template #default="scope">
           <span>{{ scope.row.resultCode === 0 ? '成功' : '失败' }}</span>
         </template>
       </el-table-column>
       <el-table-column
-        label="操作时间"
+        :label="$t('ui.operateTime')"
         align="center"
         prop="startTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="执行时长" align="center" prop="startTime">
+      <el-table-column :label="$t('ui.duration')" align="center" prop="startTime">
         <template #default="scope">
           <span>{{ scope.row.duration }} ms</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center">
+      <el-table-column :label="$t('ui.actions')" align="center">
         <template #default="scope">
           <el-button
             link
@@ -117,7 +117,7 @@
             @click="openDetail(scope.row)"
             v-hasPermi="['infra:config:query']"
           >
-            详情
+            {{ $t('ui.detail') }}
           </el-button>
         </template>
       </el-table-column>

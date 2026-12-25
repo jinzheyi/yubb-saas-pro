@@ -36,16 +36,19 @@ export const useI18n = (
     return normalFn
   }
 
-  const { t, ...methods } = i18n.global
+  const { t, te, ...methods } = i18n.global
 
   const tFn: I18nGlobalTranslation = (key: string, ...arg: any[]) => {
     if (!key) return ''
     if (!key.includes('.') && !namespace) return key
+    const fullKey = getKey(namespace, key)
+    if (!namespace && !te(fullKey, 'zh-CN') && !te(fullKey, 'en')) return key
     //@ts-ignore
-    return t(getKey(namespace, key), ...(arg as I18nTranslationRestParameters))
+    return t(fullKey, ...(arg as I18nTranslationRestParameters))
   }
   return {
     ...methods,
+    te,
     t: tFn
   }
 }

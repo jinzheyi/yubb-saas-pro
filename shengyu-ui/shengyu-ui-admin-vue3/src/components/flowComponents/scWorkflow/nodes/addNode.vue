@@ -6,20 +6,20 @@
 					<el-button v-show="!disabled" type="primary" icon="plus" circle/>
 				</template>
 				<div class="add-node-popover-body">
-					<el-input v-model="keyword" placeholder="搜索节点，如：审批 / 分支 / 抄送" clearable size="small" class="mb-2" />
-					<div v-for="group in filteredGroups" :key="group.label" class="add-node-group">
-						<div class="add-node-group-label">{{ group.label }}</div>
+					<el-input v-model="keyword" :placeholder="$t('bpm.k0714')" clearable size="small" class="mb-2" />
+					<div v-for="group in filteredGroups" :key="group.labelKey" class="add-node-group">
+						<div class="add-node-group-label">{{ $t(group.labelKey) }}</div>
 						<ul>
 							<li v-for="item in group.items" :key="item.type" @click="addType(item.type)">
 								<el-icon :style="{ color: item.color }">
 									<SvgIcon v-if="item.icon === 'SvgIcon'" :icon-class="item.iconClass" />
 									<component v-else :is="item.icon" />
 								</el-icon>
-								<p>{{ item.name }}</p>
+								<p>{{ $t(item.nameKey) }}</p>
 							</li>
 						</ul>
 					</div>
-					<div v-if="filteredGroups.length === 0" class="add-node-empty">未找到匹配的节点</div>
+					<div v-if="filteredGroups.length === 0" class="add-node-empty">{{ $t('bpm.k0825') }}</div>
 				</div>
 			</el-popover>
 		</div>
@@ -41,6 +41,7 @@ import {
 } from '@element-plus/icons-vue'
 import { getNodeKey } from '@/utils/workflow'
 import SvgIcon from '@/components/flowComponents/SvgIcon/index.vue'
+import { bt } from '@/utils/bpmI18n'
 
 export default {
 	components: { SvgIcon },
@@ -57,29 +58,29 @@ export default {
 			keyword: '',
 			nodeGroups: [
 				{
-					label: '审批与流转',
+					labelKey: 'bpm.k0444',
 					items: [
-						{ name: '审批节点', type: 1, icon: UserFilled, color: 'var(--el-color-warning)' },
-						{ name: '抄送节点', type: 2, icon: Promotion, color: 'var(--el-color-primary)' }
+						{ nameKey: 'bpm.nodeApproval', type: 1, icon: UserFilled, color: 'var(--el-color-warning)' },
+						{ nameKey: 'bpm.nodeCc', type: 2, icon: Promotion, color: 'var(--el-color-primary)' }
 					]
 				},
 				{
-					label: '分支与路由',
+					labelKey: 'bpm.k0207',
 					items: [
-						{ name: '条件分支', type: 4, icon: Share, color: 'var(--el-color-success)' },
-						{ name: '并行分支', type: 8, icon: Operation, color: '#626aef' },
-						{ name: '包容分支', type: 9, icon: CopyDocument, color: '#345da2' },
-						{ name: '路由分支', type: 23, icon: 'SvgIcon', iconClass: 'route', color: '#dc2626' }
+						{ nameKey: 'bpm.nodeConditionBranch', type: 4, icon: Share, color: 'var(--el-color-success)' },
+						{ nameKey: 'bpm.nodeParallelBranch', type: 8, icon: Operation, color: '#626aef' },
+						{ nameKey: 'bpm.nodeInclusiveBranch', type: 9, icon: CopyDocument, color: '#345da2' },
+						{ nameKey: 'bpm.nodeRouteBranch', type: 23, icon: 'SvgIcon', iconClass: 'route', color: '#dc2626' }
 					]
 				},
 				{
-					label: '自动化与扩展',
+					labelKey: 'bpm.k1083',
 					items: [
-						{ name: '子流程', type: 5, icon: Money, color: '#9260fa' },
-						{ name: '延迟等待', type: 6, icon: Clock, color: 'var(--el-color-danger)' },
-						{ name: '触发器', type: 7, icon: SetUp, color: '#2bb58b' },
-						{ name: '自动通过', type: 30, icon: CircleCheckFilled, color: 'var(--el-color-success)' },
-						{ name: '自动拒绝', type: 31, icon: CircleCloseFilled, color: 'var(--el-color-error)' }
+						{ nameKey: 'bpm.nodeSubProcess', type: 5, icon: Money, color: '#9260fa' },
+						{ nameKey: 'bpm.nodeDelay', type: 6, icon: Clock, color: 'var(--el-color-danger)' },
+						{ nameKey: 'bpm.nodeTrigger', type: 7, icon: SetUp, color: '#2bb58b' },
+						{ nameKey: 'bpm.nodeAutoPass', type: 30, icon: CircleCheckFilled, color: 'var(--el-color-success)' },
+						{ nameKey: 'bpm.nodeAutoReject', type: 31, icon: CircleCloseFilled, color: 'var(--el-color-error)' }
 					]
 				}
 			]
@@ -92,7 +93,7 @@ export default {
 			return this.nodeGroups
 				.map((group) => ({
 					...group,
-					items: group.items.filter((item) => item.name.toLowerCase().includes(kw) || String(item.type).includes(kw))
+					items: group.items.filter((item) => this.$t(item.nameKey).toLowerCase().includes(kw) || String(item.type).includes(kw))
 				}))
 				.filter((group) => group.items.length > 0)
 		}

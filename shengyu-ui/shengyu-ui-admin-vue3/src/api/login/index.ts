@@ -26,10 +26,10 @@ export const toTenant = (id: number) => {
 }
 
 /**
- * 跳转目标部门
+ * 跳转目标部门（传 null 表示取消定位，恢复全部归属部门视角）
  * @param id 部门id
  */
-export const toDept = (id: number) => {
+export const toDept = (id: number | null) => {
   return request.post({
     url: '/system/auth/toDept',
     data: {

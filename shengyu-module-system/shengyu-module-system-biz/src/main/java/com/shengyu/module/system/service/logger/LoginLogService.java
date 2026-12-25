@@ -6,7 +6,7 @@ import com.shengyu.module.system.dal.dataobject.logger.LoginLogDO;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.module.system.api.logger.dto.LoginLogCreateReqDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.List;
 
 /**

@@ -11,7 +11,7 @@ import com.shengyu.module.system.enums.ErrorCodeConstants;
 import com.shengyu.module.platform.service.auth.PlatformAuthService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;

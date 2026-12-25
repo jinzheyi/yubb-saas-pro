@@ -9,6 +9,7 @@ import cn.hutool.core.util.StrUtil;
 import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.common.enums.UserTypeEnum;
 import com.shengyu.framework.common.enums.logger.LoginLogTypeEnum;
+import com.shengyu.framework.common.enums.permission.MenuTypeEnum;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.operatelog.core.annotations.OperateLog;
 import com.shengyu.framework.security.config.SecurityProperties;
@@ -38,12 +39,16 @@ import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import javax.annotation.Resource;
-import javax.annotation.security.PermitAll;
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.Valid;
+import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -117,7 +122,8 @@ public class AuthController {
         }
         List<RoleDO> roles = Collections.emptyList();
         Set<Long> menuIds;
-        if (adminUserService.hasTenantAdmin(user.getId())) {
+        boolean tenantAdmin = adminUserService.hasTenantAdmin(user.getId());
+        if (tenantAdmin) {
             menuIds = permissionService.getRoleMenuListByTenantPackageAndPlugMenu();
         } else {
             // 1.2 获得角色列表
@@ -131,12 +137,82 @@ public class AuthController {
             // 1.3 获得菜单列表
             menuIds = permissionService.getRoleMenuListByRoleId(convertSet(roles, RoleDO::getId));
         }
+        if (CollUtil.isEmpty(menuIds)) {
+            return success(AuthConvert.INSTANCE.convert(user, roles, Collections.emptyList()));
+        }
         TenantMenuListReqDTO reqDTO = new TenantMenuListReqDTO();
         reqDTO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         reqDTO.setIds(new ArrayList<>(menuIds));
         List<TenantMenuRespDTO> menuList = menuService.getMenuListSimpleByTenant(reqDTO);
+        if (!tenantAdmin && CollUtil.isNotEmpty(menuList)) {
+            menuList = filterAccessibleMenus(menuList, menuIds);
+        }
         // 2. 拼接结果返回
         return success(AuthConvert.INSTANCE.convert(user, roles, menuList));
+    }
+
+    /**
+     * 过滤「有菜单但无任何页面查询权限」的幽灵菜单，并裁剪空目录，确保菜单可见性与接口鉴权闭环
+     */
+    private List<TenantMenuRespDTO> filterAccessibleMenus(List<TenantMenuRespDTO> assignedMenus, Set<Long> assignedMenuIds) {
+        TenantMenuListReqDTO catalogReq = new TenantMenuListReqDTO();
+        catalogReq.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        List<TenantMenuRespDTO> allEnabledMenus = menuService.getMenuListSimpleByTenant(catalogReq);
+        Map<Long, List<Long>> queryButtonIdsByParent = new HashMap<>();
+        for (TenantMenuRespDTO item : allEnabledMenus) {
+            if (!Objects.equals(item.getType(), MenuTypeEnum.BUTTON.getType())) {
+                continue;
+            }
+            String perm = item.getPermission();
+            if (StrUtil.isNotBlank(perm) && (perm.endsWith(":query") || perm.endsWith(":page")
+                    || perm.endsWith(":list") || perm.endsWith(":get") || perm.endsWith(":overview"))) {
+                queryButtonIdsByParent.computeIfAbsent(item.getParentId(), k -> new ArrayList<>()).add(item.getId());
+            }
+        }
+        // 1. 过滤掉定义了查询按钮但用户未获任何查询按钮授权的页面菜单（type = MENU）
+        Set<Long> accessibleMenuIds = new HashSet<>();
+        List<TenantMenuRespDTO> stage1 = new ArrayList<>(assignedMenus.size());
+        for (TenantMenuRespDTO menu : assignedMenus) {
+            if (Objects.equals(menu.getType(), MenuTypeEnum.MENU.getType())) {
+                List<Long> requiredQueryButtons = queryButtonIdsByParent.get(menu.getId());
+                if (CollUtil.isNotEmpty(requiredQueryButtons)
+                        && requiredQueryButtons.stream().noneMatch(assignedMenuIds::contains)) {
+                    continue;
+                }
+                accessibleMenuIds.add(menu.getId());
+            }
+            stage1.add(menu);
+        }
+        // 2. 自底向上保留有可达页面菜单的目录（type = DIR），裁剪空目录
+        Map<Long, TenantMenuRespDTO> menuById = new HashMap<>(stage1.size());
+        for (TenantMenuRespDTO m : stage1) {
+            menuById.put(m.getId(), m);
+        }
+        Set<Long> reachableDirIds = new HashSet<>();
+        for (TenantMenuRespDTO m : stage1) {
+            if (!Objects.equals(m.getType(), MenuTypeEnum.MENU.getType())) {
+                continue;
+            }
+            Long pid = m.getParentId();
+            while (pid != null && pid > 0 && menuById.containsKey(pid)) {
+                if (!reachableDirIds.add(pid)) {
+                    break;
+                }
+                pid = menuById.get(pid).getParentId();
+            }
+        }
+        List<TenantMenuRespDTO> result = new ArrayList<>(stage1.size());
+        for (TenantMenuRespDTO m : stage1) {
+            if (Objects.equals(m.getType(), MenuTypeEnum.DIR.getType()) && !reachableDirIds.contains(m.getId())) {
+                continue;
+            }
+            if (Objects.equals(m.getType(), MenuTypeEnum.BUTTON.getType())
+                    && !accessibleMenuIds.contains(m.getParentId())) {
+                continue;
+            }
+            result.add(m);
+        }
+        return result;
     }
 
     // ========== 短信登录相关 ==========
@@ -198,19 +274,19 @@ public class AuthController {
 
     @lombok.Data
     public static class AuthResetEmailSendReqVO {
-        @javax.validation.constraints.NotEmpty(message = "邮箱不能为空")
-        @javax.validation.constraints.Email(message = "邮箱格式不正确")
+        @jakarta.validation.constraints.NotEmpty(message = "邮箱不能为空")
+        @jakarta.validation.constraints.Email(message = "邮箱格式不正确")
         private String email;
     }
 
     @lombok.Data
     public static class AuthResetPasswordReqVO {
-        @javax.validation.constraints.Email(message = "邮箱格式不正确")
+        @jakarta.validation.constraints.Email(message = "邮箱格式不正确")
         private String email;
         private String mobile;
-        @javax.validation.constraints.NotEmpty(message = "验证码不能为空")
+        @jakarta.validation.constraints.NotEmpty(message = "验证码不能为空")
         private String code;
-        @javax.validation.constraints.NotEmpty(message = "新密码不能为空")
+        @jakarta.validation.constraints.NotEmpty(message = "新密码不能为空")
         @org.hibernate.validator.constraints.Length(min = 4, max = 32, message = "密码长度需在 4-32 位之间")
         private String password;
     }

@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model="dialogVisible" title="测试">
+  <Dialog v-model="dialogVisible" :title="$t('ui.test')">
     <el-form
       ref="formRef"
       v-loading="formLoading"
@@ -7,27 +7,27 @@
       :rules="formRules"
       label-width="140px"
     >
-      <el-form-item label="模板内容" prop="content">
+      <el-form-item :label="$t('ui.templateContent')" prop="content">
         <Editor :model-value="formData.content" height="150px" readonly />
       </el-form-item>
-      <el-form-item label="收件邮箱" prop="toMails">
+      <el-form-item :label="$t('v.k0378')" prop="toMails">
         <el-input-tag
           v-model="formData.toMails"
-          placeholder="请输入收件邮箱，多个邮箱用回车分隔"
+          :placeholder="$t('v.k0658')"
           class="!w-full"
         />
       </el-form-item>
-      <el-form-item label="抄送邮箱" prop="ccMails">
+      <el-form-item :label="$t('v.k0339')" prop="ccMails">
         <el-input-tag
           v-model="formData.ccMails"
-          placeholder="请输入抄送邮箱，多个邮箱用回车分隔"
+          :placeholder="$t('v.k0654')"
           class="!w-full"
         />
       </el-form-item>
-      <el-form-item label="密送邮箱" prop="bccMails">
+      <el-form-item :label="$t('v.k0257')" prop="bccMails">
         <el-input-tag
           v-model="formData.bccMails"
-          placeholder="请输入密送邮箱，多个邮箱用回车分隔"
+          :placeholder="$t('v.k0643')"
           class="!w-full"
         />
       </el-form-item>
@@ -44,8 +44,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

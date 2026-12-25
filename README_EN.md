@@ -3,15 +3,16 @@
 <h1>Shengyu SaaS Pro</h1>
 
 <p>
-  <strong>True Multi-Tenancy · Self-Built BPM Engine · Yuxin Enterprise IM & Private LiveKit RTC · Full-Link Encryption · Plugin Marketplace</strong>
+  <strong>Hybrid Multi-Tenant Dynamic DataSources · JDK 25 + Spring Boot 4 · Self-Built BPM Engine · Yuxin Enterprise IM & Private LiveKit RTC · Full-Link Encryption · Plugin Marketplace</strong>
 </p>
 
 <p>
   <a href="https://shengyukj.top/en/"><img src="https://img.shields.io/badge/Docs-shengyukj.top-4f46e5.svg" alt="Official Docs"></a>
-  <img src="https://img.shields.io/badge/JDK-8%20%2F%2017-blue.svg" alt="JDK 8/17">
-  <img src="https://img.shields.io/badge/Spring%20Boot-2.7.18-6db33f.svg" alt="Spring Boot 2.7.18">
-  <img src="https://img.shields.io/badge/Vue-3.5-42b883.svg" alt="Vue 3.5">
+  <img src="https://img.shields.io/badge/JDK-25%2B-blue.svg" alt="JDK 25+">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2.1-6db33f.svg" alt="Spring Boot 4.2.1">
+  <img src="https://img.shields.io/badge/Vue-3.5%20%2B%20Vite%206-42b883.svg" alt="Vue 3.5 + Vite 6">
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B.svg" alt="Flutter 3">
+  <img src="https://img.shields.io/badge/DB-MySQL%208%20%7C%20PostgreSQL%20%7C%20DM8-00758f.svg" alt="Multi-DB">
   <img src="https://img.shields.io/badge/LiveKit-Private%20RTC-orange.svg" alt="LiveKit">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="Apache-2.0"></a>
 </p>
@@ -40,19 +41,20 @@ When building a multi-tenant SaaS product or delivering private enterprise deplo
 - **Platform Console** (`Vue 3.5`): manages tenants, packages, plugin listings & order reviews, OAuth2 overrides, and mobile app releases.
 - **Tenant Console** (`Vue 3.5`): manages org charts, RBAC & data scope, self-built BPM workflows, plugin subscriptions, and IM audit logs.
 - **Yuxin Client** (`Flutter 3` for Android / iOS / Web): consumes your tenant org chart directly for 1v1/group chat, file previews, and private LiveKit calls.
-- **Core Library** (`shengyu-core`, 20 Spring Boot Starters): cleanly separated from business modules (`io.github.jinzheyi:shengyu-core-bom:1.1.0`) for maintainability and private delivery.
+- **Core Library** (`shengyu-core`, 20 Spring Boot 4 Starters on **JDK 25+**): cleanly separated from business modules (`io.github.jinzheyi:shengyu-core-bom:2.0.0`) for maintainability and private delivery.
 
 ---
 
 ## Five Core Capabilities
 
-### 1. True Multi-Tenant Architecture
+### 1. True Multi-Tenant Architecture & Hybrid Dynamic DataSources
 
-Isolation is enforced across UI apps, API routes, Spring Security expressions, SQL queries, Redis keys, message queues, and scheduled jobs:
+Isolation is enforced across UI apps, API routes, Spring Security expressions, dynamic DB routing, SQL queries, Redis keys, message queues, and scheduled jobs:
 
 - **Physical App & Route Split**: Platform Console (`/platform-api`, `@ps.hasPermission`) and Tenant Console (`/admin-api`, `@ss.hasPermission`) are completely separated; mobile & IM use `/app-api`.
+- **Hybrid Multi-Tenant Dynamic DataSources**: Four isolation tiers — **Shared Pool (`SHARED_POOL`), Cell Sharding Pool (`CELL_POOL`), Dedicated Master-Slave Read/Write Split (`DEDICATED_DB`), and Customer Remote Hosted DB (`REMOTE_DEDICATED`, Direct / SSL / SSH Tunnel)** — supporting **MySQL 8, PostgreSQL, and Dameng DM8** with visual health probes, schema & seed initialization, hot reload, downgrade guardrails, and reverse migration cleanup.
 - **Automatic Data & Cache Isolation**: `shengyu-spring-boot-starter-biz-tenant` appends `tenant_id` via MyBatis-Plus (`platform`/`tenant`/`infra` prefixes exempted), appends `:<tenantId>` to Spring Cache keys, and propagates tenant context across MQ and `@TenantJob`.
-- **Packages, Quotas & Multi-Company Switching**: Platform-managed menu packages, seat quotas (`account_count`), tenant-level OAuth2 overrides, and seamless multi-company switching (`system_saas_user` decoupled from `system_users`).
+- **Enterprise Governance & Full-Stack i18n**: Platform-managed menu packages, seat quotas (`account_count`), **per-tenant DingTalk/WeCom OAuth client overrides with 3-tier fallback**, live-reloaded `infra_config` operational parameters, seamless multi-company switching (`system_saas_user`), and end-to-end **ZH/EN i18n (menus + backend error codes + dicts + UI) with refined dark/light themes**.
 
 | Platform Operations Console | Tenant & Package Governance |
 | :---: | :---: |
@@ -128,10 +130,10 @@ Turn vertical modules into independently priced SaaS add-ons:
 
 ### Prerequisites
 
-JDK 8 (or JDK 17) · Maven 3.6+ · MySQL 8.0+ · Redis 6.0+ · Node.js 18+ · pnpm 8.6+ · Flutter stable (optional)
+JDK 25+ · Maven 3.9+ · MySQL 8.0+ (or PostgreSQL / DM8) · Redis 6.0+ · Node.js 22+ · pnpm 9+ · Flutter stable (optional)
 
 ```bash
-# 1. Clone and import the single SQL baseline (147 tables, including 30 sy_bpm_* tables)
+# 1. Clone and import the single SQL baseline (150 tables, including 30 sy_bpm_* tables)
 git clone https://github.com/jinzheyi/yubb-saas-pro.git
 cd yubb-saas-pro
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS \`shengyu-saas\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"

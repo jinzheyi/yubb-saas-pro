@@ -10,7 +10,7 @@
   >
     <template #header>
       <div class="flex items-center justify-between pr-6">
-        <span class="text-base font-semibold text-slate-800">动作与多情况规则配置</span>
+        <span class="text-base font-semibold text-slate-800">{{ $t('bpm.k0245') }}</span>
         <WindowZoomToggle v-model="isFullscreen" />
       </div>
     </template>
@@ -18,9 +18,9 @@
       <!-- 运维快速配置向导 -->
       <div class="flex items-center justify-between rounded-lg border border-indigo-100 bg-indigo-50/60 px-3.5 py-2 text-[12px] text-indigo-900">
         <div class="flex items-center gap-2">
-          <span class="rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">配置向导</span>
+          <span class="rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{{ $t('bpm.k1423') }}</span>
           <span>
-            <b>① 何时触发</b>（无条件/按表单条件）→ <b>② 执行什么动作</b>（内置规则或后端业务动作）→ <b>③ 参数映射</b>（把表单字段传给动作）→ <b>④ 在线试算</b>验证效果
+            <b>{{ $t('bpm.k0035') }}</b>{{ $t('bpm.k1474') }} <b>{{ $t('bpm.k0039') }}</b>{{ $t('bpm.k1472') }} <b>{{ $t('bpm.k0040') }}</b>{{ $t('bpm.k1473') }} <b>{{ $t('bpm.k0042') }}</b>{{ $t('bpm.k1463') }}
           </span>
         </div>
       </div>
@@ -30,12 +30,12 @@
         <div class="mb-2.5 flex items-center justify-between">
           <div class="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
             <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-100 text-[11px] text-indigo-700">1</span>
-            <span>触发条件（多情况分流）</span>
-            <FieldHelpTip content="可配置「只有当表单满足特定条件时才执行本动作」（例如：请假类型 = 年假 时才扣减年假额度）。不配置则无条件执行。" />
+            <span>{{ $t('bpm.k1153') }}</span>
+            <FieldHelpTip :content="$t('bpm.k0320')" />
           </div>
           <el-radio-group v-model="condEnabled" size="small">
-            <el-radio-button :label="false">无条件执行</el-radio-button>
-            <el-radio-button :label="true">按条件执行</el-radio-button>
+            <el-radio-button :value="false">{{ $t('bpm.k0768') }}</el-radio-button>
+            <el-radio-button :value="true">{{ $t('bpm.k0679') }}</el-radio-button>
           </el-radio-group>
         </div>
 
@@ -55,17 +55,17 @@
       <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5 space-y-3">
         <div class="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
           <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-100 text-[11px] text-indigo-700">2</span>
-          <span>动作类型与配置</span>
-          <FieldHelpTip content="优先推荐使用免代码内置动作（表单字段赋值 / 规则校验拦截）；复杂外部联动可使用动态数据源、Spring Bean 或 Webhook。" />
+          <span>{{ $t('bpm.k0248') }}</span>
+          <FieldHelpTip :content="$t('bpm.k0117')" />
         </div>
 
         <el-form label-width="110px" size="small">
-          <el-form-item label="动作名称">
-            <el-input v-model="draft.label" placeholder="可选，给运维看易懂的备注名（如：扣减年假额度）" />
+          <el-form-item :label="$t('bpm.k0246')">
+            <el-input v-model="draft.label" :placeholder="$t('bpm.k0317')" />
           </el-form-item>
 
-          <el-form-item label="动作类型" required>
-            <el-select v-model="draft.actionCode" filterable placeholder="请选择动作类型（支持搜索名称或编码）" style="width: 100%" @change="handleActionChange">
+          <el-form-item :label="$t('bpm.k0247')" required>
+            <el-select v-model="draft.actionCode" filterable :placeholder="$t('bpm.k1260')" style="width: 100%" @change="handleActionChange">
               <el-option-group v-for="grp in groupedActionOptions" :key="grp.label" :label="grp.label">
                 <el-option v-for="act in grp.options" :key="act.actionCode" :label="act.actionName" :value="act.actionCode">
                   <div class="flex items-center justify-between gap-4">
@@ -85,7 +85,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2 text-slate-700">
                 <el-tag size="small" :type="selectedActionMeta.category === 'builtin' ? 'success' : selectedActionMeta.category === 'backend_action' ? 'primary' : 'warning'" effect="light">
-                  {{ selectedActionMeta.sourceType || (selectedActionMeta.category === 'builtin' ? '系统内置' : '外部/服务') }}
+                  {{ selectedActionMeta.sourceType || (selectedActionMeta.category === 'builtin' ? $t('bpm.actionBuiltin') : $t('bpm.actionExternal')) }}
                 </el-tag>
                 <span class="font-medium">{{ selectedActionMeta.sourceLocation || selectedActionMeta.description }}</span>
                 <span class="font-mono text-[11px] text-slate-400">code: {{ selectedActionMeta.actionCode }}</span>
@@ -97,19 +97,19 @@
                 size="small"
                 @click="applyRecommendedInputs(true)"
               >
-                一键填入推荐入参
+                {{ $t('bpm.k0049') }}
               </el-button>
             </div>
             <div v-if="selectedActionMeta.description" class="text-slate-500">{{ selectedActionMeta.description }}</div>
             <div v-if="selectedActionMeta.inputParams?.length || selectedActionMeta.outputParams?.length" class="flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-[11px]">
               <div v-if="selectedActionMeta.inputParams?.length" class="text-slate-600">
-                <span class="font-medium text-slate-700">需要入参：</span>
+                <span class="font-medium text-slate-700">{{ $t('bpm.k1448') }}</span>
                 <span v-for="(p, idx) in selectedActionMeta.inputParams" :key="p.key">
                   <code class="rounded bg-slate-100 px-1 text-indigo-700">{{ p.key }}</code>({{ p.label }})<span v-if="idx < selectedActionMeta.inputParams.length - 1">、</span>
                 </span>
               </div>
               <div v-if="selectedActionMeta.outputParams?.length" class="text-slate-600">
-                <span class="font-medium text-slate-700">返回出参：</span>
+                <span class="font-medium text-slate-700">{{ $t('bpm.k1356') }}</span>
                 <span v-for="(p, idx) in selectedActionMeta.outputParams" :key="p.key">
                   <code class="rounded bg-slate-100 px-1 text-emerald-700">{{ p.key }}</code>({{ p.label }})<span v-if="idx < selectedActionMeta.outputParams.length - 1">、</span>
                 </span>
@@ -122,8 +122,8 @@
             <el-form-item>
               <template #label>
                 <span class="inline-flex items-center gap-1">
-                  <span>赋值规则</span>
-                  <FieldHelpTip content="将固定值、系统变量（如当前时间）或其他表单字段值写入目标表单字段/流程变量，供后续节点或条件分支使用。" />
+                  <span>{{ $t('bpm.k1313') }}</span>
+                  <FieldHelpTip :content="$t('bpm.k0490')" />
                 </span>
               </template>
               <div class="w-full space-y-2 rounded bg-white p-2.5 border border-slate-100">
@@ -132,39 +132,39 @@
                     v-model="row.targetField"
                     :form-structure="formStructure"
                     :include-system-vars="false"
-                    placeholder="目标字段（可选或自填）"
+                    :placeholder="$t('bpm.k0984')"
                     size="small"
                     style="width: 200px"
                   />
                   <span class="text-slate-400">=</span>
                   <el-select v-model="row.sourceType" size="small" style="width: 110px" @change="row.sourceValue = ''">
-                    <el-option label="固定值" value="fixed" />
-                    <el-option label="表单字段" value="formField" />
-                    <el-option label="系统变量" value="systemVar" />
+                    <el-option :label="$t('bpm.k0365')" value="fixed" />
+                    <el-option :label="$t('bpm.k1126')" value="formField" />
+                    <el-option :label="$t('bpm.k1040')" value="systemVar" />
                   </el-select>
                   <FlowFieldSelect
                     v-if="row.sourceType === 'formField'"
                     v-model="row.sourceValue"
                     :form-structure="formStructure"
-                    placeholder="选择来源字段"
+                    :placeholder="$t('bpm.k1392')"
                     size="small"
                     class="flex-1"
                   />
-                  <el-select v-else-if="row.sourceType === 'systemVar'" v-model="row.sourceValue" placeholder="选择系统变量" size="small" class="flex-1">
-                    <el-option label="当前日期时间 (now)" value="now" />
-                    <el-option label="当前日期 (today)" value="today" />
-                    <el-option label="流程实例ID (instanceId)" value="instanceId" />
-                    <el-option label="发起人ID (startUserId)" value="startUserId" />
-                    <el-option label="发起人姓名 (startUserName)" value="startUserName">发起人姓名 (startUserName，等价 startUserNickname)</el-option>
-                    <el-option label="当前审批人ID (operatorId)" value="operatorId" />
-                    <el-option label="当前审批人姓名 (operatorName)" value="operatorName" />
-                    <el-option label="当前节点名称 (nodeName)" value="nodeName" />
-                    <el-option label="审批操作类型 (actionType)" value="actionType" />
+                  <el-select v-else-if="row.sourceType === 'systemVar'" v-model="row.sourceValue" :placeholder="$t('bpm.k1394')" size="small" class="flex-1">
+                    <el-option :label="$t('bpm.k0588')" value="now" />
+                    <el-option :label="$t('bpm.k0586')" value="today" />
+                    <el-option :label="$t('bpm.k0890')" value="instanceId" />
+                    <el-option :label="$t('bpm.k0272')" value="startUserId" />
+                    <el-option :label="$t('bpm.k0275')" value="startUserName">{{ $t('bpm.k0276') }}</el-option>
+                    <el-option :label="$t('bpm.k0578')" value="operatorId" />
+                    <el-option :label="$t('bpm.k0580')" value="operatorName" />
+                    <el-option :label="$t('bpm.k0600')" value="nodeName" />
+                    <el-option :label="$t('bpm.k0469')" value="actionType" />
                   </el-select>
-                  <el-input v-else v-model="row.sourceValue" placeholder="输入固定值（如：已财务审核）" size="small" class="flex-1" />
+                  <el-input v-else v-model="row.sourceValue" :placeholder="$t('bpm.k1341')" size="small" class="flex-1" />
                   <el-button link type="danger" size="small" :icon="Delete" @click="draft.fieldAssignments.splice(idx, 1)" />
                 </div>
-                <el-button link type="primary" size="small" :icon="Plus" @click="addFieldAssignment">添加赋值项</el-button>
+                <el-button link type="primary" size="small" :icon="Plus" @click="addFieldAssignment">{{ $t('bpm.k0941') }}</el-button>
               </div>
             </el-form-item>
           </template>
@@ -174,23 +174,23 @@
             <el-form-item>
               <template #label>
                 <span class="inline-flex items-center gap-1">
-                  <span>通过条件</span>
-                  <FieldHelpTip content="只有满足以下全部校验规则时才允许放行；不满足时将直接阻断并向用户弹出下方配置的错误提示语。" />
+                  <span>{{ $t('bpm.k1415') }}</span>
+                  <FieldHelpTip :content="$t('bpm.k0309')" />
                 </span>
               </template>
               <div class="w-full space-y-2 rounded bg-white p-2.5 border border-slate-100">
                 <div class="flex items-center gap-2 text-[12px] text-slate-600">
-                  <span>校验逻辑：</span>
+                  <span>{{ $t('bpm.k0856') }}</span>
                   <el-radio-group v-model="draft.validateLogic" size="small">
-                    <el-radio label="AND">必须全部满足</el-radio>
-                    <el-radio label="OR">满足任一即可</el-radio>
+                    <el-radio value="AND">{{ $t('bpm.k0615') }}</el-radio>
+                    <el-radio value="OR">{{ $t('bpm.k0947') }}</el-radio>
                   </el-radio-group>
                 </div>
                 <div v-for="(r, idx) in draft.validateRules" :key="idx" class="flex items-center gap-2">
                   <FlowFieldSelect
                     v-model="r.field"
                     :form-structure="formStructure"
-                    placeholder="选择待校验字段"
+                    :placeholder="$t('bpm.k1386')"
                     size="small"
                     style="width: 200px"
                   />
@@ -199,39 +199,39 @@
                   </el-select>
                   <template v-if="r.op !== 'empty' && r.op !== 'not_empty'">
                     <el-select v-model="r.valueType" size="small" style="width: 92px" @change="r.value = ''">
-                      <el-option label="固定值" value="fixed" />
-                      <el-option label="表单字段" value="field" />
+                      <el-option :label="$t('bpm.k0365')" value="fixed" />
+                      <el-option :label="$t('bpm.k1126')" value="field" />
                     </el-select>
                     <FlowFieldSelect
                       v-if="r.valueType === 'field'"
                       v-model="r.value"
                       :form-structure="formStructure"
-                      placeholder="选择对比字段（如剩余余额）"
+                      :placeholder="$t('bpm.k1383')"
                       size="small"
                       class="flex-1"
                     />
                     <el-input
                       v-else
                       v-model="r.value"
-                      placeholder="期望值"
+                      :placeholder="$t('bpm.k0814')"
                       size="small"
                       class="flex-1"
                     />
                   </template>
-                  <span v-else class="flex-1 text-[12px] text-slate-400">无需填写比较值</span>
+                  <span v-else class="flex-1 text-[12px] text-slate-400">{{ $t('bpm.k0770') }}</span>
                   <el-button link type="danger" size="small" :icon="Delete" @click="draft.validateRules.splice(idx, 1)" />
                 </div>
-                <el-button link type="primary" size="small" :icon="Plus" @click="addValidateRule">添加校验规则</el-button>
+                <el-button link type="primary" size="small" :icon="Plus" @click="addValidateRule">{{ $t('bpm.k0937') }}</el-button>
               </div>
             </el-form-item>
-            <el-form-item label="拦截提示语" required>
-              <el-input v-model="draft.errorMessage" placeholder="如：请假天数不能大于 30 天，请调整后提交！" />
+            <el-form-item :label="$t('bpm.k0668')" required>
+              <el-input v-model="draft.errorMessage" :placeholder="$t('bpm.k0415')" />
             </el-form-item>
           </template>
 
           <!-- 数据源 -->
-          <el-form-item v-else-if="draft.actionCode === 'datasource'" label="选择数据源" required>
-            <el-select v-model="draft.dsCode" filterable placeholder="选择已注册动态数据源" style="width: 100%">
+          <el-form-item v-else-if="draft.actionCode === 'datasource'" :label="$t('bpm.k1388')" required>
+            <el-select v-model="draft.dsCode" filterable :placeholder="$t('bpm.k1384')" style="width: 100%">
               <el-option v-for="ds in dataSourceOptions" :key="ds.dsCode" :label="`${ds.dsName} (${ds.dsCode})`" :value="ds.dsCode" />
             </el-select>
           </el-form-item>
@@ -241,7 +241,7 @@
             <el-form-item required>
               <template #label>
                 <span class="inline-flex items-center gap-1">
-                  <span>已注册服务</span>
+                  <span>{{ $t('bpm.k0527') }}</span>
                   <FieldHelpTip :content="CODE_FIELD_HELP.beanName" />
                 </span>
               </template>
@@ -256,7 +256,7 @@
             </el-form-item>
           </template>
           <!-- HTTP Webhook -->
-          <el-form-item v-else-if="draft.actionCode === 'http_webhook'" label="回调地址" required>
+          <el-form-item v-else-if="draft.actionCode === 'http_webhook'" :label="$t('bpm.k0360')" required>
             <div class="flex w-full gap-2">
               <el-select v-model="draft.method" style="width: 100px">
                 <el-option label="POST" value="POST" />
@@ -272,12 +272,12 @@
       <div v-if="needsParamMapping" class="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5 space-y-3">
         <div class="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
           <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-100 text-[11px] text-indigo-700">3</span>
-          <span>参数映射与结果回写</span>
-          <FieldHelpTip content="入参映射：把表单字段或系统变量传给数据源/接口；出参回写：把接口返回 JSON 中的字段自动写回流程表单变量。" />
+          <span>{{ $t('bpm.k0267') }}</span>
+          <FieldHelpTip :content="$t('bpm.k0177')" />
         </div>
 
         <div class="space-y-2">
-          <div class="text-[12px] font-medium text-slate-600">入参映射（动作接收参数 ← 表单字段/系统变量）</div>
+          <div class="text-[12px] font-medium text-slate-600">{{ $t('bpm.k0175') }}</div>
           <ParamMappingEditor
             v-model="draft.paramMappings"
             :form-structure="formStructure"
@@ -289,7 +289,7 @@
         </div>
 
         <div class="space-y-2 border-t border-slate-200 pt-2.5">
-          <div class="text-[12px] font-medium text-slate-600">出参回写（接口返回字段 → 写回表单变量）</div>
+          <div class="text-[12px] font-medium text-slate-600">{{ $t('bpm.k0205') }}</div>
           <OutputMappingEditor
             v-model="draft.outputMapping"
             :form-structure="formStructure"
@@ -304,30 +304,30 @@
       <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5 space-y-3">
         <div class="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
           <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-100 text-[11px] text-indigo-700">4</span>
-          <span>执行策略与在线沙箱试算</span>
+          <span>{{ $t('bpm.k0650') }}</span>
         </div>
 
         <div class="flex flex-wrap items-center gap-4 text-[12px]">
           <div v-if="showOnAction" class="flex items-center gap-1.5">
-            <span class="text-slate-600">触发操作：</span>
+            <span class="text-slate-600">{{ $t('bpm.k1150') }}</span>
             <el-select v-model="draft.onAction" size="small" style="width: 120px">
-              <el-option label="仅同意时" value="approve" />
-              <el-option label="仅驳回时" value="reject" />
-              <el-option label="全部操作" value="all" />
+              <el-option :label="$t('bpm.k0098')" value="approve" />
+              <el-option :label="$t('bpm.k0106')" value="reject" />
+              <el-option :label="$t('bpm.k0182')" value="all" />
             </el-select>
           </div>
           <div v-if="showSyncMode" class="flex items-center gap-1.5">
-            <span class="text-slate-600">事务模式：</span>
+            <span class="text-slate-600">{{ $t('bpm.k0092') }}</span>
             <el-select v-model="draft.syncMode" size="small" style="width: 120px">
-              <el-option label="同步事务" value="sync" />
-              <el-option label="异步补偿" value="async" />
+              <el-option :label="$t('bpm.k0328')" value="sync" />
+              <el-option :label="$t('bpm.k0563')" value="async" />
             </el-select>
           </div>
           <div v-if="showOnError" class="flex items-center gap-1.5">
-            <span class="text-slate-600">异常处理：</span>
+            <span class="text-slate-600">{{ $t('bpm.k0561') }}</span>
             <el-select v-model="draft.onError" size="small" style="width: 120px">
-              <el-option label="失败阻断" value="block" />
-              <el-option label="失败忽略" value="ignore" />
+              <el-option :label="$t('bpm.k0406')" value="block" />
+              <el-option :label="$t('bpm.k0405')" value="ignore" />
             </el-select>
           </div>
         </div>
@@ -335,41 +335,41 @@
         <!-- 沙箱试算 -->
         <div class="rounded border border-indigo-100 bg-indigo-50/40 p-2.5 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-[12px] font-medium text-indigo-900">模拟表单变量试算（验证条件命中与参数映射）</span>
+            <span class="text-[12px] font-medium text-indigo-900">{{ $t('bpm.k0862') }}</span>
             <div class="flex items-center gap-3">
-              <el-checkbox v-if="needsParamMapping" v-model="realExecute" size="small">真实调用动作</el-checkbox>
-              <el-button type="primary" plain size="small" :loading="testing" @click="runSandboxTest">试算验证</el-button>
+              <el-checkbox v-if="needsParamMapping" v-model="realExecute" size="small">{{ $t('bpm.k0990') }}</el-checkbox>
+              <el-button type="primary" plain size="small" :loading="testing" @click="runSandboxTest">{{ $t('bpm.k1170') }}</el-button>
             </div>
           </div>
           <div class="space-y-2">
             <div class="text-[12px] text-slate-500">
-              按下方列出的变量填写模拟值（已根据当前条件与参数自动列出），无需手写 JSON：
+              {{ $t('bpm.k0673') }}
             </div>
             <div v-for="(r, idx) in simRows" :key="idx" class="flex items-center gap-2">
-              <el-input v-model="r.key" size="small" class="font-mono" style="width: 220px" placeholder="变量名">
-                <template #prepend>{{ r.label || '变量' }}</template>
+              <el-input v-model="r.key" size="small" class="font-mono" style="width: 220px" :placeholder="$t('bpm.k0305')">
+                <template #prepend>{{ r.label || $t('bpm.k0303') }}</template>
               </el-input>
               <span class="text-slate-400">=</span>
-              <el-input v-model="r.value" size="small" placeholder="模拟值" class="flex-1" />
+              <el-input v-model="r.value" size="small" :placeholder="$t('bpm.k0860')" class="flex-1" />
               <el-button link type="danger" size="small" :icon="Delete" @click="simRows.splice(idx, 1)" />
             </div>
             <div class="flex items-center gap-2">
-              <el-input v-model="newSimKey" size="small" style="width: 220px" placeholder="其它变量名（可选）" />
-              <el-button size="small" :icon="Plus" @click="addSimRow">添加变量</el-button>
+              <el-input v-model="newSimKey" size="small" style="width: 220px" :placeholder="$t('bpm.k0195')" />
+              <el-button size="small" :icon="Plus" @click="addSimRow">{{ $t('bpm.k0930') }}</el-button>
             </div>
           </div>
           <div v-if="testResult" class="rounded bg-white p-2 text-[12px] border border-indigo-100 space-y-1">
             <div>
-              条件评估：
+              {{ $t('bpm.k0840') }}
               <el-tag :type="testResult.conditionMatched ? 'success' : 'info'" size="small">
-                {{ testResult.conditionMatched ? '命中' : '未命中（将跳过）' }}
+                {{ testResult.conditionMatched ? $t('bpm.k0352') : $t('bpm.k0821') }}
               </el-tag>
             </div>
             <div v-if="testResult.resolvedParams" class="text-slate-600">
-              解析入参：<code>{{ JSON.stringify(testResult.resolvedParams) }}</code>
+              {{ $t('bpm.k1142') }}<code>{{ JSON.stringify(testResult.resolvedParams) }}</code>
             </div>
             <div v-if="testResult.result" class="text-slate-700">
-              执行结果：<code>{{ JSON.stringify(testResult.result) }}</code>
+              {{ $t('bpm.k0651') }}<code>{{ JSON.stringify(testResult.result) }}</code>
             </div>
             <div v-if="testResult.error" class="text-red-600">错误：{{ testResult.error }}</div>
             <div v-if="testResult.message && !testResult.result" class="text-slate-500">{{ testResult.message }}</div>
@@ -379,8 +379,8 @@
     </div>
 
     <template #footer>
-      <el-button @click="$emit('update:modelValue', false)">取消</el-button>
-      <el-button type="primary" @click="confirmSave">确认应用</el-button>
+      <el-button @click="$emit('update:modelValue', false)">{{ $t('bpm.k0293') }}</el-button>
+      <el-button type="primary" @click="confirmSave">{{ $t('bpm.k1011') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -399,6 +399,8 @@ import ParamMappingEditor from './ParamMappingEditor.vue';
 import OutputMappingEditor from './OutputMappingEditor.vue';
 import { CODE_FIELD_HELP, extractDataSourceParams } from '../utils/codeField.js';
 import WindowZoomToggle from './WindowZoomToggle.vue';
+import { bt } from '@/utils/bpmI18n'
+import { localizeBpmAction } from '@/utils/bpmActionI18n'
 
 const props = defineProps<{
   modelValue: boolean;
@@ -415,16 +417,16 @@ const props = defineProps<{
 const emit = defineEmits(['update:modelValue', 'confirm']);
 
 const OP_OPTIONS = [
-  { label: '等于 (=)', value: 'eq' },
-  { label: '不等于 (!=)', value: 'ne' },
-  { label: '大于 (>)', value: 'gt' },
-  { label: '大于等于 (>=)', value: 'gte' },
-  { label: '小于 (<)', value: 'lt' },
-  { label: '小于等于 (<=)', value: 'lte' },
-  { label: '包含文本', value: 'contains' },
-  { label: '属于集合 (IN)', value: 'in' },
-  { label: '为空', value: 'empty' },
-  { label: '不为空', value: 'not_empty' },
+  { label: bt('bpm.k1028'), value: 'eq' },
+  { label: bt('bpm.k0066'), value: 'ne' },
+  { label: bt('bpm.k0399'), value: 'gt' },
+  { label: bt('bpm.k0401'), value: 'gte' },
+  { label: bt('bpm.k0493'), value: 'lt' },
+  { label: bt('bpm.k0495'), value: 'lte' },
+  { label: bt('bpm.k0254'), value: 'contains' },
+  { label: bt('bpm.k0500'), value: 'in' },
+  { label: bt('bpm.k0088'), value: 'empty' },
+  { label: bt('bpm.k0060'), value: 'not_empty' },
 ];
 
 /** 数据源动作：参数名从所选数据源配置中自动识别 */
@@ -467,11 +469,11 @@ const buildSimVars = () => {
 const addSimRow = () => {
   const key = newSimKey.value.trim();
   if (!key) {
-    ElMessage.warning('请输入变量名');
+    ElMessage.warning(bt('bpm.k1232'));
     return;
   }
   if (simRows.value.some((r) => r.key === key)) {
-    ElMessage.warning('该变量已存在');
+    ElMessage.warning(bt('bpm.k1177'));
     return;
   }
   simRows.value.push({ key, value: '' });
@@ -508,10 +510,13 @@ const getFieldValueOptions = (fieldKey: string): Array<{ label: string; value: s
 
 const needsParamMapping = computed(() => !['set_field', 'validate_rule', 'system_log'].includes(draft.actionCode));
 
-const selectedActionMeta = computed(() => (props.actionOptions || []).find((a: any) => a.actionCode === draft.actionCode) || null);
+const selectedActionMeta = computed(() => {
+  const found = (props.actionOptions || []).find((a: any) => a.actionCode === draft.actionCode);
+  return found ? localizeBpmAction(found) : null;
+});
 
 const groupedActionOptions = computed(() => {
-  const list = props.actionOptions || [];
+  const list = (props.actionOptions || []).map((a: any) => localizeBpmAction(a));
   const builtin: any[] = [];
   const backend: any[] = [];
   const integration: any[] = [];
@@ -525,9 +530,9 @@ const groupedActionOptions = computed(() => {
     }
   }
   const groups: Array<{ label: string; options: any[] }> = [];
-  if (builtin.length) groups.push({ label: '免代码内置能力（推荐，无需写代码）', options: builtin });
-  if (backend.length) groups.push({ label: '后端业务动作（Java @BpmAction 注册，可一键填参）', options: backend });
-  if (integration.length) groups.push({ label: '通用外部集成（数据源 / HTTP Webhook / Spring Bean）', options: integration });
+  if (builtin.length) groups.push({ label: bt('bpm.k0168'), options: builtin });
+  if (backend.length) groups.push({ label: bt('bpm.k0338'), options: backend });
+  if (integration.length) groups.push({ label: bt('bpm.k1412'), options: integration });
   return groups;
 });
 
@@ -674,11 +679,11 @@ const runSandboxTest = async () => {
 
 const confirmSave = () => {
   if (draft.actionCode === 'validate_rule' && !draft.errorMessage) {
-    ElMessage.warning('请填写规则校验不通过时的拦截提示语');
+    ElMessage.warning(bt('bpm.k1213'));
     return;
   }
   if (draft.actionCode === 'datasource' && !draft.dsCode) {
-    ElMessage.warning('请选择动态数据源');
+    ElMessage.warning(bt('bpm.k1261'));
     return;
   }
   emit('confirm', buildPayload());

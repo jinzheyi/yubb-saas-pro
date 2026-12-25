@@ -1,21 +1,23 @@
 <template>
   <el-table :data="socialUsers" :show-header="false">
-    <el-table-column fixed="left" title="序号" type="seq" width="60" />
-    <el-table-column align="left" label="社交平台" width="120">
+    <el-table-column fixed="left" :title="$t('v.k0288')" type="seq" width="60" />
+    <el-table-column align="left" :label="$t('ui.socialPlatform')" width="160">
       <template #default="{ row }">
-        <img :src="row.img" alt="" class="h-5 align-middle" />
-        <p class="mr-5">{{ row.title }}</p>
+        <div class="flex items-center gap-2">
+          <img :src="row.img" alt="" class="h-5 w-5 shrink-0 align-middle" />
+          <span>{{ getSocialTitle(row) }}</span>
+        </div>
       </template>
     </el-table-column>
-    <el-table-column align="center" label="操作">
+    <el-table-column align="center" :label="$t('ui.actions')">
       <template #default="{ row }">
         <template v-if="row.openid">
-          已绑定
-          <XTextButton class="mr-5" title="(解绑)" type="primary" @click="unbind(row)" />
+          {{ $t('v.k0276') }}
+          <XTextButton class="mr-5" :title="$t('v.k0002')" type="primary" @click="unbind(row)" />
         </template>
         <template v-else>
-          未绑定
-          <XTextButton class="mr-5" title="(绑定)" type="primary" @click="bind(row)" />
+          {{ $t('v.k0440') }}
+          <XTextButton class="mr-5" :title="$t('v.k0001')" type="primary" @click="bind(row)" />
         </template>
       </template>
     </el-table-column>
@@ -30,6 +32,14 @@ defineOptions({ name: 'UserSocial' })
 defineProps<{
   activeName: string
 }>()
+const { t, locale } = useI18n()
+const getSocialTitle = (row: any) => {
+  if (locale.value === 'en') {
+    if (row.source === 'dingtalk') return 'DingTalk'
+    if (row.source === 'wechat_enterprise') return 'WeCom'
+  }
+  return row.title
+}
 const message = useMessage()
 const socialUsers = ref<any[]>([])
 const userInfo = ref<ProfileVO>()
@@ -64,7 +74,7 @@ const bindSocial = () => {
     return
   }
   socialBind(type, code, state).then(async () => {
-    message.success('绑定成功')
+    message.success(t('common.updateSuccess'))
     emit('update:activeName', 'userSocial')
     await initSocial()
     router.replace({ path: route.path })
@@ -90,7 +100,7 @@ const unbind = async (row) => {
   if (res) {
     row.openid = undefined
   }
-  message.success('解绑成功')
+  message.success(t('common.delSuccess'))
 }
 
 onMounted(async () => {

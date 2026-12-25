@@ -28,7 +28,7 @@
         </div>
       </el-scrollbar>
       <div class="create-approval-header-right">
-        <el-button v-show="!isView" type="primary" :loading="submitting" @click="submitHandler">发布</el-button>
+        <el-button v-show="!isView" type="primary" :loading="submitting" @click="submitHandler">{{ $t('ui.publish') }}</el-button>
       </div>
     </div>
     <div v-loading="loading" class="create-approval-main">
@@ -51,6 +51,7 @@
   import { useTagsViewStore } from '@/store/modules/tagsView';
   import { ElMessage } from 'element-plus';
   import { flowIconPrefix } from '@/utils';
+import { bt } from '@/utils/bpmI18n'
   const tagsView = useTagsViewStore();
   const router = useRouter();
   const route = useRoute();
@@ -68,17 +69,17 @@
   const currentProcessType = computed(() => normalizeProcessType(processType.value || route.query.type));
   const processTypeMeta = computed(() => {
     const map = {
-      main: { label: '自主审批', tagType: 'primary' },
-      business: { label: '业务流程', tagType: 'success' },
-      child: { label: '公共子流程', tagType: 'warning' },
+      main: { label: bt('bpm.k1081'), tagType: 'primary' },
+      business: { label: bt('bpm.k0083'), tagType: 'success' },
+      child: { label: bt('bpm.k0187'), tagType: 'warning' },
     };
     return map[currentProcessType.value] || map.main;
   });
   const componentsArr = computed(() => {
-    const basic = { component: BasicInfoTab, label: '基础信息', value: '基础信息' };
-    const form = { component: FormDesignTab, label: '表单设计', value: '表单设计' };
-    const flow = { component: FlowDesignTab, label: '流程设计', value: '流程设计' };
-    const extend = { component: ExtendSetTab, label: '扩展设置', value: '扩展设置' };
+    const basic = { component: BasicInfoTab, label: bt('bpm.k0375'), value: '基础信息' };
+    const form = { component: FormDesignTab, label: bt('bpm.k1134'), value: '表单设计' };
+    const flow = { component: FlowDesignTab, label: bt('bpm.k0913'), value: '流程设计' };
+    const extend = { component: ExtendSetTab, label: bt('bpm.k0652'), value: '扩展设置' };
     if (currentProcessType.value === 'business') return [basic, flow, extend];
     if (currentProcessType.value === 'child') return [basic, form, flow];
     return [basic, form, flow, extend];
@@ -144,7 +145,7 @@
         processPermissionList: processPermissionList.value,
       };
       await process.progressCreateApi(params);
-      ElMessage.success('操作成功');
+      ElMessage.success(bt('bpm.k0726'));
       // 创建完成 删除 当前tab页
       removeCurTab();
     } finally {
@@ -170,7 +171,7 @@
       await _validate().catch((e) => {
         activeTab.value = componentsArr.value[i].label;
         if (activeTab.value === '表单设计') {
-          ElMessage.error('请为流程设计表单内容');
+          ElMessage.error(bt('bpm.k1187'));
         } else if (activeTab.value === '流程设计') {
           const list = Array.isArray(e) ? e : [];
           const msg = list.length

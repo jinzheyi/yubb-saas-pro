@@ -17,7 +17,7 @@ import com.shengyu.module.platform.dal.redis.oauth2.PlatformOAuth2AccessTokenRed
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -73,7 +73,7 @@ public class PlatformOAuth2TokenServiceImpl implements PlatformOAuth2TokenServic
         // 移除相关的访问令牌
         List<PlatformOAuth2AccessTokenDO> accessTokenDOs = oauth2AccessTokenMapperPlatform.selectListByRefreshToken(refreshToken);
         if (CollUtil.isNotEmpty(accessTokenDOs)) {
-            oauth2AccessTokenMapperPlatform.deleteBatchIds(convertSet(accessTokenDOs, PlatformOAuth2AccessTokenDO::getId));
+            oauth2AccessTokenMapperPlatform.deleteByIds(convertSet(accessTokenDOs, PlatformOAuth2AccessTokenDO::getId));
             oauth2AccessTokenRedisDAOPlatform.deleteList(convertSet(accessTokenDOs, PlatformOAuth2AccessTokenDO::getAccessToken));
         }
 

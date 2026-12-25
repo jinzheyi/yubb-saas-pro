@@ -2,8 +2,8 @@
   <main class="workbench platform-workbench">
     <section class="command-hero">
       <div class="command-grid"></div>
-      <div class="command-copy"><span class="eyebrow"><Icon icon="ep:cpu" /> PLATFORM COMMAND</span><h1>平台运行一切就绪。</h1><p>从真实租户、成员与在线态，快速掌握今天的运营脉搏。</p></div>
-      <div v-if="hasPlatformUserAccess || hasTenantAccess" class="online-cluster"><div><span class="online-ring"><Icon icon="ep:connection" /></span><b>{{ visibleOnlineCount }}</b><small>当前在线</small></div><div class="online-breakdown"><span v-if="hasPlatformUserAccess"><i class="platform-dot"></i>平台 {{ overview.platformOnlineCount }}</span><span v-if="hasTenantAccess"><i class="tenant-dot"></i>租户 {{ overview.tenantOnlineCount }}</span></div></div>
+      <div class="command-copy"><span class="eyebrow"><Icon icon="ep:cpu" /> PLATFORM COMMAND</span><h1>{{ t('home.platformHeroTitle') }}</h1><p>{{ t('home.platformHeroDesc') }}</p></div>
+      <div v-if="hasPlatformUserAccess || hasTenantAccess" class="online-cluster"><div><span class="online-ring"><Icon icon="ep:connection" /></span><b>{{ visibleOnlineCount }}</b><small>{{ t('home.onlineNow') }}</small></div><div class="online-breakdown"><span v-if="hasPlatformUserAccess"><i class="platform-dot"></i>{{ t('home.platformLabel') }} {{ overview.platformOnlineCount }}</span><span v-if="hasTenantAccess"><i class="tenant-dot"></i>{{ t('home.tenantLabel') }} {{ overview.tenantOnlineCount }}</span></div></div>
     </section>
 
     <section v-if="metrics.length" class="metric-grid" v-loading="loading">
@@ -14,13 +14,13 @@
 
     <section v-if="hasTenantAccess || hasNoticeAccess" :class="['dashboard-grid', { 'dashboard-grid--single': !hasTenantAccess }]">
       <article v-if="hasTenantAccess" class="tenant-panel panel" v-loading="loading">
-        <header><div><span class="panel-kicker">TENANT RADAR</span><h2>新增租户</h2></div><button type="button" class="text-action" @click="go('/system/tenant/list')">进入租户列表 <Icon icon="ep:arrow-right" /></button></header>
-        <div v-if="overview.recentTenants.length" class="tenant-list"><button v-for="tenant in overview.recentTenants" :key="tenant.id" type="button" class="tenant-row" @click="go('/system/tenant/list')"><span class="tenant-avatar">{{ tenant.name.slice(0, 1) }}</span><span class="tenant-name"><b>{{ tenant.name }}</b><small>创建于 {{ date(tenant.createTime) }}</small></span><span class="tenant-status" :class="tenant.expireTime ? '' : 'healthy'">{{ tenant.expireTime ? '已配置期限' : '长期有效' }}</span><Icon icon="ep:arrow-right" /></button></div>
-        <div v-else class="empty-state"><Icon icon="ep:office-building" /><span>暂未创建租户</span></div>
+        <header><div><span class="panel-kicker">TENANT RADAR</span><h2>{{ t('home.recentTenants') }}</h2></div><button type="button" class="text-action" @click="go('/system/tenant/list')">{{ t('home.enterTenantList') }} <Icon icon="ep:arrow-right" /></button></header>
+        <div v-if="overview.recentTenants.length" class="tenant-list"><button v-for="tenant in overview.recentTenants" :key="tenant.id" type="button" class="tenant-row" @click="go('/system/tenant/list')"><span class="tenant-avatar">{{ tenant.name.slice(0, 1) }}</span><span class="tenant-name"><b>{{ tenant.name }}</b><small>{{ t('home.createdAt', { date: date(tenant.createTime) }) }}</small></span><span class="tenant-status" :class="tenant.expireTime ? '' : 'healthy'">{{ tenant.expireTime ? t('home.expireConfigured') : t('home.longTermValid') }}</span><Icon icon="ep:arrow-right" /></button></div>
+        <div v-else class="empty-state"><Icon icon="ep:office-building" /><span>{{ t('home.noTenantsYet') }}</span></div>
       </article>
       <aside :class="['side-stack', { 'side-stack--solo': !hasTenantAccess }]">
-        <article v-if="hasTenantAccess" class="panel insight-panel"><span class="panel-kicker">AI READY</span><div class="insight-top"><span class="insight-icon"><Icon icon="ep:magic-stick" /></span><div><h2>运营洞察准备中</h2><p>真实数据已接入，后续可直接启用 AI 运营建议。</p></div></div><div class="signal-row"><span>租户启用率</span><b>{{ activationRate }}%</b></div><div class="progress"><i :style="{ width: `${activationRate}%` }"></i></div></article>
-        <article v-if="hasNoticeAccess" class="panel notice-panel" v-loading="loading"><header><div><span class="panel-kicker">BROADCAST</span><h2>平台公告</h2></div><button type="button" class="text-action" @click="go('/system/notice')">全部</button></header><button v-for="notice in overview.recentNotices.slice(0, 2)" :key="notice.id" type="button" class="notice-row" @click="go('/system/notice')"><span></span><b>{{ notice.title }}</b><small>{{ date(notice.createTime) }}</small></button><div v-if="!overview.recentNotices.length" class="notice-empty">暂无新公告</div></article>
+        <article v-if="hasTenantAccess" class="panel insight-panel"><span class="panel-kicker">AI READY</span><div class="insight-top"><span class="insight-icon"><Icon icon="ep:magic-stick" /></span><div><h2>{{ t('home.insightTitle') }}</h2><p>{{ t('home.insightDesc') }}</p></div></div><div class="signal-row"><span>{{ t('home.tenantActivationRate') }}</span><b>{{ activationRate }}%</b></div><div class="progress"><i :style="{ width: `${activationRate}%` }"></i></div></article>
+        <article v-if="hasNoticeAccess" class="panel notice-panel" v-loading="loading"><header><div><span class="panel-kicker">BROADCAST</span><h2>{{ t('home.platformNotices') }}</h2></div><button type="button" class="text-action" @click="go('/system/notice')">{{ t('home.viewAllShort') }}</button></header><button v-for="notice in overview.recentNotices.slice(0, 2)" :key="notice.id" type="button" class="notice-row" @click="go('/system/notice')"><span></span><b>{{ notice.title }}</b><small>{{ date(notice.createTime) }}</small></button><div v-if="!overview.recentNotices.length" class="notice-empty">{{ t('home.noNotices') }}</div></article>
       </aside>
     </section>
   </main>
@@ -32,6 +32,7 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
 import { getPlatformDashboardOverview, type PlatformDashboardOverview } from '@/api/dashboard'
 
+const { t } = useI18n()
 const router = useRouter()
 const userStore = useUserStore()
 const loading = ref(false)
@@ -43,10 +44,10 @@ const hasPlatformUserAccess = computed(() => can('system:user:query'))
 const hasNoticeAccess = computed(() => can('system:notice:query'))
 const visibleOnlineCount = computed(() => (hasPlatformUserAccess.value ? overview.platformOnlineCount : 0) + (hasTenantAccess.value ? overview.tenantOnlineCount : 0))
 const metrics = computed(() => [
-  { label: '全部租户', value: overview.tenantCount, note: `${overview.enabledTenantCount} 个正在启用`, icon: 'ep:office-building', tone: 'blue', path: '/system/tenant/list', visible: hasTenantAccess.value },
-  { label: '租户实际成员', value: overview.tenantUserCount, note: '不含套餐账号额度', icon: 'ep:user-filled', tone: 'violet', path: '/system/tenant/list', visible: hasTenantAccess.value },
-  { label: '平台管理员', value: overview.platformUserCount, note: `${overview.platformOnlineCount} 人当前在线`, icon: 'ep:avatar', tone: 'mint', path: '/system/user', visible: hasPlatformUserAccess.value },
-  { label: '租户在线人数', value: overview.tenantOnlineCount, note: '按活跃用户去重', icon: 'ep:connection', tone: 'amber', path: '/system/tenant/list', visible: hasTenantAccess.value }
+  { label: t('home.allTenants'), value: overview.tenantCount, note: t('home.enabledTenantsNote', { count: overview.enabledTenantCount }), icon: 'ep:office-building', tone: 'blue', path: '/system/tenant/list', visible: hasTenantAccess.value },
+  { label: t('home.tenantMembers'), value: overview.tenantUserCount, note: t('home.excludePackageQuota'), icon: 'ep:user-filled', tone: 'violet', path: '/system/tenant/list', visible: hasTenantAccess.value },
+  { label: t('home.platformAdmins'), value: overview.platformUserCount, note: t('home.onlineUsersNote', { count: overview.platformOnlineCount }), icon: 'ep:avatar', tone: 'mint', path: '/system/user', visible: hasPlatformUserAccess.value },
+  { label: t('home.tenantOnlineUsers'), value: overview.tenantOnlineCount, note: t('home.dedupActiveUsers'), icon: 'ep:connection', tone: 'amber', path: '/system/tenant/list', visible: hasTenantAccess.value }
 ].filter((metric) => metric.visible))
 const go = (path: string) => router.push(path)
 const date = (value?: string | number) => {

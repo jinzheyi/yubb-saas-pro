@@ -19,7 +19,7 @@
         <el-form-item prop="email">
           <el-input
             v-model="formData.email"
-            placeholder="请输入注册邮箱"
+            :placeholder="t('login.emailPlaceholder')"
             :prefix-icon="emailIcon"
           />
         </el-form-item>
@@ -39,7 +39,7 @@
             <el-col :span="24">
               <el-input
                 v-model="formData.code"
-                :placeholder="isEmailMode ? '请输入邮箱验证码' : t('login.codePlaceholder')"
+                :placeholder="isEmailMode ? t('login.emailCodePlaceholder') : t('login.codePlaceholder')"
                 :prefix-icon="codeIcon"
               >
                 <template #append>
@@ -137,8 +137,8 @@ const formData = reactive({
 const rules = computed(() => ({
   email: isEmailMode.value
     ? [
-        { required: true, message: '请输入注册邮箱', trigger: 'blur' },
-        { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }
+        { required: true, message: t('login.emailPlaceholder'), trigger: 'blur' },
+        { type: 'email', message: t('login.emailInvalid'), trigger: 'blur' }
       ]
     : [],
   mobile: !isEmailMode.value
@@ -147,7 +147,7 @@ const rules = computed(() => ({
   code: [{ required: true, message: t('login.codePlaceholder'), trigger: 'blur' }],
   password: [
     { required: true, message: t('login.passwordPlaceholder'), trigger: 'blur' },
-    { min: 4, max: 32, message: '密码长度需在 4-32 位之间', trigger: 'blur' }
+    { min: 4, max: 32, message: t('login.passwordLengthRange'), trigger: 'blur' }
   ],
   confirmPassword: [
     { required: true, message: t('login.checkPassword'), trigger: 'blur' },
@@ -167,11 +167,11 @@ const rules = computed(() => ({
 const handleSendCode = async () => {
   if (isEmailMode.value) {
     if (!formData.email) {
-      message.warning('请输入注册邮箱')
+      message.warning(t('login.emailPlaceholder'))
       return
     }
     await LoginApi.sendResetEmailCode(formData.email)
-    message.success('验证码已发送至邮箱，请注意查收')
+    message.success(t('login.emailCodeSent'))
   } else {
     if (!formData.mobile) {
       message.warning(t('login.mobilePlaceholder'))
@@ -202,7 +202,7 @@ const handleResetPassword = async () => {
       code: formData.code,
       password: formData.password
     })
-    message.success('密码重置成功，请使用新密码登录')
+    message.success(t('login.resetPasswordSuccess'))
     handleBackLogin()
   } finally {
     loading.value = false

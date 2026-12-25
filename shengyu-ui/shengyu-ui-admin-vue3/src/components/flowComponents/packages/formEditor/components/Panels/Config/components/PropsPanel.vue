@@ -28,6 +28,8 @@
   };
 </script>
 <script setup>
+import { bt } from '@/utils/bpmI18n'
+
   const ER = inject('Everright');
   const ns = hooks.useNamespace('PropsPanel');
   const { t } = hooks.useI18n();
@@ -80,7 +82,7 @@
           value: 'HH:mm:ss',
         },
         {
-          label: 'HH时mm分ss秒',
+          label: bt('bpm.k0019'),
           value: 'HH时mm分ss秒',
         },
       ];
@@ -108,7 +110,7 @@
             value: 'YYYY/MM/DD',
           },
           {
-            label: 'YYYY年MM月DD日',
+            label: bt('bpm.k0027'),
             value: 'YYYY年MM月DD日',
           },
         ];
@@ -359,7 +361,7 @@
         // 仅求值简单四则运算算式，禁止 eval / 任意代码执行（见 utils/arithmetic.js）
         const ratio = evalArithmetic(data.value);
         if (!Number.isFinite(ratio)) {
-          ElMessage.warning('宽度比例仅支持数字或简单四则运算表达式');
+          ElMessage.warning(bt('bpm.k0482'));
           return;
         }
         const val = Number((ratio * 100).toFixed(2));
@@ -399,9 +401,9 @@
   const copyFieldKey = async () => {
     try {
       await navigator.clipboard.writeText(String(target.value?.key ?? ''));
-      ElMessage.success('已复制字段标识');
+      ElMessage.success(bt('bpm.k0518'));
     } catch {
-      ElMessage.warning('当前浏览器不支持自动复制，请手动选择文本复制');
+      ElMessage.warning(bt('bpm.k0592'));
     }
   };
   const fieldReferences = computed(() => {
@@ -445,8 +447,8 @@
       '字段引用同步',
       {
         type: 'warning',
-        confirmButtonText: '同步更新',
-        cancelButtonText: '还原标识',
+        confirmButtonText: bt('bpm.k0329'),
+        cancelButtonText: bt('bpm.k1359'),
         distinguishCancelAndClose: true,
       }
     )
@@ -467,7 +469,7 @@
     if (oldKey === newKey) return;
     if (!newKey || !String(newKey).trim()) {
       cur.key = oldKey;
-      ElMessage.warning('字段标识不能为空');
+      ElMessage.warning(bt('bpm.k0435'));
       return;
     }
     // 统一按编码规则校验，并自动去除首尾空格
@@ -492,8 +494,8 @@
       '字段引用同步',
       {
         type: 'warning',
-        confirmButtonText: '同步更新',
-        cancelButtonText: '还原标识',
+        confirmButtonText: bt('bpm.k0329'),
+        cancelButtonText: bt('bpm.k1359'),
         distinguishCancelAndClose: true,
       }
     )
@@ -538,16 +540,16 @@
           @blur="onKeyBlur"
         >
           <template #suffix>
-            <el-tooltip content="重新生成字段标识（类型_随机后缀）" placement="top">
+            <el-tooltip :content="$t('bpm.k1430')" placement="top">
               <el-icon class="cursor-pointer text-slate-400 hover:text-indigo-500" @click="applyGeneratedKey"><MagicStick /></el-icon>
             </el-tooltip>
-            <el-tooltip v-if="target.key" content="复制字段标识" placement="top">
+            <el-tooltip v-if="target.key" :content="$t('bpm.k0388')" placement="top">
               <el-icon class="cursor-pointer text-slate-400 hover:text-indigo-500" @click="copyFieldKey"><CopyDocument /></el-icon>
             </el-tooltip>
           </template>
         </el-input>
         <div class="mt-1 text-xs leading-5 text-slate-400">
-          建议用有含义的英文名（字母开头，可用字母 / 数字 / 下划线），例如 amount、leaveDays。它会被条件分支、审批人、触发器、套打模板引用。
+          {{ $t('bpm.k0548') }}
         </div>
         <div v-if="fieldReferences.length" class="text-xs leading-5 text-orange-500">
           被引用：{{ fieldReferences.join('；') }}
@@ -696,17 +698,17 @@
       :label="t('er.config.propsPanel.dictCode')"
       prop="dictCode"
     >
-      <el-select v-model="target.options.dictCode" filterable clearable placeholder="请选择字典（支持中文名或英文code搜索）" style="width: 100%" v-bind="utils.addTestId('configPanel:dictCode')">
+      <el-select v-model="target.options.dictCode" filterable clearable :placeholder="$t('bpm.k1266')" style="width: 100%" v-bind="utils.addTestId('configPanel:dictCode')">
         <el-option v-for="item in ER.dictParentList.value" :key="item.value" :label="item.label" :value="item.value" />
       </el-select>
     </PanelsConfigComponentsTypeComponent>
     <!-- formula 公式计算配置 -->
-    <PanelsConfigComponentsTypeComponent v-if="target.type === 'formula'" :layout-type="0" label="计算公式">
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'formula'" :layout-type="0" :label="$t('bpm.k1155')">
       <el-input
         v-model="target.options.expression"
         type="textarea"
         :rows="3"
-        placeholder="支持 {字段key} 四则运算、DAYS({日期区间})、HOURS({日期时间}) 及 SUM(子表单key.字段key)"
+        :placeholder="$t('bpm.k0729')"
       />
       <div class="mt-2 flex flex-wrap gap-1.5">
         <el-tag
@@ -721,15 +723,15 @@
         </el-tag>
       </div>
     </PanelsConfigComponentsTypeComponent>
-    <PanelsConfigComponentsTypeComponent v-if="target.type === 'formula'" :layout-type="0" label="小数位数与单位">
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'formula'" :layout-type="0" :label="$t('bpm.k0496')">
       <div class="flex w-full gap-2">
         <el-input-number v-model="target.options.precision" :min="0" :max="6" controls-position="right" style="width: 110px" />
-        <el-input v-model="target.options.unit" placeholder="单位(如 元)" class="flex-1" />
+        <el-input v-model="target.options.unit" :placeholder="$t('bpm.k0257')" class="flex-1" />
       </div>
     </PanelsConfigComponentsTypeComponent>
     <!-- moneyCapital 金额大写配置 -->
-    <PanelsConfigComponentsTypeComponent v-if="target.type === 'moneyCapital'" :layout-type="0" label="关联数字/公式字段">
-      <el-select v-model="target.options.sourceField" filterable clearable placeholder="请选择金额来源字段" style="width: 100%">
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'moneyCapital'" :layout-type="0" :label="$t('bpm.k0191')">
+      <el-select v-model="target.options.sourceField" filterable clearable :placeholder="$t('bpm.k1300')" style="width: 100%">
         <el-option
           v-for="f in (ER.state.fields || []).filter((i) => ['number', 'formula', 'input', 'date'].includes(i.type) && i.id !== target.id)"
           :key="f.id"
@@ -739,31 +741,31 @@
       </el-select>
     </PanelsConfigComponentsTypeComponent>
     <!-- systemField 系统信息类型 -->
-    <PanelsConfigComponentsTypeComponent v-if="target.type === 'systemField'" :layout-type="0" label="系统字段类型">
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'systemField'" :layout-type="0" :label="$t('bpm.k1043')">
       <el-select v-model="target.options.sysType" style="width: 100%">
-        <el-option label="发起人姓名" value="userName" />
-        <el-option label="发起人部门" value="deptName" />
-        <el-option label="当前日期" value="currentDate" />
-        <el-option label="当前日期时间" value="currentDateTime" />
+        <el-option :label="$t('bpm.k0274')" value="userName" />
+        <el-option :label="$t('bpm.k0279')" value="deptName" />
+        <el-option :label="$t('bpm.k0585')" value="currentDate" />
+        <el-option :label="$t('bpm.k0587')" value="currentDateTime" />
       </el-select>
     </PanelsConfigComponentsTypeComponent>
     <!-- serialNo 流水号配置 -->
-    <PanelsConfigComponentsTypeComponent v-if="target.type === 'serialNo'" :layout-type="0" label="前缀与随机位数">
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'serialNo'" :layout-type="0" :label="$t('bpm.k0235')">
       <div class="flex w-full gap-2">
-        <el-input v-model="target.options.prefix" placeholder="前缀如 SP-" class="flex-1" />
+        <el-input v-model="target.options.prefix" :placeholder="$t('bpm.k0236')" class="flex-1" />
         <el-input-number v-model="target.options.digits" :min="2" :max="8" controls-position="right" style="width: 110px" />
       </div>
     </PanelsConfigComponentsTypeComponent>
     <!-- relateProcess 关联审批单配置 -->
-    <PanelsConfigComponentsTypeComponent v-if="target.type === 'relateProcess'" :layout-type="0" label="关联范围">
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'relateProcess'" :layout-type="0" :label="$t('bpm.k0192')">
       <div class="flex w-full flex-col gap-2">
         <el-select v-model="target.options.relateScope" style="width: 100%">
-          <el-option label="我发起的审批" value="myApplication" />
-          <el-option label="我已审批的单据" value="approved" />
+          <el-option :label="$t('bpm.k0620')" value="myApplication" />
+          <el-option :label="$t('bpm.k0623')" value="approved" />
         </el-select>
         <div class="flex items-center gap-3">
-          <el-checkbox v-model="target.options.onlyPassed" label="仅限已通过" />
-          <el-checkbox v-model="target.options.multiple" label="允许多选" />
+          <el-checkbox v-model="target.options.onlyPassed" :label="$t('bpm.k0105')" />
+          <el-checkbox v-model="target.options.multiple" :label="$t('bpm.k0159')" />
         </div>
       </div>
     </PanelsConfigComponentsTypeComponent>
@@ -792,7 +794,7 @@
       :label="t('er.config.propsPanel.url')"
       v-bind="utils.addTestId('configPanel:src')"
     >
-      <el-input v-model="target.options.src" placeholder="请输入Url" />
+      <el-input v-model="target.options.src" :placeholder="$t('bpm.k1229')" />
     </PanelsConfigComponentsTypeComponent>
     <!-- 时间类型 格式显示  -->
     <PanelsConfigComponentsTypeComponent v-if="checkTypeBySelected(['time', 'date'], 'format')" :layout-type="0" :label="t('er.config.propsPanel.format')">
@@ -840,7 +842,7 @@
     <!--textarea rows 高度设置  -->
     <div v-if="checkTypeBySelected(['uploadfile'], 'uploadfile')">
       <el-form-item :label="t('er.config.propsPanel.uploadfile.fileType')" v-bind="utils.addTestId('configPanel:accept')">
-        <el-input v-model="target.options.accept" placeholder="输入只接受的文件类型后缀。例如 .png,.jpg" />
+        <el-input v-model="target.options.accept" :placeholder="$t('bpm.k1340')" />
       </el-form-item>
       <el-row :gutter="8">
         <el-col :span="12">
@@ -962,36 +964,36 @@
     <PanelsConfigComponentsTypeComponent
       v-if="isSelectField && !checkTypeBySelected(['rate', 'switch', 'slider', 'divider', 'uploadfile', 'signature', 'subform'], 'validateFormat')"
       :layout-type="0"
-      label="格式校验"
+      :label="$t('bpm.k0858')"
     >
       <div class="flex w-full flex-col gap-2">
         <el-select
           v-model="target.options.validateFormat"
           clearable
-          placeholder="请选择格式校验（留空不校验）"
+          :placeholder="$t('bpm.k1277')"
           style="width: 100%"
           @change="onValidateFormatChange"
         >
-          <el-option label="手机号" value="phone" />
-          <el-option label="邮箱" value="email" />
-          <el-option label="身份证号" value="idCard" />
-          <el-option label="网址（http/https）" value="url" />
-          <el-option label="纯数字" value="number" />
-          <el-option label="中文" value="chinese" />
-          <el-option label="自定义正则" value="regex" />
+          <el-option :label="$t('bpm.k0641')" value="phone" />
+          <el-option :label="$t('bpm.k1417')" value="email" />
+          <el-option :label="$t('bpm.k1328')" value="idCard" />
+          <el-option :label="$t('bpm.k1076')" value="url" />
+          <el-option :label="$t('bpm.k1049')" value="number" />
+          <el-option :label="$t('bpm.k0086')" value="chinese" />
+          <el-option :label="$t('bpm.k1101')" value="regex" />
         </el-select>
         <el-input
           v-if="target.options.validateFormat === 'regex'"
           v-model="target.options.validatePattern"
           clearable
-          placeholder="请输入正则表达式（如 ^[A-Z]{2}[0-9]{6}$）"
+          :placeholder="$t('bpm.k1243')"
         />
         <el-input
           v-if="target.options.validateFormat"
           v-model="target.options.validateMessage"
           clearable
           maxlength="100"
-          placeholder="自定义错误文案（留空使用默认提示）"
+          :placeholder="$t('bpm.k1102')"
         />
       </div>
     </PanelsConfigComponentsTypeComponent>

@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model="dialogVisible" title="检测敏感词">
+  <Dialog v-model="dialogVisible" :title="$t('v.k0454')">
     <el-form
       ref="formRef"
       v-loading="formLoading"
@@ -7,16 +7,16 @@
       :rules="formRules"
       label-width="80px"
     >
-      <el-form-item label="文本" prop="text">
-        <el-input v-model="formData.text" placeholder="请输入测试文本" type="textarea" />
+      <el-form-item :label="$t('v.k0395')" prop="text">
+        <el-input v-model="formData.text" :placeholder="$t('v.k0671')" type="textarea" />
       </el-form-item>
-      <el-form-item label="标签" prop="tags">
+      <el-form-item :label="$t('ui.label')" prop="tags">
         <el-select
           v-model="formData.tags"
           allow-create
           filterable
           multiple
-          placeholder="请选择标签"
+          :placeholder="$t('v.k0727')"
           style="width: 380px"
         >
           <el-option v-for="tag in tagList" :key="tag" :label="tag" :value="tag" />
@@ -24,8 +24,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">检 测</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0453') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

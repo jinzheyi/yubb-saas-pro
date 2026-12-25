@@ -8,7 +8,7 @@ import com.shengyu.framework.bpm.core.handler.impl.SimpleConditionNodeHandler;
 import com.shengyu.framework.bpm.core.model.NodeModel;
 import java.util.Map;
 import java.util.Objects;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import cn.hutool.core.map.MapUtil;
 import org.springframework.stereotype.Component;
 

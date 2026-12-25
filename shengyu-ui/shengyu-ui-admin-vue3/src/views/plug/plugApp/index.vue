@@ -8,10 +8,10 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="应用名称" prop="name">
+      <el-form-item :label="$t('ui.appName')" prop="name">
         <el-input
           v-model="queryParams.name"
-          placeholder="请输入应用名称"
+          :placeholder="$t('v.k0647')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
@@ -20,11 +20,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon icon="ep:search" class="mr-5px" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon icon="ep:refresh" class="mr-5px" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -43,10 +43,10 @@
           /></h4>
           <p>应用条码：{{ app.appSn }}<el-tag v-if="app.category" size="small" class="ml-5px">{{ app.category }}</el-tag></p>
           <p>
-            市场状态：
-            <el-tag v-if="app.ordering" type="warning" size="small">审核中</el-tag>
-            <el-tag v-else-if="app.purchased" type="success" size="small">已购</el-tag>
-            <el-tag v-else type="info" size="small">可购</el-tag>
+            {{ $t('v.k0278') }}
+            <el-tag v-if="app.ordering" type="warning" size="small">{{ $t('v.k0246') }}</el-tag>
+            <el-tag v-else-if="app.purchased" type="success" size="small">{{ $t('v.k0277') }}</el-tag>
+            <el-tag v-else type="info" size="small">{{ $t('v.k0182') }}</el-tag>
           </p>
           <p class="card-created-time">{{ formatDate(app.createTime) }}</p>
           <div>
@@ -57,7 +57,7 @@
                 @click="openDetailForm(app.id)"
               >
                 <Icon class="mr-5px" icon="ep:view" />
-                查看
+                {{ $t('ui.view') }}
               </el-button>
               <el-button
                 round type="primary"

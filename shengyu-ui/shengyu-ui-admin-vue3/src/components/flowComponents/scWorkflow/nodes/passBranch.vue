@@ -20,11 +20,11 @@
       </div>
       <div class="content" @click="show">
         <span v-if="toText(nodeConfig)">{{ toText(nodeConfig) }}</span>
-        <span v-else class="placeholder">请选择人员</span>
+        <span v-else class="placeholder">{{ $t('bpm.k1252') }}</span>
       </div>
     </div>
     <add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
-    <el-drawer v-model="drawer" title="自动通过" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
+    <el-drawer v-model="drawer" :title="$t('bpm.k1093')" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
       <template #header>
         <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
@@ -42,19 +42,19 @@
             type="success"
             :closable="false"
             show-icon
-            title="自动通过节点"
-            description="流程流转到该节点时无需人工审批，自动通过并进入下一节点。通常放在条件分支的命中分支内，用于「满足条件则直接通过」的场景。"
+            :title="$t('bpm.k1095')"
+            :description="$t('bpm.k0906')"
             class="mb-4"
           />
           <el-form label-position="top">
-            <el-form-item label="节点名称">
-              <el-input v-model="form.nodeName" placeholder="请输入节点名称" clearable />
+            <el-form-item :label="$t('bpm.k1106')">
+              <el-input v-model="form.nodeName" :placeholder="$t('bpm.k1248')" clearable />
             </el-form-item>
           </el-form>
         </el-main>
         <el-footer>
-          <el-button type="primary" @click="save">保存</el-button>
-          <el-button @click="drawer = false">取消</el-button>
+          <el-button type="primary" @click="save">{{ $t('bpm.k0131') }}</el-button>
+          <el-button @click="drawer = false">{{ $t('bpm.k0293') }}</el-button>
         </el-footer>
       </el-container>
     </el-drawer>
@@ -67,6 +67,7 @@
   import WindowZoomToggle from '../components/WindowZoomToggle.vue';
   import { ElMessage } from 'element-plus';
   import { generateNodeKey } from '../utils/extendConfig.js';
+import { bt } from '@/utils/bpmI18n'
 
   export default {
     components: {
@@ -115,13 +116,13 @@
       },
       saveTitle() {
         if (!this.nodeConfig.nodeName) {
-          return ElMessage.warning('标题不能为空');
+          return ElMessage.warning(bt('bpm.k0854'));
         }
         this.isEditTitle = false;
       },
       save() {
         if (!this.form.nodeName) {
-          return ElMessage.warning('节点名称不能为空');
+          return ElMessage.warning(bt('bpm.k1107'));
         }
         if (!this.form.nodeKey) {
           this.form.nodeKey = generateNodeKey(this.form.type);
@@ -136,7 +137,7 @@
         this.select(type, { assignees });
       },
       toText(nodeConfig) {
-        return '自动通过';
+        return bt('bpm.k1093');
       },
     },
   };

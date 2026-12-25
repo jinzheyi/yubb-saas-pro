@@ -9,8 +9,8 @@
       :inline="true"
       label-width="90px"
     >
-      <el-form-item label="错误码类型" prop="type">
-        <el-select v-model="queryParams.type" placeholder="请选择错误码类型" clearable>
+      <el-form-item :label="$t('v.k0795')" prop="type">
+        <el-select v-model="queryParams.type" class="!w-240px" :placeholder="$t('v.k0743')" clearable>
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_ERROR_CODE_TYPE)"
             :key="dict.value"
@@ -20,54 +20,54 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="应用名" prop="applicationName">
+      <el-form-item :label="$t('ui.appName')" prop="applicationName">
         <el-input
           v-model="queryParams.applicationName"
-          placeholder="请输入应用名"
+          :placeholder="$t('ui.enterAppName')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="错误码编码" prop="code">
+      <el-form-item :label="$t('v.k0796')" prop="code">
         <el-input
           v-model="queryParams.code"
-          placeholder="请输入错误码编码"
+          :placeholder="$t('v.k0704')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="错误码提示" prop="message">
+      <el-form-item :label="$t('v.k0794')" prop="message">
         <el-input
           v-model="queryParams.message"
-          placeholder="请输入错误码提示"
+          :placeholder="$t('v.k0703')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="primary"
           plain
           @click="openForm('create')"
           v-hasPermi="['system:error-code:create']"
         >
-          <Icon icon="ep:plus" class="mr-5px" /> 新增
+          <Icon icon="ep:plus" class="mr-5px" /> {{ $t('ui.add') }}
         </el-button>
         <el-button
           type="success"
@@ -76,7 +76,7 @@
           :loading="exportLoading"
           v-hasPermi="['system:error-code:export']"
         >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
+          <Icon icon="ep:download" class="mr-5px" /> {{ $t('ui.export') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -85,24 +85,24 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="编号" align="center" prop="id" />
-      <el-table-column label="类型" align="center" prop="type" width="80">
+      <el-table-column :label="$t('ui.id')" align="center" prop="id" />
+      <el-table-column :label="$t('ui.type')" align="center" prop="type" width="80">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.SYSTEM_ERROR_CODE_TYPE" :value="scope.row.type" />
         </template>
       </el-table-column>
-      <el-table-column label="应用名" align="center" prop="applicationName" width="200" />
-      <el-table-column label="错误码编码" align="center" prop="code" width="120" />
-      <el-table-column label="错误码提示" align="center" prop="message" width="300" />
-      <el-table-column label="备注" align="center" prop="memo" width="200" />
+      <el-table-column :label="$t('ui.appName')" align="center" prop="applicationName" width="200" />
+      <el-table-column :label="$t('v.k0796')" align="center" prop="code" width="120" />
+      <el-table-column :label="$t('v.k0794')" align="center" prop="message" width="300" />
+      <el-table-column :label="$t('ui.remark')" align="center" prop="memo" width="200" />
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" class-name="small-paddingfixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-paddingfixed-width">
         <template #default="scope">
           <el-button
             link
@@ -110,7 +110,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['system:error-code:update']"
           >
-            编辑
+            {{ $t('ui.edit') }}
           </el-button>
           <el-button
             link
@@ -118,7 +118,7 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:error-code:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

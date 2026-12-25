@@ -7,20 +7,20 @@
       label-width="100px"
       v-loading="formLoading"
     >
-      <el-form-item label="应用名称" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入应用名称" />
+      <el-form-item :label="$t('ui.appName')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('v.k0647')" />
       </el-form-item>
-      <el-form-item label="概要描述" prop="outline">
-        <el-input v-model="formData.outline" placeholder="请输入概要描述" type="textarea" />
+      <el-form-item :label="$t('v.k0455')" prop="outline">
+        <el-input v-model="formData.outline" :placeholder="$t('v.k0668')" type="textarea" />
       </el-form-item>
-      <el-form-item label="模块条码" prop="appSn">
+      <el-form-item :label="$t('v.k0458')" prop="appSn">
         <template #label>
           <Tooltip
             message="添加一个插件时需要选择模块条码，选择的内容需要开发人员定向研发才能提供选择"
-            title="模块条码"
+            :title="$t('v.k0458')"
           />
         </template>
-        <el-select v-model="formData.appSn" :disabled="typeof formData.id !== 'undefined'" placeholder="请选择模块条码">
+        <el-select v-model="formData.appSn" :disabled="typeof formData.id !== 'undefined'" :placeholder="$t('v.k0728')">
           <el-option
             v-for="item in subModuleList"
             :key="item.code"
@@ -29,16 +29,16 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="应用主图地址" prop="mainPic">
+      <el-form-item :label="$t('v.k0291')" prop="mainPic">
         <UploadImg v-model="formData.mainPic" />
       </el-form-item>
-      <el-form-item label="版本号" prop="version">
-        <el-input v-model="formData.version" placeholder="如 v1.0.0" class="!w-240px" />
+      <el-form-item :label="$t('v.k0484')" prop="version">
+        <el-input v-model="formData.version" :placeholder="$t('v.k0226')" class="!w-240px" />
       </el-form-item>
-      <el-form-item label="分类" prop="category">
-        <el-input v-model="formData.category" placeholder="如 效率工具" class="!w-240px" />
+      <el-form-item :label="$t('v.k0141')" prop="category">
+        <el-input v-model="formData.category" :placeholder="$t('v.k0227')" class="!w-240px" />
       </el-form-item>
-      <el-form-item label="订阅定价" prop="priceHalfYear">
+      <el-form-item :label="$t('v.k0596')" prop="priceHalfYear">
         <div class="price-row">
           <el-input-number
             v-model="formData.priceHalfYear"
@@ -46,42 +46,42 @@
             :precision="2"
             :step="100"
             :controls="false"
-            placeholder="不填=不提供"
+            :placeholder="$t('v.k0072')"
             class="!w-140px"
           />
-          <span class="price-unit">半年（元）</span>
+          <span class="price-unit">{{ $t('v.k0158') }}</span>
           <el-input-number
             v-model="formData.priceYear"
             :min="0"
             :precision="2"
             :step="100"
             :controls="false"
-            placeholder="不填=不提供"
+            :placeholder="$t('v.k0072')"
             class="!w-140px"
           />
-          <span class="price-unit">一年（元）</span>
+          <span class="price-unit">{{ $t('v.k0057') }}</span>
           <el-input-number
             v-model="formData.pricePermanent"
             :min="0"
             :precision="2"
             :step="100"
             :controls="false"
-            placeholder="不填=不提供"
+            :placeholder="$t('v.k0072')"
             class="!w-140px"
           />
-          <span class="price-unit">长期（元）</span>
+          <span class="price-unit">{{ $t('v.k0797') }}</span>
         </div>
       </el-form-item>
-      <el-form-item label="描述" prop="description">
+      <el-form-item :label="$t('ui.description')" prop="description">
         <Editor v-model="formData.description" height="150px" />
       </el-form-item>
-      <el-form-item label="详情" prop="detail">
+      <el-form-item :label="$t('ui.detail')" prop="detail">
         <Editor v-model="formData.detail" height="200px" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="submitForm" type="primary" :disabled="formLoading">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button @click="submitForm" type="primary" :disabled="formLoading">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

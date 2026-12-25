@@ -68,6 +68,129 @@ body.semi {
   --el-border-color: var(--ai-border) !important;
   --el-border-color-light: var(--ai-border) !important;
   --el-fill-color-light: #f8f9fc !important;
+}
+
+html.dark body.semi {
+  --el-bg-color: var(--ai-surface) !important;
+  --el-bg-color-overlay: var(--ai-surface-raised) !important;
+  --el-bg-color-page: var(--ai-canvas) !important;
+  --el-fill-color-blank: var(--ai-surface) !important;
+  --el-fill-color-light: #1e293b !important;
+  --el-fill-color: #1d293d !important;
+  --el-fill-color-lighter: #1a2436 !important;
+  --el-mask-color: rgb(15 23 42 / 72%) !important;
+
+  .el-table,
+  .el-table tr,
+  .el-table th.el-table__cell,
+  .el-table td.el-table__cell {
+    background-color: var(--ai-surface) !important;
+    color: var(--ai-text) !important;
+  }
+
+  .el-table th.el-table__cell {
+    background-color: #1b273b !important;
+    color: var(--ai-text-strong) !important;
+  }
+
+  .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+    background-color: #1e2d44 !important;
+  }
+
+  .el-drawer,
+  .el-dialog {
+    background-color: var(--ai-surface) !important;
+    color: var(--ai-text) !important;
+  }
+
+  /* 暗黑模式下默认次级按钮（如二维码登录、注册、取消、重置、刷新），避免被 Semi 浅色底覆盖成白底白字 */
+  .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text) {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+  }
+
+  .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text):not(.is-disabled):hover,
+  .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text):not(.is-disabled):focus-visible {
+    background-color: #27364d !important;
+    border-color: #6366f1 !important;
+    color: #ffffff !important;
+  }
+
+  /* 暗黑模式下 plain 按钮柔和深底适配 */
+  .el-button--primary.is-plain {
+    background-color: rgb(99 102 241 / 16%) !important;
+    border-color: rgb(99 102 241 / 45%) !important;
+    color: #a5b4fc !important;
+  }
+
+  .el-button--success.is-plain {
+    background-color: rgb(16 185 129 / 15%) !important;
+    border-color: rgb(16 185 129 / 45%) !important;
+    color: #6ee7b7 !important;
+  }
+
+  .el-button--warning.is-plain {
+    background-color: rgb(245 158 11 / 15%) !important;
+    border-color: rgb(245 158 11 / 45%) !important;
+    color: #fcd34d !important;
+  }
+
+  .el-button--danger.is-plain {
+    background-color: rgb(239 68 68 / 15%) !important;
+    border-color: rgb(239 68 68 / 45%) !important;
+    color: #fca5a5 !important;
+  }
+
+  .el-divider__text {
+    background-color: var(--login-bg-color, var(--ai-surface)) !important;
+    color: var(--ai-text-muted) !important;
+  }
+
+  .el-descriptions__label.el-descriptions__cell.is-bordered-label {
+    background-color: #1b273b !important;
+    color: var(--ai-text-strong) !important;
+  }
+
+  .el-descriptions__content.el-descriptions__cell.is-bordered-content {
+    background-color: var(--ai-surface) !important;
+    color: var(--ai-text) !important;
+  }
+
+  .el-table__body .el-button--primary.is-link,
+  .el-table__body .el-button--primary.is-text { color: #818cf8 !important; }
+  .el-table__body .el-button--primary.is-link:not(.is-disabled):hover,
+  .el-table__body .el-button--primary.is-text:not(.is-disabled):hover {
+    color: #a5b4fc !important;
+    background: rgb(99 102 241 / 20%) !important;
+  }
+
+  .el-table__body .el-button--success.is-link,
+  .el-table__body .el-button--success.is-text { color: #34d399 !important; }
+  .el-table__body .el-button--success.is-link:not(.is-disabled):hover,
+  .el-table__body .el-button--success.is-text:not(.is-disabled):hover {
+    color: #6ee7b7 !important;
+    background: rgb(16 185 129 / 18%) !important;
+  }
+
+  .el-table__body .el-button--warning.is-link,
+  .el-table__body .el-button--warning.is-text { color: #fbbf24 !important; }
+  .el-table__body .el-button--warning.is-link:not(.is-disabled):hover,
+  .el-table__body .el-button--warning.is-text:not(.is-disabled):hover {
+    color: #fcd34d !important;
+    background: rgb(245 158 11 / 18%) !important;
+  }
+
+  .el-table__body .el-button--danger.is-link,
+  .el-table__body .el-button--danger.is-text { color: #f87171 !important; }
+  .el-table__body .el-button--danger.is-link:not(.is-disabled):hover,
+  .el-table__body .el-button--danger.is-text:not(.is-disabled):hover {
+    color: #fca5a5 !important;
+    background: rgb(239 68 68 / 18%) !important;
+  }
+}
+
+body.semi {
 
   .el-button,
   .el-input__wrapper,
@@ -108,6 +231,12 @@ body.semi {
   .el-button--primary:hover { box-shadow: 0 4px 14px rgb(79 70 229 / 24%) !important; }
 
   /* Shared table action language: text-first, compact and semantically coloured. */
+  .el-table__body .el-table-fixed-column--right .cell {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+
   .el-table__body .el-button.is-link,
   .el-table__body .el-button.is-text {
     min-height: 28px !important;
@@ -131,12 +260,44 @@ body.semi {
 
   .el-table__body .el-button--primary.is-link,
   .el-table__body .el-button--primary.is-text { color: var(--ai-primary) !important; }
+  .el-table__body .el-button--primary.is-link:not(.is-disabled):hover,
+  .el-table__body .el-button--primary.is-text:not(.is-disabled):hover {
+    color: #3730a3 !important;
+    background: #eef2ff !important;
+  }
+
+  .el-table__body .el-button--success.is-link,
+  .el-table__body .el-button--success.is-text { color: #059669 !important; }
+  .el-table__body .el-button--success.is-link:not(.is-disabled):hover,
+  .el-table__body .el-button--success.is-text:not(.is-disabled):hover {
+    color: #047857 !important;
+    background: #ecfdf5 !important;
+  }
+
+  .el-table__body .el-button--warning.is-link,
+  .el-table__body .el-button--warning.is-text { color: #d97706 !important; }
+  .el-table__body .el-button--warning.is-link:not(.is-disabled):hover,
+  .el-table__body .el-button--warning.is-text:not(.is-disabled):hover {
+    color: #b45309 !important;
+    background: #fffbeb !important;
+  }
+
+  .el-table__body .el-button--info.is-link,
+  .el-table__body .el-button--info.is-text { color: #475569 !important; }
+  .el-table__body .el-button--info.is-link:not(.is-disabled):hover,
+  .el-table__body .el-button--info.is-text:not(.is-disabled):hover {
+    color: #1e293b !important;
+    background: #f1f5f9 !important;
+  }
 
   .el-table__body .el-button--danger.is-link,
   .el-table__body .el-button--danger.is-text { color: #dc2626 !important; }
 
   .el-table__body .el-button--danger.is-link:not(.is-disabled):hover,
-  .el-table__body .el-button--danger.is-text:not(.is-disabled):hover { background: #fef2f2 !important; }
+  .el-table__body .el-button--danger.is-text:not(.is-disabled):hover {
+    color: #b91c1c !important;
+    background: #fef2f2 !important;
+  }
 
   .el-input__wrapper,
   .el-select__wrapper,

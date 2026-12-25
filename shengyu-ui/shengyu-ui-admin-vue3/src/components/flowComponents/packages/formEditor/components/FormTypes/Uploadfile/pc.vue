@@ -113,7 +113,7 @@
     :before-upload="beforeAvatarUpload"
     :on-error="handleError"
   >
-    <el-button type="primary">文件上传</el-button>
+    <el-button type="primary">{{ $t('bpm.k0753') }}</el-button>
   </el-upload>
 
   <el-image-viewer

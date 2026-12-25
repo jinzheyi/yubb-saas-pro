@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="上传下载" url="https://doc.iocoder.cn/file/" />
 
   <!-- 搜索 -->
   <ContentWrap>
@@ -10,19 +9,19 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="配置名" prop="name">
+      <el-form-item :label="$t('ui.storageConfigName')" prop="name">
         <el-input
           v-model="queryParams.name"
-          placeholder="请输入配置名"
+          :placeholder="$t('v.k0699')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="存储器" prop="storage">
+      <el-form-item :label="$t('ui.storageType')" prop="storage">
         <el-select
           v-model="queryParams.storage"
-          placeholder="请选择存储器"
+          :placeholder="$t('v.k0716')"
           clearable
           class="!w-240px"
         >
@@ -34,27 +33,27 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="primary"
           plain
           @click="openForm('create')"
           v-hasPermi="['infra:file-config:create']"
         >
-          <Icon icon="ep:plus" class="mr-5px" /> 新增
+          <Icon icon="ep:plus" class="mr-5px" /> {{ $t('ui.add') }}
         </el-button>
         <el-button
           type="danger"
@@ -63,7 +62,7 @@
           @click="handleDeleteBatch"
           v-hasPermi="['infra:file-config:delete']"
         >
-          <Icon icon="ep:delete" class="mr-5px" /> 批量删除
+          <Icon icon="ep:delete" class="mr-5px" /> {{ $t('ui.batchDelete') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -73,27 +72,27 @@
   <ContentWrap>
     <el-table v-loading="loading" :data="list" @selection-change="handleRowCheckboxChange">
       <el-table-column type="selection" width="55" />
-      <el-table-column label="编号" align="center" prop="id" />
-      <el-table-column label="配置名" align="center" prop="name" />
-      <el-table-column label="存储器" align="center" prop="storage">
+      <el-table-column :label="$t('ui.id')" align="center" prop="id" />
+      <el-table-column :label="$t('ui.storageConfigName')" align="center" prop="name" />
+      <el-table-column :label="$t('ui.storageType')" align="center" prop="storage">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.INFRA_FILE_STORAGE" :value="scope.row.storage" />
         </template>
       </el-table-column>
-      <el-table-column label="备注" align="center" prop="remark" />
-      <el-table-column label="主配置" align="center" prop="primary">
+      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" />
+      <el-table-column :label="$t('ui.masterConfig')" align="center" prop="primary">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="scope.row.master" />
         </template>
       </el-table-column>
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" width="240px">
+      <el-table-column :label="$t('ui.actions')" align="center" width="240px">
         <template #default="scope">
           <el-button
             link
@@ -101,7 +100,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['infra:file-config:update']"
           >
-            编辑
+            {{ $t('ui.edit') }}
           </el-button>
           <el-button
             link
@@ -110,16 +109,16 @@
             @click="handleMaster(scope.row.id)"
             v-hasPermi="['infra:file-config:update']"
           >
-            主配置
+            {{ $t('ui.masterConfig') }}
           </el-button>
-          <el-button link type="primary" @click="handleTest(scope.row.id)"> 测试 </el-button>
+          <el-button link type="primary" @click="handleTest(scope.row.id)"> {{ $t('ui.test') }} </el-button>
           <el-button
             link
             type="danger"
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['infra:file-config:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

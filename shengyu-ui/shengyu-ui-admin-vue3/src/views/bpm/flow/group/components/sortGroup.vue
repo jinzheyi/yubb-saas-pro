@@ -6,7 +6,7 @@
           <div class="group_header flex flex-pack-justify flex-align-center">
             <div class="group_header_title disabled">{{ item.categoryName }}</div>
             <div class="group_header_nameOperate">
-              <el-tooltip effect="dark" content="删除" placement="top">
+              <el-tooltip effect="dark" :content="$t('bpm.k0223')" placement="top">
                 <el-icon><Delete @click="deleteItem(item)" /></el-icon>
               </el-tooltip>
             </div>
@@ -25,6 +25,7 @@
   import flowGroup from '@/api/bpm/group';
   import flowDefinition from '@/api/bpm/definition';
   import { debounce } from '@/utils';
+import { bt } from '@/utils/bpmI18n'
   const dragging = ref(false);
   const myArray = ref([]);
   const sortFinallyValue = ref([]);
@@ -61,9 +62,9 @@
   const deleteFlowGroup = async (item) => {
     try {
       // todo 这里需要判断当前的流程组下是否有实例,有不能删除,没有 直接调用删除接口
-      ElMessageBox.confirm('是否删除该分组？', '提示', {
-        confirmButtonText: '确认',
-        cancelButtonText: '取消',
+      ElMessageBox.confirm(bt('bpm.k0778'), bt('bpm.k0700'), {
+        confirmButtonText: bt('bpm.k1005'),
+        cancelButtonText: bt('bpm.k0293'),
         type: 'error',
         buttonSize: 'default',
       })
@@ -71,7 +72,7 @@
           await flowGroup.flowGroupDeleteApi([item.categoryId]);
           flowGroupListAll();
           ElMessage({
-            message: '删除成功!',
+            message: bt('bpm.k0227'),
             type: 'success',
           });
         })

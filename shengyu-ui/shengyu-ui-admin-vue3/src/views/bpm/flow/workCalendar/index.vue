@@ -4,14 +4,13 @@
       <div class="flex items-start gap-3">
         <el-icon :size="22" class="mt-0.5" style="color: var(--el-color-primary)"><Calendar /></el-icon>
         <div class="leading-6">
-          <div class="font-bold mb-1">工作日历是什么：维护法定节假日与调休补班，让流程的超期计算按真实工作日推算</div>
+          <div class="font-bold mb-1">{{ $t('bpm.k0503') }}</div>
           <div class="text-sm" style="color: var(--el-text-color-secondary)">
-            典型场景：每年国务院发布节假日安排后，在这里录入当年的法定节假日和调休补班日——流程的到期时间、超期提醒会自动跳过休息日、算上调班日，避免「周五发起、周一到期」被算成逾期。
+            {{ $t('bpm.k0197') }}
           </div>
           <div class="text-sm mt-1" style="color: var(--el-text-color-secondary)">
-            <b>使用步骤：</b>
-            ① 选年份 → ② 用「批量维护」一次录入多个节假日（如国庆 10-01 ~ 10-07）→ ③ 调休补班日单独录一条「调休补班」即可。
-            未配置的日期默认周一至周五为工作日、周六周日为休息日。
+            <b>{{ $t('bpm.k0129') }}</b>
+            {{ $t('bpm.k0037') }}
           </div>
         </div>
       </div>
@@ -20,38 +19,38 @@
     <el-card shadow="never">
       <div class="mb-3 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2">
-          <span class="text-sm" style="color: var(--el-text-color-regular)">年份：</span>
+          <span class="text-sm" style="color: var(--el-text-color-regular)">{{ $t('bpm.k0538') }}</span>
           <el-input-number v-model="year" :min="2000" :max="2100" :step="1" step-strictly size="small" @change="loadList" />
-          <span class="text-xs" style="color: var(--el-text-color-placeholder)">未配置的日期按周一至周五为工作日、周六周日为休息日处理</span>
+          <span class="text-xs" style="color: var(--el-text-color-placeholder)">{{ $t('bpm.k0832') }}</span>
         </div>
-        <el-button size="small" :loading="loading" @click="loadList">刷新</el-button>
+        <el-button size="small" :loading="loading" @click="loadList">{{ $t('ui.refresh') }}</el-button>
       </div>
 
       <div class="mb-3 rounded-lg border p-3" style="border-color: var(--el-border-color); background: var(--el-fill-color-blank)">
-        <div class="mb-2 text-[13px] font-semibold" style="color: var(--el-text-color-primary)">新增 / 覆盖单日配置</div>
+        <div class="mb-2 text-[13px] font-semibold" style="color: var(--el-text-color-primary)">{{ $t('bpm.k0757') }}</div>
         <div class="flex flex-wrap items-center gap-2">
           <el-date-picker
             v-model="form.calendarDate"
             type="date"
             size="small"
             value-format="YYYY-MM-DD"
-            placeholder="选择日期"
+            :placeholder="$t('ui.selectDate')"
             style="width: 150px"
           />
           <el-select v-model="form.dayType" size="small" style="width: 140px">
-            <el-option :value="1" label="法定节假日" />
-            <el-option :value="2" label="调休补班" />
-            <el-option :value="0" label="工作日" />
+            <el-option :value="1" :label="$t('ui.publicHoliday')" />
+            <el-option :value="2" :label="$t('ui.makeupWorkday')" />
+            <el-option :value="0" :label="$t('ui.workday')" />
           </el-select>
-          <el-input v-model="form.name" size="small" placeholder="名称，如国庆节" style="width: 180px" />
-          <el-button type="primary" size="small" :loading="saving" @click="handleSave">保存</el-button>
+          <el-input v-model="form.name" size="small" :placeholder="$t('bpm.k0336')" style="width: 180px" />
+          <el-button type="primary" size="small" :loading="saving" @click="handleSave">{{ $t('ui.save') }}</el-button>
         </div>
       </div>
 
       <div class="mb-3 rounded-lg border p-3" style="border-color: var(--el-border-color); background: var(--el-fill-color-blank)">
         <div class="mb-2 flex items-center justify-between">
-          <div class="text-[13px] font-semibold" style="color: var(--el-text-color-primary)">手动批量维护（多选日期，一次写入同一类型）</div>
-          <span class="text-xs" style="color: var(--el-text-color-placeholder)">每年国务院节假日通知发布后，可在此手动维护，无需文件导入</span>
+          <div class="text-[13px] font-semibold" style="color: var(--el-text-color-primary)">{{ $t('bpm.k0639') }}</div>
+          <span class="text-xs" style="color: var(--el-text-color-placeholder)">{{ $t('bpm.k0876') }}</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <el-date-picker
@@ -59,37 +58,37 @@
             type="dates"
             size="small"
             value-format="YYYY-MM-DD"
-            placeholder="可多选多个日期（如国庆 10-01 ~ 10-07）"
+            :placeholder="$t('bpm.k0313')"
             style="width: 320px"
           />
           <el-select v-model="batchForm.dayType" size="small" style="width: 140px">
-            <el-option :value="1" label="法定节假日" />
-            <el-option :value="2" label="调休补班" />
-            <el-option :value="0" label="工作日" />
+            <el-option :value="1" :label="$t('ui.publicHoliday')" />
+            <el-option :value="2" :label="$t('ui.makeupWorkday')" />
+            <el-option :value="0" :label="$t('ui.workday')" />
           </el-select>
-          <el-input v-model="batchForm.name" size="small" placeholder="名称，如国庆节" style="width: 160px" />
-          <el-button type="primary" size="small" :loading="saving" @click="handleSaveBatch">批量保存</el-button>
+          <el-input v-model="batchForm.name" size="small" :placeholder="$t('bpm.k0336')" style="width: 160px" />
+          <el-button type="primary" size="small" :loading="saving" @click="handleSaveBatch">{{ $t('ui.batchSave') }}</el-button>
         </div>
       </div>
 
       <el-table v-loading="loading" :data="list" border size="small" max-height="420" style="width: 100%">
-        <el-table-column prop="calendarDate" label="日期" width="130" />
-        <el-table-column label="类型" width="110">
+        <el-table-column prop="calendarDate" :label="$t('ui.date')" width="130" />
+        <el-table-column :label="$t('ui.type')" width="110">
           <template #default="{ row }">
-            <el-tag v-if="row.dayType === 1" size="small" type="danger">法定节假日</el-tag>
-            <el-tag v-else-if="row.dayType === 2" size="small" type="warning">调休补班</el-tag>
-            <el-tag v-else size="small" type="info">工作日</el-tag>
+            <el-tag v-if="row.dayType === 1" size="small" type="danger">{{ $t('ui.publicHoliday') }}</el-tag>
+            <el-tag v-else-if="row.dayType === 2" size="small" type="warning">{{ $t('ui.makeupWorkday') }}</el-tag>
+            <el-tag v-else size="small" type="info">{{ $t('ui.workday') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
-        <el-table-column label="操作" width="80" fixed="right">
+        <el-table-column prop="name" :label="$t('ui.name')" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="remark" :label="$t('ui.remark')" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="$t('ui.actions')" width="80" fixed="right">
           <template #default="{ row }">
-            <el-button link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
+            <el-button link type="danger" size="small" @click="handleDelete(row)">{{ $t('ui.delete') }}</el-button>
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="当前年份暂无特殊日期配置" :image-size="64" />
+          <el-empty :description="$t('bpm.k0583')" :image-size="64" />
         </template>
       </el-table>
     </el-card>
@@ -103,6 +102,7 @@
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { Calendar } from '@element-plus/icons-vue'
   import { deleteWorkCalendarApi, listWorkCalendarApi, saveWorkCalendarApi, saveWorkCalendarBatchApi } from '@/api/bpm/workCalendar'
+import { bt } from '@/utils/bpmI18n'
 
   const year = ref(new Date().getFullYear())
   const list = ref<any[]>([])
@@ -133,13 +133,13 @@
 
   const handleSave = async () => {
     if (!form.calendarDate) {
-      ElMessage.warning('请选择日期')
+      ElMessage.warning(bt('bpm.k1276'))
       return
     }
     saving.value = true
     try {
       await saveWorkCalendarApi({ ...form })
-      ElMessage.success('保存成功')
+      ElMessage.success(bt('bpm.k0136'))
       form.calendarDate = ''
       form.name = ''
       form.remark = ''
@@ -151,7 +151,7 @@
 
   const handleSaveBatch = async () => {
     if (!batchForm.dates || batchForm.dates.length === 0) {
-      ElMessage.warning('请选择至少一个日期')
+      ElMessage.warning(bt('bpm.k1285'))
       return
     }
     saving.value = true
@@ -174,12 +174,12 @@
 
   const handleDelete = async (row: any) => {
     try {
-      await ElMessageBox.confirm(`确认删除 ${row.calendarDate} 的日历配置？`, '提示', { type: 'warning' })
+      await ElMessageBox.confirm(`确认删除 ${row.calendarDate} 的日历配置？`, bt('bpm.k0700'), { type: 'warning' })
     } catch {
       return
     }
     await deleteWorkCalendarApi(row.id)
-    ElMessage.success('已删除')
+    ElMessage.success(bt('bpm.k0509'))
     await loadList()
   }
 

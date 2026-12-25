@@ -21,7 +21,7 @@ import com.shengyu.module.bpm.service.IBpmProcessService;
 import com.shengyu.module.bpm.service.IBpmProcessTaskService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.stream.Collectors;
 

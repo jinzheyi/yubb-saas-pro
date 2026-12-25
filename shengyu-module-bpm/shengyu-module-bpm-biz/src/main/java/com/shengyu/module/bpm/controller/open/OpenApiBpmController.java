@@ -23,8 +23,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 
-import javax.annotation.Resource;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -258,12 +258,12 @@ public class OpenApiBpmController {
     /** 发起流程请求 */
     @lombok.Data
     public static class OpenApiStartReq {
-        @javax.validation.constraints.NotNull(message = "processId 不能为空")
+        @jakarta.validation.constraints.NotNull(message = "processId 不能为空")
         private Long processId;
         private String businessKey;
-        @javax.validation.constraints.NotNull(message = "processForm 不能为空")
+        @jakarta.validation.constraints.NotNull(message = "processForm 不能为空")
         private String processForm;
-        @javax.validation.constraints.NotNull(message = "operatorId 不能为空")
+        @jakarta.validation.constraints.NotNull(message = "operatorId 不能为空")
         private Long operatorId;
         private String operatorName;
     }
@@ -271,11 +271,11 @@ public class OpenApiBpmController {
     /** 任务审批请求 */
     @lombok.Data
     public static class OpenApiTaskReq {
-        @javax.validation.constraints.NotNull(message = "taskId 不能为空")
+        @jakarta.validation.constraints.NotNull(message = "taskId 不能为空")
         private Long taskId;
         private String opinion;
         private Map<String, Object> args;
-        @javax.validation.constraints.NotNull(message = "operatorId 不能为空")
+        @jakarta.validation.constraints.NotNull(message = "operatorId 不能为空")
         private Long operatorId;
         private String operatorName;
     }

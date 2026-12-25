@@ -9,6 +9,7 @@
   import CodeField from '@/components/flowComponents/scWorkflow/components/CodeField.vue';
   import { CODE_FIELD_HELP, generateCode, validateCodeFormat } from '@/components/flowComponents/scWorkflow/utils/codeField.js';
   import { processCheckKeyApi } from '@/api/bpm/process';
+import { bt } from '@/utils/bpmI18n'
   const props = defineProps({
     from: {
       type: String,
@@ -44,7 +45,7 @@
     processName: [
       {
         required: true,
-        message: '请输入名称',
+        message: bt('bpm.k1233'),
         trigger: 'blur',
       },
     ],
@@ -61,7 +62,7 @@
     categoryId: [
       {
         required: true,
-        message: '请选择分组',
+        message: bt('bpm.k1257'),
         trigger: 'change',
       },
     ],
@@ -183,7 +184,7 @@
   <div class="base-info">
     <div class="base-info-panel" style="position: relative">
       <el-form class="base-info-form" ref="formRef" :model="flowInfo" :rules="rules" label-position="top">
-        <el-form-item label="图标" prop="flowInfo.processIcon">
+        <el-form-item :label="$t('ui.icon')" prop="flowInfo.processIcon">
           <LeIcon class="icon-shower" :icon-class="`${flowIconPrefix}${flowInfo.processIcon}`" style="margin-right: 8px" />
 
           <el-popover ref="iconPopoverRef" placement="bottom-start" :width="420" trigger="click" class="base-popover">
@@ -201,11 +202,11 @@
               </div>
             </div>
             <template #reference>
-              <el-link :underline="false" type="primary">修改</el-link>
+              <el-link :underline="false" type="primary">{{ $t('bpm.k0143') }}</el-link>
             </template>
           </el-popover>
         </el-form-item>
-        <el-form-item label="名称" prop="processName">
+        <el-form-item :label="$t('ui.name')" prop="processName">
           <el-input v-model="flowInfo.processName" clearable maxlength="15"/>
         </el-form-item>
         <el-form-item v-if="from === 'business'" prop="businessForm">
@@ -213,15 +214,15 @@
           <!-- <el-input class="hidden" :model-value="flowInfo.businessForm.formId" />
           <el-input class="hidden" :model-value="flowInfo.businessForm.formName" /> -->
         </el-form-item>
-        <el-form-item label="变更说明" prop="remark">
+        <el-form-item :label="$t('bpm.k0302')" prop="remark">
           <el-input
             v-model="flowInfo.remark"
             type="textarea"
             clearable
-            placeholder="本次修改说明（保存后记录到版本备注，便于在历史版本中查看与对比）"
+            :placeholder="$t('bpm.k0833')"
           />
         </el-form-item>
-        <el-form-item label="分组" prop="categoryId">
+        <el-form-item :label="$t('bpm.k0212')" prop="categoryId">
           <el-cascader
           v-model="flowInfo.categoryId"
           :options="options"
@@ -231,7 +232,7 @@
             <el-option v-for="item in options" :key="item.id" :label="item.name" :value="item.id" />
           </el-select> -->
         </el-form-item>
-        <el-form-item label="管理员" prop="管理员">
+        <el-form-item :label="$t('ui.admin')" prop="管理员">
           <div class="add-btn" @click="selectHandle(1, flowInfo.processPermissionList, 'nodeRoleManageList')">
             <el-icon :size="18"><Plus /></el-icon>
           </div>
@@ -250,13 +251,13 @@
         <el-collapse class="advanced-collapse">
           <el-collapse-item name="advanced">
             <template #title>
-              <span class="advanced-title">高级设置（仅实施顾问）</span>
+              <span class="advanced-title">{{ $t('bpm.k1465') }}</span>
             </template>
             <el-form-item prop="processKey">
               <template #label>
                 <span class="inline-flex items-center gap-1">
-                  <span>流程标识</span>
-                  <span class="text-xs font-normal text-slate-400">（系统自动生成，一般无需修改）</span>
+                  <span>{{ $t('bpm.k0899') }}</span>
+                  <span class="text-xs font-normal text-slate-400">{{ $t('bpm.k1476') }}</span>
                 </span>
               </template>
               <CodeField

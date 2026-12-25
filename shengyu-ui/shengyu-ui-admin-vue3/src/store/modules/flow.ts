@@ -77,8 +77,7 @@ const initialState = () => {
   };
 };
 // 审核条目
-export const useFlowStore = defineStore({
-  id: 'flow',
+export const useFlowStore = defineStore('flow', {
   state: initialState,
   getters: {
    
@@ -175,7 +174,7 @@ export const useFlowStore = defineStore({
   },
   persist: {
     key: 'flow-store',
-    afterRestore: (context) => {
+    afterHydrate: (context) => {
       context.store.ensureDataStructure();
     }
   }

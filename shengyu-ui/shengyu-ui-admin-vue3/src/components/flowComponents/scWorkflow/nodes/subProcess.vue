@@ -21,7 +21,7 @@
       </div>
       <div class="content" @click="show">
         <span v-if="toText(nodeConfig)">{{ toText(nodeConfig) }}</span>
-        <span v-else class="placeholder">请选择子流程规则</span>
+        <span v-else class="placeholder">{{ $t('bpm.k1265') }}</span>
       </div>
     </div>
     <!-- 节点显示 end -->
@@ -31,7 +31,7 @@
     <!-- 添加节点 end -->
 
     <!-- 打开侧边弹窗 start -->
-    <el-drawer v-model="drawer" title="子流程设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760" class="aDrawer">
+    <el-drawer v-model="drawer" :title="$t('bpm.k0422')" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760" class="aDrawer">
       <template #header>
         <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
@@ -48,13 +48,13 @@
           <!-- 设置子流程 -->
           <div>
             <div class="flex items-center">
-              <el-text class="mx-1 font-medium">选择子流程</el-text>
-              <FieldHelpTip content="选择预先发布的「公共子流程」模板；主流程流转到此节点时，会自动创建并启动对应子流程实例。" />
+              <el-text class="mx-1 font-medium">{{ $t('bpm.k1377') }}</el-text>
+              <FieldHelpTip :content="$t('bpm.k1409')" />
             </div>
             <div>
               <el-select
                 v-model="form.subProcessValue"
-                placeholder="选择子流程"
+                :placeholder="$t('bpm.k1377')"
                 filterable
                 remote
                 :remote-method="fetchData"
@@ -66,25 +66,25 @@
               </el-select>
 
               <el-link :underline="false" @click="openViewEv"
-                ><el-icon class="el-icon--right"><View /></el-icon> 预览子流程</el-link
+                ><el-icon class="el-icon--right"><View /></el-icon> {{ $t('bpm.k1451') }}</el-link
               >
             </div>
             <div class="flex items-center">
-              <el-checkbox v-model="form.callAsync" label="异步执行" />
-              <FieldHelpTip content="开启异步后，主流程触发子流程后立即向后流转，不等待子流程审批结束；关闭（默认同步）时，主流程将暂停等待所有子流程全部完成后再继续。" />
+              <el-checkbox v-model="form.callAsync" :label="$t('bpm.k0562')" />
+              <FieldHelpTip :content="$t('bpm.k0554')" />
             </div>
 
-            <el-divider content-position="left">主子流程数据映射</el-divider>
+            <el-divider content-position="left">{{ $t('bpm.k0089') }}</el-divider>
             <div class="mb-3">
               <div class="mb-1.5 flex items-center text-[13px] font-medium text-slate-700">
-                <span>入参映射（父流程字段 → 子流程字段）</span>
-                <FieldHelpTip content="子流程启动时，自动把父流程表单字段、系统变量或明细行数据赋值给子流程表单对应字段，避免子流程发起人重复填写。" />
+                <span>{{ $t('bpm.k0176') }}</span>
+                <FieldHelpTip :content="$t('bpm.k0419')" />
               </div>
               <div v-for="(m, idx) in subProcessConfig.inputMappings" :key="`in-${idx}`" class="mb-2 flex items-center gap-2">
                 <FlowFieldSelect
                   v-model="m.sourceFieldKey"
                   :form-structure="parentFormStructure"
-                  placeholder="父流程字段或自定义变量"
+                  :placeholder="$t('bpm.k0958')"
                   class="flex-1"
                 />
                 <span class="text-xs text-gray-400 shrink-0">→</span>
@@ -92,49 +92,49 @@
                   v-model="m.targetFieldKey"
                   :form-structure="childFormStructure"
                   :include-system-vars="false"
-                  placeholder="子流程字段或自定义输入"
+                  :placeholder="$t('bpm.k0420')"
                   class="flex-1"
                 />
                 <el-button link type="danger" icon="Delete" @click="subProcessConfig.inputMappings.splice(idx, 1)" />
               </div>
-              <el-button link type="primary" icon="Plus" @click="subProcessConfig.inputMappings.push({ sourceFieldKey: '', targetFieldKey: '' })">添加入参映射</el-button>
+              <el-button link type="primary" icon="Plus" @click="subProcessConfig.inputMappings.push({ sourceFieldKey: '', targetFieldKey: '' })">{{ $t('bpm.k0924') }}</el-button>
             </div>
 
             <div v-if="!form.callAsync" class="mb-3">
               <div class="mb-1.5 flex items-center text-[13px] font-medium text-slate-700">
-                <span>回写映射（子流程结束时回写父流程变量）</span>
-                <FieldHelpTip content="仅同步子流程生效：子流程全部审批完成后，将子流程字段结果回写至父流程变量，供父流程后续条件分支或表单使用。" />
+                <span>{{ $t('bpm.k0358') }}</span>
+                <FieldHelpTip :content="$t('bpm.k0099')" />
               </div>
               <div v-for="(m, idx) in subProcessConfig.outputMappings" :key="`out-${idx}`" class="mb-2 flex items-center gap-2">
                 <FlowFieldSelect
                   v-model="m.sourceFieldKey"
                   :form-structure="childFormStructure"
                   :include-system-vars="false"
-                  placeholder="子流程字段或自定义输入"
+                  :placeholder="$t('bpm.k0420')"
                   class="flex-1"
                 />
                 <span class="text-xs text-gray-400 shrink-0">→</span>
                 <FlowFieldSelect
                   v-model="m.targetFieldKey"
                   :form-structure="parentFormStructure"
-                  placeholder="父流程变量或自定义输入"
+                  :placeholder="$t('bpm.k0957')"
                   class="flex-1"
                 />
                 <el-button link type="danger" icon="Delete" @click="subProcessConfig.outputMappings.splice(idx, 1)" />
               </div>
-              <el-button link type="primary" icon="Plus" @click="subProcessConfig.outputMappings.push({ sourceFieldKey: '', targetFieldKey: '' })">添加回写映射</el-button>
+              <el-button link type="primary" icon="Plus" @click="subProcessConfig.outputMappings.push({ sourceFieldKey: '', targetFieldKey: '' })">{{ $t('bpm.k0931') }}</el-button>
             </div>
 
-            <el-divider content-position="left">多实例裂变与生命周期联动</el-divider>
+            <el-divider content-position="left">{{ $t('bpm.k0396') }}</el-divider>
             <div class="mb-3 rounded border border-slate-100 bg-slate-50/70 p-3">
               <div class="mb-2 flex items-center text-[13px] font-medium text-slate-700">
-                <span>触发实例模式</span>
-                <FieldHelpTip content="单实例：仅启动 1 条子流程；按明细表行裂变：主表单明细表有 N 行就自动并发起 N 条子流程（如多部门采购会签）；按人员多选裂变：选了 N 个人就每人发起 1 条独立子流程。" />
+                <span>{{ $t('bpm.k1149') }}</span>
+                <FieldHelpTip :content="$t('bpm.k0259')" />
               </div>
               <el-radio-group v-model="subProcessConfig.multiMode" size="small" class="mb-2" @change="handleMultiModeChange">
-                <el-radio-button label="single">单实例（默认）</el-radio-button>
-                <el-radio-button label="multi_subform">按明细表行裂变</el-radio-button>
-                <el-radio-button label="multi_users">按人员多选裂变</el-radio-button>
+                <el-radio-button value="single">{{ $t('bpm.k0258') }}</el-radio-button>
+                <el-radio-button value="multi_subform">{{ $t('bpm.k0678') }}</el-radio-button>
+                <el-radio-button value="multi_users">{{ $t('bpm.k0675') }}</el-radio-button>
               </el-radio-group>
               <template v-if="subProcessConfig.multiMode !== 'single'">
                 <div class="mt-2">
@@ -142,8 +142,8 @@
                     <span>{{ subProcessConfig.multiMode === 'multi_subform' ? '选择明细表（子表单）' : '选择表单中的员工/人员多选字段' }}</span>
                     <FieldHelpTip
                       :content="subProcessConfig.multiMode === 'multi_subform'
-                        ? '从当前主表单中选择一个「子表单（明细表）」组件，发起审批时明细表填了 N 行就会自动发起 N 条子流程。'
-                        : '从当前主表单中选择一个「员工」组件（指表单里让发起人选择的人员名单），选了 N 个人就会为每人发起 1 条子流程。'"
+                        ? $t('bpm.k0109')
+                        : $t('bpm.k0108')"
                     />
                   </div>
                   <FlowFieldSelect
@@ -156,19 +156,19 @@
                   </div>
                 </div>
                 <div class="mt-2 text-xs text-slate-500">
-                  系统会自动将当前明细行或对应人员数据注入每条子流程（默认变量 <code class="rounded bg-slate-200 px-1">_multiItem</code>）；如需给子流程表单字段赋值，直接在上方「入参映射」中选择对应明细表列即可。主流程将等待所有裂变子流程完成后再汇聚流转。
+                  {{ $t('bpm.k1039') }} <code class="rounded bg-slate-200 px-1">_multiItem</code>{{ $t('bpm.k1479') }}
                 </div>
               </template>
             </div>
             <div class="flex items-center">
-              <el-checkbox v-model="subProcessConfig.onParentRevoke" label="父流程撤销或终止时，级联终止运行中的子流程" />
-              <FieldHelpTip content="开启后，若主流程被发起人撤回或管理员终止，尚未结束的关联子流程将同步终止，防止产生孤立待办。" />
+              <el-checkbox v-model="subProcessConfig.onParentRevoke" :label="$t('bpm.k0959')" />
+              <FieldHelpTip :content="$t('bpm.k0552')" />
             </div>
           </div>
         </el-main>
         <el-footer>
-          <el-button type="primary" @click="save">保存</el-button>
-          <el-button @click="drawer = false">取消</el-button>
+          <el-button type="primary" @click="save">{{ $t('bpm.k0131') }}</el-button>
+          <el-button @click="drawer = false">{{ $t('bpm.k0293') }}</el-button>
         </el-footer>
       </el-container>
     </el-drawer>
@@ -178,25 +178,25 @@
     <el-dialog v-model="previewDialogVisible" :fullscreen="previewFullscreen" width="880px" append-to-body destroy-on-close>
       <template #header>
         <div class="flex items-center justify-between pr-6">
-          <span class="text-base font-medium">{{ `子流程预览：${processName || '未命名子流程'}` }}</span>
+          <span class="text-base font-medium">{{ `子流程预览：${processName || $t('bpm.k0822')}` }}</span>
           <WindowZoomToggle v-model="previewFullscreen" />
         </div>
       </template>
       <el-tabs v-model="previewTab">
-        <el-tab-pane label="流程图" name="flow">
+        <el-tab-pane :label="$t('bpm.k0888')" name="flow">
           <div style="max-height: 62vh; overflow: auto; background: #f8fafc; padding: 12px; border-radius: 8px;">
             <AsyncScWorkflow v-if="previewModelConfig && previewModelConfig.nodeName" :model-value="previewModelConfig" disabled />
-            <el-empty v-else description="该子流程暂无流程图配置" />
+            <el-empty v-else :description="$t('bpm.k1178')" />
           </div>
         </el-tab-pane>
-        <el-tab-pane label="子流程表单" name="form">
+        <el-tab-pane :label="$t('bpm.k0421')" name="form">
           <div style="max-height: 62vh; overflow: auto; padding: 8px;">
             <er-form-preview
               v-if="hasChildFormPreview"
               ref="childFormPreviewRef"
               :is-show-complete-button="false"
             />
-            <el-empty v-else description="该子流程未配置独立表单" />
+            <el-empty v-else :description="$t('bpm.k1179')" />
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -216,6 +216,7 @@
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
   import { ElMessage } from 'element-plus';
   import process from '@/api/bpm/process';
+import { bt } from '@/utils/bpmI18n'
 
   const AsyncScWorkflow = defineAsyncComponent(() => import('../index.vue'));
 
@@ -267,20 +268,20 @@
       multiSourceGroups() {
         if (this.subProcessConfig.multiMode === 'multi_subform') {
           const list = extractSubformContainers(this.parentFormStructure);
-          return list.length ? [{ label: '主表单明细表（子表单）', options: list }] : [];
+          return list.length ? [{ label: bt('bpm.k0091'), options: list }] : [];
         }
         if (this.subProcessConfig.multiMode === 'multi_users') {
           const list = extractUserSelectFields(this.parentFormStructure);
-          return list.length ? [{ label: '主表单员工/人员字段', options: list }] : [];
+          return list.length ? [{ label: bt('bpm.k0090'), options: list }] : [];
         }
         return [];
       },
       multiSourceEmptyTip() {
         if (this.subProcessConfig.multiMode === 'multi_subform' && this.multiSourceGroups.length === 0) {
-          return '当前主表单尚未添加「子表单（明细表）」组件，请先到「2 · 表单设计」拖入「子表单」后再选择。';
+          return bt('bpm.k0575');
         }
         if (this.subProcessConfig.multiMode === 'multi_users' && this.multiSourceGroups.length === 0) {
-          return '当前主表单尚未添加「员工」组件，请先到「2 · 表单设计」拖入「员工」组件后再选择。';
+          return bt('bpm.k0574');
         }
         return '';
       },
@@ -369,7 +370,7 @@
       saveTitle() {
         const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
         if (!title) {
-          return ElMessage.warning('标题不能为空');
+          return ElMessage.warning(bt('bpm.k0854'));
         }
         this.isEditTitle = false;
       },
@@ -378,10 +379,10 @@
           this.form.nodeKey = generateNodeKey(this.form.type);
         }
         if (!this.form.subProcessValue) {
-          return ElMessage.warning('请选择子流程');
+          return ElMessage.warning(bt('bpm.k1264'));
         }
         if (this.subProcessConfig.multiMode !== 'single' && !this.subProcessConfig.multiSourceField) {
-          return ElMessage.warning('请选择裂变来源字段（明细表或人员多选字段）');
+          return ElMessage.warning(bt('bpm.k1288'));
         }
         this.form.callProcess = `${this.form.subProcessValue}:${this.processName}`;
         this.form.extendConfig = {
@@ -453,7 +454,7 @@
       async openViewEv() {
         const id = this.form.subProcessValue;
         if (!id) {
-          ElMessage.warning('请先选择需要预览的子流程');
+          ElMessage.warning(bt('bpm.k1200'));
           return false;
         }
         await this.getProcessDetail(id);

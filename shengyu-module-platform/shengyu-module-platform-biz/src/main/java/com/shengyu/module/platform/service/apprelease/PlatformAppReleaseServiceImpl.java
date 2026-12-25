@@ -15,7 +15,7 @@ import com.shengyu.module.platform.dal.mysql.apprelease.PlatformAppReleaseMapper
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.APP_RELEASE_NOT_EXISTS;

@@ -49,43 +49,36 @@ public interface AdminUserMapper extends BaseMapperX<AdminUserDO> {
 //                .orderByDesc(AdminUserDO::getId));
 //    }
 
-    default UserRespVO selectJoinOne(Long userId) {
-        return selectJoinOne(UserRespVO.class, new MPJLambdaWrapper<AdminUserDO>()
-          .selectAll(AdminUserDO.class)
-          .select(SaasUserDO::getUsername, SaasUserDO::getMobile, SaasUserDO::getSex)
-          .selectAs(SaasUserDO::getUsername, UserRespVO::getEmail)
-          .leftJoin(SaasUserDO.class, SaasUserDO::getId, AdminUserDO::getSaasUserId)
-          .eq(AdminUserDO::getId, userId));
-    }
-
-    default PageResult<UserRespVO> selectJoinPage(UserPageReqVO reqVO, Collection<Long> userIds) {
+    /**
+     * 跨数据源安全的用户分页查询：仅查租户库 system_users 单表，绝不跨库 JOIN 控制面 system_saas_user
+     */
+    default PageResult<AdminUserDO> selectPageForTenant(UserPageReqVO reqVO,
+                                                        Collection<Long> userIds,
+                                                        Collection<Long> matchedSaasUserIdsByUsername,
+                                                        Collection<Long> matchedSaasUserIdsByMobile) {
         LocalDateTime startTime = ArrayUtils.get(reqVO.getCreateTime(), 0);
         LocalDateTime endTime = ArrayUtils.get(reqVO.getCreateTime(), 1);
-        MPJLambdaWrapper<AdminUserDO> wrapper = new MPJLambdaWrapper<AdminUserDO>()
-          .selectAll(AdminUserDO.class)
-          .select(SaasUserDO::getUsername, SaasUserDO::getMobile, SaasUserDO::getSex)
-          .selectAs(SaasUserDO::getUsername, UserRespVO::getEmail)
-          .leftJoin(SaasUserDO.class, SaasUserDO::getId, AdminUserDO::getSaasUserId);
+        LambdaQueryWrapperX<AdminUserDO> wrapper = new LambdaQueryWrapperX<AdminUserDO>()
+                .eqIfPresent(AdminUserDO::getStatus, reqVO.getStatus())
+                .inIfPresent(AdminUserDO::getId, userIds)
+                .inIfPresent(AdminUserDO::getSaasUserId, matchedSaasUserIdsByMobile);
         if (StrUtil.isNotBlank(reqVO.getUsername())) {
-            wrapper.and(wrapper1 -> wrapper1.like(SaasUserDO::getUsername, reqVO.getUsername())
-                    .or().like(AdminUserDO::getNickname, reqVO.getUsername()));
+            wrapper.and(w -> {
+                w.like(AdminUserDO::getNickname, reqVO.getUsername());
+                if (CollUtil.isNotEmpty(matchedSaasUserIdsByUsername)) {
+                    w.or().in(AdminUserDO::getSaasUserId, matchedSaasUserIdsByUsername);
+                }
+            });
         }
-        wrapper.like(StrUtil.isNotBlank(reqVO.getMobile()), SaasUserDO::getMobile, reqVO.getMobile())
-          .eq(Objects.nonNull(reqVO.getStatus()), AdminUserDO::getStatus, reqVO.getStatus());
         if (startTime != null && endTime != null) {
             wrapper.between(AdminUserDO::getCreateTime, startTime, endTime);
-        }
-        if (startTime != null) {
+        } else if (startTime != null) {
             wrapper.ge(AdminUserDO::getCreateTime, startTime);
-        }
-        if (endTime != null) {
+        } else if (endTime != null) {
             wrapper.le(AdminUserDO::getCreateTime, endTime);
         }
-        if (userIds != null && !userIds.isEmpty()) {
-            wrapper.in(AdminUserDO::getId, userIds);
-        }
         wrapper.orderByDesc(AdminUserDO::getCreateTime);
-        return selectJoinPage(reqVO, UserRespVO.class, wrapper);
+        return selectPage(reqVO, wrapper);
     }
 
     default List<AdminUserDO> selectListByNickname(String nickname) {
@@ -111,7 +104,7 @@ public interface AdminUserMapper extends BaseMapperX<AdminUserDO> {
         return selectList(new LambdaQueryWrapperX<AdminUserDO>()
                 .likeIfPresent(AdminUserDO::getNickname, nickname)
                 .ne(excludeUserId != null, AdminUserDO::getId, excludeUserId)
-                .last("LIMIT " + safeOffset + "," + finalLimit));
+                .last("LIMIT " + finalLimit + " OFFSET " + safeOffset));
     }
 
     default List<AdminUserDO> selectListByStatus(Integer status) {

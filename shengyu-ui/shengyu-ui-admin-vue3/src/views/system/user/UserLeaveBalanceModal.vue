@@ -10,19 +10,19 @@
         :clearable="false"
         size="small"
         style="width: 115px"
-        placeholder="选择年份"
+        :placeholder="$t('v.k0770')"
         @change="loadBalances"
       />
     </div>
 
     <el-table v-loading="loading" :data="rows" border stripe style="width: 100%">
-      <el-table-column prop="label" label="假期类型" width="130">
+      <el-table-column prop="label" :label="$t('v.k0111')" width="130">
         <template #default="{ row }">
           <span class="font-medium">{{ row.label }}</span>
           <span class="ml-1 text-xs text-slate-400">({{ row.leaveType }})</span>
         </template>
       </el-table-column>
-      <el-table-column label="总额度 (天)" width="160" align="center">
+      <el-table-column :label="$t('v.k0320')" width="160" align="center">
         <template #default="{ row }">
           <el-input-number
             v-model="row.totalDays"
@@ -36,12 +36,12 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="已使用 (天)" width="110" align="center">
+      <el-table-column :label="$t('v.k0272')" width="110" align="center">
         <template #default="{ row }">
           <span>{{ Number(row.usedDays || 0).toFixed(2) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="审批冻结中" width="110" align="center">
+      <el-table-column :label="$t('v.k0242')" width="110" align="center">
         <template #default="{ row }">
           <el-tag v-if="Number(row.frozenDays || 0) > 0" type="warning" size="small">
             {{ Number(row.frozenDays).toFixed(2) }}
@@ -49,7 +49,7 @@
           <span v-else class="text-slate-400">0.00</span>
         </template>
       </el-table-column>
-      <el-table-column label="当前可用 (天)" align="center">
+      <el-table-column :label="$t('v.k0313')" align="center">
         <template #default="{ row }">
           <el-tag
             :type="calcAvailable(row) > 0 ? 'success' : 'info'"
@@ -62,8 +62,8 @@
     </el-table>
 
     <template #footer>
-      <el-button @click="dialogVisible = false">关闭</el-button>
-      <el-button type="primary" :loading="saving" @click="handleSave">保存额度</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('ui.close') }}</el-button>
+      <el-button type="primary" :loading="saving" @click="handleSave">{{ $t('v.k0108') }}</el-button>
     </template>
   </Dialog>
 </template>

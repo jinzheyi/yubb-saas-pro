@@ -6,6 +6,7 @@ abstract class ConversationRepository {
 
   Future<ConversationSyncResult> syncConversationsIncrementally({
     required String cursorVersion,
+    String? clientDataEpoch,
   });
 
   Future<void> pinConversation({required String chatId, required bool pinned});

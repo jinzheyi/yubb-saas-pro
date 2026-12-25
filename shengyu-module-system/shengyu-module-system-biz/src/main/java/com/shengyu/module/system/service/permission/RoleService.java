@@ -5,7 +5,7 @@ import com.shengyu.module.system.controller.admin.permission.vo.role.RolePageReq
 import com.shengyu.module.system.controller.admin.permission.vo.role.RoleSaveReqVO;
 import com.shengyu.module.system.dal.dataobject.permission.RoleDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;

@@ -259,8 +259,8 @@
     <template #header>
       <div class="flex items-center justify-between pr-4">
         <div class="flex items-center gap-1.5">
-          <span class="text-base font-semibold text-slate-800">表单动态逻辑控制</span>
-          <FieldHelpTip content="可无代码配置：当满足某字段条件时，自动控制其他字段的显隐、必填、只读、校验提示或自动赋值/清空。" />
+          <span class="text-base font-semibold text-slate-800">{{ $t('bpm.k1125') }}</span>
+          <FieldHelpTip :content="$t('bpm.k0314')" />
         </div>
         <WindowZoomToggle v-model="isFullscreen" />
       </div>

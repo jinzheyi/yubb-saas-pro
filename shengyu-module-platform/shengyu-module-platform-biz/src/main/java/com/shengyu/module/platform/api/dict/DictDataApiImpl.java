@@ -10,7 +10,7 @@ import com.shengyu.module.platform.service.dict.DictDataService;
 import com.shengyu.module.platform.service.dict.DictTypeService;
 import java.util.Collection;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

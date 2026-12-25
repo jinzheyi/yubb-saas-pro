@@ -11,7 +11,7 @@ import com.shengyu.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Map;

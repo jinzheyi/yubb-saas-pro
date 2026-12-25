@@ -7,7 +7,7 @@ import com.shengyu.module.system.service.ai.AiModelConfigService;
 import com.shengyu.module.system.service.ai.OpenAiCompatibleClient;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * AI 模型 API 实现：读取租户启用的模型配置并调用外接大模型

@@ -13,7 +13,7 @@
           <div class="summary-info">
             <div class="title">{{ flowInfo?.processName }}</div>
             <FlowStatusTag :status="flowInfo?.instanceState" />
-            <el-button link type="primary" size="small" class="ml-2" @click="openBasicInfoEdit">修改基础信息</el-button>
+            <el-button link type="primary" size="small" class="ml-2" @click="openBasicInfoEdit">{{ $t('bpm.k0144') }}</el-button>
           </div>
           <div class="initiator-info">
             <FlowNodeAvatar :name="flowInfo?.createBy" />
@@ -45,10 +45,10 @@
               ref="EReditorRef"
               :is-show-complete-button="false"
             />
-            <el-empty v-if="!validateForm.loading && !validateForm.rule.length" description="暂无表单数据" />
+            <el-empty v-if="!validateForm.loading && !validateForm.rule.length" :description="$t('bpm.k0804')" />
           </div>
           <div class="mt-4 flex justify-end">
-            <el-button type="primary" @click="onSaveFormInfo" :loading="saveLoading">保存表单信息</el-button>
+            <el-button type="primary" @click="onSaveFormInfo" :loading="saveLoading">{{ $t('bpm.k0139') }}</el-button>
           </div>
         </div>
         <!-- 流程图 -->
@@ -63,7 +63,7 @@
             >
               <span>{{ item.label }}</span>
             </div>
-            <el-button type="primary" @click="onSaveFormModel" :loading="saveModelLoading" class="save-btn">保存表单模型</el-button>
+            <el-button type="primary" @click="onSaveFormModel" :loading="saveModelLoading" class="save-btn">{{ $t('bpm.k0141') }}</el-button>
           </div>
           <div class="create-approval-main" style="padding-top: 70px">
             <component :is="item.component" v-for="(item, idx) in componentsArr" v-show="item.value === activeTab" ref="compRefs" :key="idx" from="business" />
@@ -75,41 +75,41 @@
             v-if="activeData.length > 0"
             :busInstId="flowInfo.instanceId"
             :steps="activeData"
-            :title="flowInfo?.processName + '审批'"
+            :title="flowInfo?.processName + $t('bpm.k0443')"
             :showGoProcessDetails="false"
           />
-          <el-empty v-else description="暂无审批记录" style="margin: 50px 0" />
+          <el-empty v-else :description="$t('bpm.k0792')" style="margin: 50px 0" />
         </div>
       </div>
     </div>
 
-    <el-dialog v-model="basicInfoVisible" title="修改流程基础信息" width="520px" append-to-body destroy-on-close>
+    <el-dialog v-model="basicInfoVisible" :title="$t('bpm.k0145')" width="520px" append-to-body destroy-on-close>
       <el-alert
         type="warning"
         :closable="false"
         show-icon
-        title="仅影响之后新发起的实例"
-        description="已发起的流程实例名称与所属分类保持不变，不会被回溯修改；本次修改将记入运维干预审计日志。"
+        :title="$t('bpm.k0101')"
+        :description="$t('bpm.k0513')"
         class="mb-3"
       />
       <el-form label-width="90px">
-        <el-form-item label="流程名称">
-          <el-input v-model="basicInfoForm.processName" maxlength="128" show-word-limit placeholder="请输入流程名称" />
+        <el-form-item :label="$t('ui.processName')">
+          <el-input v-model="basicInfoForm.processName" maxlength="128" show-word-limit :placeholder="$t('bpm.k1244')" />
         </el-form-item>
-        <el-form-item label="所属分类">
+        <el-form-item :label="$t('bpm.k0631')">
           <el-cascader
             v-model="basicInfoForm.categoryId"
             :options="categoryOptions"
             :props="{ checkStrictly: true, emitPath: false, value: 'id', label: 'name', children: 'children' }"
             clearable
             style="width: 100%"
-            placeholder="请选择流程分类"
+            :placeholder="$t('bpm.k1279')"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="basicInfoVisible = false">取消</el-button>
-        <el-button type="primary" :loading="basicInfoSaving" @click="submitBasicInfoEdit">保存</el-button>
+        <el-button @click="basicInfoVisible = false">{{ $t('ui.cancel') }}</el-button>
+        <el-button type="primary" :loading="basicInfoSaving" @click="submitBasicInfoEdit">{{ $t('ui.save') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -132,6 +132,7 @@ import useFlowStore from '@/store/modules/flowMonitor';
 import { useRoute } from 'vue-router';
 import { ElMessage as message, ElMessageBox } from "element-plus";
 import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
+import { bt } from '@/utils/bpmI18n'
 
 const flowStore = useFlowStore();
 const modules = import.meta.glob("@/views/**/*.vue");
@@ -162,15 +163,15 @@ const tabName = ref("ApprovalInfo");
 const tabList = computed(() => {
   const list = [
     {
-      label: "审批信息",
+      label: bt('bpm.k0458'),
       value: "ApprovalInfo",
     },
     {
-      label: "流程模型",
+      label: bt('bpm.k0901'),
       value: "FlowChart",
     },
     {
-      label: "审批记录",
+      label: bt('bpm.k0479'),
       value: "approvalRecord",
     },
   ];
@@ -183,12 +184,12 @@ const cache_components = ref({});
 const componentsArr = [
   {
     component: FlowDesignTab,
-    label: '流程设计',
+    label: bt('bpm.k0913'),
     value: '流程设计',
   },
   {
     component: ExtendSetTab,
-    label: '扩展设置',
+    label: bt('bpm.k0652'),
     value: '扩展设置',
   },
 ];
@@ -298,7 +299,7 @@ const setData = (item) => {
             dyVueForm.value = {
               ...formContentObj,
               flowFormConfig: data.formConfig ?? [
-                { label: "默认已读", id: "1", opera: "0" },
+                { label: bt('bpm.k1468'), id: "1", opera: "0" },
               ],
               allData: data,
             };
@@ -357,12 +358,12 @@ const onSaveFormInfo = async () => {
         formData: formDataC,
       };
     } else {
-      message.warning('当前表单暂不支持保存');
+      message.warning(bt('bpm.k0603'));
       return;
     }
-    const { value: reason } = await ElMessageBox.prompt('请输入本次运维修改表单的原因（将记入审计日志）', '运维干预留痕', {
-      confirmButtonText: '确认保存',
-      cancelButtonText: '取消',
+    const { value: reason } = await ElMessageBox.prompt(bt('bpm.k1240'), bt('bpm.k1348'), {
+      confirmButtonText: bt('bpm.k1007'),
+      cancelButtonText: bt('bpm.k0293'),
       inputPlaceholder: '例如：申请人填错报销金额，运维核实后代为修正',
       inputValidator: (val) => (val && val.trim().length > 0 ? true : '请填写干预原因'),
     });
@@ -374,9 +375,9 @@ const onSaveFormInfo = async () => {
     };
     const res = await updateProcessForm(params);
     if (res) {
-      message.success('操作成功，已记录干预审计日志');
+      message.success(bt('bpm.k0727'));
     } else {
-      message.error('操作失败');
+      message.error(bt('bpm.k0725'));
     }
   } catch (error) {
     if (error !== 'cancel') {
@@ -422,9 +423,9 @@ const onSaveFormModel = async () => {
     
     const res = await updateProcessModel(params)
     if(res) {
-      message.success('操作成功')
+      message.success(bt('bpm.k0726'))
     }else {
-      message.error('操作失败')
+      message.error(bt('bpm.k0725'))
     }
   } catch (error) {
     
@@ -460,7 +461,7 @@ const openBasicInfoEdit = async () => {
 
 const submitBasicInfoEdit = async () => {
   if (!basicInfoForm.value.processName || !basicInfoForm.value.processName.trim()) {
-    message.warning('请输入流程名称');
+    message.warning(bt('bpm.k1244'));
     return;
   }
   basicInfoSaving.value = true;
@@ -471,11 +472,11 @@ const submitBasicInfoEdit = async () => {
       categoryId: basicInfoForm.value.categoryId ?? null,
     });
     if (ok) {
-      message.success('基础信息已保存，仅影响之后新发起的实例');
+      message.success(bt('bpm.k0377'));
       basicInfoVisible.value = false;
       flowInfo.value = { ...flowInfo.value, processName: basicInfoForm.value.processName.trim() };
     } else {
-      message.error('保存失败');
+      message.error(bt('bpm.k0135'));
     }
   } catch (e) {
     // 接口错误已由拦截器提示

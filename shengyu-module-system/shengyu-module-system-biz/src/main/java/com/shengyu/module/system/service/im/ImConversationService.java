@@ -103,7 +103,11 @@ public interface ImConversationService {
      * @param limit 拉取条数
      * @return 增量同步结果
      */
-    AppImConversationSyncRespVO syncConversations(Long userId, Long cursorVersion, Integer limit);
+    default AppImConversationSyncRespVO syncConversations(Long userId, Long cursorVersion, Integer limit) {
+        return syncConversations(userId, cursorVersion, limit, null);
+    }
+
+    AppImConversationSyncRespVO syncConversations(Long userId, Long cursorVersion, Integer limit, String clientDataEpoch);
 
     /**
      * 更新会话的最后消息

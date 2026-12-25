@@ -3,7 +3,7 @@ package com.shengyu.module.platform.api.tenant;
 import com.shengyu.framework.common.util.object.BeanUtils;
 import com.shengyu.module.platform.api.tenant.dto.packages.TenantPackageRespDTO;
 import com.shengyu.module.platform.service.tenant.TenantPackageService;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

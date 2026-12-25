@@ -7,7 +7,7 @@ import cn.hutool.extra.spring.SpringUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.shengyu.framework.common.util.json.JsonUtils;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.module.bpm.framework.bpm.UserSession;
@@ -99,7 +99,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
@@ -163,6 +163,8 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     @Resource
     private BpmTaskActorMapper flwTaskActorMapper;
     @Resource
+    private com.shengyu.module.bpm.dal.mysql.BpmTaskExtMapper bpmTaskExtMapper;
+    @Resource
     private ApplicationEventPublisher eventPublisher;
     @Resource
     private BpmSystemUserHelper bpmSystemUserHelper;
@@ -213,8 +215,24 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
             BpmInstanceVO::getBusinessKey, 
             BpmInstanceVO::setProcessModeName);
         
-        // 填充任务处理者信息
+        // 填充任务ID与处理者信息（使用 MyBatis-Plus 一次批量查询替代 MySQL GROUP_CONCAT 相关子查询）
         if (CollUtil.isNotEmpty(flwInstanceVOPage.getRecords())) {
+            List<Long> instanceIds = flwInstanceVOPage.getRecords().stream()
+                .map(BpmInstanceVO::getInstanceId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+            if (CollUtil.isNotEmpty(instanceIds)) {
+                List<com.shengyu.framework.bpm.core.entity.BpmTask> activeTasks = bpmTaskExtMapper.selectList(
+                    new LambdaQueryWrapper<com.shengyu.framework.bpm.core.entity.BpmTask>()
+                        .select(com.shengyu.framework.bpm.core.entity.BpmTask::getId,
+                                com.shengyu.framework.bpm.core.entity.BpmTask::getInstanceId)
+                        .in(com.shengyu.framework.bpm.core.entity.BpmTask::getInstanceId, instanceIds)
+                        .orderByDesc(com.shengyu.framework.bpm.core.entity.BpmTask::getCreateTime));
+                Map<Long, List<Long>> instanceTaskIdMap = activeTasks.stream()
+                    .collect(Collectors.groupingBy(
+                        com.shengyu.framework.bpm.core.entity.BpmTask::getInstanceId,
+                        Collectors.mapping(com.shengyu.framework.bpm.core.entity.BpmTask::getId, Collectors.toList())));
+                flwInstanceVOPage.getRecords().forEach(item ->
+                    item.setTaskId(instanceTaskIdMap.getOrDefault(item.getInstanceId(), Collections.emptyList())));
+            }
             List<Long> taskIdList = flwInstanceVOPage.getRecords().stream()
                 .map(BpmInstanceVO::getTaskId)
                 .filter(CollUtil::isNotEmpty)

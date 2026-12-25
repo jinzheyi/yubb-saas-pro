@@ -15,7 +15,13 @@
         </div>
       </template>
       <div>
-        <el-tabs v-model="activeName" class="profile-tabs" style="height: 400px" tab-position="top">
+        <el-tabs
+          v-if="isTabVisible"
+          v-model="activeName"
+          class="profile-tabs"
+          style="height: 400px"
+          tab-position="top"
+        >
           <el-tab-pane :label="t('profile.info.basicInfo')" name="basicInfo">
             <BasicInfo />
           </el-tab-pane>
@@ -34,8 +40,16 @@
 import { BasicInfo, ProfileUser, ResetPwd, UserSocial } from './components'
 
 const { t } = useI18n()
+const route = useRoute()
 defineOptions({ name: 'Profile' })
-const activeName = ref('basicInfo')
+const activeName = ref(route.query.code ? 'userSocial' : 'basicInfo')
+const isTabVisible = ref(true)
+onActivated(() => {
+  isTabVisible.value = true
+})
+onDeactivated(() => {
+  isTabVisible.value = false
+})
 </script>
 <style scoped>
 .user {

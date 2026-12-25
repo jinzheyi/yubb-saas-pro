@@ -6,7 +6,7 @@ import com.shengyu.module.infra.controller.platform.file.vo.config.FileConfigPag
 import com.shengyu.module.infra.controller.platform.file.vo.config.FileConfigSaveReqVO;
 import com.shengyu.module.infra.dal.dataobject.file.FileConfigDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 文件配置 Service 接口

@@ -3,7 +3,7 @@
 	<div class="branch-wrap" :class="[disabled ? 'branch-wrap--disabled' : '']">
 		<div class="branch-box-wrap">
 			<div class="branch-box" style="margin-bottom: 15px">
-				<el-button class="add-branch" color="#626aef" plain round @click="addTerm"> 添加分支 </el-button>
+				<el-button class="add-branch" color="#626aef" plain round @click="addTerm"> {{ $t('bpm.k0926') }} </el-button>
 				<div v-for="(item, index) in nodeConfig.parallelNodes" :key="index" class="col-box">
 					<div class="condition-node">
 						<div class="condition-node-box">
@@ -23,7 +23,7 @@
 									</div>
 								</div>
 								<div class="content">
-									<span class="placeholder"> 并行任务（同时进行） </span>
+									<span class="placeholder"> {{ $t('bpm.k0539') }} </span>
 								</div>
 								<div v-if="index != nodeConfig.parallelNodes.length - 1" class="sort-right" @click.stop="arrTransfer(index)">
 									<el-icon><ArrowRight /></el-icon>
@@ -44,7 +44,7 @@
 			</div>
 			<add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
 		</div>
-		<el-drawer v-model="drawer" title="条件设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760">
+		<el-drawer v-model="drawer" :title="$t('bpm.k0839')" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760">
 			<template #header>
 				<div class="node-wrap-drawer__title flex items-center">
 					<label v-if="!isEditTitle" @click="editTitle">
@@ -70,19 +70,19 @@
 						type="info"
 						:closable="false"
 						show-icon
-						title="并行分支"
-						description="流程流转到并行分支时，所有分支会同时创建任务并行推进；所有分支处理完成后，流程再从并行分支的出口继续流转。"
+						:title="$t('bpm.k0540')"
+						:description="$t('bpm.k0904')"
 						class="mb-4"
 					/>
 					<el-form label-position="top">
-						<el-form-item label="分支名称">
-							<el-input v-model="form.nodeName" placeholder="请输入分支名称" clearable />
+						<el-form-item :label="$t('bpm.k0208')">
+							<el-input v-model="form.nodeName" :placeholder="$t('bpm.k1230')" clearable />
 						</el-form-item>
 					</el-form>
 				</el-main>
 				<el-footer>
-					<el-button type="primary" @click="save">保存</el-button>
-					<el-button @click="drawer = false">取消</el-button>
+					<el-button type="primary" @click="save">{{ $t('bpm.k0131') }}</el-button>
+					<el-button @click="drawer = false">{{ $t('bpm.k0293') }}</el-button>
 				</el-footer>
 			</el-container>
 		</el-drawer>
@@ -96,6 +96,7 @@ import { Delete, Plus, ArrowLeft, Close, ArrowRight, Edit } from '@element-plus/
 import { getNodeKey } from '@/utils/workflow'
 import _ from 'lodash-es'
 import { ElMessage } from 'element-plus'
+import { bt } from '@/utils/bpmI18n'
 
 const regenerateSubtreeNodeKeys = (node) => {
 	if (!node || typeof node !== 'object') return
@@ -164,13 +165,13 @@ export default {
 		},
 		saveTitle() {
 			if (!this.form.nodeName) {
-				return ElMessage.warning('标题不能为空')
+				return ElMessage.warning(bt('bpm.k0854'))
 			}
 			this.isEditTitle = false
 		},
 		save() {
 			if (!this.form.nodeName) {
-				return ElMessage.warning('分支名称不能为空')
+				return ElMessage.warning(bt('bpm.k0209'))
 			}
 			this.nodeConfig.parallelNodes[this.index] = this.form
 			this.$emit('update:modelValue', this.nodeConfig)

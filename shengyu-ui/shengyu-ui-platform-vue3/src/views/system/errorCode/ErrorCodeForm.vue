@@ -7,22 +7,22 @@
       :rules="formRules"
       label-width="100px"
     >
-      <el-form-item label="应用名" prop="applicationName">
-        <el-input v-model="formData.applicationName" clearable placeholder="请输入应用名" />
+      <el-form-item :label="$t('ui.appName')" prop="applicationName">
+        <el-input v-model="formData.applicationName" clearable :placeholder="$t('ui.enterAppName')" />
       </el-form-item>
-      <el-form-item label="错误码编码" prop="code">
-        <el-input v-model="formData.code" clearable placeholder="请输入错误码编码" />
+      <el-form-item :label="$t('v.k0796')" prop="code">
+        <el-input v-model="formData.code" clearable :placeholder="$t('v.k0704')" />
       </el-form-item>
-      <el-form-item label="错误码提示" prop="message">
-        <el-input v-model="formData.message" clearable placeholder="请输入错误码提示" />
+      <el-form-item :label="$t('v.k0794')" prop="message">
+        <el-input v-model="formData.message" clearable :placeholder="$t('v.k0703')" />
       </el-form-item>
-      <el-form-item label="备注" prop="memo">
-        <el-input v-model="formData.memo" clearable placeholder="请输入备注" />
+      <el-form-item :label="$t('ui.remark')" prop="memo">
+        <el-input v-model="formData.memo" clearable :placeholder="$t('ui.enterRemark')" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

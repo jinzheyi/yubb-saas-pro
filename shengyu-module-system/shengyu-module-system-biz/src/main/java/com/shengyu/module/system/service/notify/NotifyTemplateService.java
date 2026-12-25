@@ -5,7 +5,7 @@ import com.shengyu.module.system.controller.admin.notify.vo.template.NotifyTempl
 import com.shengyu.module.system.controller.admin.notify.vo.template.NotifyTemplateSaveReqVO;
 import com.shengyu.module.system.dal.dataobject.notify.NotifyTemplateDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.Map;
 
 /**

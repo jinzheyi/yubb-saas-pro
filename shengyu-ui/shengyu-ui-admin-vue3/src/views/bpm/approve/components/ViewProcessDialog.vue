@@ -29,7 +29,7 @@
               <FlowTypeDot :status="active.id ? 0 : 1" :type="active.type" :name="active.createBy" />
             </template>
             <div v-show="active.type === 0" class="timeline-box flex-1">
-              <span style="color: #86909c; display: block; margin-bottom: 3px; padding-left: 4px">评论</span>
+              <span style="color: #86909c; display: block; margin-bottom: 3px; padding-left: 4px">{{ $t('bpm.k1167') }}</span>
               <div class="flex flex-align-center">
                 <div class="timeline-box-user flex-1">
                   <span style="padding-left: 4px">{{ active.createBy }}</span>
@@ -49,7 +49,7 @@
                     {{ active.createBy }}
                   </span>
                   <span v-if="active.type === 22">
-                    发起的子流程<!--<el-tooltip content="点击查看详情">
+                    发起的子流程<!--<el-tooltip :content="$t('ui.clickViewDetail')">
 											<a class="el-button el-button&#45;&#45;primary is-link" @click="lookSubProcess(active)">
 												({{ active.content.callProcess.split(':')[1] }})
 											</a>
@@ -77,15 +77,15 @@
       <div v-show="tabName === 'FlowChart'" class="scroll-wrap">
         <div class="tags-desc">
           <!--0: 已执行  1正在执行-->
-          <el-tag style="margin-left: 4px" type="success" size="small">已执行</el-tag>
-          <el-tag style="margin-left: 4px" type="warning" size="small">执行中</el-tag>
-          <el-tag style="margin-left: 4px" type="info" size="small">未执行</el-tag>
+          <el-tag style="margin-left: 4px" type="success" size="small">{{ $t('ui.executed') }}</el-tag>
+          <el-tag style="margin-left: 4px" type="warning" size="small">{{ $t('ui.running') }}</el-tag>
+          <el-tag style="margin-left: 4px" type="info" size="small">{{ $t('ui.unexecuted') }}</el-tag>
         </div>
         <ScWorkflow :process-form="localProcessForm" style="overflow-x: auto" :model-value="modelContentConfig" disabled />
       </div>
     </div>
     <template #footer>
-      <el-button @click="closeDialog">关 闭</el-button>
+      <el-button @click="closeDialog">{{ $t('bpm.k0188') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -103,6 +103,7 @@
   import { package_modelContentConfig } from './config.ts';
   import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
   import { setDataSourceRuntimeContext, clearDataSourceRuntimeContext } from '@/components/flowComponents/packages/hooks/use-options-source';
+import { bt } from '@/utils/bpmI18n'
   const isFullscreen = ref(false);
 
   const props = defineProps({
@@ -117,11 +118,11 @@
   });
   const tabList = [
     {
-      label: '审批信息',
+      label: bt('bpm.k0458'),
       value: 'ApprovalInfo',
     },
     {
-      label: '流程图',
+      label: bt('bpm.k0888'),
       value: 'FlowChart',
     },
   ];

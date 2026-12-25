@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <ContentWrap>
     <!-- 搜索工作栏 -->
@@ -10,26 +9,26 @@
       class="-mb-15px"
       label-width="68px"
     >
-      <el-form-item label="角色名称" prop="name">
+      <el-form-item :label="$t('ui.roleName')" prop="name">
         <el-input
           v-model="queryParams.name"
           class="!w-240px"
           clearable
-          placeholder="请输入角色名称"
+          :placeholder="$t('ui.enterRoleName')"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="角色标识" prop="code">
+      <el-form-item :label="$t('ui.roleCode')" prop="code">
         <el-input
           v-model="queryParams.code"
           class="!w-240px"
           clearable
-          placeholder="请输入角色标识"
+          :placeholder="$t('ui.enterRoleCode')"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" class="!w-240px" clearable placeholder="请选择状态">
+      <el-form-item :label="$t('ui.status')" prop="status">
+        <el-select v-model="queryParams.status" class="!w-240px" clearable :placeholder="$t('ui.selectStatus')">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -38,13 +37,13 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
-          end-placeholder="结束日期"
-          start-placeholder="开始日期"
+          :end-placeholder="$t('ui.endDate')"
+          :start-placeholder="$t('ui.startDate')"
           type="daterange"
           value-format="YYYY-MM-DD HH:mm:ss"
         />
@@ -52,11 +51,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon class="mr-5px" icon="ep:search" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon class="mr-5px" icon="ep:refresh" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
         <el-button
           v-hasPermi="['system:role:create']"
@@ -65,7 +64,7 @@
           @click="openForm('create')"
         >
           <Icon class="mr-5px" icon="ep:plus" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
         <el-button
           v-hasPermi="['system:role:export']"
@@ -75,7 +74,7 @@
           @click="handleExport"
         >
           <Icon class="mr-5px" icon="ep:download" />
-          导出
+          {{ $t('ui.export') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -84,17 +83,17 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column align="center" label="角色编号" prop="id" />
-      <el-table-column align="center" label="角色名称" prop="name" />
-      <el-table-column align="center" label="角色类型" prop="type">
+      <el-table-column align="center" :label="$t('ui.roleId')" prop="id" />
+      <el-table-column align="center" :label="$t('ui.roleName')" prop="name" />
+      <el-table-column align="center" :label="$t('ui.roleType')" prop="type">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.SYSTEM_ROLE_TYPE" :value="scope.row.type" />
         </template>
       </el-table-column>
-      <el-table-column align="center" label="角色标识" prop="code" />
-      <el-table-column align="center" label="显示顺序" prop="sort" />
-      <el-table-column align="center" label="备注" prop="remark" />
-      <el-table-column align="center" label="状态" prop="status">
+      <el-table-column align="center" :label="$t('ui.roleCode')" prop="code" />
+      <el-table-column align="center" :label="$t('v.k0416')" prop="sort" />
+      <el-table-column align="center" :label="$t('ui.remark')" prop="remark" />
+      <el-table-column align="center" :label="$t('ui.status')" prop="status">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
@@ -102,11 +101,11 @@
       <el-table-column
         :formatter="dateFormatter"
         align="center"
-        label="创建时间"
+        :label="$t('ui.createTime')"
         prop="createTime"
         width="180"
       />
-      <el-table-column :width="300" align="center" label="操作">
+      <el-table-column :width="300" align="center" :label="$t('ui.actions')">
         <template #default="scope">
           <el-button
             v-hasPermi="['system:role:update']"
@@ -114,27 +113,27 @@
             type="primary"
             @click="openForm('update', scope.row.id)"
           >
-            编辑
+            {{ $t('ui.edit') }}
           </el-button>
           <el-button
             v-hasPermi="['system:permission:assign-role-menu']"
             link
             preIcon="ep:basketball"
-            title="菜单权限"
+            :title="$t('ui.menuPermission')"
             type="primary"
             @click="openAssignMenuForm(scope.row)"
           >
-            菜单权限
+            {{ $t('ui.menuPermission') }}
           </el-button>
           <el-button
             v-hasPermi="['system:permission:assign-role-data-scope']"
             link
             preIcon="ep:coin"
-            title="数据权限"
+            :title="$t('ui.dataPermission')"
             type="primary"
             @click="openDataPermissionForm(scope.row)"
           >
-            数据权限
+            {{ $t('ui.dataPermission') }}
           </el-button>
           <el-button
             v-hasPermi="['system:role:delete']"
@@ -142,7 +141,7 @@
             type="danger"
             @click="handleDelete(scope.row.id)"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

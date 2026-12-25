@@ -6,7 +6,7 @@ import com.shengyu.module.system.api.plug.dto.order.PlugOrderDetailRespDTO;
 import com.shengyu.module.system.api.plug.dto.order.PlugOrderPageReqDTO;
 import com.shengyu.module.system.api.plug.dto.order.PlugOrderRespDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * @author 圣钰科技

@@ -1,13 +1,12 @@
 <template>
   <div class="w-full space-y-2">
     <div class="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] leading-4 text-slate-500">
-      <b>映射规则：</b>左侧「参数名」= 动作接收的入参名（数据源入参 / 接口参数，由数据源「入参定义」或接口文档决定）；
-      右侧「取值来源」三选一 ——
-      <b>表单字段</b>：取主表 / 明细表字段的填写值（按字段标识引用）；
-      <b>系统变量</b>：审批时取流程真实值（实例ID / 发起人 / 当前审批人等，见下拉说明）；
-      <b>固定值</b>：每次执行都传这个常量。审批过程中取不到的变量（如实例尚未创建）会以空值传入。
+      <b>{{ $t('bpm.k0775') }}</b>{{ $t('bpm.k0505') }}
+      <b>{{ $t('bpm.k1126') }}</b>{{ $t('bpm.k1482') }}
+      <b>{{ $t('bpm.k1040') }}</b>{{ $t('bpm.k1483') }}
+      <b>{{ $t('bpm.k0365') }}</b>{{ $t('bpm.k1484') }}
     </div>
-    <div v-if="!rows.length" class="py-1 text-xs text-slate-400">{{ emptyText || '暂无参数映射，点击下方「添加参数映射」' }}</div>
+    <div v-if="!rows.length" class="py-1 text-xs text-slate-400">{{ emptyText || $t('bpm.k0786') }}</div>
     <div v-for="(row, idx) in rows" :key="idx" class="flex items-center gap-2">
       <el-select
         v-if="paramOptions && paramOptions.length"
@@ -16,7 +15,7 @@
         :allow-create="allowCustomParam"
         default-first-option
         :size="size"
-        :placeholder="paramPlaceholder || '选择参数名'"
+        :placeholder="paramPlaceholder || $t('bpm.k1376')"
         class="param-target"
         @change="emitChange"
       >
@@ -31,7 +30,7 @@
         v-else
         v-model="row.targetKey"
         :size="size"
-        :placeholder="paramPlaceholder || '接口/SQL 参数名'"
+        :placeholder="paramPlaceholder || $t('bpm.k0683')"
         class="param-target"
         @change="emitChange"
       />
@@ -41,8 +40,8 @@
       <span class="text-slate-400">←</span>
       <el-select v-model="row.sourceType" :size="size" class="param-type" @change="onTypeChange(row)">
         <el-option :label="formLabel" :value="formKey" />
-        <el-option label="系统变量" :value="systemKey" />
-        <el-option label="固定值" :value="fixedKey" />
+        <el-option :label="$t('bpm.k1040')" :value="systemKey" />
+        <el-option :label="$t('bpm.k0365')" :value="fixedKey" />
       </el-select>
       <FlowFieldSelect
         v-if="row.sourceType === formKey"
@@ -50,14 +49,14 @@
         :form-structure="formStructure"
         :include-system-vars="false"
         :size="size"
-        placeholder="选择表单字段或输入变量"
+        :placeholder="$t('bpm.k1399')"
         class="flex-1"
       />
       <el-select
         v-else-if="row.sourceType === systemKey"
         v-model="row.sourceValue"
         :size="size"
-        placeholder="选择系统变量"
+        :placeholder="$t('bpm.k1394')"
         class="flex-1"
         @change="emitChange"
       >
@@ -68,11 +67,11 @@
           </span>
         </el-option>
       </el-select>
-      <el-input v-else v-model="row.sourceValue" :size="size" placeholder="固定值" class="flex-1" @change="emitChange" />
+      <el-input v-else v-model="row.sourceValue" :size="size" :placeholder="$t('bpm.k0365')" class="flex-1" @change="emitChange" />
       <el-button link type="danger" :size="size" :icon="Delete" @click="removeRow(idx)" />
     </div>
     <div class="flex items-center gap-3">
-      <el-button link type="primary" :size="size" :icon="Plus" @click="addRow">{{ addText || '添加参数映射' }}</el-button>
+      <el-button link type="primary" :size="size" :icon="Plus" @click="addRow">{{ addText || $t('bpm.k0929') }}</el-button>
       <el-button
         v-if="paramOptions && paramOptions.length && !rows.length"
         link
@@ -81,7 +80,7 @@
         :icon="MagicStick"
         @click="autoFill"
       >
-        按数据源参数一键填入
+        {{ $t('bpm.k0677') }}
       </el-button>
     </div>
   </div>
@@ -91,6 +90,7 @@
   import { computed } from 'vue';
   import { Delete, MagicStick, Plus, QuestionFilled } from '@element-plus/icons-vue';
   import FlowFieldSelect from './FlowFieldSelect.vue';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: { type: Array, default: () => [] },
@@ -103,13 +103,13 @@
     systemVars: {
       type: Array,
       default: () => [
-        { label: '流程实例ID', value: 'instanceId', desc: '当前流程实例的唯一ID；发起单尚未生成实例时为空' },
-        { label: '发起人ID', value: 'startUserId', desc: '发起流程的用户ID（实例创建人）；发起单场景=当前填单人' },
-        { label: '发起人姓名', value: 'startUserName', desc: '取发起人的姓名；与 startUserNickname / ${sys.startUserNickname} 等价（历史命名，存量配置兼容保留，新配置建议用 startUserNickname）' },
-        { label: '当前审批人ID', value: 'operatorId', desc: '正在执行当前节点动作的用户（同意/拒绝操作的人）ID' },
-        { label: '当前审批人姓名', value: 'operatorName', desc: '同「当前审批人ID」，取该用户的姓名' },
-        { label: '当前节点名称', value: 'nodeName', desc: '触发动作时流程所在的节点名称，如「部门经理审批」' },
-        { label: '审批操作类型', value: 'actionType', desc: '触发本次动作的操作：agree（同意）/ reject（拒绝）等' },
+        { label: bt('bpm.k0889'), value: 'instanceId', desc: bt('bpm.k0591') },
+        { label: bt('bpm.k0271'), value: 'startUserId', desc: bt('bpm.k0285') },
+        { label: bt('bpm.k0274'), value: 'startUserName', desc: bt('bpm.k0292') },
+        { label: bt('bpm.k0577'), value: 'operatorId', desc: bt('bpm.k0869') },
+        { label: bt('bpm.k0579'), value: 'operatorName', desc: bt('bpm.k0322') },
+        { label: bt('bpm.k0599'), value: 'nodeName', desc: bt('bpm.k1144') },
+        { label: bt('bpm.k0468'), value: 'actionType', desc: bt('bpm.k1152') },
       ],
     },
     formKey: { type: String, default: 'formField' },

@@ -4,7 +4,7 @@ import com.shengyu.module.system.api.plug.dto.tenant.PlugAppEnableReqDTO;
 import com.shengyu.module.system.service.plug.PlugTenantService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * @author 圣钰科技

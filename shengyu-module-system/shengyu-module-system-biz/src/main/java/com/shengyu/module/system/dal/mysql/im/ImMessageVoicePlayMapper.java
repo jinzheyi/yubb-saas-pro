@@ -1,45 +1,64 @@
 package com.shengyu.module.system.dal.mysql.im;
 
+import cn.hutool.core.collection.CollUtil;
 import com.shengyu.framework.mybatis.core.mapper.BaseMapperX;
+import com.shengyu.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.shengyu.module.system.dal.dataobject.im.ImMessageVoicePlayDO;
-import org.apache.ibatis.annotations.Delete;
-import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Mapper
 public interface ImMessageVoicePlayMapper extends BaseMapperX<ImMessageVoicePlayDO> {
 
-    @Insert("INSERT IGNORE INTO im_message_voice_play(tenant_id, chat_id, message_id, user_id, played_time, creator, create_time, updater, update_time, deleted) " +
-            "VALUES(#{tenantId}, #{chatId}, #{messageId}, #{userId}, NOW(), '', NOW(), '', NOW(), 0)")
-    int insertIgnore(@Param("tenantId") Long tenantId,
-                     @Param("chatId") Long chatId,
-                     @Param("messageId") Long messageId,
-                     @Param("userId") Long userId);
+    default int insertIgnore(Long tenantId, Long chatId, Long messageId, Long userId) {
+        ImMessageVoicePlayDO entity = new ImMessageVoicePlayDO();
+        entity.setTenantId(tenantId);
+        entity.setChatId(chatId);
+        entity.setMessageId(messageId);
+        entity.setUserId(userId);
+        entity.setPlayedTime(LocalDateTime.now());
+        entity.setDeleted(false);
+        try {
+            return insert(entity);
+        } catch (DataIntegrityViolationException ignore) {
+            return 0;
+        }
+    }
 
-    @Select({"<script>",
-            "SELECT message_id FROM im_message_voice_play",
-            "WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0",
-            "<if test='chatId != null'> AND chat_id = #{chatId} </if>",
-            "AND message_id IN",
-            "<foreach collection='messageIds' item='id' open='(' separator=',' close=')'>",
-            "#{id}",
-            "</foreach>",
-            "</script>"})
-    List<Long> selectPlayedMessageIds(@Param("tenantId") Long tenantId,
-                                      @Param("userId") Long userId,
-                                      @Param("chatId") Long chatId,
-                                      @Param("messageIds") List<Long> messageIds);
+    default List<Long> selectPlayedMessageIds(Long tenantId, Long userId, Long chatId, List<Long> messageIds) {
+        if (CollUtil.isEmpty(messageIds)) {
+            return Collections.emptyList();
+        }
+        return selectList(new LambdaQueryWrapperX<ImMessageVoicePlayDO>()
+                .select(ImMessageVoicePlayDO::getMessageId)
+                .eq(ImMessageVoicePlayDO::getTenantId, tenantId)
+                .eq(ImMessageVoicePlayDO::getUserId, userId)
+                .eq(chatId != null, ImMessageVoicePlayDO::getChatId, chatId)
+                .in(ImMessageVoicePlayDO::getMessageId, messageIds))
+                .stream()
+                .map(ImMessageVoicePlayDO::getMessageId)
+                .collect(Collectors.toList());
+    }
 
-    @Delete("DELETE FROM im_message_voice_play " +
-            "WHERE deleted = 0 AND played_time < #{expireBefore} " +
-            "ORDER BY played_time ASC " +
-            "LIMIT #{limit}")
-    int deleteExpiredByPlayedTime(@Param("expireBefore") LocalDateTime expireBefore,
-                                  @Param("limit") int limit);
+    default int deleteExpiredByPlayedTime(LocalDateTime expireBefore, int limit) {
+        int safeLimit = Math.max(1, limit);
+        List<Long> ids = selectList(new LambdaQueryWrapperX<ImMessageVoicePlayDO>()
+                .select(ImMessageVoicePlayDO::getId)
+                .lt(ImMessageVoicePlayDO::getPlayedTime, expireBefore)
+                .orderByAsc(ImMessageVoicePlayDO::getPlayedTime)
+                .last("LIMIT " + safeLimit))
+                .stream()
+                .map(ImMessageVoicePlayDO::getId)
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        return deleteByIds(ids);
+    }
 
 }

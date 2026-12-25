@@ -10,7 +10,7 @@ import com.shengyu.module.bpm.service.IBpmLaunchFavoriteService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;

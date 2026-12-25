@@ -8,19 +8,19 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="公告标题" prop="title">
+      <el-form-item :label="$t('ui.noticeTitle')" prop="title">
         <el-input
           v-model="queryParams.title"
-          placeholder="请输入公告标题"
+          :placeholder="$t('v.k0624')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="公告状态" prop="status">
+      <el-form-item :label="$t('v.k0128')" prop="status">
         <el-select
           v-model="queryParams.status"
-          placeholder="请选择公告状态"
+          :placeholder="$t('v.k0709')"
           clearable
           class="!w-240px"
         >
@@ -33,15 +33,15 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="primary"
           plain
           @click="openForm('create')"
           v-hasPermi="['system:notice:create']"
         >
-          <Icon icon="ep:plus" class="mr-5px" /> 新增
+          <Icon icon="ep:plus" class="mr-5px" /> {{ $t('ui.add') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -50,26 +50,26 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="公告编号" align="center" prop="id" />
-      <el-table-column label="公告标题" align="center" prop="title" />
-      <el-table-column label="公告类型" align="center" prop="type">
+      <el-table-column :label="$t('ui.noticeId')" align="center" prop="id" />
+      <el-table-column :label="$t('ui.noticeTitle')" align="center" prop="title" />
+      <el-table-column :label="$t('ui.noticeType')" align="center" prop="type">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.SYSTEM_NOTICE_TYPE" :value="scope.row.type" />
         </template>
       </el-table-column>
-      <el-table-column label="状态" align="center" prop="status">
+      <el-table-column :label="$t('ui.status')" align="center" prop="status">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center">
+      <el-table-column :label="$t('ui.actions')" align="center">
         <template #default="scope">
           <el-button
             link
@@ -77,7 +77,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['system:notice:update']"
           >
-            编辑
+            {{ $t('ui.edit') }}
           </el-button>
           <el-button
             link
@@ -85,10 +85,10 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:notice:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
           <el-button link @click="handlePush(scope.row.id)" v-hasPermi="['system:notice:update']">
-            推送
+            {{ $t('ui.push') }}
           </el-button>
         </template>
       </el-table-column>

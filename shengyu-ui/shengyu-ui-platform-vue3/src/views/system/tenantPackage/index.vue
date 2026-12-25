@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="SaaS 多租户" url="http://shengyukj.top/" />
 
   <!-- 搜索 -->
   <ContentWrap>
@@ -10,17 +9,17 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="套餐名" prop="name">
+      <el-form-item :label="$t('v.k0222')" prop="name">
         <el-input
           v-model="queryParams.name"
-          placeholder="请输入套餐名"
+          :placeholder="$t('v.k0635')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="请选择状态" clearable class="!w-240px">
+      <el-form-item :label="$t('ui.status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="$t('ui.selectStatus')" clearable class="!w-240px">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -29,19 +28,19 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           type="daterange"
           value-format="YYYY-MM-DD HH:mm:ss"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="primary"
           plain
@@ -49,7 +48,7 @@
           v-hasPermi="['system:tenant-package:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -58,22 +57,22 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="套餐编号" align="center" prop="id" width="120" />
-      <el-table-column label="套餐名" align="center" prop="name" />
-      <el-table-column label="状态" align="center" prop="status" width="100">
+      <el-table-column :label="$t('v.k0223')" align="center" prop="id" width="120" />
+      <el-table-column :label="$t('v.k0222')" align="center" prop="name" />
+      <el-table-column :label="$t('ui.status')" align="center" prop="status" width="100">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
-      <el-table-column label="备注" align="center" prop="remark" />
+      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" />
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+      <el-table-column :label="$t('ui.actions')" align="center" class-name="small-padding fixed-width">
         <template #default="scope">
           <el-button
             link
@@ -81,7 +80,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['system:tenant-package:update']"
           >
-            修改
+            {{ $t('ui.modify') }}
           </el-button>
           <el-button
             link
@@ -89,7 +88,7 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:tenant-package:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

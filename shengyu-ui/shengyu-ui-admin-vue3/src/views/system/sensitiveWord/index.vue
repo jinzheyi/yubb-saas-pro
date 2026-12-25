@@ -8,28 +8,28 @@
       class="-mb-15px"
       label-width="68px"
     >
-      <el-form-item label="敏感词" prop="name">
+      <el-form-item :label="$t('ui.sensitiveWord')" prop="name">
         <el-input
           v-model="queryParams.name"
           class="!w-240px"
           clearable
-          placeholder="请输入敏感词"
+          :placeholder="$t('v.k0659')"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="标签" prop="tag">
+      <el-form-item :label="$t('ui.label')" prop="tag">
         <el-select
           v-model="queryParams.tag"
           class="!w-240px"
           clearable
-          placeholder="请选择标签"
+          :placeholder="$t('v.k0727')"
           @keyup.enter="handleQuery"
         >
           <el-option v-for="tag in tagList" :key="tag" :label="tag" :value="tag" />
         </el-select>
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" clearable placeholder="请选择启用状态">
+      <el-form-item :label="$t('ui.status')" prop="status">
+        <el-select v-model="queryParams.status" class="!w-240px" clearable :placeholder="$t('v.k0713')">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -39,13 +39,13 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
-          end-placeholder="结束日期"
-          start-placeholder="开始日期"
+          :end-placeholder="$t('ui.endDate')"
+          :start-placeholder="$t('ui.startDate')"
           type="daterange"
           value-format="YYYY-MM-DD HH:mm:ss"
         />
@@ -53,11 +53,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon class="mr-5px" icon="ep:search" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon class="mr-5px" icon="ep:refresh" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
         <el-button
           v-hasPermi="['system:sensitive-word:create']"
@@ -66,7 +66,7 @@
           @click="openForm('create')"
         >
           <Icon class="mr-5px" icon="ep:plus" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
         <el-button
           v-hasPermi="['system:sensitive-word:export']"
@@ -76,11 +76,11 @@
           @click="handleExport"
         >
           <Icon class="mr-5px" icon="ep:download" />
-          导出
+          {{ $t('ui.export') }}
         </el-button>
         <el-button plain type="warning" @click="openTestForm">
           <Icon class="mr-5px" icon="ep:document-checked" />
-          测试
+          {{ $t('ui.test') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -89,15 +89,15 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column align="center" label="编号" prop="id" />
-      <el-table-column align="center" label="敏感词" prop="name" />
-      <el-table-column align="center" label="状态" prop="status">
+      <el-table-column align="center" :label="$t('ui.id')" prop="id" />
+      <el-table-column align="center" :label="$t('ui.sensitiveWord')" prop="name" />
+      <el-table-column align="center" :label="$t('ui.status')" prop="status">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
-      <el-table-column align="center" label="描述" prop="description" />
-      <el-table-column align="center" label="标签" prop="tags">
+      <el-table-column align="center" :label="$t('ui.description')" prop="description" />
+      <el-table-column align="center" :label="$t('ui.label')" prop="tags">
         <template #default="scope">
           <el-tag
             v-for="tag in scope.row.tags"
@@ -109,20 +109,20 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column align="center" label="来源" width="100">
+      <el-table-column align="center" :label="$t('v.k0448')" width="100">
         <template #default="scope">
-          <el-tag v-if="scope.row.builtin === 1" type="warning" size="small">系统内置</el-tag>
-          <el-tag v-else size="small">自建</el-tag>
+          <el-tag v-if="scope.row.builtin === 1" type="warning" size="small">{{ $t('v.k0546') }}</el-tag>
+          <el-tag v-else size="small">{{ $t('v.k0575') }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column
         :formatter="dateFormatter"
         align="center"
-        label="创建时间"
+        :label="$t('ui.createTime')"
         prop="createTime"
         width="180"
       />
-      <el-table-column align="center" label="操作">
+      <el-table-column align="center" :label="$t('ui.actions')">
         <template #default="scope">
           <template v-if="scope.row.builtin !== 1">
             <el-button
@@ -131,7 +131,7 @@
               type="primary"
               @click="openForm('update', scope.row.id)"
             >
-              编辑
+              {{ $t('ui.edit') }}
             </el-button>
             <el-button
               v-hasPermi="['system:sensitive-word:delete']"
@@ -139,10 +139,10 @@
               type="danger"
               @click="handleDelete(scope.row.id)"
             >
-              删除
+              {{ $t('ui.delete') }}
             </el-button>
           </template>
-          <span v-else class="text-12px text-gray-400">由平台统一维护</span>
+          <span v-else class="text-12px text-gray-400">{{ $t('v.k0499') }}</span>
         </template>
       </el-table-column>
     </el-table>

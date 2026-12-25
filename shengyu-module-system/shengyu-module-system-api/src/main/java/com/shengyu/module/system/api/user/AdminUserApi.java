@@ -4,7 +4,7 @@ import com.shengyu.framework.common.util.collection.CollectionUtils;
 import com.shengyu.module.system.api.user.dto.AdminUserCreateReqDTO;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;

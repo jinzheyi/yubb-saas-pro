@@ -14,11 +14,11 @@
 		</template>
 		<div class="le-edit-popper_content-wrap">
 			<slot>
-				<div class="title">模拟标题</div>
+				<div class="title">{{ $t('bpm.k0861') }}</div>
 				<el-scrollbar max-height="400px">
 					<div class="content">
 						<div v-for="(_, i) of Array.from({ length: 40 })" :key="i">
-							我是内容 <br />
+							{{ $t('bpm.k0625') }} <br />
 							{{ i }}
 						</div>
 					</div>

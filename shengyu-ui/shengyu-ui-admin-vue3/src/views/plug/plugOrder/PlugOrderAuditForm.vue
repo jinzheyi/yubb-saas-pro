@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model="dialogVisible" title="重提插件订单">
+  <Dialog v-model="dialogVisible" :title="$t('v.k0789')">
     <el-form
       ref="formRef"
       v-loading="formLoading"
@@ -7,13 +7,13 @@
       :rules="formRules"
       label-width="140px"
     >
-      <el-form-item label="原因" prop="note">
-        <el-input v-model="formData.note" placeholder="请输入重提审核原因" type="textarea" />
+      <el-form-item :label="$t('v.k0162')" prop="note">
+        <el-input v-model="formData.note" :placeholder="$t('v.k0700')" type="textarea" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

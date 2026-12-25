@@ -8,8 +8,8 @@
     <template #header>
       <div class="flex items-center justify-between pr-4">
         <div class="flex items-center gap-1.5">
-          <span class="text-base font-semibold text-slate-800">表单数据联动与 JS 增强</span>
-          <FieldHelpTip content="可配置表单加载或字段变更时自动调用数据源并回填字段；复杂定制可由管理员使用「脚本扩展」（已屏蔽 window/fetch 等宿主对象）。" />
+          <span class="text-base font-semibold text-slate-800">{{ $t('bpm.k1130') }}</span>
+          <FieldHelpTip :content="$t('bpm.k0321')" />
         </div>
         <WindowZoomToggle v-model="isFullscreen" />
       </div>
@@ -17,15 +17,15 @@
 
     <el-tabs v-model="activeTab">
       <!-- Tab 1: 表单数据联动 -->
-      <el-tab-pane label="表单数据联动" name="dataSources">
+      <el-tab-pane :label="$t('bpm.k1129')" name="dataSources">
         <div class="mb-4 flex items-center justify-between rounded-lg bg-slate-50 px-3.5 py-2.5 border border-slate-200/80">
           <span class="text-xs text-slate-600">
-            在表单加载或指定字段变更时自动调用动态数据源，并将返回值可视化回填至表单字段。
+            {{ $t('bpm.k0372') }}
           </span>
-          <el-button type="primary" size="small" :icon="Plus" @click="addDataSourceRule">新增联动规则</el-button>
+          <el-button type="primary" size="small" :icon="Plus" @click="addDataSourceRule">{{ $t('bpm.k0762') }}</el-button>
         </div>
 
-        <el-empty v-if="!localDataSources.length" description="暂无数据联动规则，点击右上角「新增联动规则」开始配置" :image-size="72" />
+        <el-empty v-if="!localDataSources.length" :description="$t('bpm.k0798')" :image-size="72" />
         <div v-else class="space-y-3.5">
           <div
             v-for="(rule, idx) in localDataSources"
@@ -34,12 +34,12 @@
           >
             <div class="flex items-center justify-between border-b border-slate-200/70 pb-2">
               <span class="text-sm font-semibold text-slate-700">联动规则 #{{ idx + 1 }}</span>
-              <el-button link type="danger" :icon="Delete" @click="localDataSources.splice(idx, 1)">删除</el-button>
+              <el-button link type="danger" :icon="Delete" @click="localDataSources.splice(idx, 1)">{{ $t('bpm.k0223') }}</el-button>
             </div>
             <el-row :gutter="16">
               <el-col :span="8">
-                <el-form-item label="绑定数据源" label-position="top">
-                  <el-select v-model="rule.dsCode" filterable placeholder="选择数据源" style="width: 100%">
+                <el-form-item :label="$t('bpm.k1053')" label-position="top">
+                  <el-select v-model="rule.dsCode" filterable :placeholder="$t('bpm.k1388')" style="width: 100%">
                     <el-option
                       v-for="ds in simpleDsList"
                       :key="ds.dsCode"
@@ -50,16 +50,16 @@
                 </el-form-item>
               </el-col>
               <el-col :span="8">
-                <el-form-item label="触发时机" label-position="top">
+                <el-form-item :label="$t('bpm.k1151')" label-position="top">
                   <el-select v-model="rule.trigger" style="width: 100%">
-                    <el-option label="表单加载时 (onLoad)" value="onLoad" />
-                    <el-option label="字段变更时 (onFieldChange)" value="onFieldChange" />
+                    <el-option :label="$t('bpm.k1124')" value="onLoad" />
+                    <el-option :label="$t('bpm.k0428')" value="onFieldChange" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="8">
-                <el-form-item v-if="rule.trigger === 'onFieldChange'" label="监听字段" label-position="top">
-                  <el-select v-model="rule.watchFields" multiple filterable placeholder="选择触发字段" style="width: 100%">
+                <el-form-item v-if="rule.trigger === 'onFieldChange'" :label="$t('bpm.k0983')" label-position="top">
+                  <el-select v-model="rule.watchFields" multiple filterable :placeholder="$t('bpm.k1407')" style="width: 100%">
                     <el-option v-for="f in formFields" :key="f.key" :label="`${f.label} (${f.key})`" :value="f.key" />
                   </el-select>
                 </el-form-item>
@@ -72,7 +72,7 @@
                 <div class="rounded border border-slate-200 bg-white p-3 space-y-2">
                   <div class="flex items-center justify-between">
                     <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-                      <span>入参映射（传给数据源）</span>
+                      <span>{{ $t('bpm.k0174') }}</span>
                       <FieldHelpTip :content="CODE_FIELD_HELP.paramKey" />
                     </span>
                   </div>
@@ -84,7 +84,7 @@
                     :system-vars="ER_SYSTEM_VARS"
                     size="small"
                     add-text="添加入参"
-                    empty-text="无需入参，或点击「添加入参」"
+                    :empty-text="$t('bpm.k0769')"
                   />
                 </div>
               </el-col>
@@ -93,8 +93,8 @@
                 <div class="rounded border border-slate-200 bg-white p-3 space-y-2">
                   <div class="flex items-center justify-between">
                     <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-                      <span>出参回填（写回表单字段）</span>
-                      <FieldHelpTip content="将数据源返回的 JSON 字段值自动回填到指定表单字段中。" />
+                      <span>{{ $t('bpm.k0206') }}</span>
+                      <FieldHelpTip :content="$t('bpm.k0491')" />
                     </span>
                   </div>
                   <OutputMappingEditor
@@ -102,7 +102,7 @@
                     :form-structure="erFormStructure"
                     size="small"
                     add-text="添加回填"
-                    empty-text="暂未配置回填，点击「添加回填」"
+                    :empty-text="$t('bpm.k0809')"
                   />
                 </div>
               </el-col>
@@ -112,71 +112,71 @@
       </el-tab-pane>
 
       <!-- Tab 2: JS 增强沙箱 -->
-      <el-tab-pane label="脚本扩展（管理员）" name="jsEnhance">
+      <el-tab-pane :label="$t('bpm.k1080')" name="jsEnhance">
         <div class="mb-3 flex items-center justify-between rounded-lg bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-700">
           <div>
-            <span>安全沙箱上下文 <code>ctx</code>：</span>
+            <span>{{ $t('bpm.k0437') }} <code>ctx</code>：</span>
             <code>ctx.getValue(key)</code>、<code>ctx.setValue(key, val)</code>、<code>ctx.setFieldState(key, state)</code>、<code>ctx.callDataSource(dsCode, params)</code>、<code>ctx.message</code>、<code>ctx.dayjs</code>
           </div>
-          <el-switch v-model="localJsEnhance.enabled" active-text="启用" inactive-text="停用" />
+          <el-switch v-model="localJsEnhance.enabled" :active-text="$t('bpm.k0346')" :inactive-text="$t('bpm.k0150')" />
         </div>
 
         <el-form label-position="top">
-          <el-form-item label="onFormLoad(ctx) — 表单加载完成后执行">
+          <el-form-item :label="$t('bpm.k0031')">
             <el-input
               v-model="localJsEnhance.onFormLoad"
               type="textarea"
               :rows="4"
               class="font-mono"
-              placeholder="// 示例：&#10;// const res = await ctx.callDataSource('hr_leave_balance', { userId: ctx.user.id });&#10;// ctx.setValue('balanceDays', res?.availableDays ?? 0);"
+              :placeholder="$t('bpm.k0010')"
             />
           </el-form-item>
-          <el-form-item label="onFieldChange(fieldKey, newVal, oldVal, ctx) — 任意字段变更时执行">
+          <el-form-item :label="$t('bpm.k0030')">
             <el-input
               v-model="localJsEnhance.onFieldChange"
               type="textarea"
               :rows="4"
               class="font-mono"
-              placeholder="// 示例：&#10;// if (fieldKey === 'leaveType' && newVal === 'sick') {&#10;//   ctx.setFieldState('proofFile', { visible: true, required: true });&#10;// }"
+              :placeholder="$t('bpm.k0012')"
             />
           </el-form-item>
-          <el-form-item label="beforeSubmit(ctx) — 提交前校验（返回 false 或 throw new Error('原因') 可阻断提交）">
+          <el-form-item :label="$t('bpm.k0029')">
             <el-input
               v-model="localJsEnhance.beforeSubmit"
               type="textarea"
               :rows="4"
               class="font-mono"
-              placeholder="// 示例：&#10;// if (Number(ctx.getValue('applyDays')) > Number(ctx.getValue('balanceDays'))) {&#10;//   throw new Error('请假天数不能超过可用余额');&#10;// }"
+              :placeholder="$t('bpm.k0011')"
             />
           </el-form-item>
         </el-form>
       </el-tab-pane>
 
       <!-- Tab 3: 动态数据源注册中心 -->
-      <el-tab-pane label="数据源注册中心" name="registry">
+      <el-tab-pane :label="$t('bpm.k0747')" name="registry">
         <div class="mb-3 flex items-center justify-between">
-          <span class="text-xs text-slate-500">统一管理租户级动态数据源（字典 / 只读 SQL / HTTP 接口 / 后端服务），供表单与流程共用。</span>
-          <el-button type="primary" size="small" :icon="Plus" @click="openDsForm()">新增数据源</el-button>
+          <span class="text-xs text-slate-500">{{ $t('bpm.k1064') }}</span>
+          <el-button type="primary" size="small" :icon="Plus" @click="openDsForm()">{{ $t('bpm.k0761') }}</el-button>
         </div>
 
         <el-table v-loading="dsLoading" :data="simpleDsList" border size="small" max-height="380">
-          <el-table-column prop="dsName" label="名称" min-width="150" />
-          <el-table-column prop="dsCode" label="编码" min-width="150" />
-          <el-table-column prop="dsType" label="类型" width="120" />
-          <el-table-column prop="remark" label="说明" min-width="160" show-overflow-tooltip />
-          <el-table-column label="操作" width="160" align="center">
+          <el-table-column prop="dsName" :label="$t('bpm.k0335')" min-width="150" />
+          <el-table-column prop="dsCode" :label="$t('bpm.k1066')" min-width="150" />
+          <el-table-column prop="dsType" :label="$t('bpm.k1033')" width="120" />
+          <el-table-column prop="remark" :label="$t('bpm.k1185')" min-width="160" show-overflow-tooltip />
+          <el-table-column :label="$t('bpm.k0723')" width="160" align="center">
             <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="openDsForm(row)">编辑</el-button>
-              <el-button link type="success" size="small" @click="quickTestDs(row)">试跑</el-button>
-              <el-button link type="danger" size="small" @click="deleteDs(row.id)">删除</el-button>
+              <el-button link type="primary" size="small" @click="openDsForm(row)">{{ $t('bpm.k1067') }}</el-button>
+              <el-button link type="success" size="small" @click="quickTestDs(row)">{{ $t('bpm.k1171') }}</el-button>
+              <el-button link type="danger" size="small" @click="deleteDs(row.id)">{{ $t('bpm.k0223') }}</el-button>
             </template>
           </el-table-column>
         </el-table>
 
         <div v-if="testOutput !== null" class="mt-3 rounded-lg border border-slate-200 bg-slate-900 p-3 text-xs text-emerald-300">
           <div class="mb-1 flex items-center justify-between text-slate-400">
-            <span>试跑返回结果</span>
-            <el-button link size="small" @click="testOutput = null">清空</el-button>
+            <span>{{ $t('bpm.k1175') }}</span>
+            <el-button link size="small" @click="testOutput = null">{{ $t('bpm.k0943') }}</el-button>
           </div>
           <pre class="m-0 max-h-40 overflow-auto whitespace-pre-wrap">{{ testOutput }}</pre>
         </div>
@@ -184,8 +184,8 @@
     </el-tabs>
 
     <template #footer>
-      <el-button @click="drawerVisible = false">取消</el-button>
-      <el-button type="primary" @click="saveFormEnhance">保存配置</el-button>
+      <el-button @click="drawerVisible = false">{{ $t('bpm.k0293') }}</el-button>
+      <el-button type="primary" @click="saveFormEnhance">{{ $t('bpm.k0142') }}</el-button>
     </template>
 
     <!-- 数据源编辑弹窗（与「流程模型管理 - 数据源」共用同一组件） -->
@@ -204,14 +204,15 @@
   import OutputMappingEditor from '@/components/flowComponents/scWorkflow/components/OutputMappingEditor.vue';
   import DataSourceEditDialog from '@/components/flowComponents/scWorkflow/components/DataSourceEditDialog.vue';
   import { CODE_FIELD_HELP, extractDataSourceParams } from '@/components/flowComponents/scWorkflow/utils/codeField.js';
+import { bt } from '@/utils/bpmI18n'
 
   const ER: any = inject('Everright');
 
   /** 表单联动的系统变量（保存时以 ${user.xxx} 形式写入 paramMapping） */
   const ER_SYSTEM_VARS = [
-    { label: '当前用户ID', value: '${user.id}' },
-    { label: '当前用户姓名', value: '${user.nickname}' },
-    { label: '当前部门ID', value: '${user.deptId}' },
+    { label: bt('bpm.k0594'), value: '${user.id}' },
+    { label: bt('bpm.k0595'), value: '${user.nickname}' },
+    { label: bt('bpm.k0605'), value: '${user.deptId}' },
   ];
 
   const isFullscreen = ref(false);
@@ -341,7 +342,7 @@
       onFieldChange: localJsEnhance.onFieldChange,
       beforeSubmit: localJsEnhance.beforeSubmit,
     };
-    ElMessage.success('已保存数据联动与 JS 增强配置');
+    ElMessage.success(bt('bpm.k0506'));
     drawerVisible.value = false;
   };
 
@@ -352,7 +353,7 @@
 
   const deleteDs = async (id: number) => {
     await bpmDataSourceApi.delete(id);
-    ElMessage.success('已删除');
+    ElMessage.success(bt('bpm.k0509'));
     loadDataSources();
   };
 
@@ -360,7 +361,7 @@
     try {
       const res = await bpmDataSourceApi.test(row.dsType, row.configJson, {});
       testOutput.value = JSON.stringify(res, null, 2);
-      ElMessage.success('试跑成功');
+      ElMessage.success(bt('bpm.k1173'));
     } catch (e: any) {
       testOutput.value = `试跑失败: ${e?.message || e}`;
     }

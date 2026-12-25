@@ -6,7 +6,7 @@ import com.shengyu.module.platform.api.tenant.dto.menu.TenantMenuRespDTO;
 import com.shengyu.module.platform.controller.platform.tenant.vo.menu.TenantMenuListReqVO;
 import com.shengyu.module.platform.service.tenant.TenantMenuService;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

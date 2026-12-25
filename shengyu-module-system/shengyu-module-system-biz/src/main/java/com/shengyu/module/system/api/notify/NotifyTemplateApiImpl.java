@@ -6,8 +6,8 @@ import com.shengyu.module.system.controller.admin.notify.vo.template.NotifyTempl
 import com.shengyu.module.system.service.notify.NotifyTemplateService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
-import javax.validation.Valid;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 
 /**
  * 站内信模版 API 接口

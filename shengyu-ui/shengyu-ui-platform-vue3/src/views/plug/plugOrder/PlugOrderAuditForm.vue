@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model="dialogVisible" title="插件订单审批">
+  <Dialog v-model="dialogVisible" :title="$t('v.k0365')">
     <el-form
       ref="formRef"
       v-loading="formLoading"
@@ -7,8 +7,8 @@
       :rules="formRules"
       label-width="140px"
     >
-      <el-form-item label="订单状态" prop="orderStatus">
-        <el-select v-model="formData.orderStatus" placeholder="请选择订单状态">
+      <el-form-item :label="$t('ui.orderStatus')" prop="orderStatus">
+        <el-select v-model="formData.orderStatus" :placeholder="$t('v.k0740')">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.PLUG_ORDER_STATUS)"
             :key="dict.value"
@@ -17,13 +17,13 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="审核描述" prop="auditNote">
-        <el-input v-model="formData.auditNote" placeholder="请输入审核描述" type="textarea" />
+      <el-form-item :label="$t('v.k0247')" prop="auditNote">
+        <el-input v-model="formData.auditNote" :placeholder="$t('v.k0639')" type="textarea" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

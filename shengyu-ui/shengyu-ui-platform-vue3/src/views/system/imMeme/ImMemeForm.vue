@@ -7,7 +7,7 @@
       :rules="formRules"
       label-width="95px"
     >
-      <el-form-item label="表情图片" prop="url">
+      <el-form-item :label="$t('v.k0585')" prop="url">
         <div class="flex items-center gap-16px">
           <el-upload
             action="#"
@@ -17,7 +17,7 @@
           >
             <el-button type="primary" plain :loading="uploading">
               <Icon icon="ep:upload" class="mr-5px" />
-              上传图片（主文件配置）
+              {{ $t('v.k0063') }}
             </el-button>
           </el-upload>
           <el-image
@@ -32,55 +32,55 @@
         <el-input
           v-model="formData.url"
           class="mt-8px"
-          placeholder="上传后自动回填，或填写有效图片 URL"
+          :placeholder="$t('v.k0062')"
           clearable
         />
       </el-form-item>
-      <el-form-item label="表情标题" prop="title">
-        <el-input v-model="formData.title" placeholder="请输入表情标题（如：早安、摸鱼）" />
+      <el-form-item :label="$t('v.k0586')" prop="title">
+        <el-input v-model="formData.title" :placeholder="$t('v.k0693')" />
       </el-form-item>
-      <el-form-item label="搜索标签" prop="tags">
+      <el-form-item :label="$t('v.k0367')" prop="tags">
         <el-input
           v-model="formData.tags"
-          placeholder="多个标签用英文逗号分隔，如：摸鱼,喝茶,moyu"
+          :placeholder="$t('v.k0219')"
         />
       </el-form-item>
       <el-row :gutter="16">
         <el-col :span="12">
-          <el-form-item label="排序序号" prop="sortNo">
+          <el-form-item :label="$t('v.k0348')" prop="sortNo">
             <el-input-number v-model="formData.sortNo" :min="0" :max="9999" class="!w-full" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="状态" prop="status">
+          <el-form-item :label="$t('ui.status')" prop="status">
             <el-radio-group v-model="formData.status">
-              <el-radio :value="0">正常</el-radio>
-              <el-radio :value="1">停用</el-radio>
+              <el-radio :value="0">{{ $t('v.k0465') }}</el-radio>
+              <el-radio :value="1">{{ $t('v.k0114') }}</el-radio>
             </el-radio-group>
           </el-form-item>
         </el-col>
       </el-row>
       <el-row :gutter="16">
         <el-col :span="8">
-          <el-form-item label="宽度" prop="width">
+          <el-form-item :label="$t('v.k0254')" prop="width">
             <el-input-number v-model="formData.width" :min="0" class="!w-full" />
           </el-form-item>
         </el-col>
         <el-col :span="8">
-          <el-form-item label="高度" prop="height">
+          <el-form-item :label="$t('v.k0810')" prop="height">
             <el-input-number v-model="formData.height" :min="0" class="!w-full" />
           </el-form-item>
         </el-col>
         <el-col :span="8">
-          <el-form-item label="媒体类型" prop="mimeType">
+          <el-form-item :label="$t('v.k0234')" prop="mimeType">
             <el-input v-model="formData.mimeType" placeholder="image/jpeg" />
           </el-form-item>
         </el-col>
       </el-row>
     </el-form>
     <template #footer>
-      <el-button @click="dialogVisible = false">取 消</el-button>
-      <el-button type="primary" :loading="formLoading" @click="submitForm">确 定</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
+      <el-button type="primary" :loading="formLoading" @click="submitForm">{{ $t('v.k0525') }}</el-button>
     </template>
   </Dialog>
 </template>

@@ -13,7 +13,7 @@
       :on-exceed="handleExceed"
       :on-error="handleUploadError"
     >
-      <el-button plain icon="Upload">上传附件</el-button>
+      <el-button plain icon="Upload">{{ $t('bpm.k0052') }}</el-button>
       <template #tip>
         <div class="el-upload__tip">
           最多上传 {{ limit }} 个文件，单个不超过 {{ fileSize }}MB
@@ -32,6 +32,7 @@
   import { computed, ref, watch } from 'vue';
   import { ElMessage } from 'element-plus';
   import { getUploadUrl, getUploadHeaders, parseUploadResponse } from '@/utils/upload';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     // v-model：FileArgs 数组
@@ -162,7 +163,7 @@
   };
 
   const handleUploadError = () => {
-    ElMessage.error('文件上传失败，请重试');
+    ElMessage.error(bt('bpm.k0754'));
   };
 </script>
 

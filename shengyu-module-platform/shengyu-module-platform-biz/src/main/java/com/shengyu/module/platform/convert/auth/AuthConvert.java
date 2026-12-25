@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import com.shengyu.framework.common.enums.permission.MenuIdEnum;
 import com.shengyu.framework.common.enums.permission.MenuTypeEnum;
+import com.shengyu.framework.common.util.i18n.I18nFieldResolver;
 import com.shengyu.framework.common.util.object.BeanUtils;
 import com.shengyu.module.platform.controller.platform.auth.vo.*;
 import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformOAuth2AccessTokenDO;
@@ -57,8 +58,11 @@ public interface AuthConvert {
         // 构建菜单树
         // 使用 LinkedHashMap 的原因，是为了排序 。实际也可以用 Stream API ，就是太丑了。
         Map<Long, AuthPermissionInfoRespVO.MenuVO> treeNodeMap = new LinkedHashMap<>();
-        menuList.forEach(menu -> treeNodeMap.put(menu.getId(),
-                BeanUtils.toBean(menu, AuthPermissionInfoRespVO.MenuVO.class)));
+        menuList.forEach(menu -> {
+            AuthPermissionInfoRespVO.MenuVO node = BeanUtils.toBean(menu, AuthPermissionInfoRespVO.MenuVO.class);
+            node.setName(I18nFieldResolver.resolve(menu.getName(), menu.getNameI18n()));
+            treeNodeMap.put(menu.getId(), node);
+        });
         // 处理父子关系
         treeNodeMap.values().stream().filter(node -> ObjUtil.notEqual(node.getParentId(), MenuIdEnum.ROOT.getId())).forEach(childNode -> {
             // 获得父节点

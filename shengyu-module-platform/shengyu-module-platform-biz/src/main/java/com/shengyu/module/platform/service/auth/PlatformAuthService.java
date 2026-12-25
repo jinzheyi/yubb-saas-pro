@@ -3,7 +3,7 @@ package com.shengyu.module.platform.service.auth;
 import com.shengyu.module.platform.controller.platform.auth.vo.*;
 import com.shengyu.module.platform.dal.dataobject.user.PlatformUserDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 管理后台的认证 Service 接口
@@ -60,6 +60,14 @@ public interface PlatformAuthService {
      * @return 登录结果
      */
     AuthLoginRespVO smsLogin(AuthSmsLoginReqVO reqVO) ;
+
+    /**
+     * 社交快捷登录，使用 code 授权码
+     *
+     * @param reqVO 登录信息
+     * @return 登录结果
+     */
+    AuthLoginRespVO socialLogin(@Valid AuthSocialLoginReqVO reqVO);
 
     /**
      * 刷新访问令牌

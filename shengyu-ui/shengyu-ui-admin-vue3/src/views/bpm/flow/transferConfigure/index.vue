@@ -5,7 +5,7 @@
       :closable="false"
       show-icon
       class="mb-2"
-      title="每位员工仅保留一条审批代理配置（重复新增将覆盖原配置）；禁止自己代理自己，若形成循环代理链（如 A→B→A）保存时会被拒绝。"
+      :title="$t('bpm.k0874')"
     />
     <BasicTable @register="registerTable" :showIndexColumn="true" :indexColumnProps="indexColumnProps">
       <template #bodyCell="{ column, record }">
@@ -16,12 +16,12 @@
           <el-tooltip v-if="record.processScope" :content="formatProcessScopeTooltip(record.processScope)" placement="top">
             <span>{{ formatProcessScope(record.processScope) }}</span>
           </el-tooltip>
-          <span v-else>全部流程</span>
+          <span v-else>{{ $t('bpm.k0184') }}</span>
         </template>
       </template>
       <!--工具按钮-->
       <template #toolbar>
-        <el-button type="primary" @click="handleAdd">新增</el-button>
+        <el-button type="primary" @click="handleAdd">{{ $t('ui.add') }}</el-button>
       </template>
       <!--操作栏-->
       <template #action="{ record }">
@@ -45,6 +45,7 @@
   import { useListCache } from '@/hooks/system/useListCache';
   import { onMounted, ref } from 'vue';
   import TransferConfigureModal from './transferConfigureModal.vue';
+import { bt } from '@/utils/bpmI18n'
 
   const { createMessage, createConfirm } = useMessage();
   const listCacheStore = useListCacheStore();
@@ -55,7 +56,7 @@
   //注册table数据
   const { tableContext } = useListPage({
     tableProps: {
-      title: '审批代理配置',
+      title: bt('bpm.k0457'),
       api: list,
       showTableSetting: false,
       rowKey: 'id',
@@ -133,7 +134,7 @@
    */
   async function handleDelete(record) {
     await deleteByIds([record.id]);
-    createMessage.success('删除成功');
+    createMessage.success(bt('bpm.k0226'));
     reload();
   }
 
@@ -167,7 +168,7 @@
   function getTableAction(record) {
     return [
       {
-        label: '编辑',
+        label: bt('bpm.k1067'),
         onClick: handleEdit.bind(null, record),
       },
       {
@@ -175,10 +176,10 @@
         onClick: handleToggleEnable.bind(null, record),
       },
       {
-        label: '删除',
+        label: bt('bpm.k0223'),
         color: 'error',
         popConfirm: {
-          title: '确认删除？',
+          title: bt('bpm.k1009'),
           confirm: handleDelete.bind(null, record),
         },
       },
@@ -188,13 +189,13 @@
   /** 转办配置状态：未开始 / 进行中 / 已过期 / 已禁用 */
   function transferState(record: Recordable): { label: string; type: 'success' | 'warning' | 'info' | 'danger' } {
     const parse = (v: any) => (v ? new Date(String(v).replace(/-/g, '/')).getTime() : NaN);
-    if (Number(record.enable) !== 1) return { label: '已禁用', type: 'info' };
+    if (Number(record.enable) !== 1) return { label: bt('bpm.k0528'), type: 'info' };
     const now = Date.now();
     const begin = parse(record.beginTime);
     const end = parse(record.endTime);
-    if (!isNaN(begin) && now < begin) return { label: '未开始', type: 'warning' };
-    if (!isNaN(end) && now > end) return { label: '已过期', type: 'danger' };
-    return { label: '进行中', type: 'success' };
+    if (!isNaN(begin) && now < begin) return { label: bt('bpm.k0824'), type: 'warning' };
+    if (!isNaN(end) && now > end) return { label: bt('bpm.k0531'), type: 'danger' };
+    return { label: bt('bpm.k1362'), type: 'success' };
   }
 
   /** 解析流程范围列表（兼容逗号分隔与 JSON 数组） */

@@ -8,6 +8,7 @@ import com.shengyu.framework.common.exception.util.ServiceExceptionUtil;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.common.util.date.DateUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.tenant.core.datasource.MasterDS;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.platform.api.oauth2.PlatformOAuth2ClientApi;
 import com.shengyu.module.platform.api.oauth2.dto.client.OAuth2ClientRespDTO;
@@ -23,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.shengyu.framework.websocket.core.mq.message.ImSessionRevokeMessage;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -36,6 +37,7 @@ import static com.shengyu.framework.common.util.collection.CollectionUtils.conve
  * @author 圣钰科技
  */
 @Service
+@MasterDS
 public class OAuth2TokenServiceImpl implements OAuth2TokenService {
 
     @Resource
@@ -95,7 +97,7 @@ public class OAuth2TokenServiceImpl implements OAuth2TokenService {
         // 移除相关的访问令牌
         List<OAuth2AccessTokenDO> accessTokenDOs = oauth2AccessTokenMapper.selectListByRefreshToken(refreshToken);
         if (CollUtil.isNotEmpty(accessTokenDOs)) {
-            oauth2AccessTokenMapper.deleteBatchIds(convertSet(accessTokenDOs, OAuth2AccessTokenDO::getId));
+            oauth2AccessTokenMapper.deleteByIds(convertSet(accessTokenDOs, OAuth2AccessTokenDO::getId));
             oauth2AccessTokenRedisDAO.deleteList(convertSet(accessTokenDOs, OAuth2AccessTokenDO::getAccessToken));
         }
 

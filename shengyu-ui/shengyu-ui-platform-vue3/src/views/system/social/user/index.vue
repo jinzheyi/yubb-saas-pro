@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <ContentWrap>
     <!-- 搜索工作栏 -->
@@ -10,12 +9,12 @@
       class="-mb-15px"
       label-width="120px"
     >
-      <el-form-item label="社交平台" prop="type">
+      <el-form-item :label="$t('ui.socialPlatform')" prop="type">
         <el-select
           v-model="queryParams.type"
           class="!w-240px"
           clearable
-          placeholder="请选择社交平台"
+          :placeholder="$t('v.k0734')"
         >
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_SOCIAL_TYPE)"
@@ -25,31 +24,31 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="用户昵称" prop="nickname">
+      <el-form-item :label="$t('ui.nickname')" prop="nickname">
         <el-input
           v-model="queryParams.nickname"
           class="!w-240px"
           clearable
-          placeholder="请输入用户昵称"
+          :placeholder="$t('v.k0674')"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="社交 openid" prop="openid">
+      <el-form-item :label="$t('v.k0527')" prop="openid">
         <el-input
           v-model="queryParams.openid"
           class="!w-240px"
           clearable
-          placeholder="请输入社交 openid"
+          :placeholder="$t('v.k0683')"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
-          end-placeholder="结束日期"
-          start-placeholder="开始日期"
+          :end-placeholder="$t('ui.endDate')"
+          :start-placeholder="$t('ui.startDate')"
           type="daterange"
           value-format="YYYY-MM-DD HH:mm:ss"
         />
@@ -57,11 +56,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon class="mr-5px" icon="ep:search" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon class="mr-5px" icon="ep:refresh" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -70,14 +69,14 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true">
-      <el-table-column align="center" label="社交平台" prop="type">
+      <el-table-column align="center" :label="$t('ui.socialPlatform')" prop="type">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.SYSTEM_SOCIAL_TYPE" :value="scope.row.type" />
         </template>
       </el-table-column>
-      <el-table-column align="center" label="社交 openid" prop="openid" />
-      <el-table-column align="center" label="用户昵称" prop="nickname" />
-      <el-table-column align="center" label="用户头像" prop="avatar">
+      <el-table-column align="center" :label="$t('v.k0527')" prop="openid" />
+      <el-table-column align="center" :label="$t('ui.nickname')" prop="nickname" />
+      <el-table-column align="center" :label="$t('v.k0494')" prop="avatar">
         <template #default="{ row }">
           <el-image :src="row.avatar" class="h-30px w-30px" @click="imagePreview(row.avatar)" />
         </template>
@@ -85,18 +84,18 @@
       <el-table-column
         :formatter="dateFormatter"
         align="center"
-        label="创建时间"
+        :label="$t('ui.createTime')"
         prop="createTime"
         width="180px"
       />
       <el-table-column
         :formatter="dateFormatter"
         align="center"
-        label="更新时间"
+        :label="$t('ui.updateTime')"
         prop="updateTime"
         width="180px"
       />
-      <el-table-column align="center" fixed="right" label="操作">
+      <el-table-column align="center" fixed="right" :label="$t('ui.actions')">
         <template #default="scope">
           <el-button
             v-hasPermi="['system:social-user:query']"
@@ -104,7 +103,7 @@
             type="primary"
             @click="openDetail(scope.row.id)"
           >
-            详情
+            {{ $t('ui.detail') }}
           </el-button>
         </template>
       </el-table-column>

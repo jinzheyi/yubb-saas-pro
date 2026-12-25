@@ -1,7 +1,7 @@
-import router from './router'
+import router, { resetRouter } from './router'
 import type { RouteRecordRaw } from 'vue-router'
 import { isRelogin } from '@/config/axios/service'
-import { getAccessToken } from '@/utils/auth'
+import { getAccessToken, removeToken } from '@/utils/auth'
 import { useTitle } from '@/hooks/web/useTitle'
 import { useNProgress } from '@/hooks/web/useNProgress'
 import { usePageLoading } from '@/hooks/web/usePageLoading'
@@ -74,26 +74,47 @@ router.beforeEach(async (to, from, next) => {
       // 异步加载字典
       // 另外，间接 issue：https://gitee.com/yudaocode/yudao-ui-admin-vue3/issues/ID9FLI
       if (!dictStore.getIsSetDict) {
-        dictStore.setDictMap().then()
+        dictStore.setDictMap().catch(() => {})
       }
       // 用户信息未设置，或路由尚未生成（预取优化场景下 isSetUser 可能为 true 但路由未生成）
       if (!userStore.getIsSetUser || permissionStore.getRouters.length === 0) {
-        if (!userStore.getIsSetUser) {
-          isRelogin.show = true
-          await userStore.setUserInfoAction()
+        try {
+          if (!userStore.getIsSetUser) {
+            isRelogin.show = true
+            await userStore.setUserInfoAction()
+            isRelogin.show = false
+          }
+          // 后端过滤菜单（先清理旧动态路由，防止多账号/切换权限残留）
+          resetRouter()
+          await permissionStore.generateRoutes()
+          permissionStore.getAddRouters.forEach((route) => {
+            router.addRoute(route as unknown as RouteRecordRaw) // 动态添加可访问路由表
+          })
+        } catch (err) {
           isRelogin.show = false
+          removeToken()
+          done()
+          loadDone()
+          next(`/login?redirect=${encodeURIComponent(to.fullPath)}`)
+          return
         }
-        // 后端过滤菜单
-        await permissionStore.generateRoutes()
-        permissionStore.getAddRouters.forEach((route) => {
-          router.addRoute(route as unknown as RouteRecordRaw) // 动态添加可访问路由表
-        })
-        const redirectPath = from.query.redirect || to.path
-        // 修复跳转时不带参数的问题
-        const redirect = decodeURIComponent(redirectPath as string)
+        const redirectPath = (from.query.redirect as string) || to.fullPath
+        // 修复刷新动态路由时扩展旧 RouteLocationNormalized 导致的匹配抖动与参数丢失
+        const redirect = decodeURIComponent(redirectPath)
         const { basePath, paramsObject: query } = parseURL(redirect)
-        const nextData = to.path === redirect ? { ...to, replace: true } : { path: basePath, query }
-        next(nextData)
+        const targetPath = basePath || '/'
+        const resolved = router.resolve(targetPath)
+        // 若登录后重定向的目标路由对当前用户无权限（命中 404Page），回到首页而非停留在 404/无权页面
+        if (resolved.name === '404Page' && from.path === '/login') {
+          next({ path: '/', replace: true })
+          return
+        }
+        next({
+          path: targetPath,
+          query,
+          hash: to.hash,
+          replace: true
+        })
       } else {
         next()
       }
@@ -110,5 +131,10 @@ router.beforeEach(async (to, from, next) => {
 router.afterEach((to) => {
   useTitle(to?.meta?.title as string)
   done() // 结束Progress
+  loadDone()
+})
+
+router.onError(() => {
+  done()
   loadDone()
 })

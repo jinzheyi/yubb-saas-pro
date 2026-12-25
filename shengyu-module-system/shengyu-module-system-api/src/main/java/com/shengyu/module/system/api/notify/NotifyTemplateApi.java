@@ -2,7 +2,7 @@ package com.shengyu.module.system.api.notify;
 
 import com.shengyu.module.system.api.notify.dto.NotifyTemplateSaveReqDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 站内信模版 API 接口

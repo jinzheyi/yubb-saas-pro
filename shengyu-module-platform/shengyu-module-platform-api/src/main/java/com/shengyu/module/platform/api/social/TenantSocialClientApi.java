@@ -3,7 +3,7 @@ package com.shengyu.module.platform.api.social;
 import com.shengyu.module.platform.api.social.dto.*;
 import com.shengyu.framework.common.enums.social.SocialTypeEnum;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.List;
 
 /**

@@ -7,7 +7,7 @@
       :rules="formRules"
       label-width="90px"
     >
-      <el-form-item label="上级地区" prop="parentId">
+      <el-form-item :label="$t('v.k0066')" prop="parentId">
         <el-tree-select
           v-model="formData.parentId"
           :data="parentOptions"
@@ -16,17 +16,17 @@
           check-strictly
           :render-after-expand="false"
           :disabled="isUpdate"
-          placeholder="请选择上级地区"
+          :placeholder="$t('v.k0706')"
           class="w-1/1"
         />
       </el-form-item>
-      <el-form-item label="地区名称" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入地区名称" maxlength="64" clearable />
+      <el-form-item :label="$t('v.k0208')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('v.k0632')" maxlength="64" clearable />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

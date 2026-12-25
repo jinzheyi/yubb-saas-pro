@@ -36,12 +36,12 @@
             <el-icon><ArrowRight /></el-icon>
           </div>
           <div class="sc-user-select__selected">
-            <header>已选 ({{ selected.length }})</header>
+            <header>{{ $t('bpm.selectedCount', { count: selected.length }) }}</header>
             <ul style="padding: 0; margin: 0">
               <el-scrollbar>
                 <li v-for="(item, index) in selected" :key="item.id">
                   <span class="name">
-                    <le-text :value="item.name || '-'"/>
+                    <span class="truncate">{{ item.name || '-' }}</span>
                   </span>
                   <span class="actions">
                     <el-button v-if="index !== 0" icon="ArrowUp" circle size="small" @click="sortItem(index, 'up')" />
@@ -59,7 +59,7 @@
           <div class="sc-user-select">
             <div class="sc-user-select__left">
               <div class="sc-user-select__search">
-                <el-input v-model="username" prefix-icon="Search" placeholder="搜索成员" @keyup.enter="search">
+                <el-input v-model="username" prefix-icon="Search" :placeholder="$t('bpm.k0709')" @keyup.enter="search">
                   <template #append>
                     <el-button icon="Search" @click="search"/>
                   </template>
@@ -115,13 +115,13 @@
               <el-icon><arrow-right /></el-icon>
             </div>
             <div class="sc-user-select__selected">
-              <header>已选 ({{ selected.length }})</header>
+              <header>{{ $t('bpm.selectedCount', { count: selected.length }) }}</header>
               <ul style="margin: 0; padding: 0">
                 <el-scrollbar>
                   <li v-for="(item, index) in selected" :key="item.id">
                     <span class="name">
                       <el-avatar class="shrink-0" size="small">{{ item.name?.substring(0, 1) }}</el-avatar>
-                      <le-text>{{ item.name || '--' }}</le-text>
+                      <span class="truncate">{{ item.name || '--' }}</span>
                     </span>
                     <span class="actions">
                       <el-button v-if="index !== 0" icon="ArrowUp" circle size="small" @click="sortItem(index, 'up')" />
@@ -162,12 +162,12 @@
               <el-icon><ArrowRight /></el-icon>
             </div>
             <div class="sc-user-select__selected">
-              <header>已选 ({{ selected.length }})</header>
+              <header>{{ $t('bpm.selectedCount', { count: selected.length }) }}</header>
               <ul style="padding: 0; margin: 0">
                 <el-scrollbar>
                   <li v-for="(item, index) in selected" :key="item.id">
                     <span class="name">
-                      <le-text :value="item.name || '-'"/>
+                      <span class="truncate">{{ item.name || '-' }}</span>
                     </span>
                     <span class="actions">
                       <el-button v-if="index !== 0" icon="ArrowUp" circle size="small" @click="sortItem(index, 'up')" />
@@ -187,7 +187,7 @@
       <div class="sc-user-select">
         <div class="sc-user-select__left">
           <div class="sc-user-select__search">
-            <el-input v-model="keyword" prefix-icon="Search" placeholder="搜索表单">
+            <el-input v-model="keyword" prefix-icon="Search" :placeholder="$t('bpm.k0715')">
               <template #append>
                 <el-button icon="Search" @click="searchTemplate"/>
               </template>
@@ -243,13 +243,13 @@
           <el-icon><arrow-right /></el-icon>
         </div>
         <div class="sc-user-select__selected">
-          <header>已选 ({{ selected.length }})</header>
+          <header>{{ $t('bpm.selectedCount', { count: selected.length }) }}</header>
           <ul style="margin: 0; padding: 0">
             <el-scrollbar>
               <li v-for="(item, index) in selected" :key="item.id">
                 <span class="name">
                   <el-avatar size="small">{{ item.name?.substring(0, 1) }}</el-avatar>
-                  <le-text :value="item.name || '-'"/>
+                  <span class="truncate">{{ item.name || '-' }}</span>
                 </span>
                 <span class="actions">
                   <el-button type="danger" icon="Delete" circle size="small" @click="deleteSelected(index)" />
@@ -262,8 +262,8 @@
     </template>
 
     <template #footer>
-      <el-button @click="dialogVisible = false">取 消</el-button>
-      <el-button type="primary" @click="save">确 认</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('bpm.k0290') }}</el-button>
+      <el-button type="primary" @click="save">{{ $t('bpm.k0998') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -347,9 +347,9 @@
       },
       curTitle() {
         return {
-          1: '人员选择',
-          3: '角色选择',
-          5: '表单分类选择',
+          1: this.$t('bpm.k1372'),
+          3: this.$t('bpm.k0822'),
+          5: this.$t('bpm.k0689'),
         }[this.type];
       },
       nodeCandidates() {
@@ -606,7 +606,7 @@
   .sc-user-select__select {
     display: flex;
     border: 1px solid var(--el-border-color-light);
-    background: var(--el-color-white);
+    background: var(--el-bg-color);
   }
   .sc-user-select__tree {
     width: 600px;
@@ -652,7 +652,7 @@
     height: 345px;
     width: 240px;
     border: 1px solid var(--el-border-color-light);
-    background: var(--el-color-white);
+    background: var(--el-bg-color);
   }
   .sc-user-select__selected header {
     height: 43px;

@@ -10,22 +10,21 @@
   >
     <template #header>
       <div class="flex items-center justify-between pr-6">
-        <span class="text-base font-semibold text-slate-800">{{ form.id ? '编辑数据源' : '新增数据源' }}</span>
+        <span class="text-base font-semibold text-slate-800">{{ form.id ? $t('bpm.k1073') : $t('bpm.k0761') }}</span>
         <WindowZoomToggle v-model="fullscreen" />
       </div>
     </template>
 
     <div class="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600">
-      <b>数据源是什么：</b>一个可供表单、流程节点调用的“取数口”，例如查员工假期余额、调用 ERP 接口、读取字典。
-      配置好后，在触发器、处理器、表单联动里直接选择它即可，不用再写接口细节。
+      <b>{{ $t('bpm.k0745') }}</b>{{ $t('bpm.k0048') }}
     </div>
 
     <el-form :model="form" label-width="110px">
-      <el-form-item label="数据源名称" required>
-        <el-input v-model="form.dsName" placeholder="如：查询员工假期余额" maxlength="60" @blur="onNameBlur" />
+      <el-form-item :label="$t('bpm.k0743')" required>
+        <el-input v-model="form.dsName" :placeholder="$t('bpm.k0413')" maxlength="60" @blur="onNameBlur" />
       </el-form-item>
       <el-form-item required>
-        <template #label><span>数据源编码</span></template>
+        <template #label><span>{{ $t('bpm.k0750') }}</span></template>
         <CodeField
           v-model="form.dsCode"
           :allow-custom="!form.id"
@@ -37,7 +36,7 @@
           @change="onCodeChange"
         />
       </el-form-item>
-      <el-form-item label="数据源类型" required>
+      <el-form-item :label="$t('bpm.k0749')" required>
         <el-select v-model="form.dsType" style="width: 100%" :disabled="!!form.id" @change="onTypeChange">
           <el-option v-for="t in DS_TYPES" :key="t.value" :label="t.label" :value="t.value">
             <div class="flex items-center justify-between gap-4">
@@ -50,8 +49,8 @@
 
       <!-- 字典 -->
       <template v-if="form.dsType === 'DICT'">
-        <el-form-item label="数据字典" required>
-          <el-select v-model="form.dictType" filterable placeholder="选择系统字典" style="width: 100%">
+        <el-form-item :label="$t('bpm.k0739')" required>
+          <el-select v-model="form.dictType" filterable :placeholder="$t('bpm.k1395')" style="width: 100%">
             <el-option v-for="d in dictTypes" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
@@ -60,7 +59,7 @@
       <!-- SQL -->
       <template v-else-if="form.dsType === 'SQL_QUERY'">
         <el-form-item required>
-          <template #label><span>查询语句</span></template>
+          <template #label><span>{{ $t('bpm.k0852') }}</span></template>
           <div class="w-full">
             <el-input
               v-model="form.sql"
@@ -70,42 +69,42 @@
               placeholder="SELECT id, name, balance FROM hr_leave_balance WHERE user_id = :userId"
             />
             <div class="mt-1 text-xs leading-5 text-slate-400">
-              只能是单条只读查询；用 <code>:参数名</code> 接收入参（如 <code>:userId</code>），系统已识别参数：
+              {{ $t('bpm.k0310') }} <code>{{ $t('bpm.k0013') }}</code> {{ $t('bpm.k0687') }} <code>:userId</code>{{ $t('bpm.k1477') }}
               <el-tag v-for="p in sqlParams" :key="p" size="small" class="ml-1">{{ p }}</el-tag>
-              <span v-if="!sqlParams.length">无</span>
-              <div class="mt-0.5">取值优先级：调用方传值 &gt; 下方「入参定义」配置的默认值 &gt; 系统自动兜底（<code>userId</code> / <code>tenantId</code> 未传时自动取当前操作用户 / 当前租户）。</div>
+              <span v-if="!sqlParams.length">{{ $t('bpm.k0766') }}</span>
+              <div class="mt-0.5">{{ $t('bpm.k0291') }}<code>userId</code> / <code>tenantId</code> {{ $t('bpm.k0815') }}</div>
             </div>
           </div>
         </el-form-item>
         <el-form-item>
-          <el-checkbox v-model="form.singleRow">只返回第一条（单条记录）</el-checkbox>
-          <span class="ml-2 text-xs text-slate-400">不勾选则返回记录列表</span>
+          <el-checkbox v-model="form.singleRow">{{ $t('bpm.k0312') }}</el-checkbox>
+          <span class="ml-2 text-xs text-slate-400">{{ $t('bpm.k0061') }}</span>
         </el-form-item>
       </template>
 
       <!-- HTTP -->
       <template v-else-if="form.dsType === 'HTTP_API'">
-        <el-form-item label="请求方式" required>
+        <el-form-item :label="$t('bpm.k1218')" required>
           <el-radio-group v-model="form.method">
-            <el-radio-button label="GET">GET</el-radio-button>
-            <el-radio-button label="POST">POST</el-radio-button>
+            <el-radio-button value="GET">GET</el-radio-button>
+            <el-radio-button value="POST">POST</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="接口地址" required>
+        <el-form-item :label="$t('bpm.k0684')" required>
           <el-input v-model="form.url" placeholder="https://api.example.com/leave/balance" />
           <div class="mt-1 w-full text-xs leading-5 text-slate-400">
-            地址里可直接写占位符：<code>${userId}</code> 是入参引用（调用方传值，推荐），<code>${sys.userId}</code> 直接取当前操作用户；也可以在下方「Query 参数」里结构化填写，效果相同。
+            {{ $t('bpm.k0373') }}<code>${userId}</code> {{ $t('bpm.k0777') }}<code>${sys.userId}</code> {{ $t('bpm.k0988') }}
           </div>
         </el-form-item>
         <el-form-item>
           <template #label>
             <span class="inline-flex items-center gap-1">
-              <span>请求参数</span>
-              <FieldHelpTip content="定义这次请求实际发送的参数。参数值三种取法（按需选择）：① 直接填固定值，每次请求都用它；② 点「变量」插入入参引用（如 ${userId}），由表单联动/触发器在调用时传值，没传时会用下方「入参定义」里的默认值兜底；③ 点「变量」插入系统变量（如 ${sys.userId}），直接绑定当前操作用户，调用方无法覆盖。" />
+              <span>{{ $t('bpm.k1215') }}</span>
+              <FieldHelpTip :content="$t('bpm.k0439')" />
             </span>
           </template>
           <el-tabs v-model="httpTab" class="w-full">
-            <el-tab-pane label="Query 参数" name="query">
+            <el-tab-pane :label="$t('bpm.k0026')" name="query">
               <ParamRowsEditor
                 v-model="form.queryParams"
                 :insert-vars="insertVars"
@@ -114,10 +113,10 @@
                 add-text="添加 Query 参数"
               />
             </el-tab-pane>
-            <el-tab-pane v-if="form.method === 'POST'" label="Body 参数" name="body">
+            <el-tab-pane v-if="form.method === 'POST'" :label="$t('bpm.k0018')" name="body">
               <el-radio-group v-model="form.bodyMode" size="small" class="mb-2">
-                <el-radio-button label="kv">键值对</el-radio-button>
-                <el-radio-button label="raw">JSON 模板</el-radio-button>
+                <el-radio-button value="kv">{{ $t('bpm.k1441') }}</el-radio-button>
+                <el-radio-button value="raw">{{ $t('bpm.k0024') }}</el-radio-button>
               </el-radio-group>
               <ParamRowsEditor
                 v-if="form.bodyMode === 'kv'"
@@ -138,11 +137,11 @@
                 />
                 <div class="mt-1 flex items-center gap-2">
                   <VarInsertDropdown :items="insertVars" @insert="(t) => insertIntoBodyTemplate(t)" />
-                  <span class="text-xs text-slate-400">整体作为请求体发送，<code>${入参名}</code> 会被替换为实际值</span>
+                  <span class="text-xs text-slate-400">{{ $t('bpm.k0752') }}<code>${入参名}</code> {{ $t('bpm.k0120') }}</span>
                 </div>
               </div>
             </el-tab-pane>
-            <el-tab-pane label="请求头" name="headers">
+            <el-tab-pane :label="$t('bpm.k1216')" name="headers">
               <ParamRowsEditor
                 v-model="form.headers"
                 :insert-vars="insertVars"
@@ -157,47 +156,47 @@
         <el-form-item>
           <template #label>
             <span class="inline-flex items-center gap-1">
-              <span>返回数据路径</span>
-              <FieldHelpTip content="接口返回整体 JSON 时，告诉系统选项列表在哪一层。例如返回 { code:0, data:{ list:[...] } } 时填 data.list；留空则自动识别 list/records/rows/data 等常见包装。" />
+              <span>{{ $t('bpm.k1357') }}</span>
+              <FieldHelpTip :content="$t('bpm.k0685')" />
             </span>
           </template>
-          <el-input v-model="form.responsePath" placeholder="如 data.list；留空自动识别常见包装" class="font-mono" style="width: 320px" />
+          <el-input v-model="form.responsePath" :placeholder="$t('bpm.k0411')" class="font-mono" style="width: 320px" />
         </el-form-item>
         <el-form-item>
           <template #label>
             <span class="inline-flex items-center gap-1">
-              <span>入参定义</span>
-              <FieldHelpTip content="与上方「请求参数」分工不同：请求参数定义每次请求发什么，这里登记数据源对外暴露哪些入参，并给每个入参定来源。取值优先级：调用方传值 > 此处配置的默认值 > 系统自动兜底（userId/tenantId 未传时自动取当前操作用户/当前租户）。" />
+              <span>{{ $t('bpm.k0173') }}</span>
+              <FieldHelpTip :content="$t('bpm.k0074')" />
             </span>
           </template>
           <div class="w-full space-y-2">
             <div v-for="(d, idx) in form.paramDefs" :key="idx" class="flex items-center gap-2">
-              <el-input v-model="d.name" placeholder="参数名，如 userId" style="width: 180px" />
+              <el-input v-model="d.name" :placeholder="$t('bpm.k0266')" style="width: 180px" />
               <el-select v-model="d.source" style="width: 190px" @change="d.value = ''">
-                <el-option label="调用方传入" value="caller">
-                  <span class="flex flex-col leading-4"><span>调用方传入</span><span class="text-[11px] text-slate-400">由表单联动/触发器映射传值</span></span>
+                <el-option :label="$t('bpm.k1308')" value="caller">
+                  <span class="flex flex-col leading-4"><span>{{ $t('bpm.k1308') }}</span><span class="text-[11px] text-slate-400">{{ $t('bpm.k0976') }}</span></span>
                 </el-option>
-                <el-option label="系统变量（兜底默认值）" value="system">
-                  <span class="flex flex-col leading-4"><span>系统变量</span><span class="text-[11px] text-slate-400">调用方没传时自动取当前用户/租户</span></span>
+                <el-option :label="$t('bpm.k1041')" value="system">
+                  <span class="flex flex-col leading-4"><span>{{ $t('bpm.k1040') }}</span><span class="text-[11px] text-slate-400">{{ $t('bpm.k1310') }}</span></span>
                 </el-option>
-                <el-option label="固定值（兜底默认值）" value="fixed">
-                  <span class="flex flex-col leading-4"><span>固定值</span><span class="text-[11px] text-slate-400">调用方没传时使用该固定值</span></span>
+                <el-option :label="$t('bpm.k0366')" value="fixed">
+                  <span class="flex flex-col leading-4"><span>{{ $t('bpm.k0365') }}</span><span class="text-[11px] text-slate-400">{{ $t('bpm.k1309') }}</span></span>
                 </el-option>
               </el-select>
-              <el-select v-if="d.source === 'system'" v-model="d.value" placeholder="选择系统变量" class="flex-1">
+              <el-select v-if="d.source === 'system'" v-model="d.value" :placeholder="$t('bpm.k1394')" class="flex-1">
                 <el-option v-for="v in SYSTEM_VARS" :key="v.value" :label="v.label" :value="v.value">
                   <span class="flex flex-col leading-4"><span>{{ v.label }} <code class="font-mono text-xs text-slate-400">{{ v.value }}</code></span><span class="text-[11px] text-slate-400">{{ v.desc }}</span></span>
                 </el-option>
               </el-select>
-              <el-input v-else-if="d.source === 'fixed'" v-model="d.value" placeholder="固定值" class="flex-1" />
-              <span v-else class="flex-1 text-xs text-slate-400">由表单联动 / 触发器配置传值</span>
+              <el-input v-else-if="d.source === 'fixed'" v-model="d.value" :placeholder="$t('bpm.k0365')" class="flex-1" />
+              <span v-else class="flex-1 text-xs text-slate-400">{{ $t('bpm.k0975') }}</span>
               <el-button link type="danger" :icon="Delete" @click="form.paramDefs.splice(idx, 1)" />
             </div>
             <el-button link type="primary" :icon="Plus" @click="form.paramDefs.push({ name: '', source: 'caller', value: '' })">
-              添加入参
+              {{ $t('bpm.k0923') }}
             </el-button>
             <div class="text-xs leading-5 text-slate-400">
-              「调用方传入」= 只登记参数名，引用端的「入参映射」下拉会自动识别这个名字，无需手抄；「系统变量 / 固定值」= 兜底默认值，配置后调用方无需传值（绿色标签参数）。两者互斥，想要"允许调用方覆盖"就选「调用方传入」。
+              {{ $t('bpm.k0047') }}
             </div>
           </div>
         </el-form-item>
@@ -208,7 +207,7 @@
         <el-form-item required>
           <template #label>
             <span class="inline-flex items-center gap-1">
-              <span>已注册服务</span>
+              <span>{{ $t('bpm.k0527') }}</span>
               <FieldHelpTip :content="CODE_FIELD_HELP.beanName" />
             </span>
           </template>
@@ -221,29 +220,29 @@
         </el-form-item>
       </template>
 
-      <el-form-item label="说明">
-        <el-input v-model="form.remark" placeholder="给同事看的用途说明（可选）" maxlength="200" />
+      <el-form-item :label="$t('bpm.k1185')">
+        <el-input v-model="form.remark" :placeholder="$t('bpm.k1061')" maxlength="200" />
       </el-form-item>
     </el-form>
 
     <div class="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
       <div class="mb-2 flex items-center justify-between">
-        <span class="text-[13px] font-medium text-indigo-900">在线试跑（保存前先验证能否取到数据）</span>
-        <el-button type="primary" plain size="small" :loading="testing" @click="runTest">开始试跑</el-button>
+        <span class="text-[13px] font-medium text-indigo-900">{{ $t('bpm.k0371') }}</span>
+        <el-button type="primary" plain size="small" :loading="testing" @click="runTest">{{ $t('bpm.k0559') }}</el-button>
       </div>
       <div v-if="paramKeys.length" class="mb-2 text-xs text-slate-600">
-        试跑入参（调用方传入的参数，填写测试值）：
+        {{ $t('bpm.k1172') }}
         <div class="mt-1 flex flex-wrap gap-2">
           <div v-for="k in paramKeys" :key="k" class="flex items-center gap-1">
             <span class="text-slate-500">{{ k }}</span>
-            <el-input v-model="testParams[k]" size="small" style="width: 130px" placeholder="测试值" />
+            <el-input v-model="testParams[k]" size="small" style="width: 130px" :placeholder="$t('bpm.k0920')" />
           </div>
         </div>
       </div>
       <div v-if="defaultedParamKeys.length" class="mb-2 text-xs text-slate-500">
-        以下入参已在「入参定义」配置了默认值（系统变量/固定值），试跑时自动生效、调用方无需传值：
+        {{ $t('bpm.k0115') }}
         <el-tag v-for="k in defaultedParamKeys" :key="k" size="small" type="success" class="ml-1">{{ k }}</el-tag>
-        <div class="mt-1 leading-5">试跑无流程上下文：「流程发起人」类变量按发起单语义取当前登录用户模拟；实际运行时由表单联动 / 触发器按真实实例解析。</div>
+        <div class="mt-1 leading-5">{{ $t('bpm.k1174') }}</div>
       </div>
       <div v-if="testOutput !== null" class="mt-2 max-h-48 overflow-auto rounded bg-slate-900 p-3 text-xs text-emerald-300">
         <pre class="m-0 whitespace-pre-wrap">{{ testOutput }}</pre>
@@ -251,8 +250,8 @@
     </div>
 
     <template #footer>
-      <el-button @click="$emit('update:modelValue', false)">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
+      <el-button @click="$emit('update:modelValue', false)">{{ $t('bpm.k0293') }}</el-button>
+      <el-button type="primary" :loading="saving" @click="submit">{{ $t('bpm.k0131') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -270,12 +269,13 @@
   import ParamRowsEditor from './ParamRowsEditor.vue';
   import VarInsertDropdown from './VarInsertDropdown.vue';
   import { CODE_FIELD_HELP, deriveCodeFromName, generateCode, insertAtCursor } from '../utils/codeField.js';
+import { bt } from '@/utils/bpmI18n'
 
   const DS_TYPES = [
-    { value: 'DICT', label: '系统字典', desc: '读取「系统管理 - 字典」里维护的选项' },
-    { value: 'SQL_QUERY', label: '数据库只读查询', desc: '执行一条 SELECT，适合查业务表' },
-    { value: 'HTTP_API', label: '外部 HTTP 接口', desc: '调用第三方系统的 REST 接口' },
-    { value: 'SPRING_BEAN', label: '后端注册服务', desc: '调用开发人员登记的业务动作' },
+    { value: 'DICT', label: bt('bpm.k1042'), desc: bt('bpm.k1302') },
+    { value: 'SQL_QUERY', label: bt('bpm.k0740'), desc: bt('bpm.k0645') },
+    { value: 'HTTP_API', label: bt('bpm.k0392'), desc: bt('bpm.k1311') },
+    { value: 'SPRING_BEAN', label: bt('bpm.k0340'), desc: bt('bpm.k1307') },
   ];
 
   /**
@@ -283,12 +283,12 @@
    * desc 会展示在「变量」下拉与入参定义的系统变量选择框里。
    */
   const SYSTEM_VARS = [
-    { label: '当前用户ID', value: '${sys.userId}', desc: '当前触发取数的登录用户：发起人填单时即发起人，审批环节即当前审批人（不固定是发起人）' },
-    { label: '当前用户姓名', value: '${sys.userNickname}', desc: '同「当前用户ID」，取该登录用户的姓名' },
-    { label: '当前租户ID', value: '${sys.tenantId}', desc: '当前登录用户所属租户，用于多租户接口鉴权' },
-    { label: '流程发起人ID', value: '${sys.startUserId}', desc: '发起流程的用户ID：审批单=实例创建人；发起单（未生成实例）=当前填单人；触发器执行时=发起人' },
-    { label: '流程发起人姓名', value: '${sys.startUserNickname}', desc: '同「流程发起人ID」，取发起人的姓名（规范命名；历史名 ${sys.startUserName} 全链路等价兼容，新配置建议用本变量）' },
-    { label: '流程实例ID', value: '${sys.processInstanceId}', desc: '当前流程实例ID（仅审批单/触发器场景有值，发起单实例尚未创建）' },
+    { label: bt('bpm.k0594'), value: '${sys.userId}', desc: bt('bpm.k0604') },
+    { label: bt('bpm.k0595'), value: '${sys.userNickname}', desc: bt('bpm.k0323') },
+    { label: bt('bpm.k0597'), value: '${sys.tenantId}', desc: bt('bpm.k0596') },
+    { label: bt('bpm.k0884'), value: '${sys.startUserId}', desc: bt('bpm.k0286') },
+    { label: bt('bpm.k0885'), value: '${sys.startUserNickname}', desc: bt('bpm.k0324') },
+    { label: bt('bpm.k0889'), value: '${sys.processInstanceId}', desc: bt('bpm.k0590') },
   ];
 
   const props = defineProps<{ modelValue: boolean; row?: any }>();
@@ -456,12 +456,12 @@
   };
 
   const validateForm = () => {
-    if (!form.dsName?.trim()) return '请填写数据源名称';
-    if (!form.dsCode?.trim()) return '请填写数据源编码';
-    if (form.dsType === 'DICT' && !form.dictType) return '请选择数据字典';
-    if (form.dsType === 'SQL_QUERY' && !form.sql?.trim()) return '请填写查询语句';
-    if (form.dsType === 'HTTP_API' && !form.url?.trim()) return '请填写接口地址';
-    if (form.dsType === 'SPRING_BEAN' && (!form.beanName || !form.methodName)) return '请选择已注册服务与方法';
+    if (!form.dsName?.trim()) return bt('bpm.k1205');
+    if (!form.dsCode?.trim()) return bt('bpm.k1206');
+    if (form.dsType === 'DICT' && !form.dictType) return bt('bpm.k1275');
+    if (form.dsType === 'SQL_QUERY' && !form.sql?.trim()) return bt('bpm.k1207');
+    if (form.dsType === 'HTTP_API' && !form.url?.trim()) return bt('bpm.k1204');
+    if (form.dsType === 'SPRING_BEAN' && (!form.beanName || !form.methodName)) return bt('bpm.k1268');
     return '';
   };
 
@@ -498,7 +498,7 @@
       paramKeys.value.forEach((k) => (params[k] = testParams[k] ?? ''));
       const res = await bpmDataSourceApi.test(form.dsType, buildConfig(), params);
       testOutput.value = typeof res === 'string' ? res : JSON.stringify(res, null, 2);
-      ElMessage.success('试跑成功');
+      ElMessage.success(bt('bpm.k1173'));
     } catch (e: any) {
       testOutput.value = `试跑失败：${e?.message || e}`;
     } finally {
@@ -524,7 +524,7 @@
       };
       if (form.id) await bpmDataSourceApi.update(payload);
       else await bpmDataSourceApi.create(payload);
-      ElMessage.success('数据源已保存');
+      ElMessage.success(bt('bpm.k0744'));
       emit('update:modelValue', false);
       emit('saved');
     } finally {

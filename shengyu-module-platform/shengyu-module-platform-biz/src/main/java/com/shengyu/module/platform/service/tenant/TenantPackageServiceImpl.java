@@ -16,7 +16,7 @@ import com.shengyu.module.platform.dal.dataobject.tenant.TenantDO;
 import com.shengyu.module.platform.dal.dataobject.tenant.TenantPackageDO;
 import com.shengyu.module.platform.dal.mysql.tenant.TenantPackageMapper;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

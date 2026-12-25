@@ -170,3 +170,55 @@ body.semi {
     color: var(--semi-color-text-0) !important;
   }
 }
+
+/* ==========================================================================
+ * 平台端暗黑模式全局适配（弹窗、抽屉、浅色 Tailwind 工具类与代码编辑器）
+ * ========================================================================== */
+html.dark {
+  .el-dialog,
+  .el-drawer,
+  .v-layout-content-scrollbar {
+    .el-dialog__title,
+    .el-drawer__title {
+      color: var(--el-text-color-primary) !important;
+    }
+
+    [class*='bg-white'] {
+      background-color: var(--el-bg-color) !important;
+    }
+    [class*='bg-slate-50'],
+    [class*='bg-gray-50'],
+    [class*='bg-slate-100'],
+    [class*='bg-gray-100'] {
+      background-color: var(--el-fill-color-light) !important;
+    }
+    [class*='bg-indigo-50'],
+    [class*='bg-blue-50'] {
+      background-color: var(--el-color-primary-light-9) !important;
+    }
+    [class*='text-slate-900'],
+    [class*='text-slate-800'],
+    [class*='text-slate-700'],
+    [class*='text-gray-900'],
+    [class*='text-gray-800'],
+    [class*='text-gray-700'],
+    [class*='text-indigo-900'],
+    [class*='text-blue-900'] {
+      color: var(--el-text-color-primary) !important;
+    }
+    [class*='text-slate-600'],
+    [class*='text-slate-500'],
+    [class*='text-gray-600'],
+    [class*='text-gray-500'] {
+      color: var(--el-text-color-secondary) !important;
+    }
+    [class*='border-slate-200'],
+    [class*='border-slate-100'],
+    [class*='border-gray-200'],
+    [class*='border-gray-100'],
+    [class*='border-indigo-100'],
+    [class*='border-blue-100'] {
+      border-color: var(--el-border-color) !important;
+    }
+  }
+}

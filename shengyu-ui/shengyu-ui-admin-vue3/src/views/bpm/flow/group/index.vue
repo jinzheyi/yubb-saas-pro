@@ -5,21 +5,21 @@
       <div class="toolbar-panel">
         <div class="toolbar">
           <div class="toolbar__title-block">
-            <div class="toolbar__title">流程模型管理</div>
-            <div class="toolbar__subtitle">按业务分组与流程类型统一治理审批模板，支持拖拽排序与多版本控制</div>
+            <div class="toolbar__title">{{ $t('bpm.k0902') }}</div>
+            <div class="toolbar__subtitle">{{ $t('bpm.k0674') }}</div>
           </div>
           <div class="toolbar__actions">
             <template v-if="!sortFlag">
-              <el-button @click="matrixManagerVisible = true">审批矩阵</el-button>
-              <el-button @click="dataSourceVisible = true">数据源</el-button>
-              <el-button @click="workCalendarVisible = true">工作日历</el-button>
-              <el-button @click="addNewGroupEv">新建分组</el-button>
-              <el-button @click="changeComponent">分组排序</el-button>
+              <el-button @click="matrixManagerVisible = true">{{ $t('bpm.k0473') }}</el-button>
+              <el-button @click="dataSourceVisible = true">{{ $t('bpm.k0742') }}</el-button>
+              <el-button @click="workCalendarVisible = true">{{ $t('bpm.k0502') }}</el-button>
+              <el-button @click="addNewGroupEv">{{ $t('bpm.k0764') }}</el-button>
+              <el-button @click="changeComponent">{{ $t('bpm.k0213') }}</el-button>
             </template>
             <template v-else>
-              <el-button type="primary" plain :icon="CircleCheck" @click="changeComponent('sort')">完 成</el-button>
+              <el-button type="primary" plain :icon="CircleCheck" @click="changeComponent('sort')">{{ $t('bpm.k0438') }}</el-button>
             </template>
-            <el-button type="primary" :icon="Plus" @click="guideVisible = true">创建流程</el-button>
+            <el-button type="primary" :icon="Plus" @click="guideVisible = true">{{ $t('bpm.k0221') }}</el-button>
           </div>
         </div>
 
@@ -39,15 +39,15 @@
           </div>
 
           <div class="filter-bar__right">
-            <el-select v-model="filterState" class="filter-state-select" placeholder="状态筛选">
-              <el-option label="全部状态" value="all" />
-              <el-option label="启用中" value="enabled" />
-              <el-option label="已停用" value="disabled" />
+            <el-select v-model="filterState" class="filter-state-select" :placeholder="$t('bpm.k0964')">
+              <el-option :label="$t('bpm.k0185')" value="all" />
+              <el-option :label="$t('bpm.k0348')" value="enabled" />
+              <el-option :label="$t('bpm.k0508')" value="disabled" />
             </el-select>
             <el-input
               v-model="keyword"
               class="toolbar__search"
-              placeholder="搜索流程名称、Key 或分组"
+              :placeholder="$t('bpm.k0712')"
               clearable
               :prefix-icon="Search"
               @blur="searchProcess"
@@ -61,7 +61,7 @@
       <!-- 提示条 -->
       <el-alert
         v-if="ls.get('tipFlag')"
-        title="长按流程或分组可拖拽排序"
+        :title="$t('bpm.k1442')"
         type="info"
         show-icon
         :closable="true"
@@ -83,8 +83,8 @@
     </div>
 
     <!-- 创建流程引导弹窗 -->
-    <el-dialog v-model="guideVisible" title="选择要创建的流程类型" width="840px" destroy-on-close append-to-body>
-      <p class="guide-subtitle">请根据业务单据来源选择对应的流程模式，发布后将按模式自动生效</p>
+    <el-dialog v-model="guideVisible" :title="$t('bpm.k1402')" width="840px" destroy-on-close append-to-body>
+      <p class="guide-subtitle">{{ $t('bpm.k1214') }}</p>
       <div class="guide-grid">
         <div
           v-for="item in processTypeGuides"
@@ -104,7 +104,7 @@
             <li v-for="pt in item.points" :key="pt">{{ pt }}</li>
           </ul>
           <div class="guide-card__action">
-            <span>立即创建</span>
+            <span>{{ $t('bpm.k1025') }}</span>
             <el-icon><ArrowRight /></el-icon>
           </div>
         </div>
@@ -117,7 +117,7 @@
 </template>
 <script lang="tsx" setup>
   defineOptions({ name: 'BpmGroup' })
-  import { ref, watch } from 'vue';
+  import { computed, ref, watch } from 'vue';
   import { useRouter } from 'vue-router';
   import { debounce } from 'lodash-es';
   import { ArrowRight, CircleCheck, Connection, Document, Operation, Plus, Search } from '@element-plus/icons-vue';
@@ -130,6 +130,7 @@
   import DataSourceManagerDrawer from '@/components/flowComponents/scWorkflow/components/DataSourceManagerDrawer.vue';
   import { ls } from '@/utils';
   import useFlowStore from '@/store/modules/flow';
+import { bt } from '@/utils/bpmI18n'
 
   const matrixManagerVisible = ref(false);
   const workCalendarVisible = ref(false);
@@ -137,41 +138,41 @@
   const router = useRouter();
   const flowStore = useFlowStore();
   const guideVisible = ref(false);
-  const processTypeGuides = [
+  const processTypeGuides = computed(() => [
     {
       type: 'main',
-      title: '自主审批流程',
-      badge: '推荐 · 零代码',
+      title: bt('bpm.k1082'),
+      badge: bt('bpm.k0688'),
       tagType: 'primary',
       icon: Document,
       color: '#4f46e5',
       bg: '#eef2ff',
-      desc: '适用于请假、报销、用印、加班等日常行政与人事审批。',
-      points: ['在线拖拽设计表单', '发布至员工「发起申请」门户'],
+      desc: bt('bpm.k1368'),
+      points: [bt('bpm.guideMainPt1'), bt('bpm.guideMainPt2')],
     },
     {
       type: 'business',
-      title: '业务关联流程',
-      badge: '对接业务单据',
+      title: bt('bpm.k0078'),
+      badge: bt('bpm.k0484'),
       tagType: 'success',
       icon: Operation,
       color: '#059669',
       bg: '#ecfdf5',
-      desc: '适用于订单、合同、采购等已开发系统模块的业务单据审批。',
-      points: ['绑定已有业务表单', '通过唯一 Key 由业务接口触发'],
+      desc: bt('bpm.k1367'),
+      points: [bt('bpm.guideBizPt1'), bt('bpm.guideBizPt2')],
     },
     {
       type: 'child',
-      title: '公共子流程',
-      badge: '节点复用片段',
+      title: bt('bpm.k0187'),
+      badge: bt('bpm.k1108'),
       tagType: 'warning',
       icon: Connection,
       color: '#d97706',
       bg: '#fffbeb',
-      desc: '适用于法务合规审查、财务核验等跨流程复用的通用审批片段。',
-      points: ['不单独出现在发起门户', '在主流程「子流程节点」中挂载'],
+      desc: bt('bpm.k1366'),
+      points: [bt('bpm.guideChildPt1'), bt('bpm.guideChildPt2')],
     },
-  ];
+  ]);
 
   const sortFlag = ref(false);
   const dyncComponent = ref(); // 实例化子组件
@@ -190,12 +191,12 @@
     child: 0,
   });
 
-  const typeTabs = [
-    { label: '全部模型', value: 'all' },
-    { label: '自主审批', value: 'main' },
-    { label: '业务流程', value: 'business' },
-    { label: '公共子流程', value: 'child' },
-  ] as const;
+  const typeTabs = computed(() => [
+    { label: bt('bpm.k0183'), value: 'all' },
+    { label: bt('bpm.k1081'), value: 'main' },
+    { label: bt('bpm.k0083'), value: 'business' },
+    { label: bt('bpm.k0187'), value: 'child' },
+  ] as const);
 
   const handleCountsChange = (counts: Record<string, number>) => {
     modelCounts.value = counts;
@@ -222,7 +223,7 @@
           const data = dyncComponent.value.exportSortData();
           if (Array.isArray(data) && data.length > 0) {
             await flowGroup.flowGroupSortApi(data);
-            ElMessage.success('分组排序已保存');
+            ElMessage.success(bt('bpm.k0214'));
           }
         }
         sortFlag.value = false;

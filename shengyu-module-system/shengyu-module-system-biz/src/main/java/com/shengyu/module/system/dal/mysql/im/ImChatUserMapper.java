@@ -10,22 +10,27 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import org.springframework.dao.DataIntegrityViolationException;
+
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Mapper
 public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
 
     /**
      * Creates a chat-user row without surfacing a concurrent creator as an
-     * application failure. The unique key is the synchronization primitive.
+     * application failure. Cross-DB safe (MySQL 8 / PostgreSQL / DM8).
      */
-    @Insert("INSERT IGNORE INTO im_chat_user " +
-            "(id, chat_id, user_id, unread_count, is_pinned, no_disturb, deleted_by_user, " +
-            "create_time, update_time, creator, updater, tenant_id, deleted) " +
-            "VALUES (#{id}, #{chatId}, #{userId}, #{unreadCount}, #{isPinned}, #{noDisturb}, " +
-            "#{deletedByUser}, #{createTime}, #{updateTime}, #{creator}, #{updater}, #{tenantId}, #{deleted})")
-    int insertIgnore(ImChatUserDO chatUser);
+    default int insertIgnore(ImChatUserDO chatUser) {
+        try {
+            return insert(chatUser);
+        } catch (DataIntegrityViolationException ignore) {
+            return 0;
+        }
+    }
 
     default ImChatUserDO selectByUserIdAndChatId(Long userId, Long chatId) {
         return selectOne(new LambdaQueryWrapperX<ImChatUserDO>()
@@ -37,16 +42,19 @@ public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
     /**
      * 批量查询用户有权限访问的会话 ID 列表（排除已删除会话）
      */
-    @Select({"<script>",
-            "SELECT chat_id FROM im_chat_user",
-            "WHERE user_id = #{userId} AND deleted_by_user = 0 AND deleted = 0",
-            "AND chat_id IN",
-            "<foreach collection='chatIds' item='cid' open='(' separator=',' close=')'>",
-            "#{cid}",
-            "</foreach>",
-            "</script>"})
-    java.util.Set<Long> selectAccessibleChatIds(@Param("userId") Long userId,
-                                                @Param("chatIds") java.util.Collection<Long> chatIds);
+    default java.util.Set<Long> selectAccessibleChatIds(Long userId, java.util.Collection<Long> chatIds) {
+        if (chatIds == null || chatIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        return selectList(new LambdaQueryWrapperX<ImChatUserDO>()
+                .select(ImChatUserDO::getChatId)
+                .eq(ImChatUserDO::getUserId, userId)
+                .eq(ImChatUserDO::getDeletedByUser, false)
+                .in(ImChatUserDO::getChatId, chatIds))
+                .stream()
+                .map(ImChatUserDO::getChatId)
+                .collect(Collectors.toSet());
+    }
 
     default ImChatUserDO selectAnyByUserIdAndChatId(Long userId, Long chatId) {
         return selectOne(new LambdaQueryWrapperX<ImChatUserDO>()
@@ -85,7 +93,7 @@ public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
                 .eq(ImChatUserDO::getDeletedByUser, false)
                 .orderByDesc(ImChatUserDO::getIsPinned)
                 .orderByDesc(ImChatUserDO::getLastMessageTime)
-                .last("LIMIT " + offset + ", " + pageSize));
+                .last("LIMIT " + pageSize + " OFFSET " + offset));
     }
 
     /**
@@ -318,12 +326,12 @@ public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
                 .set(ImChatUserDO::getLastMessageContent, lastMessageContent));
     }
 
-    @Select("SELECT COALESCE(SUM(GREATEST(IFNULL(last_message_sequence, 0) - IFNULL(last_read_sequence, 0), 0)), 0) " +
+    @Select("SELECT COALESCE(SUM(GREATEST(COALESCE(last_message_sequence, 0) - COALESCE(last_read_sequence, 0), 0)), 0) " +
             "FROM im_chat_user " +
             "WHERE user_id = #{userId} AND deleted_by_user = 0 AND deleted = 0")
     Integer selectTotalUnreadCount(@Param("userId") Long userId);
 
-    @Update("UPDATE im_chat_user SET last_read_sequence = GREATEST(IFNULL(last_read_sequence, 0), #{readSequence}), unread_count = 0 " +
+    @Update("UPDATE im_chat_user SET last_read_sequence = GREATEST(COALESCE(last_read_sequence, 0), #{readSequence}), unread_count = 0 " +
             "WHERE user_id = #{userId} AND chat_id = #{chatId} AND deleted_by_user = 0 AND deleted = 0")
     int markReadToSequence(@Param("userId") Long userId, @Param("chatId") Long chatId, @Param("readSequence") Long readSequence);
 

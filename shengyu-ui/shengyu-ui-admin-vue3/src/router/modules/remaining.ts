@@ -40,7 +40,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
     children: [
       {
         path: '/redirect/:path(.*)',
-        name: 'Redirect',
+        name: 'RedirectIndex',
         component: () => import('@/views/Redirect/Redirect.vue'),
         meta: {}
       }
@@ -99,7 +99,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
           hidden: true,
           noTagsView: false,
           icon: 'ep:message',
-          title: '我的站内信'
+          title: t('router.myNotifyMessage')
         }
       },
       {
@@ -111,7 +111,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
           hidden: true,
           noTagsView: false,
           icon: 'ep:goods',
-          title: '应用市场'
+          title: t('router.pluginMarket')
         }
       }
     ]
@@ -130,7 +130,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
         component: () => import('@/views/system/dict/data/index.vue'),
         name: 'SystemDictData',
         meta: {
-          title: '字典数据',
+          title: t('router.dictData'),
           noCache: true,
           hidden: true,
           canTo: true,

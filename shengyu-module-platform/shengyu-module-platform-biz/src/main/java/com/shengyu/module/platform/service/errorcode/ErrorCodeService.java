@@ -9,7 +9,7 @@ import com.shengyu.module.platform.controller.platform.errorcode.vo.ErrorCodePag
 import com.shengyu.module.platform.controller.platform.errorcode.vo.ErrorCodeUpdateReqVO;
 import com.shengyu.module.platform.dal.dataobject.errorcode.ErrorCodeDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.List;
 

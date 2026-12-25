@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <el-row :gutter="20">
     <!-- 左侧部门树 -->
@@ -18,28 +17,28 @@
           :inline="true"
           label-width="68px"
         >
-          <el-form-item label="邮箱账号" prop="username">
+          <el-form-item :label="$t('ui.emailAccount')" prop="username">
             <el-input
               v-model="queryParams.username"
-              placeholder="请输入用户名称"
+              :placeholder="$t('ui.enterUserName')"
               clearable
               @keyup.enter="handleQuery"
               class="!w-240px"
             />
           </el-form-item>
-          <el-form-item label="手机号码" prop="mobile">
+          <el-form-item :label="$t('ui.mobile')" prop="mobile">
             <el-input
               v-model="queryParams.mobile"
-              placeholder="请输入手机号码"
+              :placeholder="$t('ui.enterMobile')"
               clearable
               @keyup.enter="handleQuery"
               class="!w-240px"
             />
           </el-form-item>
-          <el-form-item label="状态" prop="status">
+          <el-form-item :label="$t('ui.status')" prop="status">
             <el-select
               v-model="queryParams.status"
-              placeholder="用户状态"
+              :placeholder="$t('ui.userStatus')"
               clearable
               class="!w-240px"
             >
@@ -51,26 +50,26 @@
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="创建时间" prop="createTime">
+          <el-form-item :label="$t('ui.createTime')" prop="createTime">
             <el-date-picker
               v-model="queryParams.createTime"
               value-format="YYYY-MM-DD HH:mm:ss"
               type="datetimerange"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
+              :start-placeholder="$t('ui.startDate')"
+              :end-placeholder="$t('ui.endDate')"
               class="!w-240px"
             />
           </el-form-item>
           <el-form-item>
-            <el-button @click="handleQuery"><Icon icon="ep:search" />搜索</el-button>
-            <el-button @click="resetQuery"><Icon icon="ep:refresh" />重置</el-button>
+            <el-button @click="handleQuery"><Icon icon="ep:search" />{{ $t('ui.search') }}</el-button>
+            <el-button @click="resetQuery"><Icon icon="ep:refresh" />{{ $t('ui.reset') }}</el-button>
             <el-button
               type="primary"
               plain
               @click="openForm('create')"
               v-hasPermi="['system:user:create']"
             >
-              <Icon icon="ep:plus" /> 邀请成员
+              <Icon icon="ep:plus" /> {{ $t('ui.inviteMember') }}
             </el-button>
 <!--            <el-button-->
 <!--              type="warning"-->
@@ -87,38 +86,38 @@
               :loading="exportLoading"
               v-hasPermi="['system:user:export']"
             >
-              <Icon icon="ep:download" />导出
+              <Icon icon="ep:download" />{{ $t('ui.export') }}
             </el-button>
           </el-form-item>
         </el-form>
       </ContentWrap>
       <ContentWrap variant="data">
         <el-table v-loading="loading" :data="list">
-          <el-table-column label="用户编号" align="center" key="id" prop="id" />
+          <el-table-column :label="$t('ui.userId')" align="center" key="id" prop="id" />
           <el-table-column
-            label="邮箱账号"
+            :label="$t('ui.emailAccount')"
             align="center"
             prop="username"
             :show-overflow-tooltip="true"
           />
           <el-table-column
-            label="用户昵称"
+            :label="$t('ui.nickname')"
             align="center"
             prop="nickname"
             :show-overflow-tooltip="true"
           />
           <el-table-column
-            label="部门"
+            :label="$t('ui.department')"
             align="center"
             key="deptName"
             prop="deptName"
             :show-overflow-tooltip="true"
           />
-          <el-table-column label="手机号码" align="center" prop="mobile" width="120" />
-          <el-table-column label="状态" key="status">
+          <el-table-column :label="$t('ui.mobile')" align="center" prop="mobile" width="120" />
+          <el-table-column :label="$t('ui.status')" key="status">
             <template #default="scope">
               <template v-if="scope.row.status == -1">
-                <el-tag type="warning">待确认加入</el-tag>
+                <el-tag type="warning">{{ $t('v.k0318') }}</el-tag>
               </template>
               <template v-else>
                 <el-switch
@@ -131,13 +130,13 @@
             </template>
           </el-table-column>
           <el-table-column
-            label="创建时间"
+            :label="$t('ui.createTime')"
             align="center"
             prop="createTime"
             :formatter="dateFormatter"
             width="180"
           />
-          <el-table-column label="操作" align="center" width="160">
+          <el-table-column :label="$t('ui.actions')" align="center" width="160">
             <template #default="scope">
               <div class="flex items-center justify-center">
                 <el-button
@@ -146,7 +145,7 @@
                   @click="openForm('update', scope.row.id)"
                   v-hasPermi="['system:user:update']"
                 >
-                  <Icon icon="ep:edit" />修改
+                  <Icon icon="ep:edit" />{{ $t('ui.modify') }}
                 </el-button>
                 <el-dropdown
                   @command="(command) => handleCommand(command, scope.row)"
@@ -156,14 +155,14 @@
                     'system:permission:assign-user-role'
                   ]"
                 >
-                  <el-button type="primary" link><Icon icon="ep:d-arrow-right" /> 更多</el-button>
+                  <el-button type="primary" link><Icon icon="ep:d-arrow-right" /> {{ $t('ui.more') }}</el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
                       <el-dropdown-item
                         command="handleDelete"
                         v-if="checkPermi(['system:user:delete'])"
                       >
-                        <Icon icon="ep:delete" />删除
+                        <Icon icon="ep:delete" />{{ $t('v.k0146') }}
                       </el-dropdown-item>
 <!--                      <el-dropdown-item-->
 <!--                        command="handleResetPwd"-->
@@ -175,10 +174,10 @@
                         command="handleRole"
                         v-if="checkPermi(['system:permission:assign-user-role'])"
                       >
-                        <Icon icon="ep:circle-check" />分配角色
+                        <Icon icon="ep:circle-check" />{{ $t('v.k0143') }}
                       </el-dropdown-item>
                       <el-dropdown-item command="handleLeaveBalance">
-                        <Icon icon="ep:calendar" />假期额度
+                        <Icon icon="ep:calendar" />{{ $t('v.k0112') }}
                       </el-dropdown-item>
                     </el-dropdown-menu>
                   </template>

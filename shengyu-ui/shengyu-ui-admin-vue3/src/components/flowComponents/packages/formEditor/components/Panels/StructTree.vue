@@ -1,12 +1,11 @@
 <template>
-  <el-dialog :model-value="modelValue" title="结构树" width="480px" append-to-body @update:model-value="(v) => emit('update:modelValue', v)" @open="onOpen">
+  <el-dialog :model-value="modelValue" :title="$t('bpm.k1057')" width="480px" append-to-body @update:model-value="(v) => emit('update:modelValue', v)" @open="onOpen">
     <div class="mb-2 rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] leading-4 text-slate-500">
-      全画布字段的树形总览（含明细表 / 栅格 / 表格 / Tab 等容器层级）。
-      <b>搜索</b>支持按标题、字段标识、类型过滤；<b>拖拽</b>可调整同级顺序或把字段移入/移出容器（支持撤销，Ctrl/Cmd+Z）；
-      <b>点击节点</b>定位并选中画布元素；重复的字段标识会标红，点击后在右侧属性面板修改。
-      「未设置标识」的字段建议先到属性面板生成标识（字段标识会被条件分支、审批人、触发器引用）。
+      {{ $t('bpm.k0179') }}
+      <b>{{ $t('bpm.k0704') }}</b>{{ $t('bpm.k0731') }}<b>{{ $t('bpm.k0666') }}</b>{{ $t('bpm.k0315') }}
+      <b>{{ $t('bpm.k0956') }}</b>{{ $t('bpm.k0440') }}
     </div>
-    <el-input v-model="filterText" placeholder="搜索标题 / 字段标识 / 类型" clearable size="small" class="mb-2" />
+    <el-input v-model="filterText" :placeholder="$t('bpm.k0710')" clearable size="small" class="mb-2" />
     <div class="struct-tree-wrap">
       <el-tree
         ref="treeRef"
@@ -28,17 +27,17 @@
             <span class="st-label" :class="{ 'is-dup': data.isDup }">{{ data.label }}</span>
             <span v-if="data.typeLabel" class="st-type">{{ data.typeLabel }}</span>
             <span v-if="data.isField && data.real?.key" class="st-key" :class="{ 'is-dup': data.isDup }">{{ data.real.key }}</span>
-            <span v-else-if="data.isField" class="st-key is-empty">未设置标识</span>
+            <span v-else-if="data.isField" class="st-key is-empty">{{ $t('bpm.k0830') }}</span>
           </span>
         </template>
       </el-tree>
-      <div v-if="!treeData.length" class="st-empty">画布为空，请先从左侧拖入组件</div>
+      <div v-if="!treeData.length" class="st-empty">{{ $t('bpm.k0979') }}</div>
     </div>
     <div class="st-tip">
-      拖拽说明：同级可排序；字段可拖入明细表 / 行内布局 / 栅格列 / 单元格 / Tab 内部；点击节点可定位并选中画布元素。
+      {{ $t('bpm.k0667') }}
     </div>
     <template #footer>
-      <el-button @click="emit('update:modelValue', false)">关闭</el-button>
+      <el-button @click="emit('update:modelValue', false)">{{ $t('bpm.k0193') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -47,6 +46,7 @@
   import { ElMessage } from 'element-plus';
   import utils from '@/components/flowComponents/packages/utils';
   import { findFieldKeyDuplicates } from '@/components/flowComponents/packages/utils/fieldRefs.js';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -191,7 +191,7 @@
     nextTick(() => {
       treeRef.value?.setCheckedKeys?.([]);
     });
-    ElMessage.success('结构已调整（可用 Ctrl+Z 撤销）');
+    ElMessage.success(bt('bpm.k1056'));
   };
 
   const onNodeClick = (data) => {

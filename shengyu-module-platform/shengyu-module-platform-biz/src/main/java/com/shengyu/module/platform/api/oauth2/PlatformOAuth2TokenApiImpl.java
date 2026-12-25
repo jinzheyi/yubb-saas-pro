@@ -6,7 +6,7 @@ import com.shengyu.module.platform.api.oauth2.dto.OAuth2AccessTokenCreateReqDTO;
 import com.shengyu.module.platform.api.oauth2.dto.OAuth2AccessTokenRespDTO;
 import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformOAuth2AccessTokenDO;
 import com.shengyu.module.platform.service.oauth2.PlatformOAuth2TokenService;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 import com.shengyu.module.platform.service.user.PlatformUserService;
 import org.springframework.stereotype.Service;

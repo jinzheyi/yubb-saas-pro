@@ -30,8 +30,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
-import javax.validation.Validator;
+import jakarta.annotation.Resource;
+import jakarta.validation.Validator;
 import java.util.Objects;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -65,6 +65,8 @@ public class PlatformAuthServiceImpl implements PlatformAuthService {
     private org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
     @Resource
     private com.shengyu.module.platform.api.mail.MailSendApi mailSendApi;
+    @Resource
+    private com.shengyu.module.platform.service.social.SocialUserService socialUserService;
 
     private static final String RESET_PWD_EMAIL_CODE_PREFIX = "platform:auth:reset-pwd:email-code:";
     private static final String RESET_PWD_EMAIL_LOCK_PREFIX = "platform:auth:reset-pwd:email-lock:";
@@ -123,8 +125,34 @@ public class PlatformAuthServiceImpl implements PlatformAuthService {
         // 使用账号密码，进行登录
         PlatformUserDO user = authenticate(reqVO.getUsername(), reqVO.getPassword());
 
+        // 如果 socialType 非空，说明需要绑定社交用户
+        if (reqVO.getSocialType() != null) {
+            socialUserService.bindSocialUser(new com.shengyu.module.platform.api.social.dto.SocialUserBindReqDTO(
+                    user.getId(), getUserType().getValue(),
+                    reqVO.getSocialType(), reqVO.getSocialCode(), reqVO.getSocialState()));
+        }
+
         // 创建 Token 令牌，记录登录日志
         return createTokenAfterLoginSuccess(user.getId(), reqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
+    }
+
+    @Override
+    public AuthLoginRespVO socialLogin(AuthSocialLoginReqVO reqVO) {
+        // 使用 code 授权码进行社交登录，获得绑定的平台用户编号
+        com.shengyu.module.platform.api.social.dto.SocialUserRespDTO socialUser = socialUserService.getSocialUserByCode(
+                getUserType().getValue(), reqVO.getType(), reqVO.getCode(), reqVO.getState());
+        if (socialUser == null || socialUser.getSaasUserId() == null) {
+            throw exception(AUTH_THIRD_LOGIN_NOT_BIND);
+        }
+        PlatformUserDO user = platformUserService.getUser(socialUser.getSaasUserId());
+        if (user == null) {
+            throw exception(USER_NOT_EXISTS);
+        }
+        if (ObjectUtil.notEqual(user.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+            createLoginLog(user.getId(), user.getUsername(), LoginLogTypeEnum.LOGIN_SOCIAL, LoginResultEnum.USER_DISABLED);
+            throw exception(AUTH_LOGIN_USER_DISABLED);
+        }
+        return createTokenAfterLoginSuccess(user.getId(), user.getUsername(), LoginLogTypeEnum.LOGIN_SOCIAL);
     }
 
     @Override

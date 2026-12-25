@@ -1,7 +1,9 @@
+import { bt } from '@/utils/bpmI18n'
+
 // 审批类型
 export const approveTypeOptions = [
 	{
-		label: '人工审批',
+		label: 'bpm.k0095',
 		value: 1
 	} /*,
 	{
@@ -20,92 +22,92 @@ export const approveTypeOptions_config = approveTypeOptions.reduce((res: { [key:
 // 人工审批tabs
 export const approveType_1_options = [
 	{
-		label: '设置审批人',
+		label: 'bpm.k1163',
 		value: '1'
 	},
 	{
-		label: '表单权限',
+		label: 'bpm.k1131',
 		value: '2'
 	},
 	{
-		label: '操作权限',
+		label: 'bpm.k0728',
 		value: '3'
 	}
 ]
 // 驳回策略tabs
 export const rejectStrategy_options = [
 	{
-		label: '驳回到发起人',
+		label: 'bpm.k1457',
 		value: 1
 	},
 	{
-		label: '驳回到上一节点',
+		label: 'bpm.k1456',
 		value: 2
 	},
 	{
-		label: '驳回到指定节点',
+		label: 'bpm.k1458',
 		value: 3
 	},
 	{
-		label: '终止流程',
+		label: 'bpm.k1052',
 		value: 4
 	},
 	{
-		label: '驳回到模型父节点',
+		label: 'bpm.k1460',
 		value: 5
 	}
 ]
 // 驳回重新审批策略tabs
 export const rejectStart_options = [
 	{
-		label: '提交后顺序执行',
+		label: 'bpm.k0694',
 		value: 1
 	},
 	{
-		label: '返回本节点执行',
+		label: 'bpm.k1358',
 		value: 2
 	},
 	{
-		label: '用户自定义（提交后顺序执行/返回本节点执行）',
+		label: 'bpm.k0972',
 		value: 3
 	}
 ]
 // 设置审批人 配置
 export const setTypeOptions = [
 	{
-		label: '指定成员',
+		label: 'bpm.k0670',
 		value: 1
 	},
 	{
-		label: '部门负责人',
+		label: 'bpm.k1421',
 		value: 2
 	},
 	{
-		label: '角色',
+		label: 'bpm.k1141',
 		value: 3
 	},
 	{
-		label: '发起人自选',
+		label: 'bpm.k0278',
 		value: 4
 	},
 	{
-		label: '发起人自己',
+		label: 'bpm.k0277',
 		value: 5
 	},
 	{
-		label: '分管领导',
+		label: 'bpm.k0210',
 		value: 6
 	},
 	{
-		label: '部门',
+		label: 'bpm.k1418',
 		value: 7
 	},
 	{
-		label: '审批矩阵',
+		label: 'bpm.k0473',
 		value: 9
 	},
 	{
-		label: '表单人员字段',
+		label: 'bpm.k1121',
 		value: 10
 	}
 ]
@@ -116,7 +118,7 @@ export const setTypeOptions_config = setTypeOptions.reduce((res: { [key: string]
 // 发起人自选 (人工审批 & setType: 4)
 export const selectModeOptions = [
 	{
-		label: '自选一个人',
+		label: 'bpm.k1103',
 		value: 1 /*,
 		limit: {
 			minSelected: 1,
@@ -124,14 +126,14 @@ export const selectModeOptions = [
 		}*/
 	},
 	{
-		label: '自选多个人',
+		label: 'bpm.k1104',
 		value: 2 /*,
 		limit: {
 			minSelected: 2
 		}*/
 	},
 	{
-		label: '自选角色',
+		label: 'bpm.k1105',
 		value: 3 /*,
 		limit: {
 			minSelected: 2
@@ -147,11 +149,11 @@ export const selectModeOptions_config = selectModeOptions.reduce((res: { [key: s
 // 连续主管审批终点 (人工审批 & setType: 6)
 export const directorModeOptions = [
 	{
-		label: '直到最上层主管',
+		label: 'bpm.k0986',
 		value: 0
 	},
 	{
-		label: '自定义审批终点',
+		label: 'bpm.k1099',
 		value: 1
 	}
 ]
@@ -159,19 +161,19 @@ export const directorModeOptions = [
 // 多人审批时审批方式
 export const examineModeOptions = [
 	{
-		label: '按顺序依次审批',
+		label: 'bpm.k0681',
 		value: 1
 	},
 	{
-		label: '会签 (可同时审批，每个人必须审批通过)',
+		label: 'bpm.k0119',
 		value: 2
 	},
 	{
-		label: '或签 (有一人审批通过即可)',
+		label: 'bpm.k0630',
 		value: 3
 	},
 	{
-		label: '票签 (按权重投票，同意权重达到阈值即通过)',
+		label: 'bpm.k1019',
 		value: 4
 	}
 ]
@@ -179,11 +181,11 @@ export const examineModeOptions = [
 // 审批人与提交人为同一人时
 export const approveSelfOptions = [
 	{
-		label: '由发起人对自己审批',
+		label: 'bpm.k0974',
 		value: 0
 	},
 	{
-		label: '自动跳过',
+		label: 'bpm.k1090',
 		value: 1
 	},
 	// {
@@ -199,11 +201,11 @@ export const approveSelfOptions = [
 // 延时处理
 export const delayProcessSelfOptions = [
 	{
-		label: '固定时长',
+		label: 'bpm.k0367',
 		value: 1
 	},
 	{
-		label: '自动计算',
+		label: 'bpm.k1088',
 		value: 2
 	}
 ]
@@ -211,11 +213,11 @@ export const delayProcessSelfOptions = [
 // 子流程
 export const subProcessType = [
 	{
-		label: '设置子流程',
+		label: 'bpm.k1162',
 		value: '1'
 	},
 	{
-		label: '表单权限',
+		label: 'bpm.k1131',
 		value: '2'
 	}
 ]
@@ -227,35 +229,35 @@ export const subProcessType = [
 // 操作符
 export const operatorType = [
 	{
-		label: '等于',
+		label: 'bpm.k1027',
 		value: '=='
 	},
 	{
-		label: '不等于',
+		label: 'bpm.k0065',
 		value: '!='
 	},
 	{
-		label: '大于',
+		label: 'bpm.k0398',
 		value: '>'
 	},
 	{
-		label: '大于等于',
+		label: 'bpm.k0400',
 		value: '>='
 	},
 	{
-		label: '小于',
+		label: 'bpm.k0492',
 		value: '<'
 	},
 	{
-		label: '小于等于',
+		label: 'bpm.k0494',
 		value: '<='
 	},
 	{
-		label: '包含',
+		label: 'bpm.k0252',
 		value: 'include'
 	},
 	{
-		label: '不包含',
+		label: 'bpm.k0062',
 		value: 'notinclude'
 	}
 ]
@@ -263,5 +265,5 @@ export const operatorType = [
 // 操作符文案（安全取文案，避免旧数据/异常值导致 find(...).label 崩溃）
 export const getOperatorLabel = (value: any) => {
 	const found = operatorType.find((i) => i.value === value);
-	return found ? found.label : value ? String(value) : '';
+	return found ? bt(found.label) : value ? String(value) : '';
 };

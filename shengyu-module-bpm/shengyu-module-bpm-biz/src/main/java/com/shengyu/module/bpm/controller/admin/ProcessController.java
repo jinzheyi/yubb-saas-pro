@@ -2,7 +2,7 @@ package com.shengyu.module.bpm.controller.admin;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import javax.validation.groups.Default;
+import jakarta.validation.groups.Default;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.module.bpm.framework.bpm.FlowHelper;
 import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategorySortDTO;

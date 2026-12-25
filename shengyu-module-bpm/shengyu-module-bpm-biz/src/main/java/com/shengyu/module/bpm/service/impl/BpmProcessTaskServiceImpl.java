@@ -83,8 +83,8 @@ import com.shengyu.module.bpm.dal.dataobject.BpmProcessApproval;
 
 import java.util.*;
 import java.util.stream.Collectors;
-import javax.annotation.Resource;
-import javax.validation.constraints.NotNull;
+import jakarta.annotation.Resource;
+import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
@@ -450,8 +450,23 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
             ProcessTaskVO::setTitle,
             ProcessTaskVO::setUrgent);
         
-        // 填充任务处理者信息
+        // 填充任务ID与处理者信息（使用 MyBatis-Plus 一次批量查询替代 MySQL GROUP_CONCAT 相关子查询）
         if (CollUtil.isNotEmpty(processTaskVOPage.getRecords())) {
+            List<Long> instanceIds = processTaskVOPage.getRecords().stream()
+                .map(ProcessTaskVO::getInstanceId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+            if (CollUtil.isNotEmpty(instanceIds)) {
+                List<BpmTask> activeTasks = bpmTaskExtMapper.selectList(
+                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<BpmTask>()
+                        .select(BpmTask::getId, BpmTask::getInstanceId)
+                        .in(BpmTask::getInstanceId, instanceIds)
+                        .orderByDesc(BpmTask::getCreateTime));
+                Map<Long, List<Long>> instanceTaskIdMap = activeTasks.stream()
+                    .collect(Collectors.groupingBy(
+                        BpmTask::getInstanceId,
+                        Collectors.mapping(BpmTask::getId, Collectors.toList())));
+                processTaskVOPage.getRecords().forEach(item ->
+                    item.setTaskId(instanceTaskIdMap.getOrDefault(item.getInstanceId(), Collections.emptyList())));
+            }
             List<Long> taskIdList = processTaskVOPage.getRecords().stream()
                 .map(ProcessTaskVO::getTaskId)
                 .filter(CollUtil::isNotEmpty)
@@ -1372,6 +1387,25 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         if (CollUtil.isNotEmpty(voList)) {
             List<BpmHisTaskActorVO> actorList = flowlongMapper.selectListHisTaskActorVOByInstanceId(instanceId);
             if (CollUtil.isNotEmpty(actorList)) {
+                // 批量回填审批人头像（替代 MySQL 专属 REGEXP / CAST AS UNSIGNED 相关子查询）
+                Set<Long> actorUserIds = actorList.stream()
+                    .map(BpmHisTaskActorVO::getActorId)
+                    .filter(id -> StrUtil.isNotBlank(id) && id.chars().allMatch(Character::isDigit))
+                    .map(Long::valueOf)
+                    .collect(Collectors.toSet());
+                if (CollUtil.isNotEmpty(actorUserIds)) {
+                    Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(actorUserIds);
+                    if (CollUtil.isNotEmpty(userMap)) {
+                        actorList.forEach(actor -> {
+                            if (StrUtil.isNotBlank(actor.getActorId()) && actor.getActorId().chars().allMatch(Character::isDigit)) {
+                                AdminUserRespDTO user = userMap.get(Long.valueOf(actor.getActorId()));
+                                if (user != null) {
+                                    actor.setAvatar(user.getAvatar());
+                                }
+                            }
+                        });
+                    }
+                }
                 voList.forEach(t -> t.setActorList(actorList.stream().filter(v -> Objects.equals(v.getTaskId(), t.getId()))
                   .collect(Collectors.toList())));
             }

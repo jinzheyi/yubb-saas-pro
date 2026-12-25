@@ -8,7 +8,7 @@ import com.shengyu.module.platform.controller.platform.logger.vo.loginlog.LoginL
 import com.shengyu.module.platform.dal.dataobject.logger.PlatformLoginLogDO;
 import com.shengyu.module.platform.dal.mysql.logger.PlatformLoginLogMapper;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 

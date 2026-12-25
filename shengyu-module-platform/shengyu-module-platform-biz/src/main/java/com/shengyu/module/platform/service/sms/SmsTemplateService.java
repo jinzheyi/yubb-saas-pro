@@ -5,7 +5,7 @@ import com.shengyu.module.platform.controller.platform.sms.vo.template.SmsTempla
 import com.shengyu.module.platform.controller.platform.sms.vo.template.SmsTemplateSaveReqVO;
 import com.shengyu.module.platform.dal.dataobject.sms.SmsTemplateDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.Map;
 
 /**

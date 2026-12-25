@@ -1,15 +1,15 @@
 package com.shengyu.module.bpm.controller.admin.vo.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import javax.validation.groups.Default;
+import jakarta.validation.groups.Default;
 
 import com.shengyu.framework.bpm.common.core.FlowApiConstants;
 import com.shengyu.framework.mybatis.core.dataobject.BeanConvert;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Date;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Positive;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
 

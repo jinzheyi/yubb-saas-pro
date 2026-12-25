@@ -3,7 +3,7 @@ package com.shengyu.module.system.api.plug.dto.order;
 import com.shengyu.framework.common.enums.CommonConstants;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * 审核订单

@@ -125,6 +125,6 @@
   <el-input
     :model-value="displayText"
     readonly
-    :placeholder="params?.placeholder || '自动计算'"
+    :placeholder="params?.placeholder || $t('bpm.k1088')"
   />
 </template>

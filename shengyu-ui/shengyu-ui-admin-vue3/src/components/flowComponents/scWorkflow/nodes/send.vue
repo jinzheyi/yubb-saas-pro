@@ -20,11 +20,11 @@
       </div>
       <div class="content" @click="show">
         <span v-if="toText(nodeConfig)">{{ toText(nodeConfig) }}</span>
-        <span v-else class="placeholder">请选择人员</span>
+        <span v-else class="placeholder">{{ $t('bpm.k1252') }}</span>
       </div>
     </div>
     <add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
-    <el-drawer v-model="drawer" title="抄送人设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
+    <el-drawer v-model="drawer" :title="$t('bpm.k0657')" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 640" class="aDrawer">
       <template #header>
         <div class="node-wrap-drawer__title flex items-center">
           <label v-show="!isEditTitle" @click="editTitle('nodeTitle')"
@@ -39,27 +39,27 @@
       <el-container>
         <el-main>
           <el-form label-position="top">
-            <el-form-item label="抄送人类型">
+            <el-form-item :label="$t('bpm.k0656')">
               <el-radio-group v-model="form.setType" @change="onSetTypeChange">
-                <el-radio :label="1">指定成员</el-radio>
-                <el-radio :label="3">角色</el-radio>
-                <el-radio :label="7">部门</el-radio>
+                <el-radio :value="1">{{ $t('bpm.k0670') }}</el-radio>
+                <el-radio :value="3">{{ $t('bpm.k1141') }}</el-radio>
+                <el-radio :value="7">{{ $t('bpm.k1418') }}</el-radio>
               </el-radio-group>
             </el-form-item>
-            <el-form-item v-if="form.setType === 1" label="选择要抄送的人员">
-              <el-button type="primary" icon="plus" round @click="selectHandle(1, form.nodeAssigneeList)">选择人员</el-button>
+            <el-form-item v-if="form.setType === 1" :label="$t('bpm.k1403')">
+              <el-button type="primary" icon="plus" round @click="selectHandle(1, form.nodeAssigneeList)">{{ $t('bpm.k1372') }}</el-button>
               <div class="tags-list">
                 <el-tag v-for="(user, index) in form.nodeAssigneeList" :key="user.id" closable @close="delUser(index)">{{ user.name }}</el-tag>
               </div>
             </el-form-item>
-            <el-form-item v-else-if="form.setType === 3" label="选择要抄送的角色">
-              <el-button type="primary" icon="plus" round @click="selectHandle(3, form.nodeAssigneeList)">选择角色</el-button>
-              <div class="text-xs text-slate-400 mt-1">保存后按角色下全部成员展开为抄送人</div>
+            <el-form-item v-else-if="form.setType === 3" :label="$t('bpm.k1404')">
+              <el-button type="primary" icon="plus" round @click="selectHandle(3, form.nodeAssigneeList)">{{ $t('bpm.k1406') }}</el-button>
+              <div class="text-xs text-slate-400 mt-1">{{ $t('bpm.k0133') }}</div>
               <div class="tags-list">
                 <el-tag v-for="(role, index) in form.nodeAssigneeList" :key="role.id" type="info" closable @close="delUser(index)">{{ role.name }}</el-tag>
               </div>
             </el-form-item>
-            <el-form-item v-else label="选择要抄送的部门">
+            <el-form-item v-else :label="$t('bpm.k1405')">
               <el-select
                 :model-value="(form.nodeAssigneeList || []).map((item) => String(item.id))"
                 multiple
@@ -67,24 +67,24 @@
                 clearable
                 collapse-tags
                 collapse-tags-tooltip
-                placeholder="请选择部门（可多选）"
+                :placeholder="$t('bpm.k1299')"
                 style="width: 100%"
                 @change="onDeptChange"
               >
                 <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.name" :value="String(dept.id)" />
               </el-select>
-              <div class="text-xs text-slate-400 mt-1">保存后按部门下全部成员展开为抄送人</div>
+              <div class="text-xs text-slate-400 mt-1">{{ $t('bpm.k0134') }}</div>
             </el-form-item>
             <el-form-item label="">
-              <el-checkbox v-model="form.allowSelection" label="允许发起人自选抄送人"/>
-              <el-checkbox v-model="form.remind" label="审批提醒"/>
-              <el-checkbox v-model="form.ccSubmit" label="抄送人需要提交"/>
+              <el-checkbox v-model="form.allowSelection" :label="$t('bpm.k0157')"/>
+              <el-checkbox v-model="form.remind" :label="$t('bpm.k0467')"/>
+              <el-checkbox v-model="form.ccSubmit" :label="$t('bpm.k0658')"/>
             </el-form-item>
           </el-form>
         </el-main>
         <el-footer>
-          <el-button type="primary" @click="save">保存</el-button>
-          <el-button @click="drawer = false">取消</el-button>
+          <el-button type="primary" @click="save">{{ $t('bpm.k0131') }}</el-button>
+          <el-button @click="drawer = false">{{ $t('bpm.k0293') }}</el-button>
         </el-footer>
       </el-container>
     </el-drawer>
@@ -98,6 +98,7 @@
   import { ElMessage } from 'element-plus'
   import { generateNodeKey } from '../utils/extendConfig.js';
   import { getSimpleDeptList } from '@/api/system/dept';
+import { bt } from '@/utils/bpmI18n'
 
   export default {
     components: {
@@ -178,7 +179,7 @@
       saveTitle() {
         const title = this.drawer ? this.form.nodeName : this.nodeConfig.nodeName;
         if (!title) {
-          return ElMessage.warning('标题不能为空');
+          return ElMessage.warning(bt('bpm.k0854'));
         }
         this.isEditTitle = false;
       },
@@ -187,9 +188,9 @@
           this.form.setType = 1;
         }
         if (!this.form.nodeAssigneeList || !this.form.nodeAssigneeList.length) {
-          if (this.form.setType === 3) return ElMessage.warning('请先选择要抄送的角色');
-          if (this.form.setType === 7) return ElMessage.warning('请先选择要抄送的部门');
-          if (!this.form.allowSelection) return ElMessage.warning('请先选择要抄送的人员，或勾选允许发起人自选抄送人');
+          if (this.form.setType === 3) return ElMessage.warning(bt('bpm.k1198'));
+          if (this.form.setType === 7) return ElMessage.warning(bt('bpm.k1199'));
+          if (!this.form.allowSelection) return ElMessage.warning(bt('bpm.k1197'));
         }
         if (!this.form.nodeKey) {
           this.form.nodeKey = generateNodeKey(this.form.type);
@@ -214,7 +215,7 @@
           return names;
         } else {
           if (nodeConfig.allowSelection) {
-            return '发起人自选';
+            return bt('bpm.k0278');
           } else {
             return false;
           }

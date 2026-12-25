@@ -4,13 +4,13 @@
       <div class="flex flex-pack-justify flex_align-center -my-2 w-full pr-4">
         <div class="flex items-center gap-2">
           <span class="text-[16px] font-semibold text-slate-800">
-            表单模板设计：{{ myProps.record?.name || '未命名模板' }}
+            表单模板设计：{{ myProps.record?.name || $t('bpm.k0823') }}
           </span>
-          <FieldHelpTip content="设计并保存后的表单模板，可在「流程管理 -> 创建/编辑流程 -> 表单设计」中一键导入复用，并支持动态数据联动与逻辑控制。" />
+          <FieldHelpTip :content="$t('bpm.k1164')" />
         </div>
         <div class="flex items-center gap-2">
           <WindowZoomToggle v-model="isFullscreen" />
-          <el-button type="primary" @click="saveDesignEv">保存模板</el-button>
+          <el-button type="primary" @click="saveDesignEv">{{ $t('bpm.k0137') }}</el-button>
         </div>
       </div>
     </template>
@@ -28,6 +28,7 @@
   import { getUploadUrl } from '@/utils/upload';
   import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
   import FieldHelpTip from '@/components/flowComponents/scWorkflow/components/FieldHelpTip.vue';
+import { bt } from '@/utils/bpmI18n'
 
   const EReditorRef = ref();
   const isFullscreen = ref(true);
@@ -64,7 +65,7 @@
     const fields = formStructure?.fields || [];
     if (!fields.length) {
       return ElMessage({
-        message: '表单内容为空或结构校验未通过：请检查是否存在重复/为空的字段标识（Key），修正后再保存',
+        message: bt('bpm.k1122'),
         type: 'error',
       });
     }
@@ -96,7 +97,7 @@
     saving.value = true;
     try {
       await formtemplate.formTemplateAddOrEditSaveApi({ ...myProps.record, content });
-      ElMessage.success('表单模板保存成功');
+      ElMessage.success(bt('bpm.k1132'));
       handleCancel();
       $myEmit('successFn');
     } finally {

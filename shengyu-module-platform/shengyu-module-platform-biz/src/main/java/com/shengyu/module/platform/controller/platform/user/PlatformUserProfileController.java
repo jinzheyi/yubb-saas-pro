@@ -29,8 +29,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import javax.annotation.Resource;
-import javax.validation.Valid;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,6 +59,8 @@ public class PlatformUserProfileController {
     private PlatformPermissionService platformPermissionService;
     @Resource
     private PlatformRoleService platformRoleService;
+    @Resource
+    private com.shengyu.module.platform.service.social.SocialUserService socialUserService;
 
     @GetMapping("/get")
     @Operation(summary = "获得登录用户信息")
@@ -81,6 +83,10 @@ public class PlatformUserProfileController {
             List<PlatformPostDO> posts = platformPostService.getPostList(userPostRespVOList.stream().map(UserPostRespVO::getPostId).collect(Collectors.toSet()));
             resp.setPosts(BeanUtils.toBean(posts, UserProfileRespVO.Post.class));
         }
+        // 获得社交用户信息
+        List<com.shengyu.module.platform.dal.dataobject.social.SocialUserDO> socialUsers = socialUserService.getSocialUserList(
+                user.getId(), com.shengyu.framework.common.enums.UserTypeEnum.PLATFORM.getValue());
+        resp.setSocialUsers(BeanUtils.toBean(socialUsers, UserProfileRespVO.SocialUser.class));
         return success(resp);
     }
 

@@ -3,7 +3,7 @@ package com.shengyu.module.platform.mq.producer.sms;
 import com.shengyu.framework.common.core.KeyValue;
 import com.shengyu.module.platform.mq.message.sms.SmsSendMessage;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;

@@ -9,12 +9,12 @@
     >
       <el-row>
         <el-col :span="12">
-          <el-form-item label="用户昵称" prop="nickname">
-            <el-input v-model="formData.nickname" placeholder="请输入用户昵称" />
+          <el-form-item :label="$t('ui.nickname')" prop="nickname">
+            <el-input v-model="formData.nickname" :placeholder="$t('v.k0674')" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="归属部门" prop="deptIdList">
+          <el-form-item :label="$t('ui.department')" prop="deptIdList">
             <el-tree-select
               multiple
               v-model="formData.deptIdList"
@@ -22,39 +22,39 @@
               :props="defaultProps"
               check-strictly
               node-key="id"
-              placeholder="请选择归属部门"
+              :placeholder="$t('v.k0719')"
             />
           </el-form-item>
         </el-col>
       </el-row>
       <el-row>
         <el-col :span="12">
-          <el-form-item v-if="formData.id === undefined" label="邮箱账号" prop="username">
+          <el-form-item v-if="formData.id === undefined" :label="$t('ui.emailAccount')" prop="username">
             <template #label>
               <Tooltip
                 message="现阶段以邮箱作为成员登录主账号。新增后成员处于待确认加入状态，成员登录并切换到本企业后才正式加入。"
-                title="邮箱账号"
+                :title="$t('ui.emailAccount')"
               />
             </template>
-            <el-input v-model="formData.username" placeholder="请输入成员邮箱账号" />
+            <el-input v-model="formData.username" :placeholder="$t('v.k0651')" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item v-if="formData.id === undefined" label="手机号" prop="mobile">
+          <el-form-item v-if="formData.id === undefined" :label="$t('ui.mobile')" prop="mobile">
             <template #label>
               <Tooltip
                 message="手机号为预留字段，当前不依赖短信验证码；后续配置短信后可用于辅助登录、验证与找回。"
-                title="手机号"
+                :title="$t('ui.mobile')"
               />
             </template>
-            <el-input v-model="formData.mobile" maxlength="11" placeholder="请输入成员手机号码" />
+            <el-input v-model="formData.mobile" maxlength="11" :placeholder="$t('v.k0650')" />
           </el-form-item>
         </el-col>
       </el-row>
       <el-row>
         <el-col :span="12">
-          <el-form-item label="岗位">
-            <el-select v-model="formData.postIds" multiple placeholder="请选择">
+          <el-form-item :label="$t('ui.post')">
+            <el-select v-model="formData.postIds" multiple :placeholder="$t('ui.pleaseSelect')">
               <el-option
                 v-for="item in postList"
                 :key="item.id"
@@ -67,15 +67,15 @@
       </el-row>
       <el-row>
         <el-col :span="24">
-          <el-form-item label="备注">
-            <el-input v-model="formData.remark" placeholder="请输入内容" type="textarea" />
+          <el-form-item :label="$t('ui.remark')">
+            <el-input v-model="formData.remark" :placeholder="$t('ui.enterContent')" type="textarea" />
           </el-form-item>
         </el-col>
       </el-row>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

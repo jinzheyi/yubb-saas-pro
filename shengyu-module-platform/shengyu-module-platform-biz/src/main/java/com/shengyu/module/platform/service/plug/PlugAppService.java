@@ -4,7 +4,7 @@ import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.module.platform.controller.platform.plug.vo.app.*;
 import com.shengyu.module.platform.dal.dataobject.plug.PlugAppDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.List;
 

@@ -2,7 +2,7 @@
   <el-dialog v-model="visibleDialog" :fullscreen="isFullscreen" append-to-body class="le-dialog formDetail" @close="handleCancel">
     <template #header>
       <div class="flex items-center justify-between pr-6">
-        <span class="text-base font-medium">表单详情</span>
+        <span class="text-base font-medium">{{ $t('bpm.k1135') }}</span>
         <WindowZoomToggle v-model="isFullscreen" />
       </div>
     </template>

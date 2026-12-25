@@ -3,7 +3,7 @@
     <div class="flex items-center justify-between gap-2">
       <el-select
         :model-value="matrixConfig.matrixCode"
-        placeholder="请选择多维审批矩阵"
+        :placeholder="$t('bpm.k1263')"
         filterable
         clearable
         style="flex: 1"
@@ -12,13 +12,13 @@
         <el-option
           v-for="m in matrixList"
           :key="m.matrixCode"
-          :label="`${m.matrixName} (${m.matrixCode})${m.status === 1 ? ' [已停用]' : ''}`"
+          :label="`${m.matrixName} (${m.matrixCode})${m.status === 1 ? $t('bpm.k0028') : ''}`"
           :value="m.matrixCode"
         />
       </el-select>
-      <FieldHelpTip content="审批矩阵可根据发起人部门、金额区间、表单字段等多维度条件动态计算审批人；也可在「审批矩阵规则中心」中统一维护。" />
-      <el-button type="primary" plain size="small" @click="openCreateMatrix">新建矩阵</el-button>
-      <el-button v-if="selectedMatrixId" plain size="small" @click="openEditMatrix(selectedMatrixId)">编辑 / 试算</el-button>
+      <FieldHelpTip :content="$t('bpm.k0475')" />
+      <el-button type="primary" plain size="small" @click="openCreateMatrix">{{ $t('bpm.k0765') }}</el-button>
+      <el-button v-if="selectedMatrixId" plain size="small" @click="openEditMatrix(selectedMatrixId)">{{ $t('bpm.k1068') }}</el-button>
     </div>
 
     <!-- 停用状态告警 -->
@@ -27,16 +27,16 @@
       type="warning"
       :closable="false"
       show-icon
-      title="当前引用的审批矩阵处于「停用」状态，流程运行时将自动降级路由给下方配置的兜底审批人！"
+      :title="$t('bpm.k0584')"
     />
 
     <!-- 目标结果列选择（多结果列矩阵） -->
     <div v-if="selectedOutputs.length > 0" class="flex items-center gap-2 rounded bg-white p-2.5 border border-slate-100">
-      <span class="text-[12px] font-medium text-slate-600 shrink-0">取矩阵结果列</span>
-      <FieldHelpTip content="当同一张矩阵维护了多个审批人列（如部门经理、财务负责人）时，指定当前节点取哪一列作为审批人。" />
+      <span class="text-[12px] font-medium text-slate-600 shrink-0">{{ $t('bpm.k0294') }}</span>
+      <FieldHelpTip :content="$t('bpm.k0606')" />
       <el-select
         :model-value="matrixConfig.targetOutputKey || selectedOutputs[0]?.key"
-        placeholder="选择结果列"
+        :placeholder="$t('bpm.k1396')"
         size="small"
         style="flex: 1"
         @update:model-value="onOutputKeyChange"
@@ -47,15 +47,15 @@
 
     <div v-if="selectedDimensions.length > 0" class="space-y-2 rounded bg-white p-2.5 border border-slate-100">
       <div class="flex items-center gap-1 text-[12px] font-medium text-slate-600">
-        <span>输入维度映射（矩阵维度 ← 表单字段）</span>
-        <FieldHelpTip content="若维度是「发起人部门(startDeptId)」或「发起人(startUserId)」，系统会自动读取无需映射；表单字段维度请在此选择对应的表单字段。" />
+        <span>{{ $t('bpm.k1343') }}</span>
+        <FieldHelpTip :content="$t('bpm.k1111')" />
       </div>
       <div v-for="dim in selectedDimensions" :key="dim" class="flex items-center gap-2">
         <el-tag size="small" type="info">{{ getDimLabel(dim) }}</el-tag>
         <span class="text-slate-400">←</span>
         <el-select
           :model-value="matrixConfig.inputMapping?.[dim] || ''"
-          placeholder="选择对应表单字段（组织维度无需映射）"
+          :placeholder="$t('bpm.k1381')"
           filterable
           clearable
           size="small"
@@ -69,14 +69,14 @@
 
     <div>
       <div class="mb-1 flex items-center gap-1 text-[12px] font-medium text-slate-600">
-        <span>未命中兜底审批人（防流程卡死）</span>
-        <FieldHelpTip content="当表单数据未命中矩阵中任何一条规则行、或矩阵处于停用状态时，系统将自动降级路由给这里配置的兜底审批人，避免流程卡死。" />
+        <span>{{ $t('bpm.k0820') }}</span>
+        <FieldHelpTip :content="$t('bpm.k0608')" />
       </div>
       <el-select
         :model-value="matrixConfig.fallbackUserIds || []"
         multiple
         filterable
-        placeholder="当所有矩阵规则行均未命中时，自动路由给兜底人"
+        :placeholder="$t('bpm.k0607')"
         style="width: 100%"
         @update:model-value="onFallbackChange"
       >

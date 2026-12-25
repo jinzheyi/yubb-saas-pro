@@ -6,7 +6,7 @@ import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.module.infra.controller.platform.file.vo.file.FilePresignedUrlRespVO;
 import com.shengyu.module.infra.dal.dataobject.file.FileDO;
 
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 
 /**

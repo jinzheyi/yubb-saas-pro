@@ -6,7 +6,7 @@ import com.shengyu.module.platform.dal.dataobject.user.PlatformUserDO;
 import com.shengyu.module.platform.service.user.PlatformUserService;
 import java.util.Collection;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

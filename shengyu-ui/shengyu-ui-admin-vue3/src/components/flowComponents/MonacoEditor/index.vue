@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import * as monaco from 'monaco-editor'
 // import * as monaco from 'monaco-editor/esm/vs/editor/editor.api'
-import { ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
 // 解决vite Monaco提示错误
 import editWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 
@@ -28,7 +28,10 @@ self.MonacoEnvironment = {
 		return editWorker
 	}
 }
+import { useAppStore } from '@/store/modules/app'
+
 defineOptions({ name: 'MonacoEditor' })
+const appStore = useAppStore()
 const props = defineProps({
 	height: {
 		type: String,
@@ -36,7 +39,7 @@ const props = defineProps({
 	},
 	theme: {
 		type: String,
-		default: 'vs-light'
+		default: ''
 	},
 	language: {
 		type: String,
@@ -61,11 +64,13 @@ const _getValue = () => {
 const _setValue = (value: string) => {
 	return editor.value?.setValue(value)
 }
+const resolvedTheme = computed(() => props.theme || (appStore.getIsDark ? 'vs-dark' : 'vs-light'))
+
 onMounted(() => {
 	const _editor = monaco.editor.create(monacoRef.value, {
 		value: props.modelValue,
 		language: props.language,
-		theme: props.theme,
+		theme: resolvedTheme.value,
 		readOnly: props.disabled,
 		automaticLayout: true,
 		wordWrap: 'on'
@@ -103,7 +108,7 @@ watch(
 	}
 )
 watch(
-	() => props.theme,
+	resolvedTheme,
 	(theme: string) => {
 		monaco.editor.setTheme(theme)
 	}

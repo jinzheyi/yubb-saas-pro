@@ -5,7 +5,7 @@ import com.shengyu.module.infra.controller.platform.config.vo.ConfigPageReqVO;
 import com.shengyu.module.infra.controller.platform.config.vo.ConfigSaveReqVO;
 import com.shengyu.module.infra.dal.dataobject.config.ConfigDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 参数配置 Service 接口

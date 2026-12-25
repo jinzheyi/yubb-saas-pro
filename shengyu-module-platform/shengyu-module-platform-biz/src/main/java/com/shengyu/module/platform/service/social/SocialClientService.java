@@ -14,7 +14,7 @@ import com.xingyuv.jushauth.model.AuthUser;
 import me.chanjar.weixin.common.bean.WxJsapiSignature;
 import me.chanjar.weixin.common.bean.subscribemsg.TemplateInfo;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.List;
 
 /**
@@ -156,5 +156,21 @@ public interface SocialClientService {
      * @return 社交客户端分页
      */
     PageResult<SocialClientDO> getSocialClientPage(SocialClientPageReqVO pageReqVO);
+
+    /**
+     * 获得指定租户的独立社交客户端覆盖列表
+     *
+     * @param tenantId 租户编号
+     * @return 社交客户端列表
+     */
+    List<SocialClientDO> getTenantSocialClientList(Long tenantId);
+
+    /**
+     * 保存租户独立社交客户端覆盖配置（存在则更新，不存在则新增）
+     *
+     * @param saveReqVO 保存信息（需携带 tenantId）
+     * @return 编号
+     */
+    Long saveTenantSocialClient(@Valid SocialClientSaveReqVO saveReqVO);
 
 }

@@ -1,7 +1,6 @@
 package com.shengyu.module.system.controller.admin.auth.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import javax.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,8 +18,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class ToDeptReqVO {
 
-    @Schema(description = "部门id", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
-    @NotNull(message = "{validation.auth.target_dept_id.required}")
+    @Schema(description = "部门id（为空表示取消定位具体部门，恢复全部归属部门视角）", requiredMode = Schema.RequiredMode.NOT_REQUIRED, example = "10")
     private Long id;
 
 }

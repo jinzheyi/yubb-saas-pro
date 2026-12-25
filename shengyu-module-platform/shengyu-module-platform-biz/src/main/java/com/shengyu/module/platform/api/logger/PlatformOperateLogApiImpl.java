@@ -2,7 +2,7 @@ package com.shengyu.module.platform.api.logger;
 
 import com.shengyu.module.platform.api.logger.dto.PlatformOperateLogCreateReqDTO;
 import com.shengyu.module.platform.service.logger.PlatformOperateLogService;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 

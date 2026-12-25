@@ -197,22 +197,16 @@ class TenantSwitchService extends StateNotifier<TenantSwitchState> {
 
   /// 清理租户作用域数据
   Future<void> _clearTenantScopedData(AuthSession oldSession) async {
-    // [0] 清理本地数据库（关键：防止跨租户数据泄露）
-    try {
-      final database = ImDatabase.instance;
-      await database.clearAllTables();
-      debugPrint('[TenantSwitchService] 本地数据库已清理');
-    } catch (e) {
-      debugPrint('[TenantSwitchService] 清理本地数据库失败: $e');
-    }
-
-    // [1] 清空内存缓存
+    // [0] 全量清理旧租户本地缓存（Drift SQLite + L1 内存缓存 + 预览缓存 + CursorVersionStore 游标/纪元）
     try {
       final cacheManager = ref.read(unifiedCacheManagerProvider);
-      cacheManager.clearMemoryCacheForUser(oldSession.userId);
-      debugPrint('[TenantSwitchService] 内存缓存已清理');
+      await cacheManager.clearAllForUser(oldSession.userId);
+      debugPrint('[TenantSwitchService] 统一缓存(L1+L2+游标+纪元)已清理');
     } catch (e) {
-      debugPrint('[TenantSwitchService] 清理内存缓存失败: $e');
+      debugPrint('[TenantSwitchService] 清理统一缓存失败: $e');
+      try {
+        await ImDatabase.instance.clearAllTables();
+      } catch (_) {}
     }
 
     // [2] 清理 SharedPreferences（保留设备信息）

@@ -18,147 +18,147 @@
     <!-- 状态 -->
     <div class="badge">
       <template  v-if="type == -1">
-        <el-tooltip content="待审核" placement="left">
+        <el-tooltip :content="$t('bpm.k0611')" placement="left">
           <svg-icon icon-class="in-progress" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 0">
-        <el-tooltip content="评论" placement="left">
+        <el-tooltip :content="$t('bpm.k1167')" placement="left">
           <svg-icon icon-class="comment" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 1">
-        <el-tooltip content="发起" placement="left">
+        <el-tooltip :content="$t('bpm.k0269')" placement="left">
           <svg-icon icon-class="approval" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 2">
-        <el-tooltip content="抄送" placement="left">
+        <el-tooltip :content="$t('bpm.k0653')" placement="left">
           <svg-icon icon-class="auto-copy" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 3">
-        <el-tooltip content="办理" placement="left">
+        <el-tooltip :content="$t('bpm.k0239')" placement="left">
           <svg-icon icon-class="approval" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 4">
-        <el-tooltip content="驳回" placement="left">
+        <el-tooltip :content="$t('bpm.k1455')" placement="left">
           <svg-icon icon-class="reject" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 5">
-        <el-tooltip content="认领" placement="left">
+        <el-tooltip :content="$t('bpm.k1156')" placement="left">
           <svg-icon icon-class="claim" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 6">
-        <el-tooltip content="转办" placement="left">
+        <el-tooltip :content="$t('bpm.k1335')" placement="left">
           <svg-icon icon-class="transfer" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 7">
-        <el-tooltip content="委派" placement="left">
+        <el-tooltip :content="$t('bpm.k0417')" placement="left">
           <svg-icon icon-class="delegate" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 8">
-        <el-tooltip content="跳转" placement="left">
+        <el-tooltip :content="$t('bpm.k1325')" placement="left">
           <svg-icon icon-class="auto-jump" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 9">
-        <el-tooltip content="收回" placement="left">
+        <el-tooltip :content="$t('bpm.k0732')" placement="left">
           <svg-icon icon-class="reclaim" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 10">
-        <el-tooltip content="唤醒" placement="left">
+        <el-tooltip :content="$t('bpm.k0355')" placement="left">
           <svg-icon icon-class="resume" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 15">
-        <el-tooltip content="撤销" placement="left">
+        <el-tooltip :content="$t('bpm.k0719')" placement="left">
           <svg-icon icon-class="cancel" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 16">
-        <el-tooltip content="审批拒绝" placement="left">
+        <el-tooltip :content="$t('bpm.k0466')" placement="left">
           <svg-icon icon-class="terminate" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 17">
-        <el-tooltip content="超时" placement="left">
+        <el-tooltip :content="$t('bpm.k1314')" placement="left">
           <svg-icon icon-class="timeout" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 18">
-        <el-tooltip content="委派归还任务" placement="left">
+        <el-tooltip :content="$t('bpm.k0418')" placement="left">
           <svg-icon icon-class="delegate-return" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 19">
-        <el-tooltip content="自动跳转" placement="left">
+        <el-tooltip :content="$t('bpm.k1089')" placement="left">
           <svg-icon icon-class="auto-jump" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 20">
-        <el-tooltip content="自动完成" placement="left">
+        <el-tooltip :content="$t('bpm.k1084')" placement="left">
           <svg-icon icon-class="auto-complete" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 21">
-        <el-tooltip content="自动拒绝" placement="left">
+        <el-tooltip :content="$t('bpm.k1085')" placement="left">
           <svg-icon icon-class="auto-reject" />
         </el-tooltip>
       </template>
       <template v-else-if="type === 22">
-        <el-tooltip content="调用外部流程任务【办理子流程】" placement="left">
+        <el-tooltip :content="$t('bpm.k1305')" placement="left">
           <svg-icon icon-class="call-process" />
         </el-tooltip>
       </template>
       <template v-else-if="type == 500">
-        <el-tooltip content="传阅" placement="left">
+        <el-tooltip :content="$t('bpm.k0121')" placement="left">
           <svg-icon icon-class="comment" />
         </el-tooltip>
       </template>
       <template v-else-if="type == 501">
-        <el-tooltip content="手动抄送" placement="left">
+        <el-tooltip :content="$t('bpm.k0640')" placement="left">
           <svg-icon icon-class="auto-copy" />
         </el-tooltip>
       </template>
       <template v-else-if="type == 502">
-        <el-tooltip content="部门认领" placement="left">
+        <el-tooltip :content="$t('bpm.k1420')" placement="left">
           <svg-icon icon-class="claim" />
         </el-tooltip>
       </template>
       <template v-else-if="type == 503">
-        <el-tooltip content="路由跳转" placement="left">
+        <el-tooltip :content="$t('bpm.k1324')" placement="left">
           <svg-icon icon-class="auto-jump" />
         </el-tooltip>
       </template>
       <template v-else-if="type == 504">
-        <el-tooltip content="驳回" placement="left">
+        <el-tooltip :content="$t('bpm.k1455')" placement="left">
           <svg-icon icon-class="reject" />
         </el-tooltip>
       </template>
       <template v-else-if="type == 505">
-        <el-tooltip content="重新审批" placement="left">
+        <el-tooltip :content="$t('bpm.k1428')" placement="left">
           <svg-icon icon-class="auto-jump" />
         </el-tooltip>
       </template>
       <template v-else-if="type == 506">
-        <el-tooltip content="撤回" placement="left">
+        <el-tooltip :content="$t('bpm.k0717')" placement="left">
           <svg-icon icon-class="cancel" />
         </el-tooltip>
       </template>
       <template v-else-if="type == 507">
-        <el-tooltip content="手动传阅" placement="left">
+        <el-tooltip :content="$t('bpm.k0638')" placement="left">
           <svg-icon icon-class="comment" />
         </el-tooltip>
       </template>
       <template v-else>
-        <el-tooltip content="触发器任务" placement="left">
+        <el-tooltip :content="$t('bpm.k1145')" placement="left">
           <svg-icon icon-class="in-progress" />
         </el-tooltip>
       </template>

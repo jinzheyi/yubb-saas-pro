@@ -18,8 +18,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import javax.annotation.Resource;
-import javax.validation.Valid;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 
 import static com.shengyu.framework.common.pojo.CommonResult.success;
 import static com.shengyu.framework.security.core.util.SecurityFrameworkUtils.getPlatformLoginUserId;
@@ -43,7 +43,7 @@ public class PlatformSocialUserController {
 
     @DeleteMapping("/unbind")
     @Operation(summary = "取消社交绑定")
-    public CommonResult<Boolean> socialUnbind(@RequestBody SocialUserUnbindReqVO reqVO) {
+    public CommonResult<Boolean> socialUnbind(@RequestBody @Valid SocialUserUnbindReqVO reqVO) {
         socialUserService.unbindSocialUser(getPlatformLoginUserId(), UserTypeEnum.PLATFORM.getValue(), reqVO.getType(), reqVO.getOpenid());
         return CommonResult.success(true);
     }

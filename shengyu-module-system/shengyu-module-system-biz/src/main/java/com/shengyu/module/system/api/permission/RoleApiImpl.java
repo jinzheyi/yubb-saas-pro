@@ -7,7 +7,7 @@ import com.shengyu.module.system.controller.admin.permission.vo.role.RoleSaveReq
 import com.shengyu.module.system.service.permission.RoleService;
 import java.util.Collection;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

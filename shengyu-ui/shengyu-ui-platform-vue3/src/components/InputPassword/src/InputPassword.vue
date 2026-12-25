@@ -94,7 +94,7 @@ $prefix-cls: #{$namespace}-input-password;
       width: 20%;
       height: inherit;
       background-color: transparent;
-      border-color: var(--el-color-white);
+      border-color: var(--el-bg-color);
       border-style: solid;
       border-width: 0 5px;
       content: '';

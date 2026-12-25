@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <!-- 搜索工作栏 -->
   <ContentWrap>
@@ -10,21 +9,21 @@
       class="-mb-15px"
       label-width="68px"
     >
-      <el-form-item label="菜单名称" prop="name">
+      <el-form-item :label="$t('ui.menuName')" prop="name">
         <el-input
           v-model="queryParams.name"
           class="!w-240px"
           clearable
-          placeholder="请输入菜单名称"
+          :placeholder="$t('ui.enterMenuName')"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
+      <el-form-item :label="$t('ui.status')" prop="status">
         <el-select
           v-model="queryParams.status"
           class="!w-240px"
           clearable
-          placeholder="请选择菜单状态"
+          :placeholder="$t('ui.selectMenuStatus')"
         >
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
@@ -37,11 +36,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon class="mr-5px" icon="ep:search" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon class="mr-5px" icon="ep:refresh" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
         <el-button
           v-hasPermi="['system:tenant-menu:create']"
@@ -50,11 +49,11 @@
           @click="openForm('create')"
         >
           <Icon class="mr-5px" icon="ep:plus" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
         <el-button plain type="danger" @click="toggleExpandAll">
           <Icon class="mr-5px" icon="ep:sort" />
-          展开/折叠
+          {{ $t('ui.expandCollapse') }}
         </el-button>
         <!--        <el-button plain @click="refreshMenu">-->
         <!--          <Icon class="mr-5px" icon="ep:refresh" />-->
@@ -73,22 +72,22 @@
       :default-expand-all="isExpandAll"
       row-key="id"
     >
-      <el-table-column :show-overflow-tooltip="true" label="菜单名称" prop="name" width="250" />
-      <el-table-column align="center" label="图标" prop="icon" width="100">
+      <el-table-column :show-overflow-tooltip="true" :label="$t('ui.menuName')" prop="name" width="250" />
+      <el-table-column align="center" :label="$t('ui.icon')" prop="icon" width="100">
         <template #default="scope">
           <Icon :icon="scope.row.icon" />
         </template>
       </el-table-column>
-      <el-table-column label="排序" prop="sort" width="60" />
-      <el-table-column :show-overflow-tooltip="true" label="权限标识" prop="permission" />
-      <el-table-column :show-overflow-tooltip="true" label="组件路径" prop="component" />
-      <el-table-column :show-overflow-tooltip="true" label="组件名称" prop="componentName" />
-      <el-table-column label="状态" prop="status" width="80">
+      <el-table-column :label="$t('ui.sort')" prop="sort" width="60" />
+      <el-table-column :show-overflow-tooltip="true" :label="$t('ui.permission')" prop="permission" />
+      <el-table-column :show-overflow-tooltip="true" :label="$t('ui.componentPath')" prop="component" />
+      <el-table-column :show-overflow-tooltip="true" :label="$t('ui.componentName')" prop="componentName" />
+      <el-table-column :label="$t('ui.status')" prop="status" width="80">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
-      <el-table-column align="center" label="操作">
+      <el-table-column align="center" :label="$t('ui.actions')">
         <template #default="scope">
           <el-button
             v-hasPermi="['system:tenant-menu:update']"
@@ -96,7 +95,7 @@
             type="primary"
             @click="openForm('update', scope.row.id)"
           >
-            修改
+            {{ $t('ui.modify') }}
           </el-button>
           <el-button
             v-hasPermi="['system:tenant-menu:create']"
@@ -104,7 +103,7 @@
             type="primary"
             @click="openForm('create', undefined, scope.row.id)"
           >
-            新增
+            {{ $t('ui.add') }}
           </el-button>
           <el-button
             v-hasPermi="['system:tenant-menu:delete']"
@@ -112,7 +111,7 @@
             type="danger"
             @click="handleDelete(scope.row.id)"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

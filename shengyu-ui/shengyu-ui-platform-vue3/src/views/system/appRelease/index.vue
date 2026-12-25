@@ -7,53 +7,53 @@
       :inline="true"
       label-width="80px"
     >
-      <el-form-item label="应用标识" prop="appKey">
+      <el-form-item :label="$t('v.k0299')" prop="appKey">
         <el-input
           v-model="queryParams.appKey"
-          placeholder="请输入应用标识"
+          :placeholder="$t('v.k0649')"
           clearable
           class="!w-200px"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="平台" prop="platform">
+      <el-form-item :label="$t('v.k0279')" prop="platform">
         <el-select
           v-model="queryParams.platform"
-          placeholder="请选择平台"
+          :placeholder="$t('v.k0717')"
           clearable
           class="!w-160px"
         >
           <el-option label="Android" value="android" />
           <el-option label="iOS" value="ios" />
-          <el-option label="鸿蒙" value="harmony" />
+          <el-option :label="$t('v.k0812')" value="harmony" />
         </el-select>
       </el-form-item>
-      <el-form-item label="更新类型" prop="updateType">
+      <el-form-item :label="$t('v.k0423')" prop="updateType">
         <el-select
           v-model="queryParams.updateType"
-          placeholder="请选择类型"
+          :placeholder="$t('v.k0736')"
           clearable
           class="!w-160px"
         >
-          <el-option label="整包更新" value="FULL" />
+          <el-option :label="$t('v.k0389')" value="FULL" />
           <el-option label="Dart OTA" value="PATCH" />
         </el-select>
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="请选择状态" clearable class="!w-160px">
-          <el-option label="草稿" value="DRAFT" />
-          <el-option label="已发布" value="PUBLISHED" />
-          <el-option label="已暂停" value="PAUSED" />
+      <el-form-item :label="$t('ui.status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="$t('ui.selectStatus')" clearable class="!w-160px">
+          <el-option :label="$t('v.k0577')" value="DRAFT" />
+          <el-option :label="$t('v.k0273')" value="PUBLISHED" />
+          <el-option :label="$t('v.k0275')" value="PAUSED" />
         </el-select>
       </el-form-item>
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon icon="ep:search" class="mr-5px" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon icon="ep:refresh" class="mr-5px" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
         <el-button
           type="primary"
@@ -62,7 +62,7 @@
           v-hasPermi="['system:app-release:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -70,35 +70,35 @@
 
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="编号" align="center" prop="id" width="90" />
-      <el-table-column label="应用" align="center" prop="appKey" min-width="100" />
-      <el-table-column label="平台" align="center" prop="platform" width="100">
+      <el-table-column :label="$t('ui.id')" align="center" prop="id" width="90" />
+      <el-table-column :label="$t('v.k0289')" align="center" prop="appKey" min-width="100" />
+      <el-table-column :label="$t('v.k0279')" align="center" prop="platform" width="100">
         <template #default="scope">
           {{ platformLabel(scope.row.platform) }}
         </template>
       </el-table-column>
-      <el-table-column label="渠道" align="center" prop="channel" width="90" />
-      <el-table-column label="版本" align="center" min-width="150">
+      <el-table-column :label="$t('v.k0477')" align="center" prop="channel" width="90" />
+      <el-table-column :label="$t('v.k0483')" align="center" min-width="150">
         <template #default="scope">
           {{ scope.row.versionName }} ({{ scope.row.versionCode }})
         </template>
       </el-table-column>
-      <el-table-column label="最低可用" align="center" prop="minSupportedVersionCode" width="100" />
-      <el-table-column label="类型" align="center" prop="updateType" width="120">
+      <el-table-column :label="$t('v.k0424')" align="center" prop="minSupportedVersionCode" width="100" />
+      <el-table-column :label="$t('ui.type')" align="center" prop="updateType" width="120">
         <template #default="scope">
           <el-tag :type="scope.row.updateType === 'PATCH' ? 'warning' : 'primary'">
             {{ scope.row.updateType === 'PATCH' ? 'Dart OTA' : '整包更新' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="强制" align="center" prop="forceUpdate" width="90">
+      <el-table-column :label="$t('v.k0311')" align="center" prop="forceUpdate" width="90">
         <template #default="scope">
           <el-tag :type="scope.row.forceUpdate ? 'danger' : 'info'">
             {{ scope.row.forceUpdate ? '是' : '否' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="状态" align="center" prop="status" width="100">
+      <el-table-column :label="$t('ui.status')" align="center" prop="status" width="100">
         <template #default="scope">
           <el-tag :type="statusTagType(scope.row.status)">
             {{ statusLabel(scope.row.status) }}
@@ -106,13 +106,13 @@
         </template>
       </el-table-column>
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" fixed="right" width="230">
+      <el-table-column :label="$t('ui.actions')" align="center" fixed="right" width="230">
         <template #default="scope">
           <el-button
             link
@@ -121,7 +121,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['system:app-release:update']"
           >
-            编辑
+            {{ $t('ui.edit') }}
           </el-button>
           <el-button
             link
@@ -130,7 +130,7 @@
             @click="handlePublish(scope.row.id)"
             v-hasPermi="['system:app-release:publish']"
           >
-            发布
+            {{ $t('ui.publish') }}
           </el-button>
           <el-button
             link
@@ -139,7 +139,7 @@
             @click="handlePause(scope.row.id)"
             v-hasPermi="['system:app-release:pause']"
           >
-            暂停
+            {{ $t('v.k0418') }}
           </el-button>
           <el-button
             link
@@ -148,7 +148,7 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:app-release:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

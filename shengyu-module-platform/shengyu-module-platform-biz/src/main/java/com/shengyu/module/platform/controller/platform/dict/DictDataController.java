@@ -5,6 +5,7 @@ import static com.shengyu.framework.operatelog.core.enums.OperateTypeEnum.EXPORT
 
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.common.pojo.PageResult;
+import com.shengyu.framework.common.util.i18n.I18nFieldResolver;
 import com.shengyu.framework.common.util.object.BeanUtils;
 import com.shengyu.framework.excel.core.util.ExcelUtils;
 import com.shengyu.framework.operatelog.core.annotations.OperateLog;
@@ -22,9 +23,9 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.util.List;
-import javax.annotation.Resource;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.Valid;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -75,7 +76,11 @@ public class DictDataController {
     // 无需添加权限认证，因为前端全局都需要
     public CommonResult<List<DictDataSimpleRespVO>> getSimpleDictDataList() {
         List<DictDataDO> list = dictDataService.getDictDataList();
-        return success(BeanUtils.toBean(list, DictDataSimpleRespVO.class));
+        List<DictDataSimpleRespVO> result = BeanUtils.toBean(list, DictDataSimpleRespVO.class);
+        for (int i = 0; i < list.size() && i < result.size(); i++) {
+            result.get(i).setLabel(I18nFieldResolver.resolve(list.get(i).getLabel(), list.get(i).getLabelI18n()));
+        }
+        return success(result);
     }
 
     @GetMapping("/page")

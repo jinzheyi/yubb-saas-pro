@@ -76,40 +76,40 @@ const loadProcessOptions = async () => {
 
 export const columnsList: BasicColumn[] = [
   {
-    title: '流程ID',
+    title: 'bpm.k0879',
     align: 'center',
     dataIndex: 'instanceId',
     resizable: true,
     width: 150,
   },
   {
-    title: '流程名称',
+    title: 'bpm.k0887',
     align: 'center',
     dataIndex: 'processName',
     resizable: true,
   },
   {
-    title: '节点名称',
+    title: 'bpm.k1106',
     align: 'center',
     dataIndex: 'currentNodeName',
     resizable: true,
   },
   {
-    title: '实例状态',
+    title: 'bpm.k0441',
     align: 'center',
     dataIndex: 'instanceState',
     resizable: true,
     width: 95,
   },
   {
-    title: '申请人',
+    title: 'bpm.k0977',
     align: 'center',
     dataIndex: 'createBy',
     resizable: true,
     width: 95,
   },
   {
-    title: '未操作者',
+    title: 'bpm.k0826',
     align: 'center',
     dataIndex: 'taskActorList',
     resizable: true,
@@ -119,65 +119,65 @@ export const columnsList: BasicColumn[] = [
 
 export const searchFormSchema : FormSchema[] = [
   {
-    label: '流程分类',
+    label: 'bpm.k0882',
     field: 'processCategoryId',
     component: 'Select',
     colProps: { span: 6 },
     componentProps: {
       api: loadCategoryOptions,
-      placeholder: '请选择流程分类',
+      placeholder: 'bpm.k1279',
     },
   },
   {
-    label: '所属流程',
+    label: 'bpm.k0633',
     field: 'processId',
     component: 'Select',
     colProps: { span: 6 },
     componentProps: {
       api: loadProcessOptions,
-      placeholder: '请选择流程',
+      placeholder: 'bpm.k1278',
     },
   },
   {
-    label: '超时筛选',
+    label: 'bpm.k1316',
     field: 'timeoutFilter',
     component: 'Select',
     colProps: { span: 6 },
     componentProps: {
       options: [
-        { label: '全部', value: '' },
-        { label: '仅超时实例（已超时/已超期未办）', value: '1' },
+        { label: 'bpm.k0180', value: '' },
+        { label: 'bpm.k0103', value: '1' },
       ],
-      placeholder: '是否超时',
+      placeholder: 'bpm.k0780',
     },
   },
   {
-    label: '流程名称',
+    label: 'bpm.k0887',
     field: 'processName',
     component: 'Input',
     colProps: { span: 6 },
   },
   {
-    label: '节点名称',
+    label: 'bpm.k1106',
     field: 'currentNodeName',
     component: 'Input',
     colProps: { span: 6 },
   },
 
   {
-    label: '流程ID',
+    label: 'bpm.k0879',
     field: 'instanceId',
     component: 'Input',
     colProps: { span: 6 },
   },
   {
-    label: '业务数据',
+    label: 'bpm.k0082',
     field: 'businessData',
     component: 'Input',
     colProps: { span: 6 },
   },
   {
-    label: '发起人',
+    label: 'bpm.k0270',
     field: 'createId',
     component: 'JSelectUserByDept',
     colProps: { span: 6 },
@@ -187,7 +187,7 @@ export const searchFormSchema : FormSchema[] = [
     },
   },
   {
-    label: '发起开始时间',
+    label: 'bpm.k0282',
     field: 'beginTime',
     component: 'DatePicker',
     colProps: { span: 6 },
@@ -196,11 +196,11 @@ export const searchFormSchema : FormSchema[] = [
       showTime: true,
       format: 'YYYY-MM-DD HH:mm:ss',
       valueFormat: 'YYYY-MM-DD HH:mm:ss',
-      placeholder: '请选择开始时间',
+      placeholder: 'bpm.k1270',
     },
   },
   {
-    label: '发起结束时间',
+    label: 'bpm.k0289',
     field: 'endTime',
     component: 'DatePicker',
     colProps: { span: 6 },
@@ -209,7 +209,7 @@ export const searchFormSchema : FormSchema[] = [
       showTime: true,
       format: 'YYYY-MM-DD HH:mm:ss',
       valueFormat: 'YYYY-MM-DD HH:mm:ss',
-      placeholder: '请选择结束时间',
+      placeholder: 'bpm.k1282',
     },
   },
   // {
@@ -223,7 +223,7 @@ export const searchFormSchema : FormSchema[] = [
   // },
 
   {
-    label: '实例状态',
+    label: 'bpm.k0441',
     field: 'instanceState',
     component: 'JDictSelectTag',
     componentProps: {

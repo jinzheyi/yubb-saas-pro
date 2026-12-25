@@ -1,25 +1,25 @@
 <template>
-  <Dialog title="插件应用详情" v-model="dialogVisible">
+  <Dialog :title="$t('v.k0364')" v-model="dialogVisible">
     <el-form :model="formData" label-width="100px" v-loading="formLoading">
-      <el-form-item label="应用名称:" prop="name">
+      <el-form-item :label="$t('v.k0293')" prop="name">
         {{ formData.name }}
       </el-form-item>
-      <el-form-item label="概要描述:" prop="outline">
+      <el-form-item :label="$t('v.k0456')" prop="outline">
         {{ formData.outline }}
       </el-form-item>
-      <el-form-item label="平台状态:" prop="type">
+      <el-form-item :label="$t('v.k0281')" prop="type">
         <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="formData.enable" />
       </el-form-item>
-      <el-form-item label="应用主图:">
+      <el-form-item :label="$t('v.k0290')">
         <!-- 图片的显示 -->
         <img :src="formData.mainPic" width="200" height="200" />
       </el-form-item>
-      <el-form-item label="描述:">
+      <el-form-item :label="$t('v.k0360')">
         <Editor :model-value="formData.description" readonly height="150px" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

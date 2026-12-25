@@ -2,7 +2,7 @@ package com.shengyu.module.platform.controller.platform.tenant.vo.packages;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
-import javax.validation.constraints.*;
+import jakarta.validation.constraints.*;
 
 @Schema(description = "管理后台 - 租户套餐更新 Request VO")
 @Data

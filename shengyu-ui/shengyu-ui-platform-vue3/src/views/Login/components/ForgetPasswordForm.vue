@@ -17,15 +17,15 @@
       </el-col>
       <el-col :span="24" style="padding-right: 10px; padding-left: 10px; margin-bottom: 12px">
         <el-radio-group v-model="verifyMode" class="w-full grid grid-cols-2">
-          <el-radio-button value="email">邮箱验证码找回</el-radio-button>
-          <el-radio-button value="mobile">手机短信找回</el-radio-button>
+          <el-radio-button value="email">{{ t('login.resetByEmail') }}</el-radio-button>
+          <el-radio-button value="mobile">{{ t('login.resetByMobile') }}</el-radio-button>
         </el-radio-group>
       </el-col>
       <el-col v-if="isEmailMode" :span="24" style="padding-right: 10px; padding-left: 10px">
         <el-form-item prop="email">
           <el-input
             v-model="formData.email"
-            placeholder="请输入绑定邮箱地址"
+            :placeholder="t('login.emailPlaceholder')"
             :prefix-icon="emailIcon"
           />
         </el-form-item>
@@ -43,7 +43,7 @@
         <el-form-item prop="code">
           <el-input
             v-model="formData.code"
-            :placeholder="isEmailMode ? '请输入邮箱验证码' : t('login.codePlaceholder')"
+            :placeholder="isEmailMode ? t('login.emailCodePlaceholder') : t('login.codePlaceholder')"
             :prefix-icon="codeIcon"
           >
             <template #append>
@@ -141,8 +141,8 @@ const formData = reactive({
 const rules = computed(() => ({
   email: isEmailMode.value
     ? [
-        { required: true, message: '请输入绑定邮箱地址', trigger: 'blur' },
-        { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }
+        { required: true, message: t('login.emailPlaceholder'), trigger: 'blur' },
+        { type: 'email', message: t('login.emailInvalid'), trigger: 'blur' }
       ]
     : [],
   mobile: !isEmailMode.value
@@ -151,7 +151,7 @@ const rules = computed(() => ({
   code: [{ required: true, message: t('login.codePlaceholder'), trigger: 'blur' }],
   password: [
     { required: true, message: t('login.passwordPlaceholder'), trigger: 'blur' },
-    { min: 4, max: 32, message: '密码长度需在 4-32 位之间', trigger: 'blur' }
+    { min: 4, max: 32, message: t('login.passwordLengthRange'), trigger: 'blur' }
   ],
   confirmPassword: [
     { required: true, message: t('login.checkPassword'), trigger: 'blur' },
@@ -186,11 +186,11 @@ const handleSendCode = async () => {
   try {
     if (isEmailMode.value) {
       if (!formData.email) {
-        message.warning('请先输入绑定邮箱地址')
+        message.warning(t('login.emailPlaceholder'))
         return
       }
       await LoginApi.sendResetPasswordEmailCode(formData.email.trim())
-      message.success('邮箱验证码已发送，请注意查收')
+      message.success(t('login.emailCodeSent'))
     } else {
       if (!formData.mobile) {
         message.warning(t('login.mobilePlaceholder'))
@@ -216,7 +216,7 @@ const handleResetPassword = async () => {
       code: formData.code.trim(),
       password: formData.password
     })
-    message.success('密码重置成功，请使用新密码登录')
+    message.success(t('login.resetPasswordSuccess'))
     formData.code = ''
     formData.password = ''
     formData.confirmPassword = ''

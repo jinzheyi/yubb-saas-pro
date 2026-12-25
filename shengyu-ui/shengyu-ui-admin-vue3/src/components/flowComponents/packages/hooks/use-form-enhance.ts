@@ -5,6 +5,7 @@ import bpmDataSourceApi from '@/api/bpm/datasource';
 import { getDataSourceRuntimeContext } from '@/components/flowComponents/packages/hooks/use-options-source';
 import { useUserStoreWithOut } from '@/store/modules/user';
 import utils from '@/components/flowComponents/packages/utils';
+import { bt } from '@/utils/bpmI18n'
 
 const getFieldKey = (f: any) => f?.key || f?.id;
 
@@ -524,7 +525,7 @@ export const useFormEnhance = (state: any) => {
       const ctx = buildSafeContext(state);
       const ret = await runSandboxedScript(js.beforeSubmit, ['ctx'], [ctx], state, ctx);
       if (ret === false) {
-        return { valid: false, message: '自定义提交前校验未通过' };
+        return { valid: false, message: bt('bpm.k1100') };
       }
       if (ret && typeof ret === 'object' && ret.valid === false) {
         return { valid: false, message: ret.message || '自定义提交前校验未通过' };

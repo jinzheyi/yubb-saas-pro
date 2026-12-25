@@ -15,8 +15,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import javax.annotation.Resource;
-import javax.validation.Valid;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 
 import static com.shengyu.framework.common.pojo.CommonResult.success;
 
@@ -68,6 +68,30 @@ public class SocialClientController {
     public CommonResult<PageResult<SocialClientRespVO>> getSocialClientPage(@Valid SocialClientPageReqVO pageVO) {
         PageResult<SocialClientDO> pageResult = socialClientService.getSocialClientPage(pageVO);
         return success(BeanUtils.toBean(pageResult, SocialClientRespVO.class));
+    }
+
+    @GetMapping("/list-by-tenant")
+    @Operation(summary = "获得指定租户的独立社交客户端覆盖配置列表")
+    @Parameter(name = "tenantId", description = "租户编号", required = true)
+    @PreAuthorize("@ps.hasPermission('system:tenant:update')")
+    public CommonResult<java.util.List<SocialClientRespVO>> getTenantSocialClientList(@RequestParam("tenantId") Long tenantId) {
+        return success(BeanUtils.toBean(socialClientService.getTenantSocialClientList(tenantId), SocialClientRespVO.class));
+    }
+
+    @PostMapping("/save-tenant-client")
+    @Operation(summary = "保存租户独立社交客户端覆盖配置（存在则更新）")
+    @PreAuthorize("@ps.hasPermission('system:tenant:update')")
+    public CommonResult<Long> saveTenantSocialClient(@Valid @RequestBody SocialClientSaveReqVO saveReqVO) {
+        return success(socialClientService.saveTenantSocialClient(saveReqVO));
+    }
+
+    @DeleteMapping("/delete-tenant-client")
+    @Operation(summary = "删除租户独立社交客户端覆盖配置（删除后回退平台全局默认）")
+    @Parameter(name = "id", description = "编号", required = true)
+    @PreAuthorize("@ps.hasPermission('system:tenant:update')")
+    public CommonResult<Boolean> deleteTenantSocialClient(@RequestParam("id") Long id) {
+        socialClientService.deleteSocialClient(id);
+        return success(true);
     }
 
 }

@@ -19,6 +19,7 @@ import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 
 import { useAppStore } from '@/store/modules/app'
+import { bt } from '@/utils/bpmI18n'
 
 const app = useAppStore()
 const size = computed(() => app.size)
@@ -44,7 +45,7 @@ const { t } = useI18n({
 })
 function handleSetSize(size: string) {
 	app.setSize(size) // todo 改成setting
-	ElMessage.success('切换布局大小成功')
+	ElMessage.success(bt('bpm.k0219'))
 }
 </script>
 

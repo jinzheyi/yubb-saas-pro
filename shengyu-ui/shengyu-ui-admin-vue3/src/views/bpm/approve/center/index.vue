@@ -7,7 +7,7 @@
           <template #label>
             <span class="tab-label-wrap">
               <el-icon class="tab-icon tab-icon--indigo"><Promotion /></el-icon>
-              <span>发起流程</span>
+              <span>{{ $t('bpm.k0284') }}</span>
               <span class="tab-pill tab-pill--indigo">{{ totalLaunchCount }}</span>
             </span>
           </template>
@@ -16,7 +16,7 @@
           <template #label>
             <span class="tab-label-wrap">
               <el-icon class="tab-icon tab-icon--rose"><Bell /></el-icon>
-              <span>待我审批</span>
+              <span>{{ $t('bpm.k0612') }}</span>
               <span :class="['tab-pill', pendingCount > 0 ? 'tab-pill--danger' : 'tab-pill--muted']">
                 {{ pendingCount }}
               </span>
@@ -27,7 +27,7 @@
           <template #label>
             <span class="tab-label-wrap">
               <el-icon class="tab-icon tab-icon--blue"><Tickets /></el-icon>
-              <span>我发起的</span>
+              <span>{{ $t('bpm.k0619') }}</span>
               <span class="tab-pill tab-pill--blue">{{ tabCounts.myApplication }}</span>
             </span>
           </template>
@@ -36,7 +36,7 @@
           <template #label>
             <span class="tab-label-wrap">
               <el-icon class="tab-icon tab-icon--violet"><Message /></el-icon>
-              <span>抄送我的</span>
+              <span>{{ $t('bpm.k0660') }}</span>
               <span class="tab-pill tab-pill--violet">{{ tabCounts.myReceived }}</span>
             </span>
           </template>
@@ -45,7 +45,7 @@
           <template #label>
             <span class="tab-label-wrap">
               <el-icon class="tab-icon tab-icon--emerald"><CircleCheck /></el-icon>
-              <span>我已审批</span>
+              <span>{{ $t('bpm.k0622') }}</span>
               <span class="tab-pill tab-pill--emerald">{{ tabCounts.approved }}</span>
             </span>
           </template>
@@ -54,7 +54,7 @@
           <template #label>
             <span class="tab-label-wrap">
               <el-icon class="tab-icon tab-icon--amber"><Document /></el-icon>
-              <span>草稿箱</span>
+              <span>{{ $t('bpm.k1114') }}</span>
               <span :class="['tab-pill', draftList.length > 0 ? 'tab-pill--amber' : 'tab-pill--muted']">
                 {{ draftList.length }}
               </span>
@@ -69,7 +69,7 @@
           plain
           @click="openProxyDrawer"
         >
-          代理设置
+          {{ $t('ui.delegationSettings') }}
         </el-button>
         <el-button
           v-if="activeTab !== 'launch'"
@@ -79,10 +79,10 @@
           class="quick-launch-btn"
           @click="switchToLaunch"
         >
-          发起流程
+          {{ $t('ui.startProcess') }}
         </el-button>
         <span v-else class="launch-total-pill">
-          共 {{ totalLaunchCount }} 个可用流程
+          {{ $t('bpm.availableProcessesPill', { count: totalLaunchCount }) }}
         </span>
       </div>
     </header>
@@ -93,7 +93,7 @@
         <el-input
           v-model="launchKeyword"
           class="launch-toolbar__search"
-          placeholder="搜索审批流程名称、说明或分组..."
+          :placeholder="$t('bpm.k0707')"
           clearable
           :prefix-icon="Search"
         />
@@ -104,7 +104,7 @@
             :class="{ 'is-active': selectedLaunchCategory === 'ALL' }"
             @click="selectedLaunchCategory = 'ALL'"
           >
-            全部 ({{ totalLaunchCount }})
+            {{ $t('bpm.allCount', { count: totalLaunchCount }) }}
           </button>
           <button
             v-for="cat in launchCategories"
@@ -117,19 +117,19 @@
             {{ cat.categoryName }} ({{ (cat.processList || []).length }})
           </button>
         </div>
-        <span class="launch-toolbar__tip">点击任意审批模板即可填写表单并发起申请</span>
+        <span class="launch-toolbar__tip">{{ $t('bpm.k0951') }}</span>
       </div>
 
       <el-scrollbar class="launch-scroll">
-        <el-empty v-if="!launchLoading && !filteredLaunchCategories.length" description="暂无匹配的审批流程" :image-size="88" />
+        <el-empty v-if="!launchLoading && !filteredLaunchCategories.length" :description="$t('bpm.k0783')" :image-size="88" />
         <div v-else class="category-sections">
           <section
             v-if="quickLaunchProcesses.length && !launchKeyword && selectedLaunchCategory === 'ALL'"
             class="category-section quick-launch-section"
           >
             <div class="category-section__header">
-              <span class="category-section__title">常用与最近发起</span>
-              <span class="category-section__count">{{ quickLaunchProcesses.length }} 项</span>
+              <span class="category-section__title">{{ $t('bpm.k0534') }}</span>
+              <span class="category-section__count">{{ $t('bpm.itemsCount', { count: quickLaunchProcesses.length }) }}</span>
             </div>
             <div class="launch-card-grid">
               <div
@@ -143,21 +143,21 @@
                 </div>
                 <div class="launch-process-card__body">
                   <div class="launch-process-card__title" :title="proc.processName">{{ proc.processName }}</div>
-                  <div class="launch-process-card__desc" :title="proc.remark || '点击填写并提交审批'">
-                    {{ proc.remark || '点击填写并提交审批' }}
+                  <div class="launch-process-card__desc" :title="proc.remark || $t('bpm.k0952')">
+                    {{ proc.remark || $t('bpm.k0952') }}
                   </div>
                 </div>
                 <button
                   type="button"
                   class="launch-fav-btn"
                   :class="{ 'is-active': isFavorite(proc.processId) }"
-                  title="收藏 / 取消收藏"
+                  :title="$t('ui.toggleFavorite')"
                   @click.stop="toggleFavorite(proc.processId)"
                 >
                   <el-icon><StarFilled v-if="isFavorite(proc.processId)" /><Star v-else /></el-icon>
                 </button>
                 <div class="launch-process-card__cta">
-                  <span>发起</span>
+                  <span>{{ $t('bpm.k0269') }}</span>
                   <el-icon><ArrowRight /></el-icon>
                 </div>
               </div>
@@ -166,7 +166,7 @@
           <section v-for="cat in filteredLaunchCategories" :key="cat.categoryId" class="category-section">
             <div class="category-section__header">
               <span class="category-section__title">{{ cat.categoryName }}</span>
-              <span class="category-section__count">{{ (cat.processList || []).length }} 项</span>
+              <span class="category-section__count">{{ $t('bpm.itemsCount', { count: (cat.processList || []).length }) }}</span>
             </div>
             <div class="launch-card-grid">
               <div
@@ -180,21 +180,21 @@
                 </div>
                 <div class="launch-process-card__body">
                   <div class="launch-process-card__title" :title="proc.processName">{{ proc.processName }}</div>
-                  <div class="launch-process-card__desc" :title="proc.remark || '点击填写并提交审批'">
-                    {{ proc.remark || '点击填写并提交审批' }}
+                  <div class="launch-process-card__desc" :title="proc.remark || $t('bpm.k0952')">
+                    {{ proc.remark || $t('bpm.k0952') }}
                   </div>
                 </div>
                 <button
                   type="button"
                   class="launch-fav-btn"
                   :class="{ 'is-active': isFavorite(proc.processId) }"
-                  title="收藏 / 取消收藏"
+                  :title="$t('ui.toggleFavorite')"
                   @click.stop="toggleFavorite(proc.processId)"
                 >
                   <el-icon><StarFilled v-if="isFavorite(proc.processId)" /><Star v-else /></el-icon>
                 </button>
                 <div class="launch-process-card__cta">
-                  <span>发起</span>
+                  <span>{{ $t('bpm.k0269') }}</span>
                   <el-icon><ArrowRight /></el-icon>
                 </div>
               </div>
@@ -209,7 +209,7 @@
       <aside :class="['process-center-sidebar', { 'is-collapsed': sidebarCollapsed }]">
         <div class="sidebar-header">
           <span v-if="!sidebarCollapsed" class="sidebar-title">{{ sidebarMeta.title }}</span>
-          <el-tooltip :content="sidebarCollapsed ? '展开左侧面板' : '收起左侧面板'" placement="right">
+          <el-tooltip :content="sidebarCollapsed ? $t('bpm.k0498') : $t('bpm.k0736')" placement="right">
             <el-button link class="collapse-btn" @click="sidebarCollapsed = !sidebarCollapsed">
               <el-icon :size="16">
                 <DArrowRight v-if="sidebarCollapsed" />
@@ -263,7 +263,7 @@
           </el-scrollbar>
 
           <div class="sidebar-footer">
-            <el-button link type="primary" size="small" @click="switchToLaunch">去发起新申请 →</el-button>
+            <el-button link type="primary" size="small" @click="switchToLaunch">{{ $t('bpm.k0264') }}</el-button>
           </div>
         </template>
       </aside>
@@ -275,7 +275,7 @@
             <div class="toolbar-row">
               <el-input
                 v-model="filterForm.processName"
-                placeholder="流程业务名称"
+                :placeholder="$t('ui.processBizName')"
                 clearable
                 style="width: 200px"
                 @keyup.enter="handleSearch"
@@ -283,17 +283,17 @@
               <el-input
                 v-if="activeTab !== 'myApplication'"
                 v-model="filterForm.createBy"
-                placeholder="发起人"
+                :placeholder="$t('ui.initiator')"
                 clearable
                 style="width: 150px"
                 @keyup.enter="handleSearch"
               />
-              <el-select v-model="filterForm.instanceState" placeholder="流程状态" clearable style="width: 130px" @change="handleSearch">
+              <el-select v-model="filterForm.instanceState" :placeholder="$t('ui.processStatusBpm')" clearable style="width: 130px" @change="handleSearch">
                 <el-option v-for="op in INSTANCE_STATE_OPTIONS" :key="op.value" :label="op.label" :value="op.value" />
               </el-select>
               <el-select
                 v-model="filterForm.processCategoryId"
-                placeholder="流程分类"
+                :placeholder="$t('bpm.k0882')"
                 clearable
                 filterable
                 style="width: 150px"
@@ -310,20 +310,20 @@
                 v-model="filterForm.timeRange"
                 type="datetimerange"
                 range-separator="至"
-                start-placeholder="发起开始时间"
-                end-placeholder="发起结束时间"
+                :start-placeholder="$t('bpm.k0282')"
+                :end-placeholder="$t('bpm.k0289')"
                 value-format="YYYY-MM-DD HH:mm:ss"
                 style="width: 340px"
                 @change="handleSearch"
               />
-              <el-checkbox v-model="filterForm.timeout" @change="handleSearch">仅超时</el-checkbox>
-              <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-              <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+              <el-checkbox v-model="filterForm.timeout" @change="handleSearch">{{ $t('bpm.k0102') }}</el-checkbox>
+              <el-button type="primary" :icon="Search" @click="handleSearch">{{ $t('ui.query') }}</el-button>
+              <el-button :icon="Refresh" @click="handleReset">{{ $t('ui.reset') }}</el-button>
               <template v-if="activeTab === 'pendingApproval' && selectedPendingRows.length > 0">
                 <el-divider direction="vertical" />
                 <span class="text-[13px] text-slate-600">已选 {{ selectedPendingRows.length }} 项</span>
-                <el-button type="success" size="small" :loading="batchSubmitting" @click="handleBatchExecute('agree')">批量同意</el-button>
-                <el-button type="danger" plain size="small" :loading="batchSubmitting" @click="handleBatchExecute('reject')">批量拒绝</el-button>
+                <el-button type="success" size="small" :loading="batchSubmitting" @click="handleBatchExecute('agree')">{{ $t('ui.batchApprove') }}</el-button>
+                <el-button type="danger" plain size="small" :loading="batchSubmitting" @click="handleBatchExecute('reject')">{{ $t('ui.batchReject') }}</el-button>
               </template>
               <el-tag v-if="selectedModelName" closable type="primary" class="ml-auto" @close="clearSelectedModel">
                 当前模型：{{ selectedModelName }}
@@ -342,10 +342,10 @@
                 @selection-change="handleSelectionChange"
               >
                 <el-table-column v-if="activeTab === 'pendingApproval'" type="selection" width="46" />
-                <el-table-column prop="processName" label="流程业务名称" min-width="200" show-overflow-tooltip>
+                <el-table-column prop="processName" :label="$t('ui.processBizName')" min-width="200" show-overflow-tooltip>
                   <template #default="{ row }">
                     <span class="font-medium text-indigo-600 hover:underline">{{ row.title || row.processName }}</span>
-                    <el-tag v-if="row.urgent" size="small" type="danger" effect="dark" class="ml-1">加急</el-tag>
+                    <el-tag v-if="row.urgent" size="small" type="danger" effect="dark" class="ml-1">{{ $t('ui.urgent') }}</el-tag>
                     <span
                       v-if="row.title && row.processName && row.title !== row.processName"
                       class="ml-1 text-[12px] text-slate-400"
@@ -354,30 +354,30 @@
                     </span>
                   </template>
                 </el-table-column>
-                <el-table-column prop="processModeName" label="流程模型" min-width="170" show-overflow-tooltip>
+                <el-table-column prop="processModeName" :label="$t('ui.processModel')" min-width="170" show-overflow-tooltip>
                   <template #default="{ row }">
                     <el-tag v-if="row.processModeName" size="small" effect="plain" type="info">{{ row.processModeName }}</el-tag>
                     <span v-else class="text-slate-400">-</span>
                   </template>
                 </el-table-column>
-                <el-table-column prop="instanceId" label="流程编号" min-width="180" show-overflow-tooltip />
-                <el-table-column label="当前节点 / 审批方式" min-width="150" show-overflow-tooltip>
+                <el-table-column prop="instanceId" :label="$t('bpm.k0911')" min-width="180" show-overflow-tooltip />
+                <el-table-column :label="$t('bpm.k0598')" min-width="150" show-overflow-tooltip>
                   <template #default="{ row }">
                     <span>{{ row.currentNodeName === 'complete' ? '已完结' : (row.currentNodeName || row.taskName || '-') }}</span>
-                    <el-tag v-if="row.performType === 2" size="small" type="info" class="ml-1">会签</el-tag>
-                    <el-tag v-else-if="row.performType === 3" size="small" type="info" class="ml-1">或签</el-tag>
-                    <el-tag v-else-if="row.performType === 4" size="small" type="info" class="ml-1">票签</el-tag>
+                    <el-tag v-if="row.performType === 2" size="small" type="info" class="ml-1">{{ $t('ui.countersign') }}</el-tag>
+                    <el-tag v-else-if="row.performType === 3" size="small" type="info" class="ml-1">{{ $t('bpm.k0629') }}</el-tag>
+                    <el-tag v-else-if="row.performType === 4" size="small" type="info" class="ml-1">{{ $t('bpm.k1018') }}</el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="流程状态" width="135" align="center">
+                <el-table-column :label="$t('ui.processStatusBpm')" width="135" align="center">
                   <template #default="{ row }">
                     <el-tag :type="getStateTagType(row.instanceState)" size="small">
                       {{ getStateLabel(row.instanceState) }}
                     </el-tag>
-                    <el-tag v-if="isRowTimeout(row)" type="danger" size="small" effect="dark" class="ml-1">超时</el-tag>
+                    <el-tag v-if="isRowTimeout(row)" type="danger" size="small" effect="dark" class="ml-1">{{ $t('bpm.k1314') }}</el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="发起人" min-width="120" show-overflow-tooltip>
+                <el-table-column :label="$t('ui.initiator')" min-width="120" show-overflow-tooltip>
                   <template #default="{ row }">
                     <div class="flex items-center gap-1.5">
                       <FlowNodeAvatar
@@ -388,18 +388,18 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column label="发起时间" min-width="165" show-overflow-tooltip>
+                <el-table-column :label="$t('bpm.k0283')" min-width="165" show-overflow-tooltip>
                   <template #default="{ row }">{{ row.launchTime || row.createTime || '-' }}</template>
                 </el-table-column>
-                <el-table-column prop="endTime" label="结束时间" min-width="165" show-overflow-tooltip>
+                <el-table-column prop="endTime" :label="$t('ui.endTime')" min-width="165" show-overflow-tooltip>
                   <template #default="{ row }">{{ row.endTime || '-' }}</template>
                 </el-table-column>
-                <el-table-column label="处理耗时" min-width="110" show-overflow-tooltip>
+                <el-table-column :label="$t('bpm.k0382')" min-width="110" show-overflow-tooltip>
                   <template #default="{ row }">{{ formatRowDuration(row) }}</template>
                 </el-table-column>
-                <el-table-column label="操作" width="105" align="center" fixed="right">
+                <el-table-column :label="$t('ui.actions')" width="105" align="center" fixed="right">
                   <template #default="{ row }">
-                    <el-button link type="primary" class="action-link-btn" @click.stop="openDetailModal(row)">查看详情</el-button>
+                    <el-button link type="primary" class="action-link-btn" @click.stop="openDetailModal(row)">{{ $t('ui.viewDetail') }}</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -424,37 +424,37 @@
             <div class="toolbar-row">
               <el-input
                 v-model="filterForm.processName"
-                placeholder="流程业务名称"
+                :placeholder="$t('ui.processBizName')"
                 clearable
                 style="width: 220px"
                 @keyup.enter="handleSearch"
               />
-              <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-              <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+              <el-button type="primary" :icon="Search" @click="handleSearch">{{ $t('ui.query') }}</el-button>
+              <el-button :icon="Refresh" @click="handleReset">{{ $t('ui.reset') }}</el-button>
               <el-tag v-if="selectedModelName" closable type="primary" class="ml-auto" @close="clearSelectedModel">
                 当前模型：{{ selectedModelName }}
               </el-tag>
             </div>
             <div class="drafts-panel">
               <el-table v-loading="draftLoading" :data="filteredDraftList" border stripe height="100%" style="width: 100%">
-                <el-table-column prop="processName" label="流程业务名称" min-width="180">
+                <el-table-column prop="processName" :label="$t('ui.processBizName')" min-width="180">
                   <template #default="{ row }">
                     <span>{{ row.title || row.processName }}</span>
-                    <el-tag v-if="row.urgent" size="small" type="danger" effect="dark" class="ml-1">加急</el-tag>
+                    <el-tag v-if="row.urgent" size="small" type="danger" effect="dark" class="ml-1">{{ $t('ui.urgent') }}</el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column prop="processModeName" label="流程模型" min-width="160" show-overflow-tooltip>
+                <el-table-column prop="processModeName" :label="$t('ui.processModel')" min-width="160" show-overflow-tooltip>
                   <template #default="{ row }">
                     <el-tag v-if="row.processModeName" size="small" effect="plain" type="info">{{ row.processModeName }}</el-tag>
                     <span v-else class="text-slate-400">-</span>
                   </template>
                 </el-table-column>
-                <el-table-column prop="instanceId" label="草稿编号" min-width="180" />
-                <el-table-column prop="createTime" label="暂存时间" min-width="170" />
-                <el-table-column label="操作" width="150" align="center" fixed="right">
+                <el-table-column prop="instanceId" :label="$t('bpm.k1116')" min-width="180" />
+                <el-table-column prop="createTime" :label="$t('bpm.k0782')" min-width="170" />
+                <el-table-column :label="$t('ui.actions')" width="150" align="center" fixed="right">
                   <template #default="{ row }">
-                    <el-button link type="primary" class="action-link-btn" @click="resumeDraft(row)">继续编辑</el-button>
-                    <el-button link type="danger" class="action-link-btn" @click="removeDraft(row)">删除</el-button>
+                    <el-button link type="primary" class="action-link-btn" @click="resumeDraft(row)">{{ $t('bpm.k1065') }}</el-button>
+                    <el-button link type="danger" class="action-link-btn" @click="removeDraft(row)">{{ $t('ui.delete') }}</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -495,17 +495,17 @@
     <ItemDrawer v-if="drawerVisible" v-model="drawerVisible" :record="currentRecord" @update="onDrawerUpdated" />
 
     <!-- 个人代理设置抽屉 -->
-    <el-drawer v-model="proxyDrawerVisible" title="我的审批代理设置" size="460px" destroy-on-close>
+    <el-drawer v-model="proxyDrawerVisible" :title="$t('bpm.k0626')" size="460px" destroy-on-close>
       <el-alert
         type="info"
         :closable="false"
         show-icon
         style="margin-bottom: 16px"
-        title="开启后，在生效时间段内新到达您名下的审批任务将自动转交给指定代理人处理。"
+        :title="$t('bpm.k0551')"
       />
       <el-form label-position="top" :model="proxyForm" v-loading="proxyLoading">
-        <el-form-item label="代理人" required>
-          <el-select v-model="proxyForm.transferId" filterable placeholder="请选择代理人" popper-class="proxy-drawer-popper" style="width: 100%">
+        <el-form-item :label="$t('bpm.k0113')" required>
+          <el-select v-model="proxyForm.transferId" filterable :placeholder="$t('bpm.k1253')" popper-class="proxy-drawer-popper" style="width: 100%">
             <el-option
               v-for="u in proxyUserOptions"
               :key="u.id"
@@ -514,19 +514,19 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="代理生效时间段" required>
+        <el-form-item :label="$t('bpm.k0114')" required>
           <el-date-picker
             v-model="proxyForm.timeRange"
             type="datetimerange"
             range-separator="至"
-            start-placeholder="开始时间"
-            end-placeholder="结束时间"
+            :start-placeholder="$t('ui.startTime')"
+            :end-placeholder="$t('ui.endTime')"
             value-format="YYYY-MM-DD HH:mm:ss"
             popper-class="proxy-drawer-popper"
             style="width: 100%"
           />
         </el-form-item>
-        <el-form-item label="生效流程范围（可选，不选代表全部流程）">
+        <el-form-item :label="$t('bpm.k0968')">
           <el-select
             v-model="proxyForm.processScopeList"
             multiple
@@ -535,7 +535,7 @@
             collapse-tags
             collapse-tags-tooltip
             popper-class="proxy-drawer-popper"
-            placeholder="留空默认对所有审批流程生效，或勾选指定流程"
+            :placeholder="$t('bpm.k0981')"
             style="width: 100%"
           >
             <el-option
@@ -546,16 +546,16 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="启用状态">
-          <el-switch v-model="proxyForm.enable" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用" />
+        <el-form-item :label="$t('ui.enabledStatus')">
+          <el-switch v-model="proxyForm.enable" :active-value="1" :inactive-value="0" :active-text="$t('bpm.k0346')" :inactive-text="$t('bpm.k0150')" />
         </el-form-item>
-        <el-form-item label="同步转交当前名下在途待办">
-          <el-switch v-model="proxyForm.transferExisting" :active-value="1" :inactive-value="0" active-text="是" inactive-text="否" />
+        <el-form-item :label="$t('bpm.k0334')">
+          <el-switch v-model="proxyForm.transferExisting" :active-value="1" :inactive-value="0" :active-text="$t('bpm.k0776')" :inactive-text="$t('bpm.k0344')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="proxyDrawerVisible = false">取消</el-button>
-        <el-button type="primary" :loading="proxySaving" @click="saveProxySettings">保存代理配置</el-button>
+        <el-button @click="proxyDrawerVisible = false">{{ $t('ui.cancel') }}</el-button>
+        <el-button type="primary" :loading="proxySaving" @click="saveProxySettings">{{ $t('bpm.k0132') }}</el-button>
       </template>
     </el-drawer>
   </div>
@@ -593,6 +593,7 @@
   import { getMyTransfer, saveMyTransfer } from '@/views/bpm/flow/transferConfigure/api';
   import { getSimpleUserList } from '@/api/system/user';
   import { flowIconPrefix } from '@/utils/index';
+import { bt } from '@/utils/bpmI18n'
 
   const proxyDrawerVisible = ref(false);
   const selectedPendingRows = ref<any[]>([]);
@@ -605,7 +606,7 @@
   const handleBatchExecute = async (action: 'agree' | 'reject') => {
     const taskIds = selectedPendingRows.value.map((r) => r.taskId).filter(Boolean);
     if (!taskIds.length) {
-      ElMessage.warning('所选记录缺少有效的任务ID');
+      ElMessage.warning(bt('bpm.k0637'));
       return;
     }
     const label = action === 'agree' ? '批量同意' : '批量拒绝';
@@ -615,7 +616,7 @@
         label,
         {
           confirmButtonText: `确认${label}`,
-          cancelButtonText: '取消',
+          cancelButtonText: bt('bpm.k0293'),
           inputPlaceholder: action === 'agree' ? '同意' : '请填写拒绝原因',
           inputValue: action === 'agree' ? '同意' : '',
         }
@@ -709,11 +710,11 @@
 
   const saveProxySettings = async () => {
     if (!proxyForm.transferId) {
-      ElMessage.warning('请选择代理人');
+      ElMessage.warning(bt('bpm.k1253'));
       return;
     }
     if (!proxyForm.timeRange || proxyForm.timeRange.length !== 2) {
-      ElMessage.warning('请选择代理生效时间段');
+      ElMessage.warning(bt('bpm.k1254'));
       return;
     }
     proxySaving.value = true;
@@ -726,7 +727,7 @@
         enable: proxyForm.enable,
         transferExisting: proxyForm.transferExisting,
       });
-      ElMessage.success('个人代理配置已保存');
+      ElMessage.success(bt('bpm.k0085'));
       proxyDrawerVisible.value = false;
     } catch (e) {
       console.error(e);
@@ -738,15 +739,15 @@
   const VALID_TABS = ['pendingApproval', 'myApplication', 'myReceived', 'approved', 'draft', 'launch'];
 
   const INSTANCE_STATE_OPTIONS = [
-    { value: 0, label: '审批中', tagType: '' },
-    { value: 1, label: '审批通过', tagType: 'success' },
-    { value: 2, label: '审批拒绝', tagType: 'danger' },
-    { value: 3, label: '撤销审批', tagType: 'warning' },
-    { value: 4, label: '超时结束', tagType: 'danger' },
-    { value: 5, label: '强制终止', tagType: 'danger' },
-    { value: 6, label: '自动通过', tagType: 'success' },
-    { value: 7, label: '自动拒绝', tagType: 'danger' },
-    { value: -1, label: '暂存待审', tagType: 'info' },
+    { value: 0, label: bt('bpm.k0445'), tagType: '' },
+    { value: 1, label: bt('bpm.k0480'), tagType: 'success' },
+    { value: 2, label: bt('bpm.k0466'), tagType: 'danger' },
+    { value: 3, label: bt('bpm.k0721'), tagType: 'warning' },
+    { value: 4, label: bt('bpm.k1317'), tagType: 'danger' },
+    { value: 5, label: bt('bpm.k0571'), tagType: 'danger' },
+    { value: 6, label: bt('bpm.k1093'), tagType: 'success' },
+    { value: 7, label: bt('bpm.k1085'), tagType: 'danger' },
+    { value: -1, label: bt('bpm.k0781'), tagType: 'info' },
   ];
 
   const getStateLabel = (state: number) => INSTANCE_STATE_OPTIONS.find((x) => x.value === state)?.label || '-';
@@ -790,37 +791,37 @@
   const tabModelStats = ref<Map<string, { count: number; processId: string; processName: string; processIcon?: string; processKey: string }>>(new Map());
   const SIDEBAR_META_MAP: Record<string, { title: string; searchPlaceholder: string; emptyText: string; countPrefix: string; countUnit: string }> = {
     pendingApproval: {
-      title: '待审批的流程模型',
+      title: bt('bpm.k0610'),
       searchPlaceholder: '搜索待审批的模型或分类...',
-      emptyText: '暂无待我审批的流程模型',
+      emptyText: bt('bpm.k0794'),
       countPrefix: '待审批',
       countUnit: '项',
     },
     myApplication: {
-      title: '我发起的流程模型',
+      title: bt('bpm.k0621'),
       searchPlaceholder: '搜索我发起的模型或分类...',
-      emptyText: '暂无发起过的流程模型',
+      emptyText: bt('bpm.k0788'),
       countPrefix: '已发起',
       countUnit: '次',
     },
     myReceived: {
-      title: '抄送我的流程模型',
+      title: bt('bpm.k0661'),
       searchPlaceholder: '搜索抄送我的模型或分类...',
-      emptyText: '暂无抄送我的流程模型',
+      emptyText: bt('bpm.k0796'),
       countPrefix: '收到抄送',
       countUnit: '条',
     },
     approved: {
-      title: '我已审批的流程模型',
+      title: bt('bpm.k0624'),
       searchPlaceholder: '搜索我已审批的模型或分类...',
-      emptyText: '暂无我已审批的流程模型',
+      emptyText: bt('bpm.k0795'),
       countPrefix: '已审批',
       countUnit: '次',
     },
     draft: {
-      title: '草稿箱流程模型',
+      title: bt('bpm.k1115'),
       searchPlaceholder: '搜索草稿箱的模型或分类...',
-      emptyText: '暂无草稿箱流程模型',
+      emptyText: bt('bpm.k0803'),
       countPrefix: '草稿',
       countUnit: '份',
     },
@@ -935,7 +936,7 @@
         launchFavorites.value.splice(rollbackIdx, 1);
       }
       writeLaunchIds(LAUNCH_FAV_KEY, launchFavorites.value);
-      ElMessage.warning('收藏操作失败，请稍后重试');
+      ElMessage.warning(bt('bpm.k0735'));
     }
   };
 
@@ -1341,7 +1342,7 @@
       tree.push({
         nodeKey: 'cat_other',
         isCategory: true,
-        label: '其他流程模型',
+        label: bt('bpm.k0194'),
         totalCount: orphanChildren.reduce((s, c) => s + c.count, 0),
         children: orphanChildren,
       });
@@ -1392,12 +1393,12 @@
 
   const removeDraft = async (row: any) => {
     try {
-      await ElMessageBox.confirm(`确认删除草稿「${row.processName}」？`, '提示', { type: 'warning' });
+      await ElMessageBox.confirm(`确认删除草稿「${row.processName}」？`, bt('bpm.k0700'), { type: 'warning' });
     } catch {
       return;
     }
     await processInstanceRemoveApi(row.instanceId);
-    ElMessage.success('草稿已删除');
+    ElMessage.success(bt('bpm.k1113'));
     loadDrafts();
   };
 

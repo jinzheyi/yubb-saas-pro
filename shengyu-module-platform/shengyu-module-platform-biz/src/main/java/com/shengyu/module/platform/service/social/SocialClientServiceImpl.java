@@ -15,6 +15,7 @@ import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.DesensitizedUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.ReflectUtil;
+import java.util.Collections;
 import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.common.enums.UserTypeEnum;
 import com.shengyu.framework.common.exception.util.ServiceExceptionUtil;
@@ -59,7 +60,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -191,10 +192,23 @@ public class SocialClientServiceImpl implements SocialClientService {
     @VisibleForTesting
     AuthRequest buildAuthRequest(Integer socialType, Integer userType) {
         // 1. 先查找默认的配置项，从 application-*.yaml 中读取
-        AuthRequest request = authRequestFactory.get(SocialTypeEnum.valueOfType(socialType).getSource());
-        Assert.notNull(request, String.format("社交平台(%d) 不存在", socialType));
-        // 2. 查询 DB 的配置项，如果存在则进行覆盖
-        SocialClientDO client = socialClientMapper.selectBySocialTypeAndUserType(socialType, userType);
+        SocialTypeEnum socialTypeEnum = SocialTypeEnum.valueOfType(socialType);
+        Assert.notNull(socialTypeEnum, String.format("社交平台(%d) 不存在", socialType));
+        AuthRequest request = authRequestFactory.get(socialTypeEnum.getSource());
+        Assert.notNull(request, String.format("社交平台(%d) 未配置", socialType));
+        // 2. 查询 DB 的配置项：优先当前租户独立配置（tenant_id > 0），未启用或未配置时回退平台全局默认（tenant_id = 0）
+        Long tenantId = com.shengyu.framework.tenant.core.context.TenantContextHolder.getTenantId();
+        SocialClientDO client = null;
+        if (tenantId != null && tenantId > 0) {
+            SocialClientDO tenantClient = socialClientMapper.selectByTenantIdAndSocialTypeAndUserType(
+                    tenantId, socialType, userType);
+            if (tenantClient != null && Objects.equals(tenantClient.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
+                client = tenantClient;
+            }
+        }
+        if (client == null) {
+            client = socialClientMapper.selectBySocialTypeAndUserType(socialType, userType);
+        }
         if (client != null && Objects.equals(client.getStatus(), CommonStatusEnum.ENABLE.getStatus())) {
             // 2.1 构造新的 AuthConfig 对象
             AuthConfig authConfig = (AuthConfig) ReflectUtil.getFieldValue(request, "config");
@@ -449,11 +463,13 @@ public class SocialClientServiceImpl implements SocialClientService {
 
     @Override
     public Long createSocialClient(SocialClientSaveReqVO createReqVO) {
+        Long tenantId = createReqVO.getTenantId() != null ? createReqVO.getTenantId() : 0L;
         // 校验重复
-        validateSocialClientUnique(null, createReqVO.getUserType(), createReqVO.getSocialType());
+        validateSocialClientUnique(null, tenantId, createReqVO.getUserType(), createReqVO.getSocialType());
 
         // 插入
         SocialClientDO client = BeanUtils.toBean(createReqVO, SocialClientDO.class);
+        client.setTenantId(tenantId);
         socialClientMapper.insert(client);
         return client.getId();
     }
@@ -461,13 +477,50 @@ public class SocialClientServiceImpl implements SocialClientService {
     @Override
     public void updateSocialClient(SocialClientSaveReqVO updateReqVO) {
         // 校验存在
-        validateSocialClientExists(updateReqVO.getId());
+        SocialClientDO existing = socialClientMapper.selectById(updateReqVO.getId());
+        if (existing == null) {
+            throw exception(SOCIAL_CLIENT_NOT_EXISTS);
+        }
+        Long tenantId = updateReqVO.getTenantId() != null ? updateReqVO.getTenantId()
+                : (existing.getTenantId() != null ? existing.getTenantId() : 0L);
         // 校验重复
-        validateSocialClientUnique(updateReqVO.getId(), updateReqVO.getUserType(), updateReqVO.getSocialType());
+        validateSocialClientUnique(updateReqVO.getId(), tenantId, updateReqVO.getUserType(), updateReqVO.getSocialType());
 
         // 更新
         SocialClientDO updateObj = BeanUtils.toBean(updateReqVO, SocialClientDO.class);
+        updateObj.setTenantId(tenantId);
         socialClientMapper.updateById(updateObj);
+    }
+
+    @Override
+    public List<SocialClientDO> getTenantSocialClientList(Long tenantId) {
+        if (tenantId == null || tenantId <= 0) {
+            return Collections.emptyList();
+        }
+        return socialClientMapper.selectListByTenantId(tenantId);
+    }
+
+    @Override
+    public Long saveTenantSocialClient(SocialClientSaveReqVO saveReqVO) {
+        Assert.isTrue(saveReqVO.getTenantId() != null && saveReqVO.getTenantId() > 0, "租户编号不能为空");
+        Integer userType = com.shengyu.framework.common.enums.UserTypeEnum.ADMIN.getValue();
+        saveReqVO.setUserType(userType);
+        SocialClientDO existing = socialClientMapper.selectByTenantIdAndSocialTypeAndUserType(
+                saveReqVO.getTenantId(), saveReqVO.getSocialType(), userType);
+        if (existing != null) {
+            saveReqVO.setId(existing.getId());
+            SocialClientDO updateObj = BeanUtils.toBean(saveReqVO, SocialClientDO.class);
+            updateObj.setTenantId(saveReqVO.getTenantId());
+            updateObj.setUserType(userType);
+            socialClientMapper.updateById(updateObj);
+            return existing.getId();
+        }
+        SocialClientDO createObj = BeanUtils.toBean(saveReqVO, SocialClientDO.class);
+        createObj.setId(null);
+        createObj.setTenantId(saveReqVO.getTenantId());
+        createObj.setUserType(userType);
+        socialClientMapper.insert(createObj);
+        return createObj.getId();
     }
 
     @Override
@@ -497,9 +550,9 @@ public class SocialClientServiceImpl implements SocialClientService {
      * @param userType   用户类型
      * @param socialType 社交类型
      */
-    private void validateSocialClientUnique(Long id, Integer userType, Integer socialType) {
-        SocialClientDO client = socialClientMapper.selectBySocialTypeAndUserType(
-                socialType, userType);
+    private void validateSocialClientUnique(Long id, Long tenantId, Integer userType, Integer socialType) {
+        SocialClientDO client = socialClientMapper.selectByTenantIdAndSocialTypeAndUserType(
+                tenantId, socialType, userType);
         if (client == null) {
             return;
         }

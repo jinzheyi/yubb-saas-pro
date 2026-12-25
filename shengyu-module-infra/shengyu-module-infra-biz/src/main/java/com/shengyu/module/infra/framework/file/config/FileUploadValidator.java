@@ -5,7 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import com.shengyu.framework.common.exception.ServiceException;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,6 +20,23 @@ public class FileUploadValidator {
 
     @Resource
     private FileUploadProperties properties;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.shengyu.module.infra.service.config.ConfigService configService;
+
+    private long getEffectiveMaxSize() {
+        if (configService != null) {
+            com.shengyu.module.infra.dal.dataobject.config.ConfigDO cfg = configService.getConfigByKey("file.upload.max-size-mb");
+            if (cfg != null && StrUtil.isNotBlank(cfg.getValue())) {
+                try {
+                    long mb = Long.parseLong(cfg.getValue().trim());
+                    return mb <= 0 ? 0L : mb * 1024L * 1024L;
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return properties.getMaxSize();
+    }
 
     /**
      * 校验上传内容（内存字节）与文件名
@@ -46,7 +63,7 @@ public class FileUploadValidator {
      * 校验文件大小上限
      */
     public void validateSize(long size) {
-        long maxSize = properties.getMaxSize();
+        long maxSize = getEffectiveMaxSize();
         if (maxSize > 0 && size > maxSize) {
             throw new ServiceException(400, String.format("文件大小超出限制，最大允许 %s", formatSize(maxSize)));
         }

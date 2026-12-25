@@ -2,7 +2,7 @@ package com.shengyu.module.platform.mq.message.sms;
 
 import com.shengyu.framework.common.core.KeyValue;
 import java.util.List;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 /**

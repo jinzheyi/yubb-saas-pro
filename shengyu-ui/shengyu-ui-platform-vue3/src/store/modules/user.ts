@@ -1,8 +1,11 @@
 import { store } from '../index'
 import { defineStore } from 'pinia'
+import { resetRouter } from '@/router'
 import { getAccessToken, removeToken } from '@/utils/auth'
 import { CACHE_KEY, useCache } from '@/hooks/web/useCache'
 import { getInfo, loginOut } from '@/api/login'
+import { usePermissionStoreWithOut } from './permission'
+import { useTagsViewStoreWithOut } from './tagsView'
 
 const { wsCache } = useCache()
 
@@ -44,26 +47,31 @@ export const useUserStore = defineStore('admin-user', {
     }
   },
   actions: {
-    async setUserInfoAction() {
+    async setUserInfoAction(forceRefresh = false) {
       if (!getAccessToken()) {
         this.resetState()
         return null
       }
-      let userInfo = wsCache.get(CACHE_KEY.USER)
+      let userInfo = forceRefresh ? null : wsCache.get(CACHE_KEY.USER)
       if (!userInfo) {
         userInfo = await getInfo()
       }
-      this.permissions = userInfo.permissions
-      this.roles = userInfo.roles
+      this.permissions = userInfo.permissions || []
+      this.roles = userInfo.roles || []
       this.user = userInfo.user
       this.isSetUser = true
       wsCache.set(CACHE_KEY.USER, userInfo)
-      wsCache.set(CACHE_KEY.ROLE_ROUTERS, userInfo.menus)
+      wsCache.set(CACHE_KEY.ROLE_ROUTERS, userInfo.menus || [])
     },
     async loginOut() {
-      await loginOut()
+      try {
+        await loginOut()
+      } catch {}
       removeToken()
       wsCache.clear()
+      resetRouter()
+      usePermissionStoreWithOut().resetState()
+      useTagsViewStoreWithOut().delAllViews()
       this.resetState()
     },
     resetState() {

@@ -20,7 +20,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicReference;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.Data;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

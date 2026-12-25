@@ -9,7 +9,7 @@ import com.shengyu.module.platform.dal.dataobject.permission.PlatformRoleDO;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 角色 Service 接口

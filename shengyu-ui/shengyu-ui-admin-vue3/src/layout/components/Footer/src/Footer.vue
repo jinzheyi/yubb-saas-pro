@@ -9,9 +9,10 @@ const { getPrefixCls } = useDesign()
 
 const prefixCls = getPrefixCls('footer')
 
+const { t } = useI18n()
 const appStore = useAppStore()
 
-const title = computed(() => appStore.getTitle)
+const title = computed(() => t('common.appTitle') || appStore.getTitle)
 
 // 添加当前年份计算属性
 const currentYear = computed(() => new Date().getFullYear())

@@ -6,7 +6,7 @@ import com.shengyu.module.platform.controller.platform.tenant.vo.packages.Tenant
 import com.shengyu.module.platform.controller.platform.tenant.vo.packages.TenantPackageUpdateReqVO;
 import com.shengyu.module.platform.dal.dataobject.tenant.TenantPackageDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.List;
 
 /**

@@ -1,37 +1,37 @@
 <template>
   <!-- 转交审批弹窗 -->
-  <el-dialog v-model="reviewVisibleDialog" class="le-dialog" title="转交审批" width="700" destroy-on-close :close-on-click-modal="false">
+  <el-dialog v-model="reviewVisibleDialog" class="le-dialog" :title="$t('bpm.k1331')" width="700" destroy-on-close :close-on-click-modal="false">
     <el-form ref="formRef" v-loading="uploadLoading" label-position="top" element-loading-text="图片上传中..." :model="form" label-width="80px">
-      <el-form-item label="转交方式" prop="type">
+      <el-form-item :label="$t('bpm.k1332')" prop="type">
         <el-radio-group v-model="form.type">
-          <el-radio label="0">
-            转办
-            <el-tooltip effect="dark" content="把审批任务完全交给对方处理，对方审批后进入下一节点，原审批人不再持有该任务。" placement="top">
+          <el-radio value="0">
+            {{ $t('bpm.k1335') }}
+            <el-tooltip effect="dark" :content="$t('bpm.k0663')" placement="top">
               <el-button text :icon="QuestionFilled" style="padding: 0"/>
             </el-tooltip>
           </el-radio>
-          <el-radio label="1">
-            委派
-            <el-tooltip effect="dark" content="临时请对方先处理，对方处理后会回到你这里确认（可归还/收回）。" placement="top">
+          <el-radio value="1">
+            {{ $t('bpm.k0417') }}
+            <el-tooltip effect="dark" :content="$t('bpm.k0087')" placement="top">
               <el-button text :icon="QuestionFilled" style="padding: 0"/>
             </el-tooltip>
           </el-radio>
-          <el-radio label="2">
-            代理
-            <el-tooltip effect="dark" content="由代理人在本任务上代为处理，处理结果视同你本人操作。" placement="top">
+          <el-radio value="2">
+            {{ $t('bpm.k0112') }}
+            <el-tooltip effect="dark" :content="$t('bpm.k0973')" placement="top">
               <el-button text :icon="QuestionFilled" style="padding: 0"/>
             </el-tooltip>
           </el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="当前审批节点" prop="approveTask" v-if="type == 'monitor'">
-        <el-select v-model="approveTask" placeholder="请选择当前审批节点">
+      <el-form-item :label="$t('bpm.k0582')" prop="approveTask" v-if="type == 'monitor'">
+        <el-select v-model="approveTask" :placeholder="$t('bpm.k1271')">
           <el-option v-for="item in taskIdList" :key="item.taskId" :label="item.actorName" :value="item.taskId" />
         </el-select>
       </el-form-item>
-      <el-form-item label="转交给" prop="userId">
+      <el-form-item :label="$t('bpm.k1333')" prop="userId">
         <div class="flex flex-align-center">
-          <el-tooltip content="选择人员" placement="bottom">
+          <el-tooltip :content="$t('bpm.k1372')" placement="bottom">
             <el-button style="width: 32px" @click="selectHandler({}, 1)">
               <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
             </el-button>
@@ -39,17 +39,17 @@
           <FlowNodeAvatar v-for="(item, index) in assigneesItemObject" :key="index" :name="item.name" style="margin-top: 5px" />
         </div>
       </el-form-item>
-      <el-form-item label="审批意见" prop="content">
-        <el-input v-model="form.content" type="textarea" placeholder="请输入审批意见" :maxlength="200" show-word-limit/>
+      <el-form-item :label="$t('ui.approvalComment')" prop="content">
+        <el-input v-model="form.content" type="textarea" :placeholder="$t('bpm.k1238')" :maxlength="200" show-word-limit/>
       </el-form-item>
-      <el-form-item prop="fileArgs" label="附件">
+      <el-form-item prop="fileArgs" :label="$t('ui.attachment')">
         <ApprovalFileUpload v-model="form.fileArgs" />
       </el-form-item>
     </el-form>
     <template #footer>
       <span class="dialog-footer">
-        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">取 消</el-button>
-        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">确 定</el-button>
+        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">{{ $t('bpm.k0290') }}</el-button>
+        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">{{ $t('bpm.k0997') }}</el-button>
       </span>
     </template>
     <!--  选择人员/角色-->
@@ -68,6 +68,7 @@
   import UseSelect from '@/components/flowComponents/scWorkflow/select.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import SvgIcon from '@/components/flowComponents/SvgIcon/index.vue';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: {
@@ -133,21 +134,21 @@
     if (btnDisabled.value) return;
     if (!form.type) {
       ElMessage({
-        message: '请选择转方式',
+        message: bt('bpm.k1295'),
         type: 'warning',
       });
       return false;
     }
     if (!Array.isArray(assigneesItemObject.value) || assigneesItemObject.value.length === 0) {
       ElMessage({
-        message: '请选择转交人',
+        message: bt('bpm.k1294'),
         type: 'warning',
       });
       return false;
     }
     if (props.taskIdList.length > 0 && props.type == 'monitor' && !approveTask.value) {
       ElMessage({
-        message: '请选择当前审批节点',
+        message: bt('bpm.k1271'),
         type: 'warning',
       });
       return false;
@@ -168,7 +169,7 @@
       const data = props.type == 'monitor' ? await transferMonitor(formData) : await processTransferApi(formData);
       if (!data) {
         ElMessage({
-          message: '执行失败',
+          message: bt('bpm.k0647'),
           type: 'error',
         });
         return;

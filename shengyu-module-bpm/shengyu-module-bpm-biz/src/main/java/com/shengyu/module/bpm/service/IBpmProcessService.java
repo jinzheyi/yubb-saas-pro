@@ -21,7 +21,7 @@ import com.shengyu.module.bpm.api.model.dto.ApiUpdateAssigneeDTO;
 import com.shengyu.module.bpm.api.model.dto.ApiUpdateInstanceDTO;
 import java.util.List;
 import java.util.Map;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * 流程分类 服务

@@ -10,7 +10,7 @@ import com.shengyu.module.system.dal.dataobject.ai.AiModelConfigDO;
 import com.shengyu.module.system.dal.mysql.ai.AiModelConfigMapper;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 
 /**

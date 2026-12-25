@@ -13,10 +13,10 @@ import lombok.Data;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import javax.annotation.Resource;
-import javax.validation.Valid;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
 import static com.shengyu.framework.common.pojo.CommonResult.success;
 import static com.shengyu.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
@@ -36,6 +36,9 @@ public class SocialUserController {
     @Operation(summary = "社交绑定，使用 code 授权码")
     public CommonResult<Boolean> socialBind(@RequestBody @Valid SocialUserBindReqVO reqVO) {
         UserRespVO user = userService.getUser(getLoginUserId());
+        if (user == null || user.getSaasUserId() == null) {
+            throw com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception0(400, "当前用户信息异常，无法绑定社交账号");
+        }
         SocialUserBindReqDTO reqDTO = new SocialUserBindReqDTO()
                 .setUserId(user.getSaasUserId())
                 .setUserType(UserTypeEnum.ADMIN.getValue())
@@ -50,6 +53,9 @@ public class SocialUserController {
     @Operation(summary = "取消社交绑定")
     public CommonResult<Boolean> socialUnbind(@RequestBody @Valid SocialUserUnbindReqVO reqVO) {
         UserRespVO user = userService.getUser(getLoginUserId());
+        if (user == null || user.getSaasUserId() == null) {
+            throw com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception0(400, "当前用户信息异常，无法解绑社交账号");
+        }
         SocialUserUnbindReqDTO reqDTO = new SocialUserUnbindReqDTO()
                 .setUserId(user.getSaasUserId())
                 .setUserType(UserTypeEnum.ADMIN.getValue())

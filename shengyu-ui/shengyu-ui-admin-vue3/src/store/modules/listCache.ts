@@ -9,8 +9,7 @@ interface ListCacheState {
   changeSearch: any;
 }
 
-export const useListCacheStore = defineStore({
-  id: 'list-cache',
+export const useListCacheStore = defineStore('list-cache', {
   state: (): ListCacheState => ({
     dataMap: new Map(),
     changeSearch: {

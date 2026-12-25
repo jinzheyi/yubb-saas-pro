@@ -7,41 +7,41 @@
       label-width="120px"
       v-loading="formLoading"
     >
-      <el-form-item label="任务名称" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入任务名称" />
+      <el-form-item :label="$t('ui.jobName')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('v.k0623')" />
       </el-form-item>
-      <el-form-item label="处理器的名字" prop="handlerName">
+      <el-form-item :label="$t('ui.jobHandlerName')" prop="handlerName">
         <el-input
           :readonly="formData.id !== undefined"
           v-model="formData.handlerName"
-          placeholder="请输入处理器的名字"
+          :placeholder="$t('ui.enterJobHandlerName')"
         />
       </el-form-item>
-      <el-form-item label="处理器的参数" prop="handlerParam">
-        <el-input v-model="formData.handlerParam" placeholder="请输入处理器的参数" />
+      <el-form-item :label="$t('ui.jobHandlerParam')" prop="handlerParam">
+        <el-input v-model="formData.handlerParam" :placeholder="$t('v.k0634')" />
       </el-form-item>
-      <el-form-item label="CRON 表达式" prop="cronExpression">
+      <el-form-item :label="$t('v.k0016')" prop="cronExpression">
         <crontab v-model="formData.cronExpression" />
       </el-form-item>
-      <el-form-item label="重试次数" prop="retryCount">
+      <el-form-item :label="$t('v.k0792')" prop="retryCount">
         <el-input
           v-model="formData.retryCount"
-          placeholder="请输入重试次数。设置为 0 时，不进行重试"
+          :placeholder="$t('v.k0701')"
         />
       </el-form-item>
-      <el-form-item label="重试间隔" prop="retryInterval">
+      <el-form-item :label="$t('v.k0793')" prop="retryInterval">
         <el-input
           v-model="formData.retryInterval"
-          placeholder="请输入重试间隔，单位：毫秒。设置为 0 时，无需间隔"
+          :placeholder="$t('v.k0702')"
         />
       </el-form-item>
-      <el-form-item label="监控超时时间" prop="monitorTimeout">
-        <el-input v-model="formData.monitorTimeout" placeholder="请输入监控超时时间，单位：毫秒" />
+      <el-form-item :label="$t('v.k0511')" prop="monitorTimeout">
+        <el-input v-model="formData.monitorTimeout" :placeholder="$t('v.k0677')" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button type="primary" @click="submitForm" :loading="formLoading">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button type="primary" @click="submitForm" :loading="formLoading">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

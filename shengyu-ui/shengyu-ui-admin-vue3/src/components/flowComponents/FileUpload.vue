@@ -27,16 +27,16 @@
             <el-icon><QuestionFilled /></el-icon>
           </div>
           <template #content>
-            请上传
+            {{ $t('bpm.k1186') }}
             <template v-if="fileSize">
-              大小不超过
+              {{ $t('bpm.k0402') }}
               <b style="color: #f56c6c">{{ fileSize }}MB</b>
             </template>
             <template v-if="accept">
-              格式为
+              {{ $t('bpm.k0857') }}
               <b style="color: #f56c6c">{{ accept.join('/') }}</b>
             </template>
-            的文件
+            {{ $t('bpm.k0982') }}
           </template>
         </el-tooltip>
       </template>
@@ -49,7 +49,7 @@
       </template>
     </el-upload>
 
-    <el-dialog class="le-dialog" v-model="dialogVisible" :title="'预览 (' + dialogTitle + ')'" width="800px" append-to-body destroy-on-close>
+    <el-dialog class="le-dialog" v-model="dialogVisible" :title="$t('bpm.k1450') + dialogTitle + ')'" width="800px" append-to-body destroy-on-close>
       <iframe :src="dialogUrl" frameborder="0" width="100%" height="500" allowfullscreen></iframe>
     </el-dialog>
   </div>
@@ -64,6 +64,7 @@
   import { computed, ref, watch } from 'vue';
   import { QuestionFilled } from '@element-plus/icons-vue';
   import { defHttp } from '@/config/axios/defHttpCompat';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: {
@@ -252,7 +253,7 @@
     if (multipleCount === 0) {
       isLoading.value = false;
     }
-    ElMessage.error('上传失败');
+    ElMessage.error(bt('bpm.k0051'));
   }
 
   // 预览
@@ -264,7 +265,7 @@
     const fileName = file.name || '';
     const rawUrl = file.url || file.response?.data?.url || '';
     if (!rawUrl) {
-      ElMessage.warning('文件地址不存在，无法预览');
+      ElMessage.warning(bt('bpm.k0755'));
       return;
     }
 

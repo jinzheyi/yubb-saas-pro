@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shengyu_ui_admin_im/infrastructure/cache/memory_cache_manager.dart';
 import 'package:shengyu_ui_admin_im/infrastructure/cache/disk_cache_manager.dart';
 import 'package:shengyu_ui_admin_im/infrastructure/cache/cache_performance_monitor.dart';
+import 'package:shengyu_ui_admin_im/infrastructure/cache/conversation_preview_cache.dart';
 import 'package:shengyu_ui_admin_im/infrastructure/cache/cursor_version_store.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/domain/entities/conversation.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
@@ -203,6 +204,16 @@ class UnifiedCacheManager {
   /// 清空指定用户的内存缓存（用户登出时调用）
   void clearMemoryCacheForUser(String userId) {
     _memoryCache.clearForUser(userId);
+  }
+
+  /// 全量清空指定用户的 L1 内存缓存 + L2 SQLite 磁盘缓存 + 预览缓存 + 游标/纪元
+  /// 用于服务端清库、独立库初始化/切换、dataEpoch 变更或 WebSocket 强清指令场景
+  Future<void> clearAllForUser(String userId) async {
+    _memoryCache.clearForUser(userId);
+    ConversationPreviewCache.instance.evictAll();
+    await _diskCache.clearAllForUser(userId);
+    await _cursorVersionStore.clearUserCursors(userId);
+    debugPrint('[UnifiedCache] Cleared ALL L1+L2+cursor caches for user: $userId');
   }
 
   /// 清空指定会话的消息缓存（clearAll 时调用）

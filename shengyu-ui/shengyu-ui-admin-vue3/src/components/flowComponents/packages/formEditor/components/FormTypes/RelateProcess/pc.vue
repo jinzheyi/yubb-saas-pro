@@ -91,30 +91,30 @@
         {{ item.processName }} (#{{ item.instanceId }})
       </el-tag>
       <el-button v-if="!isDisabled" size="small" type="primary" plain @click="openPicker">
-        + 选择关联审批单
+        {{ $t('bpm.k0009') }}
       </el-button>
-      <span v-else-if="!selectedItems.length" class="text-xs text-slate-400">未关联审批单</span>
+      <span v-else-if="!selectedItems.length" class="text-xs text-slate-400">{{ $t('bpm.k0816') }}</span>
     </div>
 
-    <el-dialog v-model="visible" title="选择关联审批单" width="720px" append-to-body>
+    <el-dialog v-model="visible" :title="$t('bpm.k1373')" width="720px" append-to-body>
       <div class="mb-3 flex gap-2">
-        <el-input v-model="keyword" placeholder="按流程名称搜索" clearable @keyup.enter="fetchInstances" />
-        <el-button type="primary" @click="fetchInstances">查询</el-button>
+        <el-input v-model="keyword" :placeholder="$t('bpm.k0680')" clearable @keyup.enter="fetchInstances" />
+        <el-button type="primary" @click="fetchInstances">{{ $t('bpm.k0850') }}</el-button>
       </div>
       <el-table v-loading="loading" :data="list" border size="small" max-height="360">
-        <el-table-column prop="instanceId" label="实例编号" width="120" />
-        <el-table-column prop="processName" label="流程名称" min-width="180" />
-        <el-table-column prop="createBy" label="发起人" width="110" />
-        <el-table-column label="状态" width="90">
+        <el-table-column prop="instanceId" :label="$t('bpm.k0442')" width="120" />
+        <el-table-column prop="processName" :label="$t('bpm.k0887')" min-width="180" />
+        <el-table-column prop="createBy" :label="$t('bpm.k0270')" width="110" />
+        <el-table-column :label="$t('bpm.k0963')" width="90">
           <template #default="{ row }">
-            <el-tag v-if="row.instanceState === 1" type="success" size="small">已通过</el-tag>
-            <el-tag v-else-if="row.instanceState === 0" type="warning" size="small">审批中</el-tag>
-            <el-tag v-else type="info" size="small">已结束</el-tag>
+            <el-tag v-if="row.instanceState === 1" type="success" size="small">{{ $t('bpm.k0533') }}</el-tag>
+            <el-tag v-else-if="row.instanceState === 0" type="warning" size="small">{{ $t('bpm.k0445') }}</el-tag>
+            <el-tag v-else type="info" size="small">{{ $t('bpm.k0530') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="90" align="center">
+        <el-table-column :label="$t('bpm.k0723')" width="90" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="selectRow(row)">选择</el-button>
+            <el-button link type="primary" size="small" @click="selectRow(row)">{{ $t('bpm.k1370') }}</el-button>
           </template>
         </el-table-column>
       </el-table>

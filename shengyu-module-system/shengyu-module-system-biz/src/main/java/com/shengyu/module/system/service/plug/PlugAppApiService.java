@@ -6,7 +6,7 @@ import com.shengyu.module.system.controller.admin.plug.vo.app.PlugAppPageReqVO;
 import com.shengyu.module.system.controller.admin.plug.vo.app.PlugAppRespVO;
 import com.shengyu.module.system.controller.admin.plug.vo.app.PlugAppSimpleRespVO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * @Description 插件市场服务接口

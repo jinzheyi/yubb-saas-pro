@@ -11,23 +11,23 @@
       <div class="flex items-center justify-between pr-2">
         <div class="flex items-center gap-2">
           <span class="text-base font-semibold text-slate-800">{{ record.processName }}</span>
-          <el-tag size="small" type="primary" effect="light">发起审批</el-tag>
+          <el-tag size="small" type="primary" effect="light">{{ $t('ui.startApproval') }}</el-tag>
         </div>
         <WindowZoomToggle v-model="isFullscreen" />
       </div>
     </template>
     <div v-if="validateForm.loading" v-loading="true" class="local_loading"></div>
     <div class="launch-meta-row mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
-      <span class="shrink-0 text-[13px] font-medium text-slate-600">流程标题</span>
+      <span class="shrink-0 text-[13px] font-medium text-slate-600">{{ $t('bpm.k0900') }}</span>
       <el-input
         v-model="launchTitle"
         size="small"
         maxlength="100"
         clearable
-        placeholder="请输入流程标题（默认使用流程名称）"
+        :placeholder="$t('bpm.k1245')"
         class="launch-meta-row__title"
       />
-      <el-checkbox v-model="launchUrgent" border size="small">加急</el-checkbox>
+      <el-checkbox v-model="launchUrgent" class="shrink-0">{{ $t('bpm.k0241') }}</el-checkbox>
     </div>
     <div class="info-wrap grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div class="lg:col-span-7">
@@ -37,12 +37,12 @@
         </div>
       </div>
       <div class="lg:col-span-5">
-        <el-divider content-position="left">审批流程</el-divider>
+        <el-divider content-position="left">{{ $t('bpm.k0472') }}</el-divider>
         <el-timeline class="timeline-wrap">
         <el-timeline-item v-for="(v, index) in processTimelineList" :key="index">
           <template v-if="v.conditionNodes">
             <el-radio-group v-model="processChecked[v.nodeKey]" size="small">
-              <el-radio-button v-for="c of v.conditionNodes" :key="c.nodeKey" :label="c.nodeKey">{{ c.nodeName }}</el-radio-button>
+              <el-radio-button v-for="c of v.conditionNodes" :key="c.nodeKey" :value="c.nodeKey">{{ c.nodeName }}</el-radio-button>
             </el-radio-group>
           </template>
           <template v-else>
@@ -50,7 +50,7 @@
             <span v-if="v.type === 5" class="text-gray-500">调用子流程 [ {{ v.callProcess?.split?.(':')?.[1] || '' }} ]</span>
             <div v-if="assigneeMap[v.nodeKey]" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
               <template v-if="assigneeMap[v.nodeKey].type === 1">
-                <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" content="添加用户" placement="left">
+                <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" :content="$t('ui.addUser')" placement="left">
                   <el-button style="width: 32px" @click="selectHandler(v.nodeKey, 1)">
                     <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
                   </el-button>
@@ -58,7 +58,7 @@
                 <FlowNodeAvatar v-for="(item, idx) in assigneeMap[v.nodeKey].assignees" :key="idx" :id="item.id" :name="item.name" :avatar="item.avatar || ''" style="margin-top: 5px" />
               </template>
               <template v-else>
-                <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" content="添加角色" placement="left">
+                <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" :content="$t('bpm.k0940')" placement="left">
                   <el-button style="width: 32px" @click="selectHandler(v.nodeKey, 3)">
                     <svg-icon style="font-size: 18px" icon-class="flow-group-add" />
                   </el-button>
@@ -81,9 +81,9 @@
     </div>
 
     <template #footer>
-      <el-button @click="updateModelValue(false)">{{ $t('取消') }}</el-button>
-      <el-button :disabled="validateForm.loading" type="info" style="margin-left: 8px" @click="onSubmit(true)">暂存</el-button>
-      <el-button :disabled="validateForm.loading" type="primary" style="margin-left: 8px" @click="onSubmit(false)">{{ $t('确认') }}</el-button>
+      <el-button @click="updateModelValue(false)">{{ $t('ui.cancel') }}</el-button>
+      <el-button :disabled="validateForm.loading" type="info" style="margin-left: 8px" @click="onSubmit(true)">{{ $t('ui.saveDraft') }}</el-button>
+      <el-button :disabled="validateForm.loading" type="primary" style="margin-left: 8px" @click="onSubmit(false)">{{ $t('ui.confirm') }}</el-button>
     </template>
   </el-drawer>
   <!--  选择人员/角色-->
@@ -99,6 +99,7 @@
   import UseSelect from '@/components/flowComponents/scWorkflow/select.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import { setTypeOptions_config } from '@/components/flowComponents/scWorkflow/nodes/config';
+  import { bt } from '@/utils/bpmI18n';
   import type { ModelContentConfig } from '@/views/bpm/approve/components/config.ts';
   import { getUploadUrl } from '@/utils/upload';
   import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
@@ -330,7 +331,7 @@
                   user_fn(config.selectMode === 3 ? 3 : 1);
                   break;
                 case 5: // 发起人自己 (不能选择)
-                  assigneeDesc.value[config.nodeKey] = setTypeOptions_config[5];
+                  assigneeDesc.value[config.nodeKey] = bt(setTypeOptions_config[5]);
                   break;
                 case 6:
                   // 连续多级主管 (不能选择)

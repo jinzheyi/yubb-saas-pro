@@ -19,11 +19,24 @@ const router = createRouter({
   }
 })
 
+const collectRouteNames = (routes: AppRouteRecordRaw[]): Set<string> => {
+  const names = new Set<string>()
+  const walk = (list: AppRouteRecordRaw[]) => {
+    for (const r of list) {
+      if (r.name) names.add(r.name as string)
+      if (r.children?.length) walk(r.children)
+    }
+  }
+  walk(routes)
+  return names
+}
+
+const staticRouteNames = collectRouteNames(remainingRouter)
+
 export const resetRouter = (): void => {
-  const resetWhiteNameList = ['Redirect', 'Login', 'NoFound', 'Home']
   router.getRoutes().forEach((route) => {
     const { name } = route
-    if (name && !resetWhiteNameList.includes(name as string)) {
+    if (name && !staticRouteNames.has(name as string)) {
       router.hasRoute(name) && router.removeRoute(name)
     }
   })

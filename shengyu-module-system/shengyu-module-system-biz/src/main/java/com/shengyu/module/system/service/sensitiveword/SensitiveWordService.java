@@ -5,7 +5,7 @@ import com.shengyu.module.system.controller.admin.sensitiveword.vo.SensitiveWord
 import com.shengyu.module.system.controller.admin.sensitiveword.vo.SensitiveWordSaveVO;
 import com.shengyu.module.system.dal.dataobject.sensitiveword.SensitiveWordDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Set;
 

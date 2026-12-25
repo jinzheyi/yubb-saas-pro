@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
 import com.shengyu.module.bpm.service.IBpmMatrixService;
 import com.shengyu.module.system.api.user.AdminUserApi;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

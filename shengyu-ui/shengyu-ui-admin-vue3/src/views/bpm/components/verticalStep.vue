@@ -24,7 +24,7 @@
         <slot name="step-content" :step="step" :index="index" :shouldCustomize="false">
           <!-- 默认内容 -->
           <div class="step-title" v-if="step.type == 2">
-            {{'系统自动' + step.cc}}
+            {{$t('bpm.k1044') + step.cc}}
           </div>
           <div class="step-title" v-else>
             {{ step.title == '结束'  ? step.title + ' ' + step.subtitle : step.title ? step.title + ': ' + step.subtitle + ' ' + step.cc : step.subtitle + ' ' + step.cc }}
@@ -32,13 +32,13 @@
           <div class="step-subtitle">{{ step.title == '结束' ? '' : '审批结果:' }} {{ step.deleteReason }}</div>
           <div class="step-desc">{{ step.title == '结束' ? '' : '审批意见:' }} {{ step.desc }}</div>
           <div class="step-files" v-if="step.subFormSnapshot">
-            <span class="step-files-label">节点补充表单：</span>
+            <span class="step-files-label">{{ $t('bpm.k1110') }}</span>
             <el-link type="primary" :underline="false" @click="openSubForm(step)">
               查看{{ step.subFormName ? `「${step.subFormName}」` : '' }}填报内容
             </el-link>
           </div>
           <div class="step-files" v-if="step.fileArgs && step.fileArgs.length">
-            <span class="step-files-label">附件：</span>
+            <span class="step-files-label">{{ $t('bpm.k1444') }}</span>
             <a
               v-for="(file, fIdx) in step.fileArgs"
               :key="fIdx"
@@ -52,7 +52,7 @@
         </slot>
       </div>
     </div>
-    <el-button type="primary" class="goProcessDetails" v-if="showGoProcessDetails" @click="goProcessDetails">流程详情</el-button>
+    <el-button type="primary" class="goProcessDetails" v-if="showGoProcessDetails" @click="goProcessDetails">{{ $t('bpm.k0914') }}</el-button>
 
     <el-dialog
       v-model="subFormVisible"
@@ -78,10 +78,10 @@
               :file-upload-u-r-i="uploadFileApi"
             />
           </div>
-          <el-empty v-else description="子表单快照内容为空或解析失败" :image-size="60" />
+          <el-empty v-else :description="$t('bpm.k0423')" :image-size="60" />
         </div>
       </template>
-      <el-empty v-else description="子表单快照内容为空或解析失败" />
+      <el-empty v-else :description="$t('bpm.k0423')" />
     </el-dialog>
   </div>
 </template>
@@ -97,6 +97,7 @@
   import { flInstance } from '@/api/common/api';
   import { millisecondsToMinutesAndSeconds } from '@/utils';
   import { formatTimestamp } from '@/utils/datetime';
+import { bt } from '@/utils/bpmI18n'
   const TypeMap = {
     '-1': '审批中',
     '0': '评论',
@@ -131,9 +132,9 @@
       default: () => [
         {
           time: '2023-10-01 09:00',
-          title: '提交申请',
-          subtitle: '申请人：张三',
-          desc: '已提交采购申请',
+          title: bt('bpm.k0697'),
+          subtitle: bt('bpm.k0978'),
+          desc: bt('bpm.k0521'),
         },
       ],
     },
@@ -199,7 +200,7 @@
   function openSubForm(step) {
     const list = parseSubFormSnapshotList(step.subFormSnapshot);
     if (!list.length) {
-      ElMessage.warning('子表单快照解析失败，无法预览');
+      ElMessage.warning(bt('bpm.k0424'));
       return;
     }
     subFormTitle.value = list.map((x) => x.templateName).filter(Boolean).join('、');

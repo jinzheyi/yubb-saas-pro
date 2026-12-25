@@ -10,7 +10,7 @@ import com.shengyu.module.platform.controller.platform.plug.vo.app.PlugAppPageRe
 import com.shengyu.module.platform.dal.dataobject.plug.PlugAppDO;
 import com.shengyu.module.platform.service.plug.PlugAppService;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 /**

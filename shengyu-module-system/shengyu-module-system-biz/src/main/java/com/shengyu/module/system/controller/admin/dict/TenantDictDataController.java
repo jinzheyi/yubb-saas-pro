@@ -3,6 +3,7 @@ package com.shengyu.module.system.controller.admin.dict;
 import static com.shengyu.framework.common.pojo.CommonResult.success;
 
 import com.shengyu.framework.common.pojo.CommonResult;
+import com.shengyu.framework.common.util.i18n.I18nFieldResolver;
 import com.shengyu.framework.common.util.object.BeanUtils;
 import com.shengyu.module.platform.api.dict.dto.DictDataRespDTO;
 import com.shengyu.module.platform.api.dict.dto.DictDataSimpleRespDTO;
@@ -13,7 +14,7 @@ import com.shengyu.module.system.service.dict.DictDataApiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,7 +35,11 @@ public class TenantDictDataController {
     // 无需添加权限认证，因为前端全局都需要
     public CommonResult<List<DictDataSimpleRespVO>> getSimpleDictDataList() {
         List<DictDataSimpleRespDTO> list = dictDataApiService.getDictDataList();
-        return success(BeanUtils.toBean(list, DictDataSimpleRespVO.class));
+        List<DictDataSimpleRespVO> result = BeanUtils.toBean(list, DictDataSimpleRespVO.class);
+        for (int i = 0; i < list.size() && i < result.size(); i++) {
+            result.get(i).setLabel(I18nFieldResolver.resolve(list.get(i).getLabel(), list.get(i).getLabelI18n()));
+        }
+        return success(result);
     }
 
     @GetMapping("/type-simple-list")
@@ -48,7 +53,11 @@ public class TenantDictDataController {
     @Operation(summary = "根据字典类型获得启用的字典数据列表")
     public CommonResult<List<DictDataSimpleRespVO>> getDictDataListByType(@RequestParam("type") String type) {
         List<DictDataRespDTO> list = dictDataApiService.getEnabledDictDataListByType(type);
-        return success(BeanUtils.toBean(list, DictDataSimpleRespVO.class));
+        List<DictDataSimpleRespVO> result = BeanUtils.toBean(list, DictDataSimpleRespVO.class);
+        for (int i = 0; i < list.size() && i < result.size(); i++) {
+            result.get(i).setLabel(I18nFieldResolver.resolve(list.get(i).getLabel(), list.get(i).getLabelI18n()));
+        }
+        return success(result);
     }
 
 }

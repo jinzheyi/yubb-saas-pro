@@ -1,8 +1,11 @@
 import { store } from '@/store'
 import { defineStore } from 'pinia'
+import { resetRouter } from '@/router'
 import { getAccessToken, removeToken } from '@/utils/auth'
 import { CACHE_KEY, useCache, deleteUserCache } from '@/hooks/web/useCache'
 import { getInfo, loginOut } from '@/api/login'
+import { usePermissionStoreWithOut } from './permission'
+import { useTagsViewStoreWithOut } from './tagsView'
 
 const { wsCache } = useCache()
 
@@ -63,11 +66,11 @@ export const useUserStore = defineStore('admin-user', {
         } catch (error) {}
       }
       this.permissions = new Set(userInfo.permissions || []) // 兜底为 [] https://t.zsxq.com/xCJew
-      this.roles = userInfo.roles
+      this.roles = userInfo.roles || []
       this.user = userInfo.user
       this.isSetUser = true
       wsCache.set(CACHE_KEY.USER, userInfo)
-      wsCache.set(CACHE_KEY.ROLE_ROUTERS, userInfo.menus)
+      wsCache.set(CACHE_KEY.ROLE_ROUTERS, userInfo.menus || [])
     },
     async setUserAvatarAction(avatar: string) {
       const userInfo = wsCache.get(CACHE_KEY.USER)
@@ -84,16 +87,24 @@ export const useUserStore = defineStore('admin-user', {
       wsCache.set(CACHE_KEY.USER, userInfo)
     },
     async loginOut() {
-      await loginOut()
+      try {
+        await loginOut()
+      } catch {}
       removeToken()
       deleteUserCache() // 删除用户缓存
+      resetRouter()
+      usePermissionStoreWithOut().resetState()
+      useTagsViewStoreWithOut().delAllViews()
       this.resetState()
     },
     async loginToTenantOut() {
-        removeToken()
-        deleteUserCache() // 删除用户缓存
-        this.resetState()
-      },
+      removeToken()
+      deleteUserCache() // 删除用户缓存
+      resetRouter()
+      usePermissionStoreWithOut().resetState()
+      useTagsViewStoreWithOut().delAllViews()
+      this.resetState()
+    },
     resetState() {
       this.permissions = new Set<string>()
       this.roles = []

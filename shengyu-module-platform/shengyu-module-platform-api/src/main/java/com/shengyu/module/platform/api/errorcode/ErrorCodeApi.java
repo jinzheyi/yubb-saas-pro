@@ -3,7 +3,7 @@ package com.shengyu.module.platform.api.errorcode;
 import com.shengyu.module.platform.api.errorcode.dto.ErrorCodeAutoGenerateReqDTO;
 import com.shengyu.module.platform.api.errorcode.dto.ErrorCodeRespDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.List;
 

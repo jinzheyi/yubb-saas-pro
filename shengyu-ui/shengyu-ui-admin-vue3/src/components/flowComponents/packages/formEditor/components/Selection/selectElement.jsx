@@ -287,7 +287,7 @@ export default {
 		const Selected = computed(() => {
 			return target.value.id === props.data.id && ns.is('Selected')
 		})
-		const maskNode = <div class={[ns.e('mask')]} title={isField ? 'Ctrl/Cmd+点击切换显示字段标识' : ''}></div>
+		const maskNode = <div class={[ns.e('mask')]} title={isField ? t('er.form.toggleFieldKeyTip') || 'Ctrl/Cmd + Click to toggle field key' : ''}></div>
 		const isShowCopy = computed(() =>
 			isInlineChildren ? props.hasCopy && props.data.context.parent.columns.length < ER.props.inlineMax : props.hasCopy
 		)

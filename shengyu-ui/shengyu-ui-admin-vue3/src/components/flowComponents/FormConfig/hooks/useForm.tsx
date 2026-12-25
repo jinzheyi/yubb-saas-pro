@@ -120,7 +120,7 @@ export const renderFormItem = (opts: RenderFormItemOpts) => {
 					{getOptions(_options, form).map((option, i) => {
 						const { label, value, disabled } = option
 						return (
-							<el-radio key={`${value}_${i}`} label={value} disabled={disabled} title={label}>
+							<el-radio key={`${value}_${i}`} value={value} disabled={disabled} title={label}>
 								{renderOption(le_slots.option, option)}
 							</el-radio>
 						)

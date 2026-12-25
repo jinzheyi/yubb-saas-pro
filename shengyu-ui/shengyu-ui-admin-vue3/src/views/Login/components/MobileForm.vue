@@ -47,7 +47,7 @@
                     {{ t('login.getSmsCode') }}
                   </span>
                   <span v-if="mobileCodeTimer > 0" class="getMobileCode" style="cursor: pointer">
-                    {{ mobileCodeTimer }}秒后可重新获取
+                    {{ t('login.retryAfterSeconds', { seconds: mobileCodeTimer }) }}
                   </span>
                 </template>
               </el-input>
@@ -166,7 +166,7 @@ const signIn = async () => {
   if (!data) return
   ElLoading.service({
     lock: true,
-    text: '正在加载系统中...',
+    text: t('login.loadingSystem'),
     background: 'rgba(0, 0, 0, 0.7)'
   })
   loginLoading.value = true

@@ -7,15 +7,15 @@
       :rules="formRules"
       label-width="120px"
     >
-      <el-form-item label="应用名" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入应用名" />
+      <el-form-item :label="$t('ui.appName')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('ui.enterAppName')" />
       </el-form-item>
-      <el-form-item label="社交平台" prop="socialType">
+      <el-form-item :label="$t('ui.socialPlatform')" prop="socialType">
         <el-radio-group v-model="formData.socialType">
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_SOCIAL_TYPE)"
             :key="dict.value"
-            :label="dict.value"
+            :value="dict.value"
           >
             {{ dict.label }}
           </el-radio>
@@ -24,9 +24,9 @@
       <el-form-item prop="userType">
         <template #label>
           <span>
-            用户类型
+            {{ $t('v.k0498') }}
             <el-tooltip
-              content="区分该社交应用用于「租户管理端/App（ADMIN=2）」还是「平台运营端（PLATFORM）」，同一平台+用户类型全局唯一"
+              :content="$t('v.k0156')"
               placement="top"
             >
               <Icon icon="ep:question-filled" />
@@ -37,7 +37,7 @@
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.USER_TYPE)"
             :key="dict.value"
-            :label="dict.value"
+            :value="dict.value"
           >
             {{ dict.label }}
           </el-radio>
@@ -46,23 +46,23 @@
       <el-form-item prop="clientId">
         <template #label>
           <span>
-            客户端编号
+            {{ $t('v.k0252') }}
             <el-tooltip
-              content="对应第三方开放平台应用标识：钉钉为 AppKey，企业微信为 CorpId（企业 ID），微信为 AppID"
+              :content="$t('v.k0259')"
               placement="top"
             >
               <Icon icon="ep:question-filled" />
             </el-tooltip>
           </span>
         </template>
-        <el-input v-model="formData.clientId" placeholder="示例：dingxxxxxxxx 或 wwxxxxxxxx" />
+        <el-input v-model="formData.clientId" :placeholder="$t('v.k0526')" />
       </el-form-item>
       <el-form-item prop="clientSecret">
         <template #label>
           <span>
-            客户端密钥
+            {{ $t('v.k0250') }}
             <el-tooltip
-              content="对应第三方开放平台的应用密钥（AppSecret / Secret），请妥善保管"
+              :content="$t('v.k0260')"
               placement="top"
             >
               <Icon icon="ep:question-filled" />
@@ -71,7 +71,7 @@
         </template>
         <el-input
           v-model="formData.clientSecret"
-          placeholder="请输入对应平台的 AppSecret / Secret"
+          :placeholder="$t('v.k0644')"
         />
       </el-form-item>
       <el-form-item prop="agentId" v-if="formData!.socialType === 30">
@@ -79,21 +79,21 @@
           <span>
             agentId
             <el-tooltip
-              content="企业微信（socialType=30）专属：在企业微信后台「应用管理 -> 自建应用」中查看 AgentId，示例：1000002"
+              :content="$t('v.k0088')"
               placement="top"
             >
               <Icon icon="ep:question-filled" />
             </el-tooltip>
           </span>
         </template>
-        <el-input v-model="formData.agentId" placeholder="企业微信网页应用 AgentId，示例：1000002" />
+        <el-input v-model="formData.agentId" :placeholder="$t('v.k0087')" />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
+      <el-form-item :label="$t('ui.status')" prop="status">
         <el-radio-group v-model="formData.status">
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
-            :label="dict.value"
+            :value="dict.value"
           >
             {{ dict.label }}
           </el-radio>
@@ -101,8 +101,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

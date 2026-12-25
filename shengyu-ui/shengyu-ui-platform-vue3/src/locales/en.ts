@@ -1,5 +1,13 @@
+import viewsEn from './views-en'
+import uiEn from './ui-en'
+
 export default {
+  ui: uiEn,
+  v: viewsEn,
   common: {
+    appTitle: 'ShengYu SaaS Platform',
+    menuSearch: 'Menu Search',
+    searchMenuPlaceholder: 'Search menu...',
     inputText: 'Please input',
     selectText: 'Please select',
     startTimeText: 'Start time',
@@ -55,6 +63,16 @@ export default {
     copy: 'Copy',
     copySuccess: 'Copy Success',
     copyError: 'Copy Error'
+  },
+  lock: {
+    lockScreen: 'Lock screen',
+    lock: 'Lock',
+    lockPassword: 'Lock screen password',
+    unlock: 'Click to unlock',
+    backToLogin: 'Back to login',
+    entrySystem: 'Enter the system',
+    placeholder: 'Please enter the lock screen password',
+    message: 'Lock screen password error'
   },
   error: {
     noPermission: `Sorry, you don't have permission to access this page.`,
@@ -121,14 +139,57 @@ export default {
     codePlaceholder: 'Please Enter Verification Code',
     mobileTitle: 'Mobile sign in',
     mobileNumber: 'Mobile Number',
-    mobileNumberPlaceholder: 'Plaease Enter Mobile Number',
-    backLogin: 'back',
+    mobileNumberPlaceholder: 'Please Enter Mobile Number',
+    mobilePlaceholder: 'Please Enter Mobile Number',
+    diffPwd: 'The two passwords are inconsistent',
+    backLogin: 'Back',
     getSmsCode: 'Get SMS Code',
     btnMobile: 'Mobile sign in',
     btnQRCode: 'QR code sign in',
     qrcode: 'Scan the QR code to log in',
     btnRegister: 'Sign up',
-    SmsSendMsg: 'code has been sent'
+    SmsSendMsg: 'code has been sent',
+    resetByEmail: 'Reset via Email',
+    resetByMobile: 'Reset via SMS',
+    emailPlaceholder: 'Please enter bound email address',
+    emailInvalid: 'Please enter a valid email address',
+    emailCodePlaceholder: 'Please enter email verification code',
+    emailCodeSent: 'Verification code sent to your email',
+    passwordLengthRange: 'Password must be 4-32 characters',
+    resetPasswordSuccess: 'Password reset succeeded, please sign in with your new password',
+    gettingStarted: 'Quick Links',
+    consulting: 'Consulting',
+    loadingUserInfo: 'Loading user profile...',
+    loadingSystem: 'Loading system...',
+    notConfigured: 'This sign-in method is not configured',
+    retryAfterSeconds: 'Retry in {seconds}s'
+  },
+  home: {
+    platformHeroTitle: 'Platform is ready.',
+    platformHeroDesc: 'Track real tenants, members, and live presence at a glance.',
+    onlineNow: 'Online Now',
+    platformLabel: 'Platform',
+    tenantLabel: 'Tenants',
+    allTenants: 'Total Tenants',
+    enabledTenantsNote: '{count} active',
+    tenantMembers: 'Tenant Members',
+    excludePackageQuota: 'Excluding package quota',
+    platformAdmins: 'Platform Admins',
+    onlineUsersNote: '{count} online now',
+    tenantOnlineUsers: 'Online Tenant Users',
+    dedupActiveUsers: 'Deduplicated active users',
+    recentTenants: 'Recent Tenants',
+    enterTenantList: 'View Tenant List',
+    createdAt: 'Created on {date}',
+    expireConfigured: 'Term Set',
+    longTermValid: 'Perpetual',
+    noTenantsYet: 'No tenants created yet',
+    insightTitle: 'AI Insights Ready',
+    insightDesc: 'Live metrics are connected; AI operations insights can be enabled anytime.',
+    tenantActivationRate: 'Tenant Activation Rate',
+    platformNotices: 'Platform Notices',
+    viewAllShort: 'All',
+    noNotices: 'No new notices'
   },
   captcha: {
     verification: 'Please complete security verification',
@@ -358,6 +419,7 @@ export default {
       mobileSignInFormTitle: 'Mobile sign in',
       qrSignInFormTitle: 'Qr code sign in',
       signInFormTitle: 'Sign in',
+      ssoPermissionPrompt: 'This third-party app requests the following permissions:',
       signUpFormTitle: 'Sign up',
       forgetFormTitle: 'Reset password',
 
@@ -381,6 +443,7 @@ export default {
       passwordPlaceholder: 'Please input password',
       smsPlaceholder: 'Please input sms code',
       mobilePlaceholder: 'Please input mobile',
+      ssoFormTitle: 'SSO Login',
       policyPlaceholder: 'Register after checking',
       diffPwd: 'The two passwords are inconsistent',
 

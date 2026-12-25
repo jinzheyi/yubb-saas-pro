@@ -6,7 +6,7 @@ import com.shengyu.module.platform.controller.platform.sms.vo.channel.SmsChannel
 import com.shengyu.module.platform.controller.platform.sms.vo.channel.SmsChannelSaveReqVO;
 import com.shengyu.module.platform.dal.dataobject.sms.SmsChannelDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.List;
 
 /**

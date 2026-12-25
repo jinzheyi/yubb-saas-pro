@@ -6,9 +6,9 @@ import com.shengyu.module.system.controller.admin.plug.vo.tenant.PlugTenantPageR
 import com.shengyu.module.system.controller.admin.plug.vo.tenant.PlugTenantRespVO;
 import com.shengyu.module.system.controller.admin.plug.vo.tenant.PlugTenantUpdateReqVO;
 import com.shengyu.module.system.dal.dataobject.plug.PlugTenantDO;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 租户应用 Service 接口

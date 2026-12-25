@@ -1,22 +1,22 @@
 <template>
-  <Dialog v-model="dialogVisible" :max-height="500" :scroll="true" title="消息详情">
+  <Dialog v-model="dialogVisible" :max-height="500" :scroll="true" :title="$t('v.k0474')">
     <el-descriptions :column="1" border>
-      <el-descriptions-item label="发送人">
+      <el-descriptions-item :label="$t('v.k0170')">
         {{ detailData.templateNickname }}
       </el-descriptions-item>
-      <el-descriptions-item label="发送时间">
+      <el-descriptions-item :label="$t('ui.sendTime')">
         {{ formatDate(detailData.createTime) }}
       </el-descriptions-item>
-      <el-descriptions-item label="消息类型">
+      <el-descriptions-item :label="$t('v.k0473')">
         <dict-tag :type="DICT_TYPE.SYSTEM_NOTIFY_TEMPLATE_TYPE" :value="detailData.templateType" />
       </el-descriptions-item>
-      <el-descriptions-item label="是否已读">
+      <el-descriptions-item :label="$t('ui.readStatus')">
         <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="detailData.readStatus" />
       </el-descriptions-item>
-      <el-descriptions-item v-if="detailData.readStatus" label="阅读时间">
+      <el-descriptions-item v-if="detailData.readStatus" :label="$t('ui.readTime')">
         {{ formatDate(detailData.readTime) }}
       </el-descriptions-item>
-      <el-descriptions-item label="内容">
+      <el-descriptions-item :label="$t('v.k0137')">
         {{ detailData.templateContent }}
       </el-descriptions-item>
     </el-descriptions>

@@ -2,7 +2,7 @@
   <div class="select-process-form">
     <div class="select-process-form__trigger">
       <el-button type="primary" :icon="Plus" plain @click="selectProcessForm">
-        {{ modelValue?.formId ? '更换流程表单' : '选择流程表单' }}
+        {{ modelValue?.formId ? $t('bpm.k0811') : $t('bpm.k1393') }}
       </el-button>
       <div v-if="modelValue?.formId" class="selected-form-chip">
         <el-icon class="chip-icon"><Document /></el-icon>
@@ -10,7 +10,7 @@
         <el-tag v-if="selected?.type !== undefined" size="small" effect="light" round>
           {{ typeOptions_config[selected.type] || '-' }}
         </el-tag>
-        <button type="button" class="chip-close" title="移除表单" @click="delProcessForm">
+        <button type="button" class="chip-close" :title="$t('bpm.k1023')" @click="delProcessForm">
           <el-icon><Close /></el-icon>
         </button>
       </div>
@@ -19,7 +19,7 @@
     <el-dialog
       v-model="visible"
       class="le-dialog local-select-process-form-dialog"
-      title="选择流程表单"
+      :title="$t('bpm.k1393')"
       width="640px"
       append-to-body
       destroy-on-close
@@ -28,7 +28,7 @@
         <div class="form-picker__toolbar">
           <el-input
             v-model="searchKeyword"
-            placeholder="搜索表单名称..."
+            :placeholder="$t('bpm.k0716')"
             clearable
             :prefix-icon="Search"
             class="form-picker__search"
@@ -73,14 +73,14 @@
                 effect="light"
                 round
               >
-                {{ typeOptions_config[item.type] || '表单' }}
+                {{ typeOptions_config[item.type] || $t('bpm.k1120') }}
               </el-tag>
             </div>
           </div>
 
           <el-empty
             v-if="!optionsRef.loading && formList.length === 0"
-            description="暂无匹配的流程表单"
+            :description="$t('bpm.k0784')"
             :image-size="72"
           />
         </div>
@@ -102,13 +102,13 @@
         <div class="dialog-footer">
           <span class="dialog-footer__hint">
             <template v-if="pendingSelected">
-              已选择：<strong>{{ pendingSelected.name }}</strong>
+              {{ $t('bpm.k0532') }}<strong>{{ pendingSelected.name }}</strong>
             </template>
-            <template v-else>请选择一个流程表单（支持双击确认）</template>
+            <template v-else>{{ $t('bpm.k1251') }}</template>
           </span>
           <div class="dialog-footer__btns">
-            <el-button @click="closeDialog">取 消</el-button>
-            <el-button type="primary" :disabled="!localValue" @click="submit">确 定</el-button>
+            <el-button @click="closeDialog">{{ $t('bpm.k0290') }}</el-button>
+            <el-button type="primary" :disabled="!localValue" @click="submit">{{ $t('bpm.k0997') }}</el-button>
           </div>
         </div>
       </template>
@@ -122,6 +122,7 @@
   import { debounce } from 'lodash-es';
   import formtemplate from '@/api/bpm/formtemplate.ts';
   import { typeOptions_config } from '@/views/bpm/flow/form/data';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: {
@@ -197,7 +198,7 @@
   onMounted(loadFormTemplates);
 
   const typeFilterTabs = computed(() => {
-    const tabs = [{ label: '全部', value: 'all' }];
+    const tabs = [{ label: bt('bpm.k0180'), value: 'all' }];
     Object.entries(typeOptions_config || {}).forEach(([key, label]) => {
       tabs.push({ label: String(label), value: String(key) });
     });

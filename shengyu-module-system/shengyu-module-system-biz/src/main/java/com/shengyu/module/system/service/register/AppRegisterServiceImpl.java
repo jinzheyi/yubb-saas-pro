@@ -25,8 +25,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.time.LocalDateTime;
-import javax.annotation.Resource;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -63,11 +63,49 @@ public class AppRegisterServiceImpl implements AppRegisterService {
     private TenantJoinService tenantJoinService;
     @Resource
     private MailSendApi mailSendApi;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.shengyu.module.infra.api.config.ConfigApi configApi;
+
+    private boolean isRegisterEnabled() {
+        if (configApi != null) {
+            String val = configApi.getConfigValueByKey("app.register.enabled");
+            if (StrUtil.isNotBlank(val)) {
+                return Boolean.parseBoolean(val.trim());
+            }
+        }
+        return Boolean.TRUE.equals(registerEnabled);
+    }
+
+    private Long getEffectiveDefaultPackageId() {
+        if (configApi != null) {
+            String val = configApi.getConfigValueByKey("app.register.default-package-id");
+            if (StrUtil.isNotBlank(val)) {
+                try {
+                    return Long.parseLong(val.trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return defaultPackageId;
+    }
+
+    private Integer getEffectiveAccountCount() {
+        if (configApi != null) {
+            String val = configApi.getConfigValueByKey("app.register.account-count");
+            if (StrUtil.isNotBlank(val)) {
+                try {
+                    return Integer.parseInt(val.trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return accountCount == null ? 1000 : accountCount;
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AppRegisterResultRespVO registerTenant(AppTrialTenantRegisterReqVO reqVO) {
-        if (!Boolean.TRUE.equals(registerEnabled)) {
+        if (!isRegisterEnabled()) {
             throw exception(USER_REGISTER_DISABLED);
         }
 
@@ -88,10 +126,10 @@ public class AppRegisterServiceImpl implements AppRegisterService {
         createReqDTO.setContactMobile(StrUtil.trim(reqVO.getMobile()));
         createReqDTO.setUsername(email);
         createReqDTO.setOwnerSaasUserId(saasUser.getId());
-        createReqDTO.setPackageId(defaultPackageId);
+        createReqDTO.setPackageId(getEffectiveDefaultPackageId());
         // 平台层创建租户要求明确的到期时间，App 自助创建企业采用长期默认值。
         createReqDTO.setExpireTime(parseDefaultTenantExpireTime());
-        createReqDTO.setAccountCount(accountCount == null ? 1000 : accountCount);
+        createReqDTO.setAccountCount(getEffectiveAccountCount());
         Long tenantId = tenantApi.createTrialTenant(createReqDTO);
         saasUserService.updateUserDefaultTenant(saasUser.getId(), tenantId);
         if (newUser) {
@@ -103,7 +141,7 @@ public class AppRegisterServiceImpl implements AppRegisterService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    // 注意：不能在此处开启外层 master 事务，否则当受邀企业为独立库/远端库时，创建目标库成员会因连接锁定而写入 master
     public AppRegisterResultRespVO joinByInvite(AppTenantJoinByInviteReqVO reqVO) {
         String email = StrUtil.trim(reqVO.getEmail()).toLowerCase();
         appEmailVerificationService.verifyCode(email, reqVO.getEmailCode());

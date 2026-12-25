@@ -82,8 +82,9 @@
 
 <style lang="scss" scoped>
   .avatar {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--el-border-color);
+    color: var(--el-text-color-primary);
     display: inline-flex;
     align-items: center;
     width: fit-content;

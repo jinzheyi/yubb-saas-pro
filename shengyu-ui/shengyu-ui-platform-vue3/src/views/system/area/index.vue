@@ -8,9 +8,9 @@
         @click="openCreate()"
         v-hasPermi="['system:area:create']"
       >
-        <Icon icon="ep:plus" class="mr-5px" />新增一级地区
+        <Icon icon="ep:plus" class="mr-5px" />{{ $t('v.k0397') }}
       </el-button>
-      <span class="ml-10px text-gray-400">编号 90000000+ 为平台维护新增的节点；存在子节点的地区不可删除</span>
+      <span class="ml-10px text-gray-400">{{ $t('v.k0563') }}</span>
     </div>
     <div style="width: 100%; height: 640px">
       <!-- AutoResizer 自动调节大小 -->

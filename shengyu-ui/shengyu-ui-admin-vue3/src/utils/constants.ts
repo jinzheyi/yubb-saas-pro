@@ -54,13 +54,15 @@ export const SystemUserSocialTypeEnum = {
     title: '钉钉',
     type: 20,
     source: 'dingtalk',
-    img: 'https://s1.ax1x.com/2022/05/22/OzMDRs.png'
+    img:
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%230089FF'/%3E%3Cpath fill='%23fff' d='M16.9 6.7c-.2-.2-.5-.2-.8-.1-1.9.7-5.6 1.7-8.7 2.4-.5.1-.8.6-.7 1.1.1.4.4.7.8.8l3.7.7-1.6 3.5c-.2.4 0 .9.4 1.1.3.1.6.1.9-.1l1.7-1.5 1.3 2c.2.4.7.5 1.1.3.2-.1.4-.3.4-.6l1.7-8.8c.1-.3 0-.6-.2-.8z'/%3E%3C/svg%3E"
   },
   WECHAT_ENTERPRISE: {
     title: '企业微信',
     type: 30,
     source: 'wechat_enterprise',
-    img: 'https://s1.ax1x.com/2022/05/22/OzMrzn.png'
+    img:
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%2307C160'/%3E%3Cpath fill='%23fff' d='M9.8 7.2c-2.6 0-4.7 1.8-4.7 4 0 1.2.6 2.3 1.6 3.1l-.4 1.4 1.5-.8c.6.2 1.3.3 2 .3.2 0 .4 0 .6-.1-.2-.5-.3-1-.3-1.6 0-2.1 2-3.8 4.4-3.8h.4c-.5-1.5-2.6-2.5-5.1-2.5zm-1.6 3.2a.6.6 0 1 1 0-1.2.6.6 0 0 1 0 1.2zm3.2 0a.6.6 0 1 1 0-1.2.6.6 0 0 1 0 1.2zm3.2 1.1c-2.1 0-3.8 1.4-3.8 3.2 0 1.7 1.7 3.2 3.8 3.2.5 0 1-.1 1.5-.2l1.2.7-.3-1.2c.8-.6 1.3-1.5 1.3-2.5 0-1.8-1.7-3.2-3.7-3.2zm-1.3 2.5a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1zm2.6 0a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1z'/%3E%3C/svg%3E"
   }
 }
 

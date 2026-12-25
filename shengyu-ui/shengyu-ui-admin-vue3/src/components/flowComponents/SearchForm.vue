@@ -200,7 +200,7 @@
                   {getOptions(_options, form).map((option, i) => {
                     const { label, value, disabled } = option;
                     return (
-                      <el-radio-button key={`${value}_${i}`} label={value} disabled={disabled} title={label}>
+                      <el-radio-button key={`${value}_${i}`} value={value} disabled={disabled} title={label}>
                         {/*renderOption(ctx.slots, form.slots?.option, option)*/}
                         {renderOption(le_slots.option, option)}
                       </el-radio-button>

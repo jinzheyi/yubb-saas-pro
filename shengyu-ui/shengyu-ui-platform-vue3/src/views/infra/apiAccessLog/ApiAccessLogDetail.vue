@@ -1,37 +1,37 @@
 <template>
-  <Dialog v-model="dialogVisible" :max-height="500" :scroll="true" title="详情" width="800">
+  <Dialog v-model="dialogVisible" :max-height="500" :scroll="true" :title="$t('ui.detail')" width="800">
     <el-descriptions :column="1" border>
-      <el-descriptions-item label="日志主键" min-width="120">
+      <el-descriptions-item :label="$t('ui.logKey')" min-width="120">
         {{ detailData.id }}
       </el-descriptions-item>
-      <el-descriptions-item label="链路追踪">
+      <el-descriptions-item :label="$t('ui.traceId')">
         {{ detailData.traceId }}
       </el-descriptions-item>
-      <el-descriptions-item label="应用名">
+      <el-descriptions-item :label="$t('ui.appName')">
         {{ detailData.applicationName }}
       </el-descriptions-item>
-      <el-descriptions-item label="用户信息">
+      <el-descriptions-item :label="$t('v.k0492')">
         {{ detailData.userId }}
         <dict-tag :type="DICT_TYPE.USER_TYPE" :value="detailData.userType" />
       </el-descriptions-item>
-      <el-descriptions-item label="用户 IP">
+      <el-descriptions-item :label="$t('ui.userIp')">
         {{ detailData.userIp }}
       </el-descriptions-item>
-      <el-descriptions-item label="用户 UA">
+      <el-descriptions-item :label="$t('v.k0491')">
         {{ detailData.userAgent }}
       </el-descriptions-item>
-      <el-descriptions-item label="请求信息">
+      <el-descriptions-item :label="$t('v.k0608')">
         {{ detailData.requestMethod }} {{ detailData.requestUrl }}
       </el-descriptions-item>
-      <el-descriptions-item label="请求参数">
+      <el-descriptions-item :label="$t('v.k0609')">
         {{ detailData.requestParams }}
       </el-descriptions-item>
-      <el-descriptions-item label="请求时间">
+      <el-descriptions-item :label="$t('ui.requestTime')">
         {{ formatDate(detailData.beginTime) }} ~ {{ formatDate(detailData.endTime) }}
       </el-descriptions-item>
-      <el-descriptions-item label="请求耗时">{{ detailData.duration }} ms</el-descriptions-item>
-      <el-descriptions-item label="操作结果">
-        <div v-if="detailData.resultCode === 0">正常</div>
+      <el-descriptions-item :label="$t('v.k0613')">{{ detailData.duration }} ms</el-descriptions-item>
+      <el-descriptions-item :label="$t('ui.operateResult')">
+        <div v-if="detailData.resultCode === 0">{{ $t('v.k0465') }}</div>
         <div v-else-if="detailData.resultCode > 0"
           >失败 | {{ detailData.resultCode }} | {{ detailData.resultMsg }}
         </div>

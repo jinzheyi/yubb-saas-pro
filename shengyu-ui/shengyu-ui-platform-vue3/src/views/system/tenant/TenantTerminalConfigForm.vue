@@ -10,8 +10,8 @@
       class="mb-15px"
       type="info"
       :closable="false"
-      title="覆盖语义说明"
-      description="未配置的终端自动回退全局默认（OAuth2 应用管理中的 tenant / tenant_im_uniappx）；配置后本租户独立生效。仅支持覆盖密钥、令牌有效期、重定向 URI 与状态；授权类型与授权范围始终继承全局，避免覆盖后收窄导致登录误拒。"
+      :title="$t('v.k0589')"
+      :description="$t('v.k0442')"
       show-icon
     />
     <el-form label-width="170px" label-position="right" v-loading="loading">
@@ -24,32 +24,32 @@
         >
           <!-- 全局默认参考值 -->
           <el-descriptions :column="3" border size="small" class="mb-15px">
-            <el-descriptions-item label="全局 Access 有效期">
+            <el-descriptions-item :label="$t('v.k0119')">
               {{ formatDuration(globalDefaults[item.clientId]?.accessTokenValiditySeconds) }}
             </el-descriptions-item>
-            <el-descriptions-item label="全局 Refresh 有效期">
+            <el-descriptions-item :label="$t('v.k0120')">
               {{ formatDuration(globalDefaults[item.clientId]?.refreshTokenValiditySeconds) }}
             </el-descriptions-item>
-            <el-descriptions-item label="全局重定向 URI 数">
+            <el-descriptions-item :label="$t('v.k0122')">
               {{ globalDefaults[item.clientId]?.redirectUris?.length ?? '-' }}
             </el-descriptions-item>
           </el-descriptions>
 
           <template v-if="!item.override">
-            <el-empty description="未配置覆盖，当前回退全局默认" :image-size="60">
+            <el-empty :description="$t('v.k0443')" :image-size="60">
               <el-button type="primary" plain @click="initOverride(item)">
-                为该终端创建覆盖配置
+                {{ $t('v.k0076') }}
               </el-button>
             </el-empty>
           </template>
           <template v-else>
-            <el-form-item label="终端状态">
+            <el-form-item :label="$t('v.k0553')">
               <el-radio-group v-model="item.override.status">
-                <el-radio :label="0">开启</el-radio>
-                <el-radio :label="1">
-                  停用
+                <el-radio :value="0">{{ $t('v.k0301') }}</el-radio>
+                <el-radio :value="1">
+                  {{ $t('v.k0114') }}
                   <el-tooltip
-                    content="停用后该租户此终端将无法登录签发令牌（终端级停用，不会回退全局配置）"
+                    :content="$t('v.k0115')"
                     placement="top"
                   >
                     <Icon icon="ep:question-filled" class="ml-2px text-gray-400" />
@@ -57,44 +57,44 @@
                 </el-radio>
               </el-radio-group>
             </el-form-item>
-            <el-form-item label="Access Token 有效期">
+            <el-form-item :label="$t('v.k0014')">
               <el-input-number
                 v-model="item.override.accessTokenValiditySeconds"
                 :min="60"
                 :step="300"
                 controls-position="right"
               />
-              <span class="ml-8px text-gray-400">秒</span>
+              <span class="ml-8px text-gray-400">{{ $t('v.k0531') }}</span>
             </el-form-item>
-            <el-form-item label="Refresh Token 有效期">
+            <el-form-item :label="$t('v.k0032')">
               <el-input-number
                 v-model="item.override.refreshTokenValiditySeconds"
                 :min="300"
                 :step="3600"
                 controls-position="right"
               />
-              <span class="ml-8px text-gray-400">秒</span>
+              <span class="ml-8px text-gray-400">{{ $t('v.k0531') }}</span>
             </el-form-item>
-            <el-form-item label="客户端密钥">
+            <el-form-item :label="$t('v.k0250')">
               <el-input
                 v-model="item.override.secret"
-                placeholder="留空沿用全局密钥"
+                :placeholder="$t('v.k0505')"
                 clearable
                 show-password
               />
             </el-form-item>
-            <el-form-item label="重定向 URI">
+            <el-form-item :label="$t('v.k0787')">
               <el-input
                 v-model="item.redirectUrisText"
                 type="textarea"
                 :rows="4"
                 :autosize="{ minRows: 4, maxRows: 10 }"
-                placeholder="每行一个，留空沿用全局"
+                :placeholder="$t('v.k0469')"
               />
             </el-form-item>
             <div class="text-right">
               <el-button type="danger" plain @click="handleRemoveOverride(item)">
-                清除覆盖（回退全局）
+                {{ $t('v.k0476') }}
               </el-button>
             </div>
           </template>
@@ -102,8 +102,8 @@
       </el-tabs>
     </el-form>
     <template #footer>
-      <el-button @click="dialogVisible = false">取 消</el-button>
-      <el-button type="primary" :disabled="loading" @click="handleSave">保 存</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
+      <el-button type="primary" :disabled="loading" @click="handleSave">{{ $t('v.k0103') }}</el-button>
     </template>
   </Dialog>
 </template>

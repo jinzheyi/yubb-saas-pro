@@ -10,6 +10,7 @@ import 'package:shengyu_ui_admin_im/core/websocket/socket_event_types.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/active_conversation_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
@@ -255,12 +256,48 @@ void _handleConversationSocketEvent(Ref ref, ImSocketEvent event) {
     case SocketEventTypes.userAvatarChanged:
       _handleUserAvatarChanged(ref, event);
       break;
+    case SocketEventTypes.syncResetRequired:
+      _handleSyncResetRequired(ref, event);
+      break;
     case SocketEventTypes.systemNotify:
       _handleConversationSystemNotify(ref, event);
       break;
     default:
       break;
   }
+}
+
+/// 处理后端下发的 WebSocket 强清缓存指令（独立库初始化、数据源切换、清库重建、企业切换）
+Future<void> _handleSyncResetRequired(Ref ref, ImSocketEvent event) async {
+  final session = ref.read(authSessionProvider);
+  if (!session.isAuthenticated) {
+    return;
+  }
+  final eventTenantId = event.payload['tenantId']?.toString().trim() ?? '';
+  if (eventTenantId.isNotEmpty &&
+      session.tenantId.isNotEmpty &&
+      eventTenantId != session.tenantId) {
+    debugPrint(
+      '[ConversationRealtime] Ignoring syncResetRequired for other tenant: $eventTenantId (current=${session.tenantId})',
+    );
+    return;
+  }
+  final newEpoch = event.payload['dataEpoch']?.toString().trim() ?? '';
+  final reason = event.payload['reason']?.toString().trim() ?? 'WS_SYNC_RESET';
+  debugPrint(
+    '[ConversationRealtime] Received syncResetRequired: tenantId=$eventTenantId, newEpoch=$newEpoch, reason=$reason',
+  );
+
+  clearConversationRealtimeEphemeralState();
+  await ref
+      .read(conversationListControllerProvider.notifier)
+      .resetLocalCacheAndFullReload(newDataEpoch: newEpoch, reason: reason);
+
+  // 立即失效所有已打开的聊天页/时间线 Provider，防止对话页继续展示旧库消息
+  ref.invalidate(chatControllerProvider);
+  ref.invalidate(chatTimelineControllerProvider);
+  ref.read(badgeServiceProvider.notifier).reset();
+  unawaited(_initBadgeFromServer(ref));
 }
 
 /// 认证成功时通过 HTTP API 初始化角标数据

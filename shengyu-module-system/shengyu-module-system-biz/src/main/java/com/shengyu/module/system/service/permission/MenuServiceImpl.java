@@ -4,7 +4,7 @@ import com.shengyu.module.platform.api.tenant.TenantMenuApi;
 import com.shengyu.module.platform.api.tenant.dto.menu.TenantMenuListReqDTO;
 import com.shengyu.module.platform.api.tenant.dto.menu.TenantMenuRespDTO;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

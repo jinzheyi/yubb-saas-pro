@@ -3,7 +3,7 @@ package com.shengyu.module.system.controller.admin.plug.vo.orderitem;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 /**
 * 订单项 Base VO，提供给添加、修改、详细的子 VO 使用

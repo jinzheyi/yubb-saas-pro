@@ -120,14 +120,14 @@
           </div>
         </el-form-item>
       </el-col>
-      <el-divider content-position="center">萌新必读</el-divider>
+      <el-divider content-position="center">{{ t('login.gettingStarted') }}</el-divider>
       <el-col :span="24" style="padding-right: 10px; padding-left: 10px">
         <el-form-item>
           <div class="w-[100%] flex justify-between">
-            <el-link href="http://shengyukj.top/" target="_blank">📚开发指南</el-link>
-            <el-link href="http://shengyukj.top/" target="_blank">🔥视频教程</el-link>
+            <el-link href="http://shengyukj.top/" target="_blank">{{ $t('v.k0821') }}</el-link>
+            <el-link href="http://shengyukj.top/" target="_blank">{{ $t('v.k0822') }}</el-link>
             <el-link href="http://shengyukj.top/img/config/user/user.png" target="_blank">
-              🤝外包咨询
+              🤝{{ t('login.consulting') }}
             </el-link>
           </div>
         </el-form-item>
@@ -255,7 +255,7 @@ const handleLogin = async (params) => {
     }
     loading.value = ElLoading.service({
       lock: true,
-      text: '正在加载用户信息...',
+      text: t('login.loadingUserInfo'),
       background: 'rgba(0, 0, 0, 0.7)'
     })
     if (loginData.loginForm.rememberMe) {
@@ -289,7 +289,7 @@ const handleLogin = async (params) => {
 // 社交登录
 const doSocialLogin = async (type: number) => {
   if (type === 0) {
-    message.error('此方式未配置')
+    message.error(t('login.notConfigured'))
   } else {
     loginLoading.value = true
     // if (loginData.tenantEnable === 'true') {

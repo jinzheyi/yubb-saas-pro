@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.*;
 
 /**
@@ -483,7 +483,7 @@ public class ImMessageValidationSupport {
         String marker = "size:" + LOCATION_MAP_DEFAULT_MARKER_SIZE
                 + "|color:" + LOCATION_MAP_DEFAULT_MARKER_COLOR
                 + "|" + latitude + "," + longitude;
-        return UriComponentsBuilder.fromHttpUrl(locationStaticMapUrl)
+        return UriComponentsBuilder.fromUriString(locationStaticMapUrl)
                 .queryParam("center", latitude + "," + longitude)
                 .queryParam("zoom", LOCATION_MAP_DEFAULT_ZOOM)
                 .queryParam("size", LOCATION_MAP_DEFAULT_SIZE)

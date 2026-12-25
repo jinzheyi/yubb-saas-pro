@@ -2,7 +2,7 @@ package com.shengyu.module.platform.mq.consumer.sms;
 
 import com.shengyu.module.platform.mq.message.sms.SmsSendMessage;
 import com.shengyu.module.platform.service.sms.SmsSendService;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;

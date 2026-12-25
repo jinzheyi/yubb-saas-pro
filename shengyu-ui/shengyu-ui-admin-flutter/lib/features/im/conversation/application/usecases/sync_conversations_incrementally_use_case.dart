@@ -6,9 +6,13 @@ class SyncConversationsIncrementallyUseCase {
 
   final ConversationRepository _repository;
 
-  Future<ConversationSyncResult> call({required String cursorVersion}) {
+  Future<ConversationSyncResult> call({
+    required String cursorVersion,
+    String? clientDataEpoch,
+  }) {
     return _repository.syncConversationsIncrementally(
       cursorVersion: cursorVersion,
+      clientDataEpoch: clientDataEpoch,
     );
   }
 }

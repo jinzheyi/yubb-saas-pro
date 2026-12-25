@@ -2,7 +2,7 @@
   <div class="le-flow-chart">
     <FlowChartToolbar v-if="toolbar" @view-data="handlePreview" />
     <div ref="lfElRef" class="chart-ref"></div>
-    <el-dialog v-model="visible" class="le-dialog" title="流程数据" width="50%">
+    <el-dialog v-model="visible" class="le-dialog" :title="$t('bpm.k0898')" width="50%">
       <div class="test">{{ graphData }}</div>
       <!--			<JsonPreview :data="graphData" />-->
     </el-dialog>

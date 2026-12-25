@@ -15,7 +15,7 @@
         @blur="onBlur"
       >
         <template v-if="modelValue" #suffix>
-          <el-tooltip content="复制" placement="top">
+          <el-tooltip :content="$t('bpm.k0385')" placement="top">
             <el-icon class="cursor-pointer text-slate-400 hover:text-indigo-500" @click="copy"><CopyDocument /></el-icon>
           </el-tooltip>
         </template>
@@ -31,7 +31,7 @@
         class="shrink-0"
         @click="toggleCustom"
       >
-        {{ customizing ? '恢复自动' : '自定义' }}
+        {{ customizing ? $t('bpm.k0617') : $t('bpm.k1096') }}
       </el-button>
     </div>
     <div v-if="error" class="mt-1 text-xs leading-5 text-red-500">{{ error }}</div>
@@ -44,6 +44,7 @@
   import { CopyDocument, QuestionFilled } from '@element-plus/icons-vue';
   import { ElMessage } from 'element-plus';
   import { validateCodeFormat, generateCode } from '../utils/codeField.js';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: { type: String, default: '' },
@@ -113,9 +114,9 @@
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(String(props.modelValue ?? ''));
-      ElMessage.success('已复制');
+      ElMessage.success(bt('bpm.k0517'));
     } catch {
-      ElMessage.warning('当前浏览器不支持自动复制，请手动选择文本复制');
+      ElMessage.warning(bt('bpm.k0592'));
     }
   };
 

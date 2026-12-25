@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <!-- 搜索 -->
   <ContentWrap>
@@ -10,28 +9,28 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="参数名称" prop="name">
+      <el-form-item :label="$t('ui.configName')" prop="name">
         <el-input
           v-model="queryParams.name"
-          placeholder="请输入参数名称"
+          :placeholder="$t('ui.enterConfigName')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="参数键名" prop="key">
+      <el-form-item :label="$t('ui.configKey')" prop="key">
         <el-input
           v-model="queryParams.key"
-          placeholder="请输入参数键名"
+          :placeholder="$t('v.k0627')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="系统内置" prop="type">
+      <el-form-item :label="$t('v.k0546')" prop="type">
         <el-select
           v-model="queryParams.type"
-          placeholder="请选择系统内置"
+          :placeholder="$t('v.k0737')"
           clearable
           class="!w-240px"
         >
@@ -43,27 +42,27 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="primary"
           plain
           @click="openForm('create')"
           v-hasPermi="['infra:config:create']"
         >
-          <Icon icon="ep:plus" class="mr-5px" /> 新增
+          <Icon icon="ep:plus" class="mr-5px" /> {{ $t('ui.add') }}
         </el-button>
         <el-button
           type="success"
@@ -72,7 +71,7 @@
           :loading="exportLoading"
           v-hasPermi="['infra:config:export']"
         >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
+          <Icon icon="ep:download" class="mr-5px" /> {{ $t('ui.export') }}
         </el-button>
         <el-button
           type="warning"
@@ -80,7 +79,7 @@
           @click="loginConfigDialogVisible = true"
           v-hasPermi="['infra:config:update']"
         >
-          <Icon icon="ep:setting" class="mr-5px" /> 租户登录方式配置
+          <Icon icon="ep:setting" class="mr-5px" /> {{ $t('v.k0535') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -89,30 +88,30 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="参数主键" align="center" prop="id" />
-      <el-table-column label="参数分类" align="center" prop="category" />
-      <el-table-column label="参数名称" align="center" prop="name" :show-overflow-tooltip="true" />
-      <el-table-column label="参数键名" align="center" prop="key" :show-overflow-tooltip="true" />
-      <el-table-column label="参数键值" align="center" prop="value" />
-      <el-table-column label="是否可见" align="center" prop="visible">
+      <el-table-column :label="$t('v.k0165')" align="center" prop="id" />
+      <el-table-column :label="$t('v.k0166')" align="center" prop="category" />
+      <el-table-column :label="$t('ui.configName')" align="center" prop="name" :show-overflow-tooltip="true" />
+      <el-table-column :label="$t('ui.configKey')" align="center" prop="key" :show-overflow-tooltip="true" />
+      <el-table-column :label="$t('v.k0168')" align="center" prop="value" />
+      <el-table-column :label="$t('v.k0408')" align="center" prop="visible">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="scope.row.visible" />
         </template>
       </el-table-column>
-      <el-table-column label="系统内置" align="center" prop="type">
+      <el-table-column :label="$t('v.k0546')" align="center" prop="type">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.INFRA_CONFIG_TYPE" :value="scope.row.type" />
         </template>
       </el-table-column>
-      <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" />
+      <el-table-column :label="$t('ui.remark')" align="center" prop="remark" :show-overflow-tooltip="true" />
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center">
+      <el-table-column :label="$t('ui.actions')" align="center">
         <template #default="scope">
           <el-button
             link
@@ -120,7 +119,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['infra:config:update']"
           >
-            编辑
+            {{ $t('ui.edit') }}
           </el-button>
           <el-button
             link
@@ -128,7 +127,7 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['infra:config:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>
@@ -146,7 +145,7 @@
   <ConfigForm ref="formRef" @success="getList" />
 
   <!-- 租户登录方式动态配置弹窗 -->
-  <Dialog v-model="loginConfigDialogVisible" title="租户端登录方式动态配置" width="760px">
+  <Dialog v-model="loginConfigDialogVisible" :title="$t('v.k0537')" width="760px">
     <PlatformTenantLoginConfig v-if="loginConfigDialogVisible" />
   </Dialog>
 </template>

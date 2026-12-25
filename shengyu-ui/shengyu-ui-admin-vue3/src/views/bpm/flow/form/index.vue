@@ -9,7 +9,7 @@
         <template #header>
           <div class="flex justify-between">
             <div class="card-header">
-              <span>表单分类</span>
+              <span>{{ $t('bpm.k1123') }}</span>
             </div>
             <div class="">
               <el-space>
@@ -20,7 +20,7 @@
           </div>
         </template>
 
-        <el-input v-model="groupFilterText" placeholder="输入关键字进行过滤" clearable />
+        <el-input v-model="groupFilterText" :placeholder="$t('bpm.k1339')" clearable />
         <el-tree
           ref="treeRef"
           v-loading="showGroupLoading"
@@ -61,8 +61,8 @@
         :columns="activeColumns"
       >
         <template #toolLeft>
-          <el-button plain :icon="Plus" type="primary" @click="addHandler('tableTemplate')">新增</el-button>
-          <el-button plain :icon="Delete" :disabled="curSelectionRows.length === 0" type="danger" @click="batch_del">删除</el-button>
+          <el-button plain :icon="Plus" type="primary" @click="addHandler('tableTemplate')">{{ $t('ui.add') }}</el-button>
+          <el-button plain :icon="Delete" :disabled="curSelectionRows.length === 0" type="danger" @click="batch_del">{{ $t('ui.delete') }}</el-button>
         </template>
 
         <template #filterAvatarSlot="scope">
@@ -71,7 +71,7 @@
 
         <template #statusSlot="scope">
           <template v-if="scope?.row?.id !== undefined">
-            <el-tag v-if="scope.row.status === 3">已绑定</el-tag>
+            <el-tag v-if="scope.row.status === 3">{{ $t('bpm.k0529') }}</el-tag>
             <el-switch v-else v-model="scope.row.status" :active-value="1" :inactive-value="0" @change="handleStatusChange(scope.row)"/>
           </template>
         </template>
@@ -84,20 +84,20 @@
             class="cursor-pointer"
             @click="openUsage(scope.row)"
           >
-            {{ scope.row.refCount > 0 ? `被引用 ${scope.row.refCount} 处` : '未被引用' }}
+            {{ scope.row.refCount > 0 ? `被引用 ${scope.row.refCount} 处` : $t('bpm.k0829') }}
           </el-tag>
         </template>
 
         <template #actionSlot="scope">
           <div v-if="scope?.row" class="flex items-center justify-end gap-2">
             <template v-if="scope.row.type === 0">
-              <el-tooltip effect="dark" content="预览表单" placement="top">
+              <el-tooltip effect="dark" :content="$t('bpm.k1452')" placement="top">
                 <el-icon class="shrink-0 text-lg text-icon-color cursor-pointer" @click="previewTemplateEv(scope.row)"><View /></el-icon>
               </el-tooltip>
-              <el-tooltip effect="dark" content="设计表单" placement="top">
+              <el-tooltip effect="dark" :content="$t('bpm.k1166')" placement="top">
                 <LeIcon class="shrink-0 text-lg text-icon-color cursor-pointer" icon-class="icon-processInfo-material-design" @click="designTemplateEv(scope.row)" />
               </el-tooltip>
-              <el-tooltip effect="dark" content="复制模板" placement="top">
+              <el-tooltip effect="dark" :content="$t('bpm.k0390')" placement="top">
                 <el-icon class="shrink-0 text-lg text-icon-color cursor-pointer" @click="cloneTemplateEv(scope.row)"><CopyDocument /></el-icon>
               </el-tooltip>
             </template>
@@ -123,7 +123,7 @@
       v-if="visible"
       ref="dialogDictRef"
       v-model="visible"
-      :title="`${isCreate ? '新增' : '编辑'}表单分类`"
+      :title="`${isCreate ? $t('bpm.k0756') : $t('bpm.k1067')}表单分类`"
       width="600px"
       :form-data="activeData"
       :form-options="formOptions"
@@ -134,7 +134,7 @@
       v-if="visibleTemplate"
       ref="dialogTemplateRef"
       v-model="visibleTemplate"
-      :title="`${isCreate ? '新增' : '编辑'}表单模板`"
+      :title="`${isCreate ? $t('bpm.k0756') : $t('bpm.k1067')}表单模板`"
       width="600px"
       :form-data="activeDataTemplate"
       :form-options="formTemplateOptions"
@@ -150,13 +150,13 @@
     <!-- 表单模板引用位置 -->
     <el-dialog v-model="usageVisible" :title="`引用位置 - ${usageTemplateName}`" width="720px" append-to-body>
       <div v-loading="usageLoading">
-        <el-empty v-if="!usageLoading && usageList.length === 0" description="该表单模板暂未被任何流程引用" />
+        <el-empty v-if="!usageLoading && usageList.length === 0" :description="$t('bpm.k1181')" />
         <el-table v-else :data="usageList" size="small" border>
-          <el-table-column prop="processName" label="流程名称" min-width="160" />
-          <el-table-column prop="processVersion" label="版本" width="80">
+          <el-table-column prop="processName" :label="$t('ui.processName')" min-width="160" />
+          <el-table-column prop="processVersion" :label="$t('bpm.k0960')" width="80">
             <template #default="{ row }">V{{ row.processVersion ?? '-' }}</template>
           </el-table-column>
-          <el-table-column prop="location" label="引用位置" min-width="200" />
+          <el-table-column prop="location" :label="$t('bpm.k0567')" min-width="200" />
         </el-table>
       </div>
     </el-dialog>
@@ -180,6 +180,7 @@
   import DesignForm from './designForm.vue';
   import FormDetail from '@/components/flowComponents/scWorkflow/nodes/formDetail.vue';
   import { statusOptions, templateForms, typeOptions, typeOptions_config } from './data.tsx';
+import { bt } from '@/utils/bpmI18n'
 
   const treeParentName = '所有';
   const isCollapsed = ref(false);
@@ -220,7 +221,7 @@
       sort: row.sort ?? 0,
       status: 1,
     });
-    ElMessage.success('已复制表单模板');
+    ElMessage.success(bt('bpm.k0520'));
     queryList();
   };
   const isCreate = ref(true);
@@ -236,7 +237,7 @@
   const formsDialog = [
     {
       prop: 'pid',
-      label: '所属分类',
+      label: bt('bpm.k0631'),
       itemType: 'cascader',
       props: {
         value: 'id',
@@ -246,33 +247,33 @@
       },
       filterable: true,
       clearable: true,
-      placeholder: '不选则默认为顶级分类',
+      placeholder: bt('bpm.k0068'),
       options: [],
       rules: [],
       visible: true,
     },
     {
       prop: 'name',
-      label: '分类名称',
+      label: bt('bpm.k0211'),
       itemType: 'input',
-      rules: [{ required: true, message: '请输入分类名称', trigger: 'blur' }],
+      rules: [{ required: true, message: bt('bpm.k1231'), trigger: 'blur' }],
     },
     {
       prop: 'status',
-      label: '状态',
+      label: bt('bpm.k0963'),
       itemType: 'switch',
       activeText: '正常',
       inactiveText: '禁用',
     },
     {
       prop: 'sort',
-      label: '排序',
+      label: bt('bpm.k0682'),
       itemType: 'inputNumber',
-      rules: [{ required: true, message: '请输入排序', trigger: 'blur' }],
+      rules: [{ required: true, message: bt('bpm.k1239'), trigger: 'blur' }],
     },
     {
       prop: 'remark',
-      label: '备注',
+      label: bt('bpm.k0383'),
       itemType: 'input',
     },
   ];
@@ -357,22 +358,22 @@
   const forms = ref([
     {
       prop: 'name',
-      label: '模板名称：',
+      label: bt('bpm.k0865'),
       itemType: 'input',
-      placeholder: '请输入模板名称',
+      placeholder: bt('bpm.k1241'),
     },
     {
       prop: 'type',
-      label: '类型：',
+      label: bt('bpm.k1034'),
       itemType: 'select',
-      placeholder: '请选择类型',
+      placeholder: bt('bpm.k1281'),
       options: typeOptions,
     },
     {
       prop: 'status',
-      label: '状态：',
+      label: bt('bpm.k0965'),
       itemType: 'select',
-      placeholder: '请选择状态',
+      placeholder: bt('bpm.k1280'),
       options: statusOptions,
     },
   ]);
@@ -396,17 +397,17 @@
   const columns = [
     {
       prop: 'name',
-      label: '模板名称',
+      label: bt('bpm.k0864'),
       minWidth: 130,
     },
     {
       prop: 'code',
-      label: '编码',
+      label: bt('bpm.k1066'),
       minWidth: 160,
     },
     {
       prop: 'type',
-      label: '类型',
+      label: bt('bpm.k1033'),
       minWidth: 90,
       formatter: (row, column, cellValue) => {
         return typeOptions_config[cellValue] || '-';
@@ -414,7 +415,7 @@
     },
     {
       prop: 'status',
-      label: '状态',
+      label: bt('bpm.k0963'),
       minWidth: 90,
       slots: {
         default: 'statusSlot',
@@ -422,12 +423,12 @@
     },
     {
       prop: 'remark',
-      label: '备注',
+      label: bt('bpm.k0383'),
       minWidth: 90,
     },
     {
       prop: 'refCount',
-      label: '引用情况',
+      label: bt('bpm.k0568'),
       minWidth: 120,
       slots: {
         default: 'refSlot',
@@ -435,12 +436,12 @@
     },
     {
       prop: 'sort',
-      label: '排序',
+      label: bt('bpm.k0682'),
       minWidth: 70,
     },
     {
       prop: 'action',
-      label: '操作',
+      label: bt('bpm.k0723'),
       width: 170,
       minWidth: 170,
       fixed: 'right',
@@ -487,9 +488,9 @@
   //批量删除
   const batch_del = () => {
     const ids = curSelectionRows.value.map((item) => item.id); // 多选数据
-    ElMessageBox.confirm('是否删除选中数据？', '提示', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(bt('bpm.k0779'), bt('bpm.k0700'), {
+      confirmButtonText: bt('bpm.k1005'),
+      cancelButtonText: bt('bpm.k0293'),
       type: 'error',
       buttonSize: 'default',
     }).then(() => {
@@ -515,9 +516,9 @@
   };
 
   const table_del1 = (row: any) => {
-    ElMessageBox.confirm(`确认删除「${row.name}」这条数据？`, '提示', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(`确认删除「${row.name}」这条数据？`, bt('bpm.k0700'), {
+      confirmButtonText: bt('bpm.k1005'),
+      cancelButtonText: bt('bpm.k0293'),
       type: 'error',
     }).then(async () => {
       deleteTemplateItem([row.id]);
@@ -604,7 +605,7 @@
   // 删除左侧树
   const dictDel = (node, data) => {
     current_mode.value = 'tree';
-    ElMessageBox.confirm(`确定删除 ${data.name} 项吗？`, '提示')
+    ElMessageBox.confirm(`确定删除 ${data.name} 项吗？`, bt('bpm.k0700'))
       .then(async () => {
         // try {
         deleteItem([data.id]);
@@ -625,7 +626,7 @@
     // 状态 0、禁用 1、正常
     const status = row.status;
     const text = Number(row.status) === 0 ? '禁用' : '启用';
-    ElMessageBox.confirm('请确认是否' + text + '当前数据?', '提示', { type: 'warning' })
+    ElMessageBox.confirm(bt('bpm.k1221') + text + '当前数据?', bt('bpm.k0700'), { type: 'warning' })
       .then(async () => {
         await formtemplate.formTemplateStatusApi(row.id, status);
         ElMessage.success(`${text}成功`);

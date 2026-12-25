@@ -5,7 +5,7 @@ import com.shengyu.framework.websocket.core.mq.message.ImSessionRevokeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * IM 会话撤销 Producer（Redis Pub/Sub）

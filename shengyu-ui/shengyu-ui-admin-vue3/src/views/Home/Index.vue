@@ -5,13 +5,13 @@
       <div class="hero-orb hero-orb-two"></div>
       <div class="hero-copy">
         <div class="eyebrow"><Icon icon="ep:magic-stick" /> TEAM PULSE</div>
-        <h1>早上好，{{ username }}<span>。</span></h1>
-        <p>团队运行平稳。把注意力留给今天真正重要的事情。</p>
-        <div class="hero-meta"><span class="live-dot"></span> 工作台数据实时同步</div>
+        <h1>{{ t('home.greeting', { name: username }) }}<span>{{ t('home.greetingPunct') }}</span></h1>
+        <p>{{ t('home.tenantHeroDesc') }}</p>
+        <div class="hero-meta"><span class="live-dot"></span> {{ t('home.realtimeSync') }}</div>
       </div>
       <button class="hero-message" type="button" @click="go('/user/notify-message')">
         <Icon icon="ep:chat-dot-round" />
-        <span><b>{{ overview.unreadMessageCount }}</b> 条待处理消息</span>
+        <span><b>{{ overview.unreadMessageCount }}</b> {{ t('home.pendingMessagesUnit') }}</span>
         <Icon icon="ep:arrow-right" />
       </button>
     </section>
@@ -28,42 +28,42 @@
       <header>
         <div>
           <span class="panel-kicker">WORKFLOW</span>
-          <h2>审批与流程工作台</h2>
+          <h2>{{ t('home.workflowWorkbench') }}</h2>
         </div>
         <button v-if="hasBpmCenterAccess" type="button" class="text-action" @click="go('/bpm/center')">
-          进入流程办理 <Icon icon="ep:arrow-right" />
+          {{ t('home.enterWorkflowCenter') }} <Icon icon="ep:arrow-right" />
         </button>
       </header>
       <div class="bpm-grid">
         <button v-if="hasBpmCenterAccess" type="button" class="bpm-card bpm-card--indigo" @click="go('/bpm/center?tab=pendingApproval')">
           <span class="bpm-card__icon"><Icon icon="ep:bell" /></span>
           <span class="bpm-card__body">
-            <span class="bpm-card__title">待我审批</span>
-            <span class="bpm-card__sub">待处理审批任务</span>
+            <span class="bpm-card__title">{{ t('home.pendingApproval') }}</span>
+            <span class="bpm-card__sub">{{ t('home.pendingApprovalSub') }}</span>
           </span>
           <strong class="bpm-card__count">{{ bpmStats.pendingCount }}</strong>
         </button>
         <button v-if="hasBpmCenterAccess" type="button" class="bpm-card bpm-card--cyan" @click="go('/bpm/center?tab=myApplication')">
           <span class="bpm-card__icon"><Icon icon="ep:tickets" /></span>
           <span class="bpm-card__body">
-            <span class="bpm-card__title">我发起的</span>
-            <span class="bpm-card__sub">查看审批进度</span>
+            <span class="bpm-card__title">{{ t('home.myApplications') }}</span>
+            <span class="bpm-card__sub">{{ t('home.myApplicationsSub') }}</span>
           </span>
           <strong class="bpm-card__count">{{ bpmStats.myApplicationCount }}</strong>
         </button>
         <button v-if="hasBpmCenterAccess" type="button" class="bpm-card bpm-card--amber" @click="go('/bpm/center?tab=draft')">
           <span class="bpm-card__icon"><Icon icon="ep:document" /></span>
           <span class="bpm-card__body">
-            <span class="bpm-card__title">草稿箱</span>
-            <span class="bpm-card__sub">暂存待提交</span>
+            <span class="bpm-card__title">{{ t('home.drafts') }}</span>
+            <span class="bpm-card__sub">{{ t('home.draftsSub') }}</span>
           </span>
           <strong class="bpm-card__count">{{ bpmStats.draftCount }}</strong>
         </button>
         <button v-if="hasBpmLaunchAccess" type="button" class="bpm-card bpm-card--mint" @click="go('/bpm/center?tab=launch')">
           <span class="bpm-card__icon"><Icon icon="ep:promotion" /></span>
           <span class="bpm-card__body">
-            <span class="bpm-card__title">发起流程</span>
-            <span class="bpm-card__sub">可用审批流程</span>
+            <span class="bpm-card__title">{{ t('home.startProcess') }}</span>
+            <span class="bpm-card__sub">{{ t('home.startProcessSub') }}</span>
           </span>
           <strong class="bpm-card__count">{{ bpmStats.launchableCount }}</strong>
         </button>
@@ -72,7 +72,7 @@
 
     <section v-if="quickActions.length || hasNoticeAccess" :class="['workbench-grid', { 'workbench-grid--single': !quickActions.length || !hasNoticeAccess }]">
       <article v-if="quickActions.length" class="panel quick-panel">
-        <header><div><span class="panel-kicker">FOCUS</span><h2>快捷行动</h2></div><span class="panel-hint">高频工作入口</span></header>
+        <header><div><span class="panel-kicker">FOCUS</span><h2>{{ t('home.quickActions') }}</h2></div><span class="panel-hint">{{ t('home.quickActionsHint') }}</span></header>
         <div class="quick-list">
           <button v-for="item in quickActions" :key="item.label" type="button" class="quick-action" @click="go(item.path)">
             <span :class="['quick-icon', item.tone]"><Icon :icon="item.icon" /></span><span>{{ item.label }}</span><Icon icon="ep:arrow-right" />
@@ -81,13 +81,13 @@
       </article>
 
       <article v-if="hasNoticeAccess" class="panel notice-panel" v-loading="loading">
-        <header><div><span class="panel-kicker">SIGNAL</span><h2>最新公告</h2></div><button type="button" class="text-action" @click="go('/system/notice')">查看全部 <Icon icon="ep:arrow-right" /></button></header>
+        <header><div><span class="panel-kicker">SIGNAL</span><h2>{{ t('home.latestNotices') }}</h2></div><button type="button" class="text-action" @click="go('/system/notice')">{{ t('home.viewAll') }} <Icon icon="ep:arrow-right" /></button></header>
         <div v-if="overview.recentNotices.length" class="notice-list">
           <button v-for="notice in overview.recentNotices" :key="notice.id" type="button" class="notice-item" @click="go('/system/notice')">
             <span class="notice-dot"></span><span class="notice-content"><b>{{ notice.title }}</b><small>{{ formatDate(notice.createTime) }}</small></span><Icon icon="ep:arrow-right" />
           </button>
         </div>
-        <div v-else class="empty-state"><Icon icon="ep:bell" /><span>暂时没有新公告</span></div>
+        <div v-else class="empty-state"><Icon icon="ep:bell" /><span>{{ t('home.noNotices') }}</span></div>
       </article>
     </section>
   </main>
@@ -102,12 +102,13 @@ import { getTenantDashboardOverview, type TenantDashboardOverview } from '@/api/
 import { countTaskApi, processTaskPageMyApplicationApi } from '@/api/bpm/processTask'
 import bpmProcessApi from '@/api/bpm/process'
 
+const { t } = useI18n()
 const router = useRouter()
 const userStore = useUserStore()
 const permissionStore = usePermissionStore()
 const loading = ref(false)
 const bpmLoading = ref(false)
-const username = computed(() => userStore.getUser.nickname || '管理员')
+const username = computed(() => userStore.getUser.nickname || t('home.defaultAdmin'))
 const overview = reactive<TenantDashboardOverview>({ userCount: 0, enabledUserCount: 0, unreadMessageCount: 0, recentNotices: [] })
 const bpmStats = reactive({ pendingCount: 0, myApplicationCount: 0, draftCount: 0, launchableCount: 0 })
 
@@ -127,22 +128,22 @@ const hasBpmAccess = computed(() => hasBpmLaunchAccess.value || hasBpmCenterAcce
 const hasUserAccess = computed(() => can('system:user:query'))
 const hasNoticeAccess = computed(() => can('system:notice:query'))
 const metrics = computed(() => [
-  { label: '团队成员', value: overview.userCount, note: '当前租户全部成员', icon: 'ep:user', tone: 'indigo', path: '/system/user', visible: hasUserAccess.value },
-  { label: '正常账号', value: overview.enabledUserCount, note: '可正常访问后台', icon: 'ep:circle-check-filled', tone: 'mint', path: '/system/user', visible: hasUserAccess.value },
-  { label: '待处理消息', value: overview.unreadMessageCount, note: '需要你的关注', icon: 'ep:message', tone: 'amber', path: '/user/notify-message' }
+  { label: t('home.teamMembers'), value: overview.userCount, note: t('home.teamMembersNote'), icon: 'ep:user', tone: 'indigo', path: '/system/user', visible: hasUserAccess.value },
+  { label: t('home.activeAccounts'), value: overview.enabledUserCount, note: t('home.activeAccountsNote'), icon: 'ep:circle-check-filled', tone: 'mint', path: '/system/user', visible: hasUserAccess.value },
+  { label: t('home.pendingMessages'), value: overview.unreadMessageCount, note: t('home.pendingMessagesNote'), icon: 'ep:message', tone: 'amber', path: '/user/notify-message' }
 ].filter((metric) => metric.visible !== false))
 const quickActions = computed(() => [
-  { label: '成员管理', icon: 'ep:user-filled', tone: 'indigo', path: '/system/user', visible: hasUserAccess.value },
-  { label: '角色与权限', icon: 'ep:key', tone: 'violet', path: '/system/role', visible: can('system:role:query') },
-  { label: '部门结构', icon: 'ep:connection', tone: 'cyan', path: '/system/dept', visible: can('system:dept:query') },
-  { label: '公告管理', icon: 'ep:bell', tone: 'amber', path: '/system/notice', visible: hasNoticeAccess.value }
+  { label: t('home.quickMembers'), icon: 'ep:user-filled', tone: 'indigo', path: '/system/user', visible: hasUserAccess.value },
+  { label: t('home.quickRoles'), icon: 'ep:key', tone: 'violet', path: '/system/role', visible: can('system:role:query') },
+  { label: t('home.quickDepts'), icon: 'ep:connection', tone: 'cyan', path: '/system/dept', visible: can('system:dept:query') },
+  { label: t('home.quickNotices'), icon: 'ep:bell', tone: 'amber', path: '/system/notice', visible: hasNoticeAccess.value }
 ].filter((item) => item.visible))
 const go = (path: string) => router.push(path)
 const formatDate = (value?: string | number) => {
-  if (!value) return '刚刚'
+  if (!value) return t('home.justNow')
   if (typeof value === 'string') return value.slice(0, 10).replaceAll('-', '.')
   const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return '刚刚'
+  if (Number.isNaN(parsed.getTime())) return t('home.justNow')
   return `${parsed.getFullYear()}.${String(parsed.getMonth() + 1).padStart(2, '0')}.${String(parsed.getDate()).padStart(2, '0')}`
 }
 
@@ -194,6 +195,10 @@ onMounted(async () => {
 :global(html.dark) .tenant-workbench{--ink:var(--el-text-color-primary);--muted:var(--el-text-color-secondary)}
 :global(html.dark) .tenant-workbench .metric-card,:global(html.dark) .tenant-workbench .panel{background:var(--el-bg-color);border-color:rgba(255,255,255,.08);box-shadow:0 10px 24px rgba(0,0,0,.16)}
 :global(html.dark) .tenant-workbench .metric-card:hover,:global(html.dark) .tenant-workbench .quick-action:hover{background:var(--el-fill-color-light);box-shadow:0 15px 30px rgba(0,0,0,.25)}
+:global(html.dark) .tenant-workbench .bpm-card{background:var(--el-fill-color-light);border-color:rgba(255,255,255,.08)}
+:global(html.dark) .tenant-workbench .bpm-card:hover{background:var(--el-fill-color);border-color:var(--el-color-primary-light-5);box-shadow:0 10px 24px rgba(0,0,0,.25)}
+:global(html.dark) .tenant-workbench .bpm-card__title,:global(html.dark) .tenant-workbench .bpm-card__count{color:var(--el-text-color-primary)}
+:global(html.dark) .tenant-workbench .bpm-card__sub{color:var(--el-text-color-secondary)}
 :global(html.dark) .tenant-workbench .quick-action{color:var(--el-text-color-primary)}
 :global(html.dark) .tenant-workbench .notice-item{border-bottom-color:rgba(255,255,255,.07)}
 :global(html.dark) .tenant-workbench .notice-content b{color:var(--el-text-color-primary)}

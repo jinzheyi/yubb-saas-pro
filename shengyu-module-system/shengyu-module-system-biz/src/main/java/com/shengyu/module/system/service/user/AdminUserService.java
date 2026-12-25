@@ -11,7 +11,7 @@ import com.shengyu.module.system.controller.admin.user.vo.user.*;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.module.system.dal.dataobject.user.AdminUserDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.io.InputStream;
 import java.util.*;
 import org.springframework.validation.annotation.Validated;
@@ -229,6 +229,13 @@ public interface AdminUserService {
      * @return 結果
      */
     List<UserDeptRespVO> getMyEnableDeptList();
+
+    /**
+     * 获取指定用户关联的部门编号集合（忽略数据权限）
+     * @param userId 用户编号
+     * @return 部门编号集合
+     */
+    Set<Long> getUserDeptIds(Long userId);
 
     /**
      * 校验用户

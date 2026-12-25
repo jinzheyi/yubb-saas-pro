@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <ContentWrap>
     <!-- 搜索工作栏 -->
@@ -10,19 +9,19 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="用户编号" prop="userId">
+      <el-form-item :label="$t('ui.userId')" prop="userId">
         <el-input
           v-model="queryParams.userId"
-          placeholder="请输入用户编号"
+          :placeholder="$t('ui.enterUserId')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="用户类型" prop="userType">
+      <el-form-item :label="$t('ui.userType')" prop="userType">
         <el-select
           v-model="queryParams.userType"
-          placeholder="请选择用户类型"
+          :placeholder="$t('ui.selectUserType')"
           clearable
           class="!w-240px"
         >
@@ -34,30 +33,30 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="应用名" prop="applicationName">
+      <el-form-item :label="$t('ui.appName')" prop="applicationName">
         <el-input
           v-model="queryParams.applicationName"
-          placeholder="请输入应用名"
+          :placeholder="$t('ui.enterAppName')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="异常时间" prop="exceptionTime">
+      <el-form-item :label="$t('v.k0310')" prop="exceptionTime">
         <el-date-picker
           v-model="queryParams.exceptionTime"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="处理状态" prop="processStatus">
+      <el-form-item :label="$t('ui.processStatus')" prop="processStatus">
         <el-select
           v-model="queryParams.processStatus"
-          placeholder="请选择处理状态"
+          :placeholder="$t('v.k0714')"
           clearable
           class="!w-240px"
         >
@@ -70,8 +69,8 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="success"
           plain
@@ -79,7 +78,7 @@
           :loading="exportLoading"
           v-hasPermi="['infra:api-error-log:export']"
         >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
+          <Icon icon="ep:download" class="mr-5px" /> {{ $t('ui.export') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -88,25 +87,25 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="日志编号" align="center" prop="id" />
-      <el-table-column label="用户编号" align="center" prop="userId" />
-      <el-table-column label="用户类型" align="center" prop="userType">
+      <el-table-column :label="$t('ui.logId')" align="center" prop="id" />
+      <el-table-column :label="$t('ui.userId')" align="center" prop="userId" />
+      <el-table-column :label="$t('ui.userType')" align="center" prop="userType">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.USER_TYPE" :value="scope.row.userType" />
         </template>
       </el-table-column>
-      <el-table-column label="应用名" align="center" prop="applicationName" width="200" />
-      <el-table-column label="请求方法" align="center" prop="requestMethod" width="80" />
-      <el-table-column label="请求地址" align="center" prop="requestUrl" width="180" />
+      <el-table-column :label="$t('ui.appName')" align="center" prop="applicationName" width="200" />
+      <el-table-column :label="$t('v.k0611')" align="center" prop="requestMethod" width="80" />
+      <el-table-column :label="$t('v.k0610')" align="center" prop="requestUrl" width="180" />
       <el-table-column
-        label="异常发生时间"
+        :label="$t('v.k0307')"
         align="center"
         prop="exceptionTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="异常名" align="center" prop="exceptionName" width="180" />
-      <el-table-column label="处理状态" align="center" prop="processStatus">
+      <el-table-column :label="$t('v.k0308')" align="center" prop="exceptionName" width="180" />
+      <el-table-column :label="$t('ui.processStatus')" align="center" prop="processStatus">
         <template #default="scope">
           <dict-tag
             :type="DICT_TYPE.INFRA_API_ERROR_LOG_PROCESS_STATUS"
@@ -114,7 +113,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200">
+      <el-table-column :label="$t('ui.actions')" align="center" width="200">
         <template #default="scope">
           <el-button
             link
@@ -122,7 +121,7 @@
             @click="openDetail(scope.row)"
             v-hasPermi="['infra:api-error-log:query']"
           >
-            详细
+            {{ $t('ui.detail') }}
           </el-button>
           <el-button
             link
@@ -131,7 +130,7 @@
             @click="handleProcess(scope.row.id, InfraApiErrorLogProcessStatusEnum.DONE)"
             v-hasPermi="['infra:api-error-log:update-status']"
           >
-            已处理
+            {{ $t('ui.processed') }}
           </el-button>
           <el-button
             link
@@ -140,7 +139,7 @@
             @click="handleProcess(scope.row.id, InfraApiErrorLogProcessStatusEnum.IGNORE)"
             v-hasPermi="['infra:api-error-log:update-status']"
           >
-            已忽略
+            {{ $t('ui.ignored') }}
           </el-button>
         </template>
       </el-table-column>

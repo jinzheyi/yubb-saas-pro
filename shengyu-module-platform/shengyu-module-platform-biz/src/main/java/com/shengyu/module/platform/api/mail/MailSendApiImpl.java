@@ -4,7 +4,7 @@ import com.shengyu.module.platform.service.mail.MailSendService;
 
 import java.io.File;
 import java.util.Map;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 

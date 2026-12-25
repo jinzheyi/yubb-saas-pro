@@ -7,31 +7,31 @@
       :rules="formRules"
       label-width="140px"
     >
-      <el-form-item label="订阅时长" prop="durationType">
+      <el-form-item :label="$t('v.k0597')" prop="durationType">
         <el-radio-group v-model="formData.durationType">
           <el-radio-button
             v-for="item in durationOptions"
             :key="item.value"
-            :label="item.value"
+            :value="item.value"
             :disabled="item.disabled"
           >
             {{ item.label }}
           </el-radio-button>
         </el-radio-group>
       </el-form-item>
-      <el-form-item v-if="selectedPrice != null" label="订阅价格">
+      <el-form-item v-if="selectedPrice != null" :label="$t('v.k0595')">
         <span class="price-text">¥{{ fenToYuan(selectedPrice) }}</span>
         <span class="price-tip">（审批通过后按所选时长生效{{ isRenewal ? '，有效期自动顺延' : '' }}）</span>
       </el-form-item>
-      <el-form-item label="申请原因" prop="note">
-        <el-input v-model="formData.note" placeholder="请输入申请原因" type="textarea" />
+      <el-form-item :label="$t('v.k0500')" prop="note">
+        <el-input v-model="formData.note" :placeholder="$t('v.k0675')" type="textarea" />
       </el-form-item>
     </el-form>
     <template #footer>
       <el-button :disabled="formLoading" type="primary" @click="submitForm">
         {{ isRenewal ? '提交续订' : '提交申请' }}
       </el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

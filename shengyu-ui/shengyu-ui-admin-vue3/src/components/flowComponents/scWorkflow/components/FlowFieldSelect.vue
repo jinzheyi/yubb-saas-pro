@@ -27,11 +27,11 @@
     </el-select>
     <el-tooltip
       v-if="isCustomValue"
-      content="这不是表单字段，而是一个自定义变量：运行时从流程变量中取值。请确认流程中已有节点为它赋值，否则它将始终为空。"
+      :content="$t('bpm.k1361')"
       placement="top"
       :max-width="320"
     >
-      <el-tag size="small" type="warning" effect="plain" class="shrink-0">自定义变量</el-tag>
+      <el-tag size="small" type="warning" effect="plain" class="shrink-0">{{ $t('bpm.k1098') }}</el-tag>
     </el-tooltip>
   </div>
 </template>

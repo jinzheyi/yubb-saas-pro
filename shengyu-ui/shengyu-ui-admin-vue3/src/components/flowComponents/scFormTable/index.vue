@@ -2,7 +2,7 @@
 	<div ref="scFormTableRef" class="sc-form-table">
 		<el-table ref="tableRef" :data="data" border stripe>
 			<el-table-column type="index" width="65" fixed="left">
-				<template #header>序号</template>
+				<template #header>{{ $t('bpm.k0541') }}</template>
 				<template #default="scope">
 					<span class="text-center">{{ scope.$index + 1 }}</span>
 				</template>

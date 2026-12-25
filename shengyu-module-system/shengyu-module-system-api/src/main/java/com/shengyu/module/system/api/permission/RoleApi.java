@@ -4,7 +4,7 @@ import com.shengyu.module.system.api.permission.dto.RoleCreateReqDTO;
 import com.shengyu.module.system.api.permission.dto.RoleSimpleRespDTO;
 import org.springframework.lang.Nullable;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.List;
 

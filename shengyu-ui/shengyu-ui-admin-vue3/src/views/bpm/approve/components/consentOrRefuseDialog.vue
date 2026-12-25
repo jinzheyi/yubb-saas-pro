@@ -1,16 +1,16 @@
 <template>
   <!-- 同意 拒绝 弹窗  同意/拒绝审批 -->
-  <el-dialog v-model="operaVisibleDialog" class="le-dialog" :title="currentTip + '审批'" width="700" destroy-on-close :close-on-click-modal="false">
+  <el-dialog v-model="operaVisibleDialog" class="le-dialog" :title="currentTip + $t('bpm.k0443')" width="700" destroy-on-close :close-on-click-modal="false">
     <el-form ref="formRef" v-loading="uploadLoading" label-position="top" element-loading-text="图片上传中..." :model="form" label-width="80px">
       <el-form-item
         v-if="rejectStart === 3 && currentType === 'reject' && lowSaveFlag"
-        label="驳回重新审批策略"
+        :label="$t('bpm.k1462')"
         prop="customRejectStart"
-        :rules="[{ required: true, message: '请选择驳回重新审批策略' }]"
+        :rules="[{ required: true, message: $t('bpm.k1301') }]"
       >
-        <el-select v-model="form.customRejectStart" placeholder="请选择驳回重新审批策略">
-          <el-option label="提交后顺序执行" :value="1" />
-          <el-option label="返回本节点执行" :value="2" />
+        <el-select v-model="form.customRejectStart" :placeholder="$t('bpm.k1301')">
+          <el-option :label="$t('bpm.k0694')" :value="1" />
+          <el-option :label="$t('bpm.k1358')" :value="2" />
         </el-select>
       </el-form-item>
 
@@ -20,24 +20,24 @@
         prop="nodeKey"
         :rules="[{ required: true, message: currentType === 'reject' ? '驳回节点' : '回退节点' }]"
       >
-        <el-select v-model="form.nodeKey" placeholder="请选择节点">
+        <el-select v-model="form.nodeKey" :placeholder="$t('bpm.k1286')">
           <el-option v-for="item in rollbackOptions" :key="item.nodeKey" :label="item.nodeName" :value="item.nodeKey" />
         </el-select>
       </el-form-item>
 
-      <el-form-item v-if="lowSaveFlag" label="审批意见" prop="content" :rules="[{ required: true, message: '审批意见不能为空' }]">
-        <el-input v-model="form.content" type="textarea" placeholder="请输入内容" maxlength="200" show-word-limit/>
+      <el-form-item v-if="lowSaveFlag" :label="$t('ui.approvalComment')" prop="content" :rules="[{ required: true, message: $t('bpm.k0464') }]">
+        <el-input v-model="form.content" type="textarea" :placeholder="$t('ui.enterContent')" maxlength="200" show-word-limit/>
       </el-form-item>
 
-      <el-form-item v-if="nodeModelsData.length" label="下一节点审批人" prop="assigneeMap" :rules="assigneeMapRules">
+      <el-form-item v-if="nodeModelsData.length" :label="$t('bpm.k0056')" prop="assigneeMap" :rules="assigneeMapRules">
         <el-timeline>
           <el-timeline-item v-for="(item, index) in nodeModelsData" :key="index" placement="top" :timestamp="item.nodeName">
             <div class="flex">
               <!-- type： 1[审核人]   2[抄送人]   4[条件路由]   5[子流程]  6[延时处理] 7[触发器]   8[并行路由]  9[包容路由]  10[路由分支]-->
               <template v-if="item.type === 1">
                 <div v-if="[2, 5].indexOf(item.setType) > -1">
-                  <el-tag v-if="item.setType === 5" type="primary">{{ setTypeOptions_config[item.setType] }}</el-tag>
-                  <el-tag v-if="item.setType === 2" type="primary">{{ item.examineLevel === 1 ? '直接主管' : `发起人的第${item.examineLevel}级主管` }}</el-tag>
+                  <el-tag v-if="item.setType === 5" type="primary">{{ $t(setTypeOptions_config[item.setType]) }}</el-tag>
+                  <el-tag v-if="item.setType === 2" type="primary">{{ item.examineLevel === 1 ? $t('bpm.k0987') : `发起人的第${item.examineLevel}级主管` }}</el-tag>
                 </div>
 
                 <!-- <template v-if="item.setType === 4">
@@ -50,7 +50,7 @@
                   </div>
 
                   <div v-if="item.nodeCandidate.type === 0" class="mr-2">
-                    <el-tooltip content="添加用户" placement="bottom">
+                    <el-tooltip :content="$t('ui.addUser')" placement="bottom">
                       <el-button style="width: 32px" @click="selectHandler(item, 1)">
                         <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
                       </el-button>
@@ -77,7 +77,7 @@
         </el-timeline>
       </el-form-item>
 
-      <el-form-item v-if="currentType !== 'refuse' &&currentType !== 'reject' && lowSaveFlag" label="推荐回复" class="reply" style="row-gap: 10px;">
+      <el-form-item v-if="currentType !== 'refuse' &&currentType !== 'reject' && lowSaveFlag" :label="$t('bpm.k0689')" class="reply" style="row-gap: 10px;">
         <el-tag v-for="(label, index) in buttonLabels" :key="index" type="info" class="ml-2 cursor-pointer" @click="appendToApprovalComments(label)">
           {{ label }}
         </el-tag>
@@ -86,14 +86,14 @@
       <!-- <el-form-item v-if="currentType === 'reject' && lowSaveFlag" prop="termination">
         <el-checkbox v-model="form.termination" label="终止流程" />
       </el-form-item> -->
-      <el-form-item prop="fileArgs" label="附件">
+      <el-form-item prop="fileArgs" :label="$t('ui.attachment')">
         <ApprovalFileUpload v-model="form.fileArgs" />
       </el-form-item>
     </el-form>
     <template #footer>
       <span class="dialog-footer">
-        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">取 消</el-button>
-        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">确 定</el-button>
+        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">{{ $t('bpm.k0290') }}</el-button>
+        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">{{ $t('bpm.k0997') }}</el-button>
       </span>
     </template>
 
@@ -112,6 +112,7 @@
   import { getDictItems } from '@/api/common/api';
   import UseSelect from '@/components/flowComponents/scWorkflow/select.vue';
   import { setTypeOptions_config } from '@/components/flowComponents/scWorkflow/nodes/config';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     // 弹窗是否显示
@@ -324,7 +325,7 @@
       }
       if (!data) {
         ElMessage({
-          message: '执行失败',
+          message: bt('bpm.k0647'),
           type: 'error',
         });
         return;

@@ -15,53 +15,53 @@
     <div class="monitor-metrics-strip">
       <div class="metric-card" :class="{ active: activeMetricFilter === 'running' }" @click="filterByMetric('running', [0])">
         <div class="metric-label">
-          运行中实例
+          {{ $t('bpm.k1349') }}
           <el-tooltip :content="METRIC_TIPS.running" placement="top">
             <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
           </el-tooltip>
         </div>
         <div class="metric-value primary">{{ metrics.runningCount }}</div>
-        <div class="metric-sub">在途逾期 {{ metrics.runningOverdueCount }} 个 · 点击筛选审批中</div>
+        <div class="metric-sub">{{ $t('bpm.monitorRunningSub', { count: metrics.runningOverdueCount }) }}</div>
       </div>
       <div class="metric-card" :class="{ active: activeMetricFilter === 'timeout' }" @click="filterByMetric('timeout', [4])">
         <div class="metric-label">
-          超时/逾期实例
+          {{ $t('bpm.k1315') }}
           <el-tooltip :content="METRIC_TIPS.timeout" placement="top">
             <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
           </el-tooltip>
         </div>
         <div class="metric-value warning">{{ metrics.timeoutCount }}</div>
-        <div class="metric-sub">超时结束 {{ metrics.timeoutClosedCount }} · 在途逾期 {{ metrics.runningOverdueCount }}</div>
+        <div class="metric-sub">{{ $t('bpm.monitorTimeoutSub', { closed: metrics.timeoutClosedCount, overdue: metrics.runningOverdueCount }) }}</div>
       </div>
       <div class="metric-card" :class="{ active: activeMetricFilter === 'trigger' }" @click="filterByMetric('trigger', [])">
         <div class="metric-label">
-          触发器异常/待重试
+          {{ $t('bpm.k1147') }}
           <el-tooltip :content="`${METRIC_TIPS.triggerError} ${METRIC_TIPS.triggerSuccessRate}`" placement="top">
             <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
           </el-tooltip>
         </div>
         <div class="metric-value danger">{{ metrics.triggerErrorCount }}</div>
-        <div class="metric-sub">成功率 {{ formatRate(metrics.triggerSuccessRate) }} · 死信 {{ metrics.triggerDeadLetterCount }} 条</div>
+        <div class="metric-sub">{{ $t('bpm.monitorTriggerSub', { rate: formatRate(metrics.triggerSuccessRate), dead: metrics.triggerDeadLetterCount }) }}</div>
       </div>
       <div class="metric-card" :class="{ active: activeMetricFilter === 'completed' }" @click="filterByMetric('completed', [1])">
         <div class="metric-label">
-          已办结 · 平均耗时
+          {{ $t('bpm.k0511') }}
           <el-tooltip :content="`${METRIC_TIPS.completed} ${METRIC_TIPS.avgDuration}`" placement="top">
             <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
           </el-tooltip>
         </div>
         <div class="metric-value success">{{ metrics.completedCount }} <span class="metric-unit">/ {{ formatDurationMinutes(metrics.avgDurationMinutes) }}</span></div>
-        <div class="metric-sub">点击查看已通过实例</div>
+        <div class="metric-sub">{{ $t('bpm.k0955') }}</div>
       </div>
       <div class="metric-card">
         <div class="metric-label">
-          自动通过率
+          {{ $t('bpm.k1094') }}
           <el-tooltip :content="METRIC_TIPS.autoPassRate" placement="top">
             <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
           </el-tooltip>
         </div>
         <div class="metric-value primary">{{ formatRate(metrics.autoPassRate) }}</div>
-        <div class="metric-sub">自动通过 {{ metrics.autoPassCount }} / 已办结任务 {{ metrics.handledTaskCount }}</div>
+        <div class="metric-sub">{{ $t('bpm.monitorAutoPassSub', { auto: metrics.autoPassCount, total: metrics.handledTaskCount }) }}</div>
       </div>
     </div>
 
@@ -70,14 +70,14 @@
       <div class="insight-card trend-card">
         <div class="insight-header">
           <span class="insight-title">
-            近 7 日趋势
+            {{ $t('bpm.k1353') }}
             <el-tooltip :content="METRIC_TIPS.trend" placement="top">
               <el-icon class="metric-tip" @click.stop><QuestionFilled /></el-icon>
             </el-tooltip>
           </span>
           <span class="trend-legend">
-            <i class="legend-dot started"></i>发起
-            <i class="legend-dot completed"></i>办结
+            <i class="legend-dot started"></i>{{ $t('bpm.k0269') }}
+            <i class="legend-dot completed"></i>{{ $t('bpm.k0240') }}
           </span>
         </div>
         <div v-if="trendBars.length" class="trend-bars">
@@ -85,7 +85,7 @@
             v-for="item in trendBars"
             :key="item.date"
             class="trend-col"
-            :title="`${item.date}：发起 ${item.startedCount}，办结 ${item.completedCount}，拒绝 ${item.rejectedCount}，超时 ${item.timeoutCount}`"
+            :title="$t('bpm.monitorTrendTitle', { date: item.date, started: item.startedCount, completed: item.completedCount, rejected: item.rejectedCount, timeout: item.timeoutCount })"
           >
             <div class="trend-bar-pair">
               <div class="trend-bar started" :style="{ height: item.startedHeight + '%' }"></div>
@@ -94,20 +94,20 @@
             <div class="trend-date">{{ item.shortDate }}</div>
           </div>
         </div>
-        <el-empty v-else description="暂无趋势数据" :image-size="48" />
+        <el-empty v-else :description="$t('bpm.k0805')" :image-size="48" />
       </div>
       <div class="insight-card node-card">
         <div class="insight-header">
-          <span class="insight-title">节点耗时 / 瓶颈分析</span>
-          <el-button type="primary" link @click="openNodeDuration">查看详情</el-button>
+          <span class="insight-title">{{ $t('bpm.k1109') }}</span>
+          <el-button type="primary" link @click="openNodeDuration">{{ $t('ui.viewDetail') }}</el-button>
         </div>
         <div v-if="topNodeDurations.length" class="node-top-list">
           <div v-for="(item, idx) in topNodeDurations" :key="item.nodeKey || idx" class="node-top-item">
             <span class="node-top-name">{{ item.nodeName || item.nodeKey }}</span>
-            <span class="node-top-meta">{{ item.taskCount }} 次 · 平均 {{ formatDurationMinutes(item.avgDurationMinutes) }} · 最大 {{ formatDurationMinutes(item.maxDurationMinutes) }}</span>
+            <span class="node-top-meta">{{ $t('bpm.monitorNodeMeta', { count: item.taskCount, avg: formatDurationMinutes(item.avgDurationMinutes), max: formatDurationMinutes(item.maxDurationMinutes) }) }}</span>
           </div>
         </div>
-        <el-empty v-else description="暂无节点耗时数据" :image-size="48" />
+        <el-empty v-else :description="$t('bpm.k0802')" :image-size="48" />
       </div>
     </div>
 
@@ -122,7 +122,7 @@
           <span v-if="record?.taskActorList && record?.taskActorList.length > 0">
             {{record.taskActorList?.map(e => e.actorName).join('、')}}
           </span>
-          <span v-else>无</span>
+          <span v-else>{{ $t('bpm.k0766') }}</span>
         </template>
       </template>
       <!--操作栏-->
@@ -131,19 +131,19 @@
           <TableAction :actions="getTableAction(record)" />
           <el-dropdown trigger="click" @command="(cmd) => handleMoreCommand(cmd, record)">
             <el-button link type="primary" size="small">
-              更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+              {{ $t('bpm.k0810') }}<el-icon class="el-icon--right"><ArrowDown /></el-icon>
             </el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="cc">抄送</el-dropdown-item>
-                <el-dropdown-item command="variable">流程变量</el-dropdown-item>
-                <el-dropdown-item command="audit">干预审计</el-dropdown-item>
-                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="urge">督办提醒</el-dropdown-item>
-                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="forceArchive">强制归档</el-dropdown-item>
-                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="terminate" divided>终止</el-dropdown-item>
-                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="destroy">作废</el-dropdown-item>
-                <el-dropdown-item v-if="[2, 3, 4, 5].includes(Number(record.instanceState))" command="resume" divided>唤醒</el-dropdown-item>
-                <el-dropdown-item command="remove" divided style="color: #dc2626">删除</el-dropdown-item>
+                <el-dropdown-item command="cc">{{ $t('ui.cc') }}</el-dropdown-item>
+                <el-dropdown-item command="variable">{{ $t('bpm.k0886') }}</el-dropdown-item>
+                <el-dropdown-item command="audit">{{ $t('bpm.k0535') }}</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="urge">{{ $t('bpm.k0991') }}</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="forceArchive">{{ $t('bpm.k0569') }}</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="terminate" divided>{{ $t('bpm.k1051') }}</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="destroy">{{ $t('bpm.k0126') }}</el-dropdown-item>
+                <el-dropdown-item v-if="[2, 3, 4, 5].includes(Number(record.instanceState))" command="resume" divided>{{ $t('bpm.k0355') }}</el-dropdown-item>
+                <el-dropdown-item command="remove" divided style="color: #dc2626">{{ $t('bpm.k0223') }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -167,7 +167,7 @@
     <JumpApproveDialog v-if="rollbackVisible" v-model="rollbackVisible" :taskId="itemTaskId" :instanceId="itemInstanceId" @success-cb="handleSuccess"/>
 
     <!-- 流程详情抽屉（穿透至 ApprovalDetailItem） -->
-    <el-drawer v-model="detailVisible" title="流程实例详情" size="72%" destroy-on-close>
+    <el-drawer v-model="detailVisible" :title="$t('bpm.k0896')" size="72%" destroy-on-close>
       <ApprovalDetailItem
         v-if="detailVisible && detailRecord"
         :instanceId="String(detailRecord.instanceId)"
@@ -179,12 +179,12 @@
     </el-drawer>
 
     <!-- 流程变量查看弹窗 -->
-    <el-dialog v-model="variableVisible" title="流程运行变量（Runtime Variables）" width="680px" destroy-on-close>
+    <el-dialog v-model="variableVisible" :title="$t('bpm.k0916')" width="680px" destroy-on-close>
       <pre class="json-preview-box">{{ variableJson }}</pre>
     </el-dialog>
 
     <!-- 运维干预审计日志弹窗 -->
-    <el-dialog v-model="auditVisible" title="运维干预审计日志" width="760px" destroy-on-close>
+    <el-dialog v-model="auditVisible" :title="$t('bpm.k1347')" width="760px" destroy-on-close>
       <el-timeline v-if="auditLogs.length > 0">
         <el-timeline-item
           v-for="item in auditLogs"
@@ -195,68 +195,68 @@
           <div class="audit-card">
             <div class="audit-header">
               <el-tag size="small" type="warning">{{ ACTION_LABEL_MAP[item.actionType] || item.actionType }}</el-tag>
-              <el-tag size="small" type="info" effect="plain">{{ HOOK_TYPE_LABEL_MAP[item.hookType] || '运维干预' }}</el-tag>
-              <span class="audit-operator">操作人：{{ item.operatorName || item.operatorId || '系统' }}</span>
+              <el-tag size="small" type="info" effect="plain">{{ HOOK_TYPE_LABEL_MAP[item.hookType] || $t('bpm.k1346') }}</el-tag>
+              <span class="audit-operator">操作人：{{ item.operatorName || item.operatorId || $t('bpm.k1037') }}</span>
               <span v-if="item.traceId" class="audit-trace">
                 traceId：{{ item.traceId }}
-                <el-button link type="primary" size="small" @click="openTraceChain(item.traceId)">查看同链路</el-button>
+                <el-button link type="primary" size="small" @click="openTraceChain(item.traceId)">{{ $t('bpm.k0845') }}</el-button>
               </span>
             </div>
             <div v-if="item.reason" class="audit-reason">原因：{{ item.reason }}</div>
             <div v-if="item.diff && item.diff.length" class="audit-diff-table">
               <el-table :data="item.diff" size="small" border max-height="260">
-                <el-table-column prop="field" label="字段" width="150" show-overflow-tooltip />
-                <el-table-column prop="before" label="变更前" show-overflow-tooltip />
-                <el-table-column prop="after" label="变更后" show-overflow-tooltip />
-                <el-table-column label="状态" width="76" align="center">
+                <el-table-column prop="field" :label="$t('bpm.k0426')" width="150" show-overflow-tooltip />
+                <el-table-column prop="before" :label="$t('bpm.k0296')" show-overflow-tooltip />
+                <el-table-column prop="after" :label="$t('bpm.k0298')" show-overflow-tooltip />
+                <el-table-column :label="$t('ui.status')" width="76" align="center">
                   <template #default="{ row }">
-                    <el-tag v-if="row.changed" size="small" type="warning">变更</el-tag>
-                    <span v-else class="audit-unchanged">未变</span>
+                    <el-tag v-if="row.changed" size="small" type="warning">{{ $t('bpm.k0295') }}</el-tag>
+                    <span v-else class="audit-unchanged">{{ $t('bpm.k0817') }}</span>
                   </template>
                 </el-table-column>
               </el-table>
             </div>
             <details v-if="item.beforeJson || item.afterJson" class="audit-diff">
-              <summary>查看原始快照</summary>
-              <div v-if="item.beforeJson" class="diff-block"><strong>变更前：</strong><pre>{{ item.beforeJson }}</pre></div>
-              <div v-if="item.afterJson" class="diff-block"><strong>变更后：</strong><pre>{{ item.afterJson }}</pre></div>
+              <summary>{{ $t('bpm.k0844') }}</summary>
+              <div v-if="item.beforeJson" class="diff-block"><strong>{{ $t('bpm.k0297') }}</strong><pre>{{ item.beforeJson }}</pre></div>
+              <div v-if="item.afterJson" class="diff-block"><strong>{{ $t('bpm.k0299') }}</strong><pre>{{ item.afterJson }}</pre></div>
             </details>
           </div>
         </el-timeline-item>
       </el-timeline>
-      <el-empty v-else description="暂无运维干预审计记录" />
+      <el-empty v-else :description="$t('bpm.k0806')" />
     </el-dialog>
 
     <!-- 节点耗时/瓶颈分析弹窗 -->
-    <el-dialog v-model="nodeDurationVisible" title="节点耗时 / 瓶颈分析" width="760px" destroy-on-close>
+    <el-dialog v-model="nodeDurationVisible" :title="$t('bpm.k1109')" width="760px" destroy-on-close>
       <div class="node-duration-toolbar">
         <el-radio-group v-model="nodeDurationDays" size="small" @change="loadNodeDuration">
-          <el-radio-button :label="7">近 7 日</el-radio-button>
-          <el-radio-button :label="30">近 30 日</el-radio-button>
-          <el-radio-button :label="90">近 90 日</el-radio-button>
+          <el-radio-button :value="7">{{ $t('bpm.k1352') }}</el-radio-button>
+          <el-radio-button :value="30">{{ $t('bpm.k1351') }}</el-radio-button>
+          <el-radio-button :value="90">{{ $t('bpm.k1354') }}</el-radio-button>
         </el-radio-group>
         <span class="node-duration-tip">{{ METRIC_TIPS.nodeDuration }}</span>
       </div>
       <el-table v-loading="nodeDurationLoading" :data="nodeDurationList" size="small" border max-height="420">
         <el-table-column type="index" label="#" width="50" align="center" />
-        <el-table-column prop="nodeName" label="节点名称" min-width="160" show-overflow-tooltip>
+        <el-table-column prop="nodeName" :label="$t('ui.nodeName')" min-width="160" show-overflow-tooltip>
           <template #default="{ row, $index }">
             <span>{{ row.nodeName || row.nodeKey }}</span>
-            <el-tag v-if="$index === 0 && nodeDurationList.length > 1" size="small" type="danger" class="ml-2">瓶颈</el-tag>
+            <el-tag v-if="$index === 0 && nodeDurationList.length > 1" size="small" type="danger" class="ml-2">{{ $t('bpm.k0966') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="taskCount" label="任务数" width="80" align="center" />
-        <el-table-column label="平均耗时" width="130" align="right">
+        <el-table-column prop="taskCount" :label="$t('bpm.k0116')" width="80" align="center" />
+        <el-table-column :label="$t('bpm.k0537')" width="130" align="right">
           <template #default="{ row }">{{ formatDurationMinutes(row.avgDurationMinutes) }}</template>
         </el-table-column>
-        <el-table-column label="最大耗时" width="130" align="right">
+        <el-table-column :label="$t('bpm.k0812')" width="130" align="right">
           <template #default="{ row }">{{ formatDurationMinutes(row.maxDurationMinutes) }}</template>
         </el-table-column>
-        <el-table-column label="最小耗时" width="130" align="right">
+        <el-table-column :label="$t('bpm.k0813')" width="130" align="right">
           <template #default="{ row }">{{ formatDurationMinutes(row.minDurationMinutes) }}</template>
         </el-table-column>
       </el-table>
-      <el-empty v-if="!nodeDurationLoading && !nodeDurationList.length" description="所选时间范围内暂无已办结节点任务" :image-size="60" />
+      <el-empty v-if="!nodeDurationLoading && !nodeDurationList.length" :description="$t('bpm.k0636')" :image-size="60" />
     </el-dialog>
 
     <!-- 按 traceId 查看同链路日志弹窗 -->
@@ -266,27 +266,27 @@
         <el-timeline v-if="traceData.auditLogs.length">
           <el-timeline-item v-for="item in traceData.auditLogs" :key="'a' + item.id" :timestamp="item.createTime" placement="top">
             <el-tag size="small" type="warning">{{ ACTION_LABEL_MAP[item.actionType] || item.actionType }}</el-tag>
-            <span class="audit-operator"> 操作人：{{ item.operatorName || item.operatorId || '系统' }}</span>
+            <span class="audit-operator"> 操作人：{{ item.operatorName || item.operatorId || $t('bpm.k1037') }}</span>
             <span v-if="item.reason" class="trace-reason"> 原因：{{ item.reason }}</span>
           </el-timeline-item>
         </el-timeline>
-        <el-empty v-else description="该链路暂无审计日志" :image-size="48" />
+        <el-empty v-else :description="$t('bpm.k1182')" :image-size="48" />
         <div class="trace-section-title">触发器执行日志（{{ traceData.triggerLogs.length }}）</div>
         <el-table v-if="traceData.triggerLogs.length" :data="traceData.triggerLogs" size="small" border max-height="260">
-          <el-table-column prop="nodeName" label="节点" width="130" show-overflow-tooltip />
-          <el-table-column prop="actionCode" label="动作" width="120" show-overflow-tooltip />
-          <el-table-column label="状态" width="90" align="center">
+          <el-table-column prop="nodeName" :label="$t('ui.node')" width="130" show-overflow-tooltip />
+          <el-table-column prop="actionCode" :label="$t('bpm.k0244')" width="120" show-overflow-tooltip />
+          <el-table-column :label="$t('ui.status')" width="90" align="center">
             <template #default="{ row }">
               <el-tag size="small" :type="row.execStatus === 1 ? 'success' : row.execStatus === 3 ? 'danger' : 'warning'">
                 {{ TRIGGER_STATUS_MAP[row.execStatus] || row.execStatus }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="retryCount" label="重试" width="70" align="center" />
-          <el-table-column prop="createTime" label="时间" width="170" />
-          <el-table-column prop="errorMsg" label="异常信息" show-overflow-tooltip />
+          <el-table-column prop="retryCount" :label="$t('bpm.k1437')" width="70" align="center" />
+          <el-table-column prop="createTime" :label="$t('bpm.k0773')" width="170" />
+          <el-table-column prop="errorMsg" :label="$t('bpm.k0560')" show-overflow-tooltip />
         </el-table>
-        <el-empty v-else description="该链路暂无触发器日志" :image-size="48" />
+        <el-empty v-else :description="$t('bpm.k1183')" :image-size="48" />
       </div>
     </el-dialog>
   </div>
@@ -347,6 +347,7 @@
   import DeliverToReviewDialog from '@/views/bpm/approve/components/deliverToReviewDialog.vue';
   import JumpApproveDialog from './jumpApproveDialog.vue'
   import ApprovalDetailItem from '@/views/bpm/approve/components/approvalDetailItem.vue';
+import { bt } from '@/utils/bpmI18n'
   const listCacheStore = useListCacheStore();
   const taskProcessInfo = useTaskProcessStore();
 
@@ -364,7 +365,7 @@
   //注册table数据
   const { tableContext } = useListPage({
     tableProps: {
-      title: '流程监控',
+      title: bt('bpm.k0908'),
       api: list,
       showTableSetting: false,
       beforeFetch: (params) => {
@@ -681,10 +682,10 @@
       await ElMessageBox.confirm(
         `将向「${record.processName || '该流程'}」当前全部待办人发送催办提醒，确认督办？`,
         '督办提醒',
-        { confirmButtonText: '确认督办', cancelButtonText: '取消', type: 'warning' }
+        { confirmButtonText: bt('bpm.k1016'), cancelButtonText: bt('bpm.k0293'), type: 'warning' }
       );
       await urgeInstance(record.instanceId);
-      ElMessage.success('督办提醒已发送');
+      ElMessage.success(bt('bpm.k0992'));
     } catch (e) {
       if (e !== 'cancel') console.error(e);
     }
@@ -693,17 +694,17 @@
   const onForceArchive = async (record) => {
     try {
       const { value: reason } = await ElMessageBox.prompt(
-        '强制归档将自动通过该流程的全部在途任务并正常结束归档，仅作为运维兜底手段，请谨慎操作。',
+        bt('bpm.k0570'),
         '强制归档流程',
         {
-          confirmButtonText: '确认归档',
-          cancelButtonText: '取消',
+          confirmButtonText: bt('bpm.k1012'),
+          cancelButtonText: bt('bpm.k0293'),
           inputPlaceholder: '请输入归档原因（必填，将记入干预审计）',
           inputValidator: (val) => (val && val.trim().length > 0 ? true : '请输入归档原因'),
         }
       );
       await forceArchiveInstance(record.instanceId, reason.trim());
-      ElMessage.success('流程实例已强制归档');
+      ElMessage.success(bt('bpm.k0894'));
       handleSuccess();
     } catch (e) {
       if (e !== 'cancel') console.error(e);
@@ -712,13 +713,13 @@
 
   const onTerminate = async (record) => {
     try {
-      const { value: reason } = await ElMessageBox.prompt('请输入终止该流程实例的原因', '强制终止流程', {
-        confirmButtonText: '确认终止',
-        cancelButtonText: '取消',
+      const { value: reason } = await ElMessageBox.prompt(bt('bpm.k1247'), bt('bpm.k0572'), {
+        confirmButtonText: bt('bpm.k1017'),
+        cancelButtonText: bt('bpm.k0293'),
         inputValidator: (val) => (val && val.trim().length > 0 ? true : '请输入终止原因'),
       });
       await terminateInstance(record.instanceId, reason.trim());
-      ElMessage.success('流程实例已终止');
+      ElMessage.success(bt('bpm.k0895'));
       handleSuccess();
     } catch (e) {
       if (e !== 'cancel') console.error(e);
@@ -727,13 +728,13 @@
 
   const onResume = async (record) => {
     try {
-      const { value: reason } = await ElMessageBox.prompt('请输入唤醒恢复该流程实例的原因', '唤醒流程实例', {
-        confirmButtonText: '确认唤醒',
-        cancelButtonText: '取消',
+      const { value: reason } = await ElMessageBox.prompt(bt('bpm.k1234'), bt('bpm.k0356'), {
+        confirmButtonText: bt('bpm.k1010'),
+        cancelButtonText: bt('bpm.k0293'),
         inputValidator: (val) => (val && val.trim().length > 0 ? true : '请输入唤醒原因'),
       });
       await resumeInstance(record.instanceId, reason.trim());
-      ElMessage.success('流程实例已唤醒');
+      ElMessage.success(bt('bpm.k0893'));
       handleSuccess();
     } catch (e) {
       if (e !== 'cancel') console.error(e);
@@ -742,13 +743,13 @@
 
   const onDestroy = async (record) => {
     try {
-      const { value: opinion } = await ElMessageBox.prompt('作废后流程不可再流转，请输入作废原因', '作废流程实例', {
-        confirmButtonText: '确认作废',
-        cancelButtonText: '取消',
+      const { value: opinion } = await ElMessageBox.prompt(bt('bpm.k0127'), bt('bpm.k0128'), {
+        confirmButtonText: bt('bpm.k1006'),
+        cancelButtonText: bt('bpm.k0293'),
         inputValidator: (val) => (val && val.trim().length > 0 ? true : '请输入作废原因'),
       });
       await destroyInstance({ instanceId: record.instanceId, opinion: opinion.trim() });
-      ElMessage.success('流程实例已作废');
+      ElMessage.success(bt('bpm.k0892'));
       handleSuccess();
     } catch (e) {
       if (e !== 'cancel') console.error(e);
@@ -757,11 +758,11 @@
 
   const onRemove = async (record) => {
     try {
-      await ElMessageBox.confirm(`确认永久删除流程实例【${record.processName || record.instanceId}】吗？`, '删除确认', {
+      await ElMessageBox.confirm(`确认永久删除流程实例【${record.processName || record.instanceId}】吗？`, bt('bpm.k0231'), {
         type: 'warning',
       });
       await removeInstances([record.instanceId]);
-      ElMessage.success('删除成功');
+      ElMessage.success(bt('bpm.k0226'));
       handleSuccess();
     } catch (e) {
       if (e !== 'cancel') console.error(e);
@@ -786,7 +787,7 @@
   //转交审批
   const onDeliverTo = (record) => {
     if (!record.taskActorList || record.taskActorList.length === 0) {
-      ElMessage.warning('当前实例暂无可转交的活动任务');
+      ElMessage.warning(bt('bpm.k0576'));
       return;
     }
     itemInstanceId.value = record.instanceId;
@@ -810,20 +811,20 @@
   function getTableAction(record) {
     return [
       {
-        label: '详情',
+        label: bt('bpm.k1184'),
         onClick: onViewDetail.bind(null, record),
       },
       {
-        label: '修改',
+        label: bt('bpm.k0143'),
         onClick: onEdit.bind(null, record),
       },
       {
-        label: '转交',
+        label: bt('bpm.k1329'),
         ifShow: record.taskId?.length > 0,
         onClick: onDeliverTo.bind(null, record),
       },
       {
-        label: '跳转',
+        label: bt('bpm.k1325'),
         ifShow: record.taskId?.length > 0,
         onClick: onJumpTo.bind(null, record),
       }

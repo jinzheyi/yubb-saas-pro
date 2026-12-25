@@ -5,7 +5,7 @@ import com.shengyu.module.infra.dal.dataobject.config.ConfigDO;
 import com.shengyu.module.infra.service.config.ConfigService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * 参数配置 API 实现类

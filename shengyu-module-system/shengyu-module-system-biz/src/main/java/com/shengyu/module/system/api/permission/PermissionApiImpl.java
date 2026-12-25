@@ -4,7 +4,7 @@ import com.shengyu.module.system.api.permission.dto.DeptDataPermissionRespDTO;
 import com.shengyu.module.system.service.permission.PermissionService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collection;
 import java.util.Set;
 

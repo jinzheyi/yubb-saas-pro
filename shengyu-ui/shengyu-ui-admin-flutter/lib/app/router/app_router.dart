@@ -203,30 +203,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
-            path: RoutePaths.joinGroup,
-            name: RouteNames.joinGroup,
-            pageBuilder: (context, state) {
-              final payload = state.extra is String
-                  ? state.extra! as String
-                  : null;
-              return _buildRoutePage(
-                state: state,
-                child: JoinGroupPage(initialPayload: payload),
-              );
-            },
-          ),
-          GoRoute(
-            path: RoutePaths.qrLoginConfirm,
-            name: RouteNames.qrLoginConfirm,
-            pageBuilder: (context, state) {
-              final qrId = state.extra is String ? state.extra! as String : '';
-              return _buildRoutePage(
-                state: state,
-                child: QrLoginConfirmPage(qrId: qrId),
-              );
-            },
-          ),
-          GoRoute(
             path: RoutePaths.workbench,
             name: RouteNames.workbench,
             pageBuilder: (context, state) =>
@@ -274,8 +250,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      // favorites / initiateGroup / contactsOrg 等路由放在 ShellRoute 外部，与 chat 平级，
-      // 避免从 InitiateGroupPage 等 ShellRoute 外部页面导航时出现 Hero key 冲突
+      // favorites / initiateGroup / contactsOrg / qrLoginConfirm / joinGroup 等全屏路由放在 ShellRoute 外部，
+      // 避免从 ShellRoute 外部页面（如扫码页 CameraCapturePage）pushNamed 进入 ShellRoute 子路由时，
+      // GoRouter 重复压入同 key 的 ShellPage 触发 `!keyReservation.contains(key)` 崩溃。
+      GoRoute(
+        path: RoutePaths.joinGroup,
+        name: RouteNames.joinGroup,
+        pageBuilder: (context, state) {
+          final payload = state.extra is String ? state.extra! as String : null;
+          return _buildRoutePage(
+            state: state,
+            child: JoinGroupPage(initialPayload: payload),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.qrLoginConfirm,
+        name: RouteNames.qrLoginConfirm,
+        pageBuilder: (context, state) {
+          final qrId = state.extra is String ? state.extra! as String : '';
+          return _buildRoutePage(
+            state: state,
+            child: QrLoginConfirmPage(qrId: qrId),
+          );
+        },
+      ),
       GoRoute(
         path: RoutePaths.bpmCenter,
         name: RouteNames.bpmCenter,

@@ -5,11 +5,19 @@ class ConversationSyncResponseDto {
     required this.cursorVersion,
     required this.items,
     required this.hasMore,
+    this.dataEpoch = '',
+    this.serverMaxCursorVersion = '0',
+    this.needFullReset = false,
+    this.resetReason = '',
   });
 
   final String cursorVersion;
   final List<ConversationDto> items;
   final bool hasMore;
+  final String dataEpoch;
+  final String serverMaxCursorVersion;
+  final bool needFullReset;
+  final String resetReason;
 
   factory ConversationSyncResponseDto.fromJson(Map<String, dynamic> json, {String? currentUserId}) {
     final rawItems =
@@ -28,6 +36,10 @@ class ConversationSyncResponseDto {
           .map((e) => ConversationDto.fromJson(e, currentUserId: currentUserId))
           .toList(),
       hasMore: _parseBool(json['hasMore']) || _parseBool(json['more']),
+      dataEpoch: json['dataEpoch']?.toString() ?? '',
+      serverMaxCursorVersion: json['serverMaxCursorVersion']?.toString() ?? '0',
+      needFullReset: _parseBool(json['needFullReset']),
+      resetReason: json['resetReason']?.toString() ?? '',
     );
   }
 

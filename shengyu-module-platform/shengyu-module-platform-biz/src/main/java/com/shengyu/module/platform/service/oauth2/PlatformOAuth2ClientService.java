@@ -9,7 +9,7 @@ import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformOAuth2ClientDO;
 import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformTenantOAuth2ClientDO;
 import java.util.Collection;
 import java.util.List;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * OAuth2.0 Client Service 接口

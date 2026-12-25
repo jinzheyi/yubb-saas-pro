@@ -17,7 +17,7 @@
 				</div>
 			</div>
 			<div class="create-approval-header-right">
-				<el-button v-show="!isView" type="primary" @click="submitHandler">发布</el-button>
+				<el-button v-show="!isView" type="primary" @click="submitHandler">{{ $t('ui.publish') }}</el-button>
 			</div>
 		</div>
 		<div class="create-approval-main">
@@ -36,6 +36,7 @@ import { useRoute, useRouter } from 'vue-router'
 import process from '@/api/bpm/process'
 import { useTagsViewStore } from '@/store/modules/tagsView'
 import { ElMessage } from 'element-plus'
+import { bt } from '@/utils/bpmI18n'
 const tagsView = useTagsViewStore()
 const router = useRouter()
 const route = useRoute()
@@ -47,13 +48,13 @@ const cache_components = ref({})
 const componentsArr = [
 	{
 		component: BasicInfoTab,
-		label: '基础信息',
+		label: bt('bpm.k0375'),
 		value: '基础信息'
 		// ref: 'basicInfoRef'
 	},
 	{
 		component: FlowDesignTab,
-		label: '流程设计',
+		label: bt('bpm.k0913'),
 		value: '流程设计'
 		// ref: 'flowDesignRef'
 	}
@@ -108,7 +109,7 @@ const submitHandler = async () => {
 		processPermissionList: processPermissionList.value
 	}
 	const res = await process.progressCreateApi(params)
-	ElMessage.success('操作成功')
+	ElMessage.success(bt('bpm.k0726'))
 	// 创建完成 删除 当前tab页
 	removeCurTab()
 }
@@ -131,7 +132,7 @@ const validateTabs = async () => {
 		await _validate().catch(e => {
 			activeTab.value = componentsArr[i].label
 			if (activeTab.value === '表单设计') {
-				ElMessage.error('请为流程设计表单内容')
+				ElMessage.error(bt('bpm.k1187'))
 			}
 			bool = false
 		})

@@ -1,9 +1,10 @@
 <script lang="tsx">
 import { defineComponent, computed } from 'vue'
+import { useI18n } from '@/hooks/web/useI18n'
 import { Message } from '@/layout/components//Message'
 import { PlugApp } from '@/layout/components//PlugApp'
 import QuickLaunchModal from '@/views/bpm/approve/launch/QuickLaunchModal.vue'
-import { Plus } from '@element-plus/icons-vue'
+import { Plus, CirclePlus } from '@element-plus/icons-vue'
 import { MyTenant } from '@/layout/components//MyTenant'
 import { MyEnableDept } from '@/layout/components//MyEnableDept'
 import { Collapse } from '@/layout/components/Collapse'
@@ -59,6 +60,7 @@ const quickLaunchVisible = ref(false)
 export default defineComponent({
   name: 'ToolHeader',
   setup() {
+    const { t } = useI18n()
     return () => (
       <div
         id={`${variables.namespace}-tool-header`}
@@ -69,21 +71,21 @@ export default defineComponent({
         ]}
       >
         {layout.value !== 'top' ? (
-          <div class="h-full flex items-center">
+          <div class="h-full flex items-center tool-header-actions">
             {hamburger.value && layout.value !== 'cutMenu' ? (
               <Collapse class="custom-hover" color="var(--top-header-text-color)"></Collapse>
             ) : undefined}
             {breadcrumb.value ? <Breadcrumb class="lt-md:hidden"></Breadcrumb> : undefined}
           </div>
         ) : undefined}
-        <div class="h-full flex items-center">
-          <el-tooltip content="快速发起审批" placement="bottom">
+        <div class="h-full flex items-center tool-header-actions">
+          <el-tooltip content={t('layout.quickStartBpm')} placement="bottom">
             <div
               class="custom-hover flex h-full cursor-pointer items-center px-[10px]"
               onClick={() => (quickLaunchVisible.value = true)}
             >
               <ElIcon size={18} color="var(--top-header-text-color)">
-                <Plus />
+                <CirclePlus />
               </ElIcon>
             </div>
           </el-tooltip>
@@ -126,5 +128,30 @@ $prefix-cls: #{$namespace}-tool-header;
 
 .#{$prefix-cls} {
   transition: left var(--transition-time-02);
+
+  :deep(.tool-header-actions) {
+    > .custom-hover,
+    > .message {
+      display: inline-flex !important;
+      align-items: center !important;
+      height: 100% !important;
+    }
+
+    .el-badge,
+    .el-tooltip__trigger,
+    .el-dropdown {
+      display: inline-flex !important;
+      align-items: center !important;
+      height: 100% !important;
+    }
+
+    .el-icon,
+    .v-icon {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      vertical-align: middle !important;
+    }
+  }
 }
 </style>

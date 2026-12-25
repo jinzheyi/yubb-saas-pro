@@ -13,7 +13,7 @@ import com.shengyu.module.platform.framework.sms.SmsCodeProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 
 import static cn.hutool.core.util.RandomUtil.randomInt;
@@ -39,6 +39,22 @@ public class SmsCodeServiceImpl implements SmsCodeService {
     @Resource
     private SmsSendService smsSendService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.shengyu.module.infra.api.config.ConfigApi configApi;
+
+    private int getEffectiveMaxQuantityPerDay() {
+        if (configApi != null) {
+            String val = configApi.getConfigValueByKey("sms.code.send-maximum-quantity-per-day");
+            if (cn.hutool.core.util.StrUtil.isNotBlank(val)) {
+                try {
+                    return Integer.parseInt(val.trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return smsCodeProperties.getSendMaximumQuantityPerDay();
+    }
+
     @Override
     public void sendSmsCode(SmsCodeSendReqDTO reqDTO) {
         SmsSceneEnum sceneEnum = SmsSceneEnum.getCodeByScene(reqDTO.getScene());
@@ -59,7 +75,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
                 throw exception(SMS_CODE_SEND_TOO_FAST);
             }
             if (isToday(lastSmsCode.getCreateTime()) && // 必须是今天，才能计算超过当天的上限
-                    lastSmsCode.getTodayIndex() >= smsCodeProperties.getSendMaximumQuantityPerDay()) { // 超过当天发送的上限。
+                    lastSmsCode.getTodayIndex() >= getEffectiveMaxQuantityPerDay()) { // 超过当天发送的上限。
                 throw exception(SMS_CODE_EXCEED_SEND_MAXIMUM_QUANTITY_PER_DAY);
             }
             // TODO 芋艿：提升，每个 IP 每天可发送数量

@@ -1,5 +1,5 @@
 <template>
-	<el-dialog v-model="visibleDialog" class="le-dialog" title="历史版本" width="860" destroy-on-close :close-on-click-modal="false">
+	<el-dialog v-model="visibleDialog" class="le-dialog" :title="$t('bpm.k0262')" width="860" destroy-on-close :close-on-click-modal="false">
 		<!--  LeTable 组件使用  -->
 		<LeTable
 			v-model:searchParams="tableOpts.searchParams"
@@ -17,9 +17,9 @@
 			</template>
 
 			<template #actionSlot="scope">
-				<el-tooltip content="启用此版本（当前生效版本将转为历史版本）" placement="bottom" effect="light">
+				<el-tooltip :content="$t('bpm.k0349')" placement="bottom" effect="light">
 					<span>
-						<el-popconfirm title="确定启用此版本吗？当前生效版本将转为历史版本" @confirm="checkoutHistoryEv(scope.row)">
+						<el-popconfirm :title="$t('bpm.k1002')" @confirm="checkoutHistoryEv(scope.row)">
 							<template #reference>
 								<el-icon class="ibt0"><Cherry /></el-icon>
 							</template>
@@ -27,13 +27,13 @@
 					</span>
 				</el-tooltip>
 				<el-divider direction="vertical"/>
-				<el-tooltip content="预览" placement="bottom" effect="light">
+				<el-tooltip :content="$t('bpm.k1449')" placement="bottom" effect="light">
 					<el-icon class="ibt0" @click="previewHistoryEv(scope.row)">
 						<View />
 					</el-icon>
 				</el-tooltip>
 				<el-divider direction="vertical"/>
-				<el-tooltip content="与当前生效版本对比" placement="bottom" effect="light">
+				<el-tooltip :content="$t('bpm.k0075')" placement="bottom" effect="light">
 					<el-icon class="ibt0" @click="compareWithCurrentEv(scope.row)">
 						<DocumentCopy />
 					</el-icon>
@@ -43,7 +43,7 @@
 		<el-dialog
 			v-model="diffVisible"
 			class="le-dialog"
-			title="版本差异对比"
+			:title="$t('bpm.k0961')"
 			width="920px"
 			append-to-body
 			destroy-on-close
@@ -57,18 +57,18 @@
 					:title="diffTitle"
 				/>
 				<el-table v-if="diffData.rows.length" :data="diffData.rows" border size="small" class="mt-3">
-					<el-table-column prop="nodeName" label="节点" width="180" />
-					<el-table-column label="变更类型" width="100" align="center">
+					<el-table-column prop="nodeName" :label="$t('ui.node')" width="180" />
+					<el-table-column :label="$t('bpm.k0301')" width="100" align="center">
 						<template #default="{ row }">
 							<el-tag
 								size="small"
 								:type="row.changeType === 'added' ? 'success' : row.changeType === 'removed' ? 'danger' : 'warning'"
 							>
-								{{ row.changeType === 'added' ? '新增' : row.changeType === 'removed' ? '删除' : '修改' }}
+								{{ row.changeType === 'added' ? $t('bpm.k0756') : row.changeType === 'removed' ? $t('bpm.k0223') : $t('bpm.k0143') }}
 							</el-tag>
 						</template>
 					</el-table-column>
-					<el-table-column label="变更明细">
+					<el-table-column :label="$t('bpm.k0300')">
 						<template #default="{ row }">
 							<div v-for="(chg, idx) in row.changes" :key="idx" class="diff-line">
 								<span class="diff-field">{{ chg.label }}：</span>
@@ -93,6 +93,7 @@ import { ElMessage } from 'element-plus'
 import { DocumentCopy } from '@element-plus/icons-vue'
 import router from '@/router'
 import { buildProcessDiff, formatProcessDiffText } from '@/views/bpm/flow/processMonitor/processDiff.js'
+import { bt } from '@/utils/bpmI18n'
 const props = defineProps({
 	modelValue: {
 		type: Boolean,
@@ -136,7 +137,7 @@ const queryList = async () => {
 const columns = [
 	{
 		prop: 'processIcon',
-		label: '图标',
+		label: bt('bpm.k0368'),
 		minWidth: 20,
 		slots: {
 			default: 'processIconSlot'
@@ -144,12 +145,12 @@ const columns = [
 	},
 	{
 		prop: 'processName',
-		label: '流程名称',
+		label: bt('bpm.k0887'),
 		minWidth: 100
 	},
 	{
 		prop: 'processVersion',
-		label: '流程版本',
+		label: bt('bpm.k0907'),
 		minWidth: 30,
 		slots: {
 			default: 'processVersionSlot'
@@ -157,12 +158,12 @@ const columns = [
 	},
 	{
 		prop: 'remark',
-		label: '备注',
+		label: bt('bpm.k0383'),
 		minWidth: 100
 	},
 	{
 		prop: 'action',
-		label: '操作',
+		label: bt('bpm.k0723'),
 		width: 100,
 		fixed: 'right',
 		slots: {
@@ -194,7 +195,7 @@ const { searchData, tableOpts, activeColumns, updateParams } = useTablePage(
 const checkoutHistoryEv = async row => {
 	try {
 		await process.checkoutHistoryApi(row.id)
-		ElMessage({ message: '已启用该版本', type: 'success' })
+		ElMessage({ message: bt('bpm.k0515'), type: 'success' })
 		closeDialog()
 		$myEmit('successFn')
 	} catch (e) {}

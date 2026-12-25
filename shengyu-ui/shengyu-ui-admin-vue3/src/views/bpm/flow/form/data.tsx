@@ -1,10 +1,12 @@
+
+import { bt } from '@/utils/bpmI18n'
 export const typeOptions = [
 	{
-		label: '设计表单',
+		label: bt('bpm.k1166'),
 		value: 0
 	},
 	{
-		label: '系统表单',
+		label: bt('bpm.k1046'),
 		value: 1
 	}
 ]
@@ -15,15 +17,15 @@ export const typeOptions_config = typeOptions.reduce((res, v) => {
 
 export const statusOptions = [
 	{
-		label: '禁用',
+		label: bt('bpm.k1022'),
 		value: 0
 	},
 	{
-		label: '正常',
+		label: bt('bpm.k0871'),
 		value: 1
 	},
 	{
-		label: '已绑定',
+		label: bt('bpm.k0529'),
 		value: 3
 	}
 ]
@@ -36,7 +38,7 @@ export const statusOptions_config = statusOptions.reduce((res, v) => {
 export const templateForms = [
 	{
 		prop: 'formCategoryId',
-		label: '所属表单分类',
+		label: bt('bpm.k0634'),
 		itemType: 'cascader',
 		props: {
 			value: 'id',
@@ -46,23 +48,23 @@ export const templateForms = [
 		},
 		filterable: true,
 		options: [],
-		rules: [{ required: true, message: '请选择所属表单分类', trigger: 'blur' }]
+		rules: [{ required: true, message: bt('bpm.k1272'), trigger: 'blur' }]
 	},
 	{
 		prop: 'name',
-		label: '模板名称',
+		label: bt('bpm.k0864'),
 		itemType: 'input',
-		rules: [{ required: true, message: '请输入模板名称', trigger: 'blur' }]
+		rules: [{ required: true, message: bt('bpm.k1241'), trigger: 'blur' }]
 	},
 	{
 		prop: 'code',
-		label: '模板编码',
+		label: bt('bpm.k0866'),
 		itemType: 'input',
-		rules: [{ required: true, message: '请输入模板编码', trigger: 'blur' }]
+		rules: [{ required: true, message: bt('bpm.k1242'), trigger: 'blur' }]
 	},
 	{
 		prop: 'type',
-		label: '类型',
+		label: bt('bpm.k1033'),
 		itemType: 'radio',
 		options: typeOptions
 	},
@@ -76,7 +78,7 @@ export const templateForms = [
 			const { form, params } = extendsParams
 			// 系统表单
 			if (params.type === 1) {
-				const rules_1 = [{ required: true, message: '请输入PC端地址', trigger: 'blur' }]
+				const rules_1 = [{ required: true, message: bt('bpm.k1228'), trigger: 'blur' }]
 				return [
 					<el-form-item prop="pcUrl" label="PC端地址" rules={rules_1} style="width:100%">
 						<el-input v-model={params.pcUrl} />
@@ -91,20 +93,20 @@ export const templateForms = [
 	},
 	{
 		prop: 'status',
-		label: '状态',
+		label: bt('bpm.k0963'),
 		itemType: 'switch',
 		activeText: '正常',
 		inactiveText: '禁用'
 	},
 	{
 		prop: 'sort',
-		label: '排序',
+		label: bt('bpm.k0682'),
 		itemType: 'inputNumber',
-		rules: [{ required: true, message: '请输入排序', trigger: 'blur' }]
+		rules: [{ required: true, message: bt('bpm.k1239'), trigger: 'blur' }]
 	},
 	{
 		prop: 'remark',
-		label: '备注',
+		label: bt('bpm.k0383'),
 		itemType: 'input'
 	}
 ]

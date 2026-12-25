@@ -9,7 +9,7 @@ import static com.shengyu.module.system.enums.ErrorCodeConstants.PLUG_ORDER_ORDE
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
-import cn.hutool.extra.servlet.ServletUtil;
+import cn.hutool.extra.servlet.JakartaServletUtil;
 import com.shengyu.framework.common.enums.CommonConstants;
 import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.common.pojo.PageResult;
@@ -35,8 +35,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import javax.annotation.Resource;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -134,7 +134,7 @@ public class PlugAppApiServiceImpl implements PlugAppApiService {
         orderDO.setTotalPrice(price);
         // 获得 Request 对象
         HttpServletRequest request = ServletUtils.getRequest();
-        orderDO.setUserIp(Objects.isNull(request)? null:ServletUtil.getClientIP(request));
+        orderDO.setUserIp(Objects.isNull(request)? null:JakartaServletUtil.getClientIP(request));
         orderDO.setUserId(SecurityFrameworkUtils.getLoginUserId());
         orderDO.setNote(reqVO.getNote());
         orderService.save(orderDO);

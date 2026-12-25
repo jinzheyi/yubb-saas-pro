@@ -1,20 +1,20 @@
 package com.shengyu.module.system.dal.mysql.im;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.shengyu.framework.mybatis.core.mapper.BaseMapperX;
 import com.shengyu.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.shengyu.module.system.dal.dataobject.im.ImChatDO;
-import com.baomidou.dynamic.datasource.annotation.DS;
-import com.shengyu.framework.datasource.core.enums.DataSourceEnum;
-import org.apache.ibatis.annotations.Insert;
+import com.shengyu.module.system.enums.im.ImConversationTypeEnum;
+import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Update;
-import org.apache.ibatis.annotations.Mapper;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Mapper
-@DS(DataSourceEnum.MASTER)
 public interface ImChatMapper extends BaseMapperX<ImChatDO> {
 
     default ImChatDO selectSingleChat(Long user1, Long user2, Integer chatType) {
@@ -32,44 +32,80 @@ public interface ImChatMapper extends BaseMapperX<ImChatDO> {
                 .eq(ImChatDO::getDeleted, false));
     }
 
-    @Insert("INSERT INTO im_chat (id, chat_type, group_id, status, tenant_id, deleted, last_sequence) " +
-            "VALUES (#{chatId}, #{chatType}, #{groupId}, #{status}, #{tenantId}, 0, 0) " +
-            "ON DUPLICATE KEY UPDATE id = id")
-    int insertGroupChatIfAbsent(@Param("tenantId") Long tenantId,
-                                @Param("chatId") Long chatId,
-                                @Param("chatType") Integer chatType,
-                                @Param("groupId") Long groupId,
-                                @Param("status") Integer status);
-
-    @Insert("INSERT INTO im_chat (id, chat_type, single_user1, single_user2, status, tenant_id, deleted, last_sequence) " +
-            "VALUES (#{chatId}, #{chatType}, #{user1}, #{user2}, #{status}, #{tenantId}, 0, 0) " +
-            "ON DUPLICATE KEY UPDATE id = id")
-    int insertSingleChatIfAbsent(@Param("tenantId") Long tenantId,
-                                 @Param("chatId") Long chatId,
-                                 @Param("chatType") Integer chatType,
-                                 @Param("user1") Long user1,
-                                 @Param("user2") Long user2,
-                                 @Param("status") Integer status);
-
-    @Update("UPDATE im_chat SET last_sequence = LAST_INSERT_ID(last_sequence + 1) WHERE id = #{chatId}")
-    int bumpLastSequence(@Param("chatId") Long chatId);
-
-    @Update("UPDATE im_chat SET last_sequence = GREATEST(last_sequence, #{sequence}) WHERE id = #{chatId} AND last_sequence < #{sequence}")
-    int syncLastSequenceIfHigher(@Param("chatId") Long chatId, @Param("sequence") Long sequence);
-
-    @Select("SELECT LAST_INSERT_ID()")
-    Long selectLastInsertId();
-
-    @Select("SELECT DISTINCT CASE " +
-            "WHEN single_user1 = #{userId} THEN single_user2 " +
-            "WHEN single_user2 = #{userId} THEN single_user1 " +
-            "END AS peerUserId " +
-            "FROM im_chat " +
-            "WHERE deleted = 0 AND chat_type = ${@com.shengyu.module.system.enums.im.ImConversationTypeEnum@SINGLE.getType()} AND (single_user1 = #{userId} OR single_user2 = #{userId})")
-    List<Long> selectSingleChatPeerUserIds(@Param("userId") Long userId);
-
-    default Long nextSequence(Long chatId) {
-        bumpLastSequence(chatId);
-        return selectLastInsertId();
+    default int insertGroupChatIfAbsent(Long tenantId, Long chatId, Integer chatType, Long groupId, Integer status) {
+        if (selectGroupChat(groupId, chatType) != null) {
+            return 0;
+        }
+        ImChatDO entity = new ImChatDO();
+        entity.setId(chatId);
+        entity.setTenantId(tenantId);
+        entity.setChatType(chatType);
+        entity.setGroupId(groupId);
+        entity.setStatus(status);
+        entity.setLastSequence(0L);
+        entity.setDeleted(false);
+        try {
+            return insert(entity);
+        } catch (DataIntegrityViolationException ignore) {
+            return 0;
+        }
     }
+
+    default int insertSingleChatIfAbsent(Long tenantId, Long chatId, Integer chatType, Long user1, Long user2, Integer status) {
+        if (selectSingleChat(user1, user2, chatType) != null) {
+            return 0;
+        }
+        ImChatDO entity = new ImChatDO();
+        entity.setId(chatId);
+        entity.setTenantId(tenantId);
+        entity.setChatType(chatType);
+        entity.setSingleUser1(user1);
+        entity.setSingleUser2(user2);
+        entity.setStatus(status);
+        entity.setLastSequence(0L);
+        entity.setDeleted(false);
+        try {
+            return insert(entity);
+        } catch (DataIntegrityViolationException ignore) {
+            return 0;
+        }
+    }
+
+    @Select("SELECT last_sequence FROM im_chat WHERE id = #{chatId} FOR UPDATE")
+    Long selectLastSequenceForUpdate(@Param("chatId") Long chatId);
+
+    default int syncLastSequenceIfHigher(Long chatId, Long sequence) {
+        if (chatId == null || sequence == null) {
+            return 0;
+        }
+        return update(null, new LambdaUpdateWrapper<ImChatDO>()
+                .set(ImChatDO::getLastSequence, sequence)
+                .eq(ImChatDO::getId, chatId)
+                .lt(ImChatDO::getLastSequence, sequence));
+    }
+
+    default List<Long> selectSingleChatPeerUserIds(Long userId) {
+        List<ImChatDO> chats = selectList(new LambdaQueryWrapperX<ImChatDO>()
+                .select(ImChatDO::getSingleUser1, ImChatDO::getSingleUser2)
+                .eq(ImChatDO::getChatType, ImConversationTypeEnum.SINGLE.getType())
+                .and(w -> w.eq(ImChatDO::getSingleUser1, userId).or().eq(ImChatDO::getSingleUser2, userId)));
+        return chats.stream()
+                .map(c -> Objects.equals(c.getSingleUser1(), userId) ? c.getSingleUser2() : c.getSingleUser1())
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 跨数据库原子递增会话序号（MySQL 8 / PostgreSQL / 达梦 DM8 均支持行锁 FOR UPDATE）
+     */
+    default Long nextSequence(Long chatId) {
+        Long current = selectLastSequenceForUpdate(chatId);
+        long next = (current != null ? current : 0L) + 1L;
+        update(null, new LambdaUpdateWrapper<ImChatDO>()
+                .set(ImChatDO::getLastSequence, next)
+                .eq(ImChatDO::getId, chatId));
+        return next;
+    }
+
 }

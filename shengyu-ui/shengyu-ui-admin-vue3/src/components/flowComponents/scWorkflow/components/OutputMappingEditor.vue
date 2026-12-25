@@ -1,6 +1,6 @@
 <template>
   <div class="w-full space-y-2">
-    <div v-if="!rows.length" class="py-1 text-xs text-slate-400">{{ emptyText || '暂无回写规则，点击下方「添加出参回写」' }}</div>
+    <div v-if="!rows.length" class="py-1 text-xs text-slate-400">{{ emptyText || $t('bpm.k0791') }}</div>
     <div v-for="(row, idx) in rows" :key="idx" class="flex items-center gap-2">
       <el-select
         v-model="row.sourceKey"
@@ -9,7 +9,7 @@
         default-first-option
         clearable
         :size="size"
-        placeholder="返回 JSON 字段名"
+        :placeholder="$t('bpm.k1355')"
         class="output-source"
         @change="emitChange"
       >
@@ -17,14 +17,14 @@
       </el-select>
       <el-popover placement="bottom" :width="360" trigger="click">
         <template #reference>
-          <el-tooltip :content="returnHelp || '粘贴一段接口返回示例，自动列出字段名'" placement="top" :max-width="320">
+          <el-tooltip :content="returnHelp || $t('bpm.k1035')" placement="top" :max-width="320">
             <el-icon class="shrink-0 cursor-pointer text-[14px] text-slate-400 hover:text-indigo-500"><MagicStick /></el-icon>
           </el-tooltip>
         </template>
         <div class="space-y-2 p-1">
-          <div class="text-xs text-slate-600">粘贴返回示例 JSON，系统自动提取字段名：</div>
+          <div class="text-xs text-slate-600">{{ $t('bpm.k1036') }}</div>
           <el-input v-model="sampleJson" type="textarea" :rows="5" size="small" placeholder='{"erpOrderNo":"PO123","amount":100}' />
-          <el-button type="primary" size="small" class="w-full" @click="extractSample">提取字段</el-button>
+          <el-button type="primary" size="small" class="w-full" @click="extractSample">{{ $t('bpm.k0699') }}</el-button>
         </div>
       </el-popover>
       <span class="text-slate-400">→</span>
@@ -33,12 +33,12 @@
         :form-structure="formStructure"
         :include-system-vars="false"
         :size="size"
-        placeholder="写回的目标表单字段或变量"
+        :placeholder="$t('bpm.k0203')"
         class="flex-1"
       />
       <el-button link type="danger" :size="size" :icon="Delete" @click="removeRow(idx)" />
     </div>
-    <el-button link type="primary" :size="size" :icon="Plus" @click="addRow">{{ addText || '添加出参回写' }}</el-button>
+    <el-button link type="primary" :size="size" :icon="Plus" @click="addRow">{{ addText || $t('bpm.k0925') }}</el-button>
   </div>
 </template>
 
@@ -48,6 +48,7 @@
   import { ElMessage } from 'element-plus';
   import FlowFieldSelect from './FlowFieldSelect.vue';
   import { extractJsonKeys } from '../utils/codeField.js';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: { type: Array, default: () => [] },
@@ -77,7 +78,7 @@
   const extractSample = () => {
     const keys = extractJsonKeys(sampleJson.value);
     if (!keys.length) {
-      ElMessage.warning('未能从示例中提取到字段，请确认是合法的 JSON 对象');
+      ElMessage.warning(bt('bpm.k0828'));
       return;
     }
     suggestedKeys.value = keys;

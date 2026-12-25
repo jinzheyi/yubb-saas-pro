@@ -2,7 +2,7 @@ package com.shengyu.module.bpm.controller.admin;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import javax.validation.groups.Default;
+import jakarta.validation.groups.Default;
 
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
@@ -18,7 +18,7 @@ import com.shengyu.module.bpm.service.IBpmFormCategoryService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.AllArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;

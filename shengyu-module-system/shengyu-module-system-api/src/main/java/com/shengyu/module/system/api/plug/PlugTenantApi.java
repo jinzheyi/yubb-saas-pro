@@ -2,7 +2,7 @@ package com.shengyu.module.system.api.plug;
 
 import com.shengyu.module.system.api.plug.dto.tenant.PlugAppEnableReqDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * @author 圣钰科技

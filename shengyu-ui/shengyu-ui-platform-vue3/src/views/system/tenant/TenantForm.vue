@@ -5,13 +5,13 @@
       v-loading="formLoading"
       :model="formData"
       :rules="formRules"
-      label-width="80px"
+      label-position="top"
     >
-      <el-form-item label="租户名" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入租户名" />
+      <el-form-item :label="$t('ui.tenantName')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('ui.enterTenantName')" />
       </el-form-item>
-      <el-form-item label="租户套餐" prop="packageId">
-        <el-select v-model="formData.packageId" clearable placeholder="请选择租户套餐">
+      <el-form-item :label="$t('ui.tenantPackage')" prop="packageId">
+        <el-select v-model="formData.packageId" clearable :placeholder="$t('v.k0735')">
           <el-option
             v-for="item in packageList"
             :key="item.id"
@@ -20,28 +20,28 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="联系人" prop="contactName">
-        <el-input v-model="formData.contactName" placeholder="请输入联系人" />
+      <el-form-item :label="$t('ui.contactName')" prop="contactName">
+        <el-input v-model="formData.contactName" :placeholder="$t('ui.enterContactName')" />
       </el-form-item>
-      <el-form-item label="联系手机" prop="contactMobile">
-        <el-input v-model="formData.contactMobile" placeholder="请输入联系手机" />
+      <el-form-item :label="$t('ui.contactMobile')" prop="contactMobile">
+        <el-input v-model="formData.contactMobile" :placeholder="$t('ui.enterContactMobile')" />
       </el-form-item>
-      <el-form-item v-if="formData.id === undefined" label="邮箱账号" prop="username">
-        <el-input v-model="formData.username" placeholder="请输入邮箱登录账号" />
+      <el-form-item v-if="formData.id === undefined" :label="$t('ui.emailAccount')" prop="username">
+        <el-input v-model="formData.username" :placeholder="$t('v.k0698')" />
       </el-form-item>
-      <el-form-item label="账号额度" prop="accountCount">
+      <el-form-item :label="$t('ui.accountQuota')" prop="accountCount">
         <el-input-number
           v-model="formData.accountCount"
           :min="0"
           controls-position="right"
-          placeholder="请输入账号额度"
+          :placeholder="$t('v.k0696')"
         />
       </el-form-item>
-      <el-form-item label="过期时间" prop="expireTime">
+      <el-form-item :label="$t('ui.expireTime')" prop="expireTime">
         <el-date-picker
           v-model="formData.expireTime"
           clearable
-          placeholder="请选择过期时间"
+          :placeholder="$t('v.k0741')"
           type="date"
           value-format="x"
         />
@@ -49,23 +49,23 @@
       <el-form-item prop="website">
         <template #label>
           <span class="inline-flex items-center gap-4px">
-            绑定域名
+            {{ $t('v.k0556') }}
             <el-tooltip
-              content="填写纯域名即可（如 oa.customer.com），不要带 https:// 或端口。需客户将该域名 CNAME 解析至前端入口并配置好 HTTPS 证书，访问时将自动匹配本租户的专属登录页风格与验证码策略。"
+              :content="$t('v.k0214')"
               placement="top"
             >
               <Icon icon="ep:question-filled" class="text-[var(--el-color-info)] cursor-help" />
             </el-tooltip>
           </span>
         </template>
-        <el-input v-model="formData.website" placeholder="请输入纯域名，例如 oa.customer.com" />
+        <el-input v-model="formData.website" :placeholder="$t('v.k0686')" />
       </el-form-item>
-      <el-form-item label="租户状态" prop="status">
+      <el-form-item :label="$t('ui.tenantStatus')" prop="status">
         <el-radio-group v-model="formData.status">
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
-            :label="dict.value"
+            :value="dict.value"
           >
             {{ dict.label }}
           </el-radio>
@@ -73,8 +73,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

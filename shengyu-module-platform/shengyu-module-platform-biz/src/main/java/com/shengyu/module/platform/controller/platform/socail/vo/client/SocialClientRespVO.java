@@ -12,6 +12,9 @@ public class SocialClientRespVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "27162")
     private Long id;
 
+    @Schema(description = "租户编号（0 表示平台全局默认配置）", example = "0")
+    private Long tenantId;
+
     @Schema(description = "应用名", requiredMode = Schema.RequiredMode.REQUIRED, example = "shengyu商城")
     private String name;
 

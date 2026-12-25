@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <!-- 搜索 -->
   <ContentWrap>
@@ -8,39 +7,39 @@
       :model="queryParams"
       ref="queryFormRef"
       :inline="true"
-      label-width="68px"
+      label-width="auto"
     >
-      <el-form-item label="租户名" prop="name">
+      <el-form-item :label="$t('ui.tenantName')" prop="name">
         <el-input
           v-model="queryParams.name"
-          placeholder="请输入租户名"
+          :placeholder="$t('ui.enterTenantName')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="联系人" prop="contactName">
+      <el-form-item :label="$t('ui.contactName')" prop="contactName">
         <el-input
           v-model="queryParams.contactName"
-          placeholder="请输入联系人"
+          :placeholder="$t('ui.enterContactName')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="联系手机" prop="contactMobile">
+      <el-form-item :label="$t('ui.contactMobile')" prop="contactMobile">
         <el-input
           v-model="queryParams.contactMobile"
-          placeholder="请输入联系手机"
+          :placeholder="$t('ui.enterContactMobile')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="租户状态" prop="status">
+      <el-form-item :label="$t('ui.tenantStatus')" prop="status">
         <el-select
           v-model="queryParams.status"
-          placeholder="请选择租户状态"
+          :placeholder="$t('ui.selectTenantStatus')"
           clearable
           class="!w-240px"
         >
@@ -52,13 +51,13 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
@@ -67,11 +66,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon icon="ep:search" class="mr-5px" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon icon="ep:refresh" class="mr-5px" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
         <el-button
           type="primary"
@@ -80,7 +79,7 @@
           v-hasPermi="['system:tenant:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
         <el-button
           type="success"
@@ -90,7 +89,7 @@
           v-hasPermi="['system:tenant:export']"
         >
           <Icon icon="ep:download" class="mr-5px" />
-          导出
+          {{ $t('ui.export') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -99,11 +98,11 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="租户编号" align="center" prop="id" />
-      <el-table-column label="租户名" align="center" prop="name" />
-      <el-table-column label="租户套餐" align="center" prop="packageId">
+      <el-table-column :label="$t('ui.tenantId')" align="center" prop="id" />
+      <el-table-column :label="$t('ui.tenantName')" align="center" prop="name" />
+      <el-table-column :label="$t('ui.tenantPackage')" align="center" prop="packageId">
         <template #default="scope">
-          <el-tag v-if="scope.row.packageId === 0" type="danger">系统租户</el-tag>
+          <el-tag v-if="scope.row.packageId === 0" type="danger">{{ $t('ui.systemTenant') }}</el-tag>
           <template v-else v-for="item in packageList">
             <el-tag type="success" :key="item.id" v-if="item.id === scope.row.packageId">
               {{ item.name }}
@@ -111,77 +110,126 @@
           </template>
         </template>
       </el-table-column>
-      <el-table-column label="登录账号" align="center" prop="contactUserName" />
-      <el-table-column label="联系人" align="center" prop="contactName" />
-      <el-table-column label="联系手机" align="center" prop="contactMobile" />
-      <el-table-column label="账号额度" align="center" prop="accountCount">
+      <el-table-column :label="$t('ui.loginAccount')" align="center" prop="contactUserName" />
+      <el-table-column :label="$t('ui.contactName')" align="center" prop="contactName" />
+      <el-table-column :label="$t('ui.contactMobile')" align="center" prop="contactMobile" />
+      <el-table-column :label="$t('ui.accountQuota')" align="center" prop="accountCount">
         <template #default="scope">
           <el-tag>{{ scope.row.accountCount }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column
-        label="过期时间"
+        :label="$t('ui.expireTime')"
         align="center"
         prop="expireTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="绑定域名" align="center" prop="website" width="180" />
-      <el-table-column label="租户状态" align="center" prop="status">
+      <el-table-column :label="$t('ui.domain')" align="center" prop="website" width="180" />
+      <el-table-column :label="$t('ui.tenantStatus')" align="center" prop="status">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
+      <el-table-column align="center" min-width="190">
+        <template #header>
+          <span class="inline-flex items-center gap-1">
+            {{ $t('ui.dataIsolationRoute') }}
+            <el-tooltip
+              :content="$t('ui.dataIsolationTip')"
+              placement="top"
+            >
+              <Icon icon="ep:question-filled" class="text-gray-400 cursor-help" />
+            </el-tooltip>
+          </span>
+        </template>
+        <template #default="scope">
+          <div class="flex flex-col items-center gap-1">
+            <div class="flex items-center gap-1">
+              <el-tag :type="isolationTagType(getBinding(scope.row.id)?.isolationMode)" size="small">
+                {{ isolationModeLabel(getBinding(scope.row.id)?.isolationMode) }}
+              </el-tag>
+              <el-tag v-if="getBinding(scope.row.id)?.readOnly" type="danger" size="small">
+                {{ $t('ui.readOnlyMigrating') }}
+              </el-tag>
+            </div>
+            <span class="text-xs text-gray-500">
+              {{ $t('ui.primaryShort') }}: {{ getBinding(scope.row.id)?.primaryDsKey || 'master' }}
+              <template v-if="getBinding(scope.row.id)?.rwSplitEnabled && getBinding(scope.row.id)?.readonlyDsKeys">
+                · {{ $t('ui.rwSplit') }}({{ getBinding(scope.row.id)?.readonlyDsKeys?.split(',').length }})
+              </template>
+            </span>
+          </div>
+        </template>
+      </el-table-column>
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" min-width="110" fixed="right">
+      <el-table-column :label="$t('ui.actions')" align="center" width="240" fixed="right">
         <template #default="scope">
-          <el-button
-            link
-            type="primary"
-            @click="openForm('update', scope.row.id)"
-            v-hasPermi="['system:tenant:update']"
-          >
-            编辑
-          </el-button>
-          <el-button
-            class="tenant-reset-password-button"
-            link
-            type="warning"
-            @click="handleResetAdminPassword(scope.row)"
-            v-hasPermi="['system:tenant:update']"
-          >
-            <Icon icon="ep:key" />重置密码
-          </el-button>
-          <el-button
-            link
-            type="primary"
-            @click="openTerminalConfig(scope.row)"
-            v-hasPermi="['system:oauth2-client:query']"
-          >
-            终端配置
-          </el-button>
-          <el-button
-            link
-            type="success"
-            @click="openLoginDesign(scope.row)"
-            v-hasPermi="['system:tenant:update']"
-          >
-            登录装修
-          </el-button>
-          <el-button
-            link
-            type="danger"
-            @click="handleDelete(scope.row.id)"
-            v-hasPermi="['system:tenant:delete']"
-          >
-            删除
-          </el-button>
+          <div class="flex flex-wrap items-center justify-center gap-x-4px gap-y-2px">
+            <el-button
+              link
+              type="primary"
+              @click="openForm('update', scope.row.id)"
+              v-hasPermi="['system:tenant:update']"
+            >
+              {{ $t('ui.edit') }}
+            </el-button>
+            <el-button
+              link
+              type="primary"
+              @click="openDataSourceBind(scope.row)"
+              v-hasPermi="['system:tenant:update']"
+            >
+              {{ $t('ui.datasourceMgmt') }}
+            </el-button>
+            <el-button
+              link
+              type="primary"
+              @click="openTerminalConfig(scope.row)"
+              v-hasPermi="['system:oauth2-client:query']"
+            >
+              {{ $t('ui.terminalConfig') }}
+            </el-button>
+            <el-button
+              link
+              type="primary"
+              @click="openSocialConfig(scope.row)"
+              v-hasPermi="['system:tenant:update']"
+            >
+              {{ $t('ui.socialConfig') }}
+            </el-button>
+            <el-button
+              link
+              type="success"
+              @click="openLoginDesign(scope.row)"
+              v-hasPermi="['system:tenant:update']"
+            >
+              {{ $t('ui.loginDesign') }}
+            </el-button>
+            <el-button
+              class="tenant-reset-password-button"
+              link
+              type="warning"
+              @click="handleResetAdminPassword(scope.row)"
+              v-hasPermi="['system:tenant:update']"
+            >
+              <Icon icon="ep:key" class="mr-2px" />{{ $t('ui.resetPassword') }}
+            </el-button>
+            <el-button
+              link
+              type="danger"
+              @click="handleDelete(scope.row.id)"
+              v-hasPermi="['system:tenant:delete']"
+            >
+              {{ $t('ui.delete') }}
+            </el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -200,6 +248,10 @@
   <TenantTerminalConfigForm ref="terminalConfigRef" />
   <!-- 弹窗：租户登录页低代码装修与安全配置 -->
   <TenantLoginDesignForm ref="loginDesignRef" @success="getList" />
+  <!-- 弹窗：租户数据源与主从集群隔离路由配置 -->
+  <TenantDataSourceBindForm ref="dataSourceBindRef" @success="loadBindings" />
+  <!-- 弹窗：租户独立三方登录（钉钉/企微）覆盖配置 -->
+  <TenantSocialConfigForm ref="socialConfigRef" />
 </template>
 <script lang="ts" setup>
 import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
@@ -207,9 +259,15 @@ import { dateFormatter } from '@/utils/formatTime'
 import download from '@/utils/download'
 import * as TenantApi from '@/api/system/tenant'
 import * as TenantPackageApi from '@/api/system/tenantPackage'
+import {
+  getTenantDataSourceBindingList,
+  type TenantDataSourceBindVO
+} from '@/api/platform/datasource'
 import TenantForm from './TenantForm.vue'
 import TenantTerminalConfigForm from './TenantTerminalConfigForm.vue'
 import TenantLoginDesignForm from './TenantLoginDesignForm.vue'
+import TenantDataSourceBindForm from './TenantDataSourceBindForm.vue'
+import TenantSocialConfigForm from './TenantSocialConfigForm.vue'
 
 defineOptions({ name: 'SystemTenant' })
 
@@ -294,6 +352,12 @@ const openTerminalConfig = (row: TenantApi.TenantVO) => {
   terminalConfigRef.value.open(row.id, row.name)
 }
 
+/** 租户独立三方登录配置（钉钉/企微覆盖） */
+const socialConfigRef = ref()
+const openSocialConfig = (row: TenantApi.TenantVO) => {
+  socialConfigRef.value.open(row.id, row.name)
+}
+
 /** 导出按钮操作 */
 const handleExport = async () => {
   try {
@@ -311,9 +375,41 @@ const handleExport = async () => {
 
 /** 初始化 **/
 onMounted(async () => {
-  await getList()
+  await Promise.all([getList(), loadBindings()])
   packageList.value = await TenantPackageApi.getTenantPackageList()
 })
+
+/** 租户数据源与集群隔离状态 */
+const bindingMap = ref<Record<string, TenantDataSourceBindVO>>({})
+const loadBindings = async () => {
+  try {
+    const bindings = await getTenantDataSourceBindingList()
+    const map: Record<string, TenantDataSourceBindVO> = {}
+    ;(bindings || []).forEach((item) => {
+      map[String(item.tenantId)] = item
+    })
+    bindingMap.value = map
+  } catch {
+    // 兼容未授权或无路由记录场景，回退展示默认共享池
+  }
+}
+const getBinding = (tenantId: string | number) => bindingMap.value[String(tenantId)]
+const isolationModeLabel = (mode?: string) => {
+  if (mode === 'CELL_POOL') return t('ui.groupedPool')
+  if (mode === 'DEDICATED_DB') return t('ui.dedicatedDb')
+  if (mode === 'REMOTE_DEDICATED') return t('ui.remoteDb')
+  return t('ui.sharedPool')
+}
+const isolationTagType = (mode?: string) => {
+  if (mode === 'REMOTE_DEDICATED') return 'danger'
+  if (mode === 'DEDICATED_DB') return 'warning'
+  if (mode === 'CELL_POOL') return 'success'
+  return 'info'
+}
+const dataSourceBindRef = ref()
+const openDataSourceBind = (row: TenantApi.TenantVO) => {
+  dataSourceBindRef.value.open(row)
+}
 
 /** 登录页低代码装修 */
 const loginDesignRef = ref()

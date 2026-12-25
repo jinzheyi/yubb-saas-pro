@@ -29,4 +29,7 @@ abstract final class SocketEventTypes {
 
   /// 用户头像变更事件（由后端 SYSTEM_NOTIFY action=user_avatar_changed 触发）
   static const userAvatarChanged = 'userAvatarChanged';
+
+  /// 租户数据纪元变更 / 强清缓存事件（由后端 SYSTEM_NOTIFY action=sync_reset_required 触发）
+  static const syncResetRequired = 'syncResetRequired';
 }

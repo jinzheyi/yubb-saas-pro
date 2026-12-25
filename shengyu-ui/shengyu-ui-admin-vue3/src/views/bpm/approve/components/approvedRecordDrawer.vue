@@ -1,6 +1,6 @@
 <template>
     <el-drawer
-        title="审批记录"
+        :title="$t('bpm.k0479')"
         direction="rtl"
         :with-header="true"
         :show-close="false"
@@ -15,7 +15,7 @@
                 </template>
 
                 <div v-show="active.type === 0" class="timeline-box flex-1">
-                    <span style="color: #86909c; display: block; margin-bottom: 3px; padding-left: 4px">评论</span>
+                    <span style="color: #86909c; display: block; margin-bottom: 3px; padding-left: 4px">{{ $t('bpm.k1167') }}</span>
                     <div class="flex flex-align-center">
                     <div class="timeline-box-user flex-1">
                         <span style="padding-left: 4px">{{ active.createBy }}</span>
@@ -32,17 +32,17 @@
                     <div class="flex flex-align-center">
                     <div class="timeline-box-user flex-1">
                         <span v-if="active.id" class="text-gray-500 pl-1.5">
-                        {{ active.type == 2 ? '系统自动抄送' : active.createBy }}
+                        {{ active.type == 2 ? $t('bpm.k1045') : active.createBy }}
                         </span>
                         <span v-if="active.type === 22">
-                        发起的子流程<el-tooltip content="点击查看详情">
+                        {{ $t('bpm.k0288') }}<el-tooltip :content="$t('ui.clickViewDetail')">
                             <a class="el-button el-button--primary is-link" style="padding-top: 0">
                             ({{ active.content.callProcess.split(':')[1] }})
                             </a>
                         </el-tooltip>
                         </span>
                         <span v-if="active?.content && active?.content?.oaCallProcess">
-                        发起的OA流程<el-tooltip content="点击查看详情">
+                        {{ $t('bpm.k0287') }}<el-tooltip :content="$t('ui.clickViewDetail')">
                             <a
                             class="el-button el-button--primary is-link"
                             style="padding-top: 0"
@@ -66,7 +66,7 @@
                         </div>
                         <div v-if="active?.content?.subFormSnapshot" class="mt-1.5">
                           <el-link type="primary" :underline="false" @click="openSubFormSnapshot(active.content.subFormSnapshot)">
-                            查看节点子表单快照
+                            {{ $t('bpm.k0849') }}
                           </el-link>
                         </div>
                     </div>
@@ -82,7 +82,7 @@
                     </el-avatar>
                 </template>
                 <div class="timeline-box flex-1">
-                    <span class="block pl-1.5 pt-[8px]">结束</span>
+                    <span class="block pl-1.5 pt-[8px]">{{ $t('bpm.k1054') }}</span>
                 </div>
             </el-timeline-item>
         </el-timeline>

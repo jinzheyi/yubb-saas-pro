@@ -3,7 +3,7 @@ package com.shengyu.module.bpm.controller.admin.vo.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 
 @Schema(description = "管理后台 - 工作日历保存 Request DTO")

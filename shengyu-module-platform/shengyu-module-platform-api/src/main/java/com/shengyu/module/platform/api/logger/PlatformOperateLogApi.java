@@ -1,7 +1,7 @@
 package com.shengyu.module.platform.api.logger;
 
 import com.shengyu.module.platform.api.logger.dto.PlatformOperateLogCreateReqDTO;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 操作日志 API 接口

@@ -9,8 +9,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.AssertTrue;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotNull;
 import java.util.Objects;
 
 @Schema(description = "管理后台 - 社交客户端创建/修改 Request VO")
@@ -19,6 +19,9 @@ public class SocialClientSaveReqVO {
 
     @Schema(description = "编号", example = "27162")
     private Long id;
+
+    @Schema(description = "租户编号（0 或空表示平台全局默认配置）", example = "0")
+    private Long tenantId;
 
     @Schema(description = "应用名", requiredMode = Schema.RequiredMode.REQUIRED, example = "shengyu商城")
     @NotNull(message = "应用名不能为空")

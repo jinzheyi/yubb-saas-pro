@@ -3,6 +3,7 @@ package com.shengyu.module.system.service.tenant;
 import cn.hutool.core.util.IdUtil;
 import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.system.dal.dataobject.tenant.TenantInviteDO;
 import com.shengyu.module.system.dal.dataobject.tenant.TenantJoinApplyDO;
 import com.shengyu.module.system.dal.dataobject.user.AdminUserDO;
@@ -12,7 +13,7 @@ import com.shengyu.module.system.dal.mysql.user.AdminUserMapper;
 import com.shengyu.module.platform.api.tenant.TenantApi;
 import java.time.LocalDateTime;
 import java.util.List;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -53,7 +54,7 @@ public class TenantJoinService {
         invite.setStatus(CommonStatusEnum.DISABLE.getStatus()); inviteMapper.updateById(invite);
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    // 注意：不能在方法外层加 @Transactional，否则会锁定 master 连接导致跨独立库创建目标租户成员失败
     public TenantJoinApplyDO joinByInviteCode(String inviteCode, Long saasUserId, String nickname) {
         TenantInviteDO invite = inviteMapper.selectByCode(inviteCode == null ? null : inviteCode.trim().toUpperCase());
         if (invite == null || !CommonStatusEnum.ENABLE.getStatus().equals(invite.getStatus())
@@ -101,7 +102,7 @@ public class TenantJoinService {
         return apply;
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    // 注意：审核记录在 master，成员创建在目标租户数据源，不放同一本地事务避免跨库连接锁定
     public void approve(Long applyId, boolean approved) {
         TenantJoinApplyDO apply = applyMapper.selectById(applyId);
         if (apply == null || !apply.getTenantId().equals(TenantContextHolder.getRequiredTenantId()) || apply.getStatus() != 0) {
@@ -112,26 +113,22 @@ public class TenantJoinService {
     }
 
     private void createPendingMember(Long tenantId, Long saasUserId, String nickname) {
-        Long oldTenantId = TenantContextHolder.getTenantId(); Boolean oldIgnore = TenantContextHolder.isIgnore();
-        try {
-            TenantContextHolder.setTenantId(tenantId); TenantContextHolder.setIgnore(false);
-            if (userMapper.selectByTenantIdAndSaasUserId(tenantId, saasUserId) != null) return;
-            AdminUserDO user = new AdminUserDO(); user.setTenantId(tenantId); user.setSaasUserId(saasUserId);
+        // 通过 TenantUtils.execute 同步切换至目标企业数据源（支持独立库/远端库企业邀请加入）
+        TenantUtils.execute(tenantId, () -> {
+            if (userMapper.selectByTenantIdAndSaasUserId(tenantId, saasUserId) != null) {
+                return;
+            }
+            AdminUserDO user = new AdminUserDO();
+            user.setTenantId(tenantId);
+            user.setSaasUserId(saasUserId);
             user.setNickname(nickname == null || nickname.trim().isEmpty() ? "新成员" : nickname.trim());
-            user.setStatus(CommonStatusEnum.AWAIT.getStatus()); userMapper.insert(user);
-        } finally { TenantContextHolder.setTenantId(oldTenantId); TenantContextHolder.setIgnore(oldIgnore); }
+            user.setStatus(CommonStatusEnum.AWAIT.getStatus());
+            userMapper.insert(user);
+        });
     }
 
     private boolean hasTenantMember(Long tenantId, Long saasUserId) {
-        Long oldTenantId = TenantContextHolder.getTenantId();
-        Boolean oldIgnore = TenantContextHolder.isIgnore();
-        try {
-            TenantContextHolder.setTenantId(tenantId);
-            TenantContextHolder.setIgnore(false);
-            return userMapper.selectByTenantIdAndSaasUserId(tenantId, saasUserId) != null;
-        } finally {
-            TenantContextHolder.setTenantId(oldTenantId);
-            TenantContextHolder.setIgnore(oldIgnore);
-        }
+        return TenantUtils.execute(tenantId, () ->
+                userMapper.selectByTenantIdAndSaasUserId(tenantId, saasUserId) != null);
     }
 }

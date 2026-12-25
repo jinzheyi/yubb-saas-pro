@@ -197,16 +197,16 @@
 </script>
 
 <template>
-  <el-dialog v-model="visibleDialog" class="le-dialog self-position" title="打印 / 导出 PDF 预览" width="780" destroy-on-close :close-on-click-modal="false">
+  <el-dialog v-model="visibleDialog" class="le-dialog self-position" :title="$t('bpm.k0644')" width="780" destroy-on-close :close-on-click-modal="false">
     <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
-      <span class="text-[13px] text-slate-600">套打模板：</span>
-      <el-select v-model="selectedTemplateId" clearable placeholder="不套打（按表单版式打印）" style="width: 260px" size="small">
+      <span class="text-[13px] text-slate-600">{{ $t('bpm.k0410') }}</span>
+      <el-select v-model="selectedTemplateId" clearable :placeholder="$t('bpm.k0063')" style="width: 260px" size="small">
         <el-option v-for="t in printTemplates" :key="t.id" :value="t.id" :label="t.name" />
       </el-select>
       <el-button v-if="selectedTemplateId && renderedTemplateHtml" type="primary" size="small" @click="submitTemplateForm">
-        套打打印 / 导出 PDF
+        {{ $t('bpm.k0407') }}
       </el-button>
-      <span class="text-xs text-slate-400">浏览器打印对话框中可选择「另存为 PDF」</span>
+      <span class="text-xs text-slate-400">{{ $t('bpm.k0922') }}</span>
     </div>
     <div
       v-if="selectedTemplateId && renderedTemplateHtml"
@@ -215,12 +215,12 @@
       v-html="renderedTemplateHtml"
     ></div>
     <div id="printJS-form" class="w-full text-[15px] text-slate-800">
-      <div class="mb-[20px] text-center text-[22px] font-semibold">{{ currentTaskRow?.processName || '业务审批单' }}</div>
+      <div class="mb-[20px] text-center text-[22px] font-semibold">{{ currentTaskRow?.processName || $t('bpm.k0081') }}</div>
 
       <div class="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-3 text-[13px] text-slate-600">
-        <div>审批编号：<span class="font-medium text-slate-800">{{ currentTaskRow?.instanceId }}</span></div>
-        <div>发起人：<span class="font-medium text-slate-800">{{ currentTaskRow?.createBy || '-' }}</span></div>
-        <div>提交时间：<span class="font-medium text-slate-800">{{ formatPrintTime(currentTaskRow?.createTime) }}</span></div>
+        <div>{{ $t('bpm.k0477') }}<span class="font-medium text-slate-800">{{ currentTaskRow?.instanceId }}</span></div>
+        <div>{{ $t('bpm.k0281') }}<span class="font-medium text-slate-800">{{ currentTaskRow?.createBy || '-' }}</span></div>
+        <div>{{ $t('bpm.k0696') }}<span class="font-medium text-slate-800">{{ formatPrintTime(currentTaskRow?.createTime) }}</span></div>
       </div>
 
       <div class="local_print-table my-[14px]">
@@ -229,21 +229,21 @@
 
       <!-- 审批流转与签批记录 -->
       <div v-if="steps && steps.length" class="mt-4">
-        <div class="mb-2 text-[14px] font-semibold text-slate-700">审批签批记录</div>
+        <div class="mb-2 text-[14px] font-semibold text-slate-700">{{ $t('bpm.k0476') }}</div>
         <table class="print-audit-table w-full border-collapse text-[13px]">
           <thead>
             <tr class="bg-slate-50">
-              <th class="border border-slate-300 px-2.5 py-1.5 text-left">审批节点</th>
-              <th class="border border-slate-300 px-2.5 py-1.5 text-left">处理人</th>
-              <th class="border border-slate-300 px-2.5 py-1.5 text-left">审批意见</th>
-              <th class="border border-slate-300 px-2.5 py-1.5 text-left">处理时间</th>
+              <th class="border border-slate-300 px-2.5 py-1.5 text-left">{{ $t('bpm.k0478') }}</th>
+              <th class="border border-slate-300 px-2.5 py-1.5 text-left">{{ $t('bpm.k0379') }}</th>
+              <th class="border border-slate-300 px-2.5 py-1.5 text-left">{{ $t('bpm.k0463') }}</th>
+              <th class="border border-slate-300 px-2.5 py-1.5 text-left">{{ $t('bpm.k0381') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(s, idx) in steps" :key="idx">
               <td class="border border-slate-300 px-2.5 py-1.5">{{ s.taskName || '-' }}</td>
               <td class="border border-slate-300 px-2.5 py-1.5">{{ s.createBy || '-' }}</td>
-              <td class="border border-slate-300 px-2.5 py-1.5">{{ s.taskName === '发起人' ? '提交申请' : (s.content?.opinion || '-') }}</td>
+              <td class="border border-slate-300 px-2.5 py-1.5">{{ s.taskName === '发起人' ? $t('bpm.k0697') : (s.content?.opinion || '-') }}</td>
               <td class="border border-slate-300 px-2.5 py-1.5">{{ formatPrintTime(s.createTime) }}</td>
             </tr>
           </tbody>
@@ -253,13 +253,13 @@
       <div class="mt-5 flex flex-wrap items-center justify-between border-t border-slate-200 pt-3 text-[12px] text-slate-500">
         <div>打印人：{{ userInfo.nickname || currentTaskRow?.createBy || '' }}</div>
         <div>打印时间：{{ dayjs().format('YYYY-MM-DD HH:mm:ss') }}</div>
-        <div>防伪验真码：<span class="font-mono font-semibold text-slate-700">{{ verifyCode }}</span></div>
+        <div>{{ $t('bpm.k1443') }}<span class="font-mono font-semibold text-slate-700">{{ verifyCode }}</span></div>
       </div>
     </div>
     <template #footer>
       <span class="dialog-footer">
-        <el-button class="dialog-btn" @click="closeDialog">取 消</el-button>
-        <el-button type="primary" class="dialog-btn" @click="submitForm">打印 / 另存为 PDF</el-button>
+        <el-button class="dialog-btn" @click="closeDialog">{{ $t('bpm.k0290') }}</el-button>
+        <el-button type="primary" class="dialog-btn" @click="submitForm">{{ $t('bpm.k0643') }}</el-button>
       </span>
     </template>
   </el-dialog>

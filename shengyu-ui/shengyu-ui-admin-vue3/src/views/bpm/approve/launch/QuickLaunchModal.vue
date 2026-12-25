@@ -9,20 +9,20 @@
   >
     <template #header>
       <div class="flex items-center justify-between pr-6">
-        <span class="text-base font-medium">快速发起审批</span>
+        <span class="text-base font-medium">{{ $t('bpm.k0616') }}</span>
         <WindowZoomToggle v-model="isFullscreen" />
       </div>
     </template>
     <div class="mb-3">
       <el-input
         v-model="keyword"
-        placeholder="搜索审批流程名称或说明..."
+        :placeholder="$t('bpm.k0708')"
         clearable
         :prefix-icon="Search"
       />
     </div>
     <div v-loading="loading" class="max-h-[420px] overflow-y-auto pr-1">
-      <el-empty v-if="!filteredCategories.length" description="暂无可发起的审批流程" />
+      <el-empty v-if="!filteredCategories.length" :description="$t('bpm.k0789')" />
       <div v-for="cat in filteredCategories" :key="cat.categoryId" class="mb-4">
         <div class="mb-2 text-[13px] font-semibold text-slate-600">{{ cat.categoryName }}</div>
         <div class="grid grid-cols-2 gap-2.5">
@@ -37,7 +37,7 @@
             </div>
             <div class="min-w-0 flex-1">
               <div class="truncate text-[13.5px] font-semibold text-slate-800">{{ proc.processName }}</div>
-              <div class="truncate text-[12px] text-slate-400">{{ proc.remark || '点击填写并提交审批' }}</div>
+              <div class="truncate text-[12px] text-slate-400">{{ proc.remark || $t('bpm.k0952') }}</div>
             </div>
           </div>
         </div>

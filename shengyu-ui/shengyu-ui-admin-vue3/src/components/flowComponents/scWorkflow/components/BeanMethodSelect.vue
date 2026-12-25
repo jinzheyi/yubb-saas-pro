@@ -3,7 +3,7 @@
     <el-select
       v-model="beanNameModel"
       filterable
-      :placeholder="placeholder || '选择已注册服务'"
+      :placeholder="placeholder || $t('bpm.k1385')"
       :size="size"
       :disabled="disabled"
       class="flex-1"
@@ -18,7 +18,7 @@
     </el-select>
     <el-select
       v-model="methodModel"
-      :placeholder="methodPlaceholder || '选择方法'"
+      :placeholder="methodPlaceholder || $t('bpm.k1390')"
       :size="size"
       :disabled="disabled"
       :style="{ width: methodWidth }"

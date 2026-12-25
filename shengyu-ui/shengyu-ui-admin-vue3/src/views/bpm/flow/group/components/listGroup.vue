@@ -4,7 +4,7 @@
       <div class="group_header flex flex-pack-justify items-center">
         <div class="group_header_title">
           <span>
-            <el-input v-model="listGroupName" v-autoFocus placeholder="请输入流程组名称" @blur="addFlowGroup" />
+            <el-input v-model="listGroupName" v-autoFocus :placeholder="$t('bpm.k1246')" @blur="addFlowGroup" />
           </span>
         </div>
       </div>
@@ -36,38 +36,38 @@
     </draggable>
 
     <!-- 分组管理员设置弹窗 -->
-    <el-dialog v-model="adminDialogVisible" title="分组管理员" width="520px" append-to-body>
+    <el-dialog v-model="adminDialogVisible" :title="$t('bpm.k0215')" width="520px" append-to-body>
       <div class="mb-3 text-xs leading-5 text-slate-500">
-        设置后，仅所选管理员与超级管理员可在本分组下新建、编辑、删除流程；不设置则不限制。
+        {{ $t('bpm.k1161') }}
       </div>
       <el-form label-width="90px">
-        <el-form-item label="流程分组">
+        <el-form-item :label="$t('bpm.k0883')">
           <span>{{ adminItem?.categoryName }}</span>
         </el-form-item>
-        <el-form-item label="管理员">
+        <el-form-item :label="$t('ui.admin')">
           <SelectUser v-model="adminUsers" class="w-full" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="adminDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="adminSaving" @click="saveAdminIds">保存</el-button>
+        <el-button @click="adminDialogVisible = false">{{ $t('ui.cancel') }}</el-button>
+        <el-button type="primary" :loading="adminSaving" @click="saveAdminIds">{{ $t('ui.save') }}</el-button>
       </template>
     </el-dialog>
 
     <div v-if="hasNoFilteredResults" class="empty-filter-box">
-      <el-empty description="暂无符合筛选条件的流程模型" :image-size="88">
-        <el-button type="primary" plain size="small" @click="$emit('reset-filter')">重置筛选条件</el-button>
+      <el-empty :description="$t('bpm.k0801')" :image-size="88">
+        <el-button type="primary" plain size="small" @click="$emit('reset-filter')">{{ $t('bpm.k1436') }}</el-button>
       </el-empty>
     </div>
 
-    <el-dialog v-model="classifyVisible" title="添加流程分类" width="460px">
+    <el-dialog v-model="classifyVisible" :title="$t('bpm.k0938')" width="460px">
       <div style="width: 90%;display: block;margin: 16px auto;">
         <div style="margin-bottom: 8px;">父级流程组：{{ classifyItem.categoryName }}</div>
-        <el-input v-model="classifyGroupName" v-autoFocus placeholder="请输入流程组名称" />
+        <el-input v-model="classifyGroupName" v-autoFocus :placeholder="$t('bpm.k1246')" />
       </div>
       <template #footer>
-        <el-button @click="classifyVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleOk">确定</el-button>
+        <el-button @click="classifyVisible = false">{{ $t('ui.cancel') }}</el-button>
+        <el-button type="primary" @click="handleOk">{{ $t('ui.confirm') }}</el-button>
       </template>
     </el-dialog>
 
@@ -96,6 +96,7 @@
   import SelectUser from '@/components/flowComponents/SelectUser.vue';
   import CategoryItem from './CategoryItem.vue';
   import { useTagsViewStore } from '@/store/modules/tagsView';
+import { bt } from '@/utils/bpmI18n'
   const tagsView = useTagsViewStore();
 
   const props = withDefaults(defineProps<{
@@ -284,9 +285,9 @@
   // 流程组删除
   const deleteFlowGroup = (item: any) => {
     try {
-      ElMessageBox.confirm('是否删除该分组？', '提示', {
-        confirmButtonText: '确认',
-        cancelButtonText: '取消',
+      ElMessageBox.confirm(bt('bpm.k0778'), bt('bpm.k0700'), {
+        confirmButtonText: bt('bpm.k1005'),
+        cancelButtonText: bt('bpm.k0293'),
         type: 'error',
         buttonSize: 'default',
       })
@@ -294,7 +295,7 @@
           await flowGroup.flowGroupDeleteApi([item.categoryId]);
           flowGroupListAll();
           ElMessage({
-            message: '删除成功!',
+            message: bt('bpm.k0227'),
             type: 'success',
           });
         })
@@ -336,7 +337,7 @@
         adminIds: adminUsers.value.map((u) => u.id).join(','),
       };
       await flowGroup.flowGroupAddOrEditSaveApi(param);
-      ElMessage.success('分组管理员已保存');
+      ElMessage.success(bt('bpm.k0216'));
       adminDialogVisible.value = false;
       flowGroupListAll();
     } catch (e) {
@@ -368,9 +369,9 @@
 
   // 删除
   const stopEv = (ele: any) => {
-    ElMessageBox.confirm(`确认删除「${ele.processName}」流程？`, '提示', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(`确认删除「${ele.processName}」流程？`, bt('bpm.k0700'), {
+      confirmButtonText: bt('bpm.k1005'),
+      cancelButtonText: bt('bpm.k0293'),
       type: 'error',
     }).then(async () => {
       await process.progressDeleteApi({ id: ele.processId });
@@ -386,13 +387,13 @@
    * @returns 无返回值，执行异步操作
    */
   const enabledEv = async (ele: any, state: number) => {
-    ElMessageBox.confirm(`您即将${state === 1 ? '启用' : '禁用'}「${ele.processName}」流程，是否确认？`, '提示', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(`您即将${state === 1 ? '启用' : '禁用'}「${ele.processName}」流程，是否确认？`, bt('bpm.k0700'), {
+      confirmButtonText: bt('bpm.k1005'),
+      cancelButtonText: bt('bpm.k0293'),
       type: 'warning',
     }).then(async () => {
       await process.processUpdateStateApi({ id: ele.processId, state: state });
-      ElMessage.success('操作成功');
+      ElMessage.success(bt('bpm.k0726'));
       flowGroupListAll();
     });
   };
@@ -403,9 +404,9 @@
    * @returns 无返回值，执行异步操作
    */
   const copyEv = (ele: any) => {
-    ElMessageBox.confirm(`您即将复制「${ele.processName}」流程，是否确认？`, '提示', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(`您即将复制「${ele.processName}」流程，是否确认？`, bt('bpm.k0700'), {
+      confirmButtonText: bt('bpm.k1005'),
+      cancelButtonText: bt('bpm.k0293'),
       type: 'info',
     }).then(async () => {
       await process.progressCloneApi({ id: ele.processId });

@@ -1,6 +1,7 @@
 package com.shengyu.module.system.api.oauth2;
 
 import com.shengyu.framework.common.util.object.BeanUtils;
+import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.system.api.oauth2.dto.OAuth2AccessTokenCheckRespDTO;
 import com.shengyu.module.system.api.oauth2.dto.OAuth2AccessTokenCreateReqDTO;
 import com.shengyu.module.system.api.oauth2.dto.OAuth2AccessTokenRespDTO;
@@ -9,7 +10,7 @@ import com.shengyu.module.system.service.oauth2.OAuth2TokenService;
 import com.shengyu.module.system.service.user.AdminUserService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Optional;
 
 /**
@@ -36,9 +37,10 @@ public class OAuth2TokenApiImpl implements OAuth2TokenApi {
     public OAuth2AccessTokenCheckRespDTO checkAccessToken(String accessToken) {
         OAuth2AccessTokenDO accessTokenDO = oauth2TokenService.checkAccessToken(accessToken);
         OAuth2AccessTokenCheckRespDTO accessTokenCheckRespDTO = BeanUtils.toBean(accessTokenDO, OAuth2AccessTokenCheckRespDTO.class);
-        if (accessTokenCheckRespDTO != null) {
-            Optional.ofNullable(adminUserService.getUser(accessTokenCheckRespDTO.getUserId()))
-                    .ifPresent(user -> accessTokenCheckRespDTO.setNickname(user.getNickname()));
+        if (accessTokenCheckRespDTO != null && accessTokenCheckRespDTO.getTenantId() != null) {
+            TenantUtils.execute(accessTokenCheckRespDTO.getTenantId(), () ->
+                    Optional.ofNullable(adminUserService.getUser(accessTokenCheckRespDTO.getUserId()))
+                            .ifPresent(user -> accessTokenCheckRespDTO.setNickname(user.getNickname())));
         }
         return accessTokenCheckRespDTO;
     }

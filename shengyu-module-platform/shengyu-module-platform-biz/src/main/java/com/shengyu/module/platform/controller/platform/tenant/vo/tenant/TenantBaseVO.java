@@ -3,7 +3,7 @@ package com.shengyu.module.platform.controller.platform.tenant.vo.tenant;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 
-import javax.validation.constraints.*;
+import jakarta.validation.constraints.*;
 import java.time.LocalDateTime;
 
 /**

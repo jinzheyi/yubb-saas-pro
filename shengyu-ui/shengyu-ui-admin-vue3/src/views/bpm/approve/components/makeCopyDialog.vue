@@ -1,10 +1,10 @@
 <template>
   <!-- 抄送人 -->
-  <el-dialog v-model="makeCopyVisible" class="le-dialog" title="审批抄送" width="700" destroy-on-close :close-on-click-modal="false">
+  <el-dialog v-model="makeCopyVisible" class="le-dialog" :title="$t('bpm.k0465')" width="700" destroy-on-close :close-on-click-modal="false">
     <el-form ref="ruleFormRef" style="max-width: 600px" label-width="auto" status-icon :label-position="'top'">
-      <el-form-item label="抄送人员" prop="person" :rules="[{ required: true, message: '抄送人员不能为空' }]">
+      <el-form-item :label="$t('bpm.k0654')" prop="person" :rules="[{ required: true, message: $t('bpm.k0655') }]">
         <div class="flex flex-align-center">
-          <el-tooltip content="添加用户" placement="bottom">
+          <el-tooltip :content="$t('ui.addUser')" placement="bottom">
             <el-button style="width: 32px" @click="selectHandler({}, 1)">
               <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
             </el-button>
@@ -13,8 +13,8 @@
         </div>
       </el-form-item>
 
-      <el-form-item label="抄送原因" prop="content">
-        <el-input v-model="content" type="textarea" placeholder="请输入内容" :maxlength="200" show-word-limit/>
+      <el-form-item :label="$t('bpm.k0659')" prop="content">
+        <el-input v-model="content" type="textarea" :placeholder="$t('ui.enterContent')" :maxlength="200" show-word-limit/>
       </el-form-item>
       <!-- <el-form-item label="开启后抄送人需开启提交" prop="content">
         <el-checkbox v-model="ccSubmit" label="抄送人需要提交"></el-checkbox>
@@ -23,8 +23,8 @@
     </el-form>
     <template #footer>
       <span class="dialog-footer">
-        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">取 消</el-button>
-        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">确 定</el-button>
+        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">{{ $t('bpm.k0290') }}</el-button>
+        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">{{ $t('bpm.k0997') }}</el-button>
       </span>
     </template>
 
@@ -41,6 +41,7 @@
   import process from '@/api/bpm/process';
   import { ElMessage } from 'element-plus';
   import SvgIcon from '@/components/flowComponents/SvgIcon/index.vue';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: {
@@ -99,7 +100,7 @@
     if (btnDisabled.value) return;
     if (!Array.isArray(assigneesItemObject.value) || !assigneesItemObject.value.length) {
       ElMessage({
-        message: '请选择抄送人',
+        message: bt('bpm.k1273'),
         type: 'warning',
       });
       return false;

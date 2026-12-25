@@ -1,8 +1,8 @@
 <template>
   <el-dropdown trigger="click" @command="onPick">
-    <span class="var-insert-trigger" title="插入变量">
+    <span class="var-insert-trigger" :title="$t('bpm.k0703')">
       <el-icon><CirclePlus /></el-icon>
-      <span>变量</span>
+      <span>{{ $t('bpm.k0303') }}</span>
     </span>
     <template #dropdown>
       <el-dropdown-menu>

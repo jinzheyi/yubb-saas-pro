@@ -17,8 +17,7 @@ const initialState = () => {
   };
 };
 // 审核条目
-export const useFlowStore = defineStore({
-  id: 'flowMonitor',
+export const useFlowStore = defineStore('flowMonitor', {
   state: initialState,
   getters: {
      // 获取页面缓存数据
@@ -56,7 +55,7 @@ export const useFlowStore = defineStore({
   },
   persist: {
     key: 'flow-monitor-store',
-    afterRestore: (context) => {
+    afterHydrate: (context) => {
       context.store.ensureDataStructure();
     },
   },

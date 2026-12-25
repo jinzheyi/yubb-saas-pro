@@ -12,20 +12,20 @@
           <el-form-item prop="appKey">
             <template #label
               ><FormLabel
-                label="应用标识"
+                :label="$t('v.k0299')"
                 tip="钰信正式环境固定填写 yuxin。它用于把客户端的检查请求匹配到正确应用。"
             /></template>
-            <el-input v-model="formData.appKey" placeholder="例如 yuxin" />
+            <el-input v-model="formData.appKey" :placeholder="$t('v.k0096')" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item prop="channel">
             <template #label
               ><FormLabel
-                label="渠道"
+                :label="$t('v.k0477')"
                 tip="正式用户固定 prod。只有确实维护了独立测试包时，才使用 test、beta 等其他渠道。"
             /></template>
-            <el-input v-model="formData.channel" placeholder="例如 prod" />
+            <el-input v-model="formData.channel" :placeholder="$t('v.k0095')" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -34,13 +34,13 @@
           <el-form-item prop="platform">
             <template #label
               ><FormLabel
-                label="平台"
+                :label="$t('v.k0279')"
                 tip="决定可上传的安装包类型：Android 仅 APK，iOS 仅 IPA，鸿蒙仅 HAP 或 APP。切换平台不会清空已填写内容，请自行确认后再保存。"
             /></template>
-            <el-select v-model="formData.platform" placeholder="请选择平台" class="w-1/1">
+            <el-select v-model="formData.platform" :placeholder="$t('v.k0717')" class="w-1/1">
               <el-option label="Android" value="android" />
               <el-option label="iOS" value="ios" />
-              <el-option label="鸿蒙" value="harmony" />
+              <el-option :label="$t('v.k0812')" value="harmony" />
             </el-select>
           </el-form-item>
         </el-col>
@@ -48,12 +48,12 @@
           <el-form-item prop="updateType">
             <template #label
               ><FormLabel
-                label="更新类型"
+                :label="$t('v.k0423')"
                 tip="当前正式客户端仅支持整包更新。Dart OTA 补丁尚未接入客户端执行器，不能用于生产发布。"
             /></template>
-            <el-select v-model="formData.updateType" placeholder="请选择更新类型" class="w-1/1">
-              <el-option label="整包更新" value="FULL" />
-              <el-option label="Dart OTA 补丁（二期）" value="PATCH" disabled />
+            <el-select v-model="formData.updateType" :placeholder="$t('v.k0726')" class="w-1/1">
+              <el-option :label="$t('v.k0389')" value="FULL" />
+              <el-option :label="$t('v.k0020')" value="PATCH" disabled />
             </el-select>
           </el-form-item>
         </el-col>
@@ -63,17 +63,17 @@
           <el-form-item prop="versionName">
             <template #label
               ><FormLabel
-                label="版本名"
+                :label="$t('v.k0485')"
                 tip="用户可见版本，例如 Flutter pubspec.yaml 中 version: 1.0.2+3 的 1.0.2。"
             /></template>
-            <el-input v-model="formData.versionName" placeholder="例如 1.0.2" />
+            <el-input v-model="formData.versionName" :placeholder="$t('v.k0094')" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item prop="versionCode">
             <template #label
               ><FormLabel
-                label="构建号"
+                :label="$t('v.k0450')"
                 tip="版本比较的唯一递增整数，对应 Flutter version 中 + 后的数字。新发布值必须大于客户端当前构建号。"
             /></template>
             <el-input-number v-model="formData.versionCode" :min="1" class="w-1/1" />
@@ -85,7 +85,7 @@
           <el-form-item prop="minSupportedVersionCode">
             <template #label
               ><FormLabel
-                label="最低可用构建号"
+                :label="$t('v.k0425')"
                 tip="低于该构建号的客户端会被判定为强制更新。普通更新一般填仍允许使用的最早构建号。"
             /></template>
             <el-input-number v-model="formData.minSupportedVersionCode" :min="1" class="w-1/1" />
@@ -95,7 +95,7 @@
           <el-form-item prop="forceUpdate">
             <template #label
               ><FormLabel
-                label="强制更新"
+                :label="$t('v.k0312')"
                 tip="开启后客户端不能跳过更新。仅限严重安全问题、服务协议不兼容或必须下线旧版本时使用。"
             /></template>
             <el-switch v-model="formData.forceUpdate" />
@@ -103,7 +103,7 @@
         </el-col>
       </el-row>
       <el-form-item v-if="formData.updateType === 'FULL'">
-        <template #label><FormLabel label="安装包上传" :tip="packageUploadTip" /></template>
+        <template #label><FormLabel :label="$t('v.k0240')" :tip="packageUploadTip" /></template>
         <div class="flex items-center gap-10px">
           <el-upload
             :accept="packageAccept"
@@ -118,12 +118,12 @@
             </el-button>
           </el-upload>
           <span class="text-12px text-gray-500"
-            >上传后自动回填地址、大小与 SHA-256，仍可人工修改。</span
+            >{{ $t('v.k0061') }}</span
           >
         </div>
       </el-form-item>
       <el-form-item prop="packageUrl">
-        <template #label><FormLabel label="下载/跳转地址" :tip="packageUrlTip" /></template>
+        <template #label><FormLabel :label="$t('v.k0069')" :tip="packageUrlTip" /></template>
         <el-input v-model="formData.packageUrl" :placeholder="packageUrlPlaceholder" clearable />
       </el-form-item>
       <el-row :gutter="16">
@@ -131,7 +131,7 @@
           <el-form-item prop="packageSize">
             <template #label
               ><FormLabel
-                label="包大小（Byte）"
+                :label="$t('v.k0155')"
                 tip="上传安装包后由服务器自动计算。保留可编辑，用于填写外部商店或分发平台展示的实际包大小。"
             /></template>
             <el-input-number v-model="formData.packageSize" :min="0" class="w-1/1" />
@@ -144,27 +144,27 @@
                 label="SHA-256"
                 tip="上传安装包后由服务器自动计算。Android 客户端会在安装前校验；外部链接可按分发方提供的值填写或留空。"
             /></template>
-            <el-input v-model="formData.sha256" placeholder="上传后自动回填" clearable />
+            <el-input v-model="formData.sha256" :placeholder="$t('v.k0060')" clearable />
           </el-form-item>
         </el-col>
       </el-row>
       <el-form-item prop="title">
         <template #label
-          ><FormLabel label="更新标题" tip="展示给用户的更新标题，例如“钰信 1.0.2 更新”。"
+          ><FormLabel :label="$t('v.k0422')" tip="展示给用户的更新标题，例如“钰信 1.0.2 更新”。"
         /></template>
-        <el-input v-model="formData.title" placeholder="请输入更新标题" />
+        <el-input v-model="formData.title" :placeholder="$t('v.k0665')" />
       </el-form-item>
       <el-form-item prop="changelog">
         <template #label
           ><FormLabel
-            label="更新日志"
+            :label="$t('v.k0421')"
             tip="展示给用户的本次变更说明。建议写 1 至 5 条用户关心的变化，不要包含内部口令或服务器信息。"
         /></template>
         <el-input
           v-model="formData.changelog"
           type="textarea"
           :rows="4"
-          placeholder="请输入本次更新内容"
+          :placeholder="$t('v.k0666')"
         />
       </el-form-item>
       <el-row v-if="formData.updateType === 'PATCH'" :gutter="16">
@@ -172,7 +172,7 @@
           <el-form-item prop="patchProvider">
             <template #label
               ><FormLabel
-                label="补丁提供商"
+                :label="$t('v.k0584')"
                 tip="二期 Dart OTA 能力预留字段；当前不要用于生产发布。"
             /></template>
             <el-input v-model="formData.patchProvider" placeholder="shorebird" />
@@ -181,7 +181,7 @@
         <el-col :span="8">
           <el-form-item prop="patchReleaseId">
             <template #label
-              ><FormLabel label="补丁基线" tip="二期 Dart OTA 的基础发行版本标识。"
+              ><FormLabel :label="$t('v.k0583')" tip="二期 Dart OTA 的基础发行版本标识。"
             /></template>
             <el-input v-model="formData.patchReleaseId" placeholder="release id" />
           </el-form-item>
@@ -189,7 +189,7 @@
         <el-col :span="8">
           <el-form-item prop="patchNo">
             <template #label
-              ><FormLabel label="补丁号" tip="二期 Dart OTA 同一基线下的递增补丁编号。"
+              ><FormLabel :label="$t('v.k0582')" tip="二期 Dart OTA 同一基线下的递增补丁编号。"
             /></template>
             <el-input-number v-model="formData.patchNo" :min="0" class="w-1/1" />
           </el-form-item>
@@ -198,17 +198,17 @@
       <el-form-item prop="remark">
         <template #label
           ><FormLabel
-            label="内部备注"
+            :label="$t('v.k0138')"
             tip="仅后台管理员可见。可记录测试范围、签名证书、回滚原因等，不会展示给用户。"
         /></template>
-        <el-input v-model="formData.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+        <el-input v-model="formData.remark" type="textarea" :rows="2" :placeholder="$t('ui.enterRemark')" />
       </el-form-item>
     </el-form>
     <template #footer>
       <el-button :disabled="formLoading || packageUploading" type="primary" @click="submitForm"
-        >确 定</el-button
+        >{{ $t('v.k0525') }}</el-button
       >
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

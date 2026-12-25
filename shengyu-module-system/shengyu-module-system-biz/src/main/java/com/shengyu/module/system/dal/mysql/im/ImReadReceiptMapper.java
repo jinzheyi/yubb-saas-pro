@@ -16,7 +16,7 @@ public interface ImReadReceiptMapper {
             "  AND s.deleted = 0 AND s.deleted_by_user = 0 " +
             "WHERE gm.tenant_id = #{tenantId} AND gm.group_id = #{groupId} AND gm.deleted = 0 " +
             "  AND gm.user_id != #{excludeUserId} " +
-            "  AND IFNULL(s.last_read_sequence, 0) >= #{sequence}")
+            "  AND COALESCE(s.last_read_sequence, 0) >= #{sequence}")
     Long countReadMembers(@Param("tenantId") Long tenantId,
                          @Param("groupId") Long groupId,
                          @Param("chatId") Long chatId,
@@ -29,7 +29,7 @@ public interface ImReadReceiptMapper {
             "  AND s.deleted = 0 AND s.deleted_by_user = 0 " +
             "WHERE gm.tenant_id = #{tenantId} AND gm.group_id = #{groupId} AND gm.deleted = 0 " +
             "  AND gm.user_id != #{excludeUserId} " +
-            "  AND IFNULL(s.last_read_sequence, 0) < #{sequence}")
+            "  AND COALESCE(s.last_read_sequence, 0) < #{sequence}")
     Long countUnreadMembers(@Param("tenantId") Long tenantId,
                            @Param("groupId") Long groupId,
                            @Param("chatId") Long chatId,
@@ -46,8 +46,8 @@ public interface ImReadReceiptMapper {
             "WHERE gm.tenant_id = #{tenantId} AND gm.group_id = #{groupId} AND gm.deleted = 0 " +
             "  AND gm.user_id != #{excludeUserId} " +
             "<choose>" +
-            "  <when test='status == \"read\"'> AND IFNULL(s.last_read_sequence, 0) &gt;= #{sequence} </when>" +
-            "  <otherwise> AND IFNULL(s.last_read_sequence, 0) &lt; #{sequence} </otherwise>" +
+            "  <when test='status == \"read\"'> AND COALESCE(s.last_read_sequence, 0) &gt;= #{sequence} </when>" +
+            "  <otherwise> AND COALESCE(s.last_read_sequence, 0) &lt; #{sequence} </otherwise>" +
             "</choose>" +
             "<choose>" +
             "  <when test='status == \"read\"'> ORDER BY s.last_read_time DESC </when>" +

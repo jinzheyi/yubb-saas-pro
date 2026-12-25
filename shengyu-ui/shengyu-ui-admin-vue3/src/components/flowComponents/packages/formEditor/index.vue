@@ -25,6 +25,7 @@
   import role from '@/api/bpm/system/role';
   // import department from '@/api/bpm/system/department'
   import dict from '@/api/bpm/system/dict';
+import { bt } from '@/utils/bpmI18n'
 
   const token = ls.get('token');
   const userOptList = ref([]);
@@ -255,8 +256,8 @@ getDepartmentList()*/
       '字段引用提示',
       {
         type: 'warning',
-        confirmButtonText: '仍然删除',
-        cancelButtonText: '取消',
+        confirmButtonText: bt('bpm.k0107'),
+        cancelButtonText: bt('bpm.k0293'),
         distinguishCancelAndClose: true,
       }
     )
@@ -595,7 +596,7 @@ getDepartmentList()*/
       await navigator.clipboard.writeText(String(key ?? ''));
       ElMessage.success(`已复制字段标识 ${key}`);
     } catch {
-      ElMessage.warning('当前浏览器不支持自动复制，请手动选择文本复制');
+      ElMessage.warning(bt('bpm.k0592'));
     }
   };
   /** ====== /字段总览 ====== */
@@ -607,7 +608,7 @@ getDepartmentList()*/
       handleOperation(2);
       return;
     }
-    ElMessageBox.confirm('确认清空当前表单画布中的所有组件吗？清空后可通过撤销恢复。', '清空确认', { type: 'warning' })
+    ElMessageBox.confirm(bt('bpm.k1015'), bt('bpm.k0945'), { type: 'warning' })
       .then(() => handleOperation(2))
       .catch(() => {});
   };
@@ -676,28 +677,28 @@ getDepartmentList()*/
       <el-container :class="[ns.e('container')]">
         <el-header :class="[ns.e('operation')]">
           <div class="flex items-center gap-1">
-            <el-tooltip content="保存表单并同步至流程设计器" placement="bottom">
+            <el-tooltip :content="$t('bpm.k0140')" placement="bottom">
               <Icon :class="[ns.e('icon')]" icon="save" @click="handleOperation(4)"/>
             </el-tooltip>
-            <el-tooltip v-if="isShowClear" content="清空画布" placement="bottom">
+            <el-tooltip v-if="isShowClear" :content="$t('bpm.k0944')" placement="bottom">
               <Icon :class="[ns.e('icon')]" icon="clear0" @click="confirmClearAll"/>
             </el-tooltip>
-            <el-tooltip content="撤销（Ctrl+Z）" placement="bottom">
+            <el-tooltip :content="$t('bpm.k0722')" placement="bottom">
               <el-button link class="history-btn" :disabled="!canUndo" @click="undo">
                 <el-icon><RefreshLeft /></el-icon>
               </el-button>
             </el-tooltip>
-            <el-tooltip content="重做（Ctrl+Y / Ctrl+Shift+Z）" placement="bottom">
+            <el-tooltip :content="$t('bpm.k1425')" placement="bottom">
               <el-button link class="history-btn" :disabled="!canRedo" @click="redo">
                 <el-icon><RefreshRight /></el-icon>
               </el-button>
             </el-tooltip>
-            <el-tooltip content="字段总览（标识查重与引用统计）" placement="bottom">
+            <el-tooltip :content="$t('bpm.k0432')" placement="bottom">
               <el-button link class="history-btn" @click="openFieldOverview">
                 <el-icon><Tickets /></el-icon>
               </el-button>
             </el-tooltip>
-            <el-tooltip content="结构树（树形总览 / 拖拽排序 / 点击定位）" placement="bottom">
+            <el-tooltip :content="$t('bpm.k1058')" placement="bottom">
               <el-button link class="history-btn" @click="structTreeVisible = true">
                 <el-icon><Menu /></el-icon>
               </el-button>
@@ -712,12 +713,12 @@ getDepartmentList()*/
               <Icon :class="[ns.e('icon')]" icon="language"/>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="zh-cn" :disabled="lang === 'zh-cn'">中文</el-dropdown-item>
+                  <el-dropdown-item command="zh-cn" :disabled="lang === 'zh-cn'">{{ $t('bpm.k0086') }}</el-dropdown-item>
                   <el-dropdown-item command="en" :disabled="lang === 'en'">English</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
-            <el-tooltip content="预览表单效果（含校验与数据联动）" placement="bottom">
+            <el-tooltip :content="$t('bpm.k1453')" placement="bottom">
               <Icon :class="[ns.e('icon')]" icon="preview" @click="handleOperation(3)"/>
             </el-tooltip>
           </div>
@@ -730,22 +731,22 @@ getDepartmentList()*/
     </el-container>
   </el-container>
   <!-- 字段总览：标识查重 + 引用统计 -->
-  <el-dialog v-model="fieldOverviewVisible" title="字段总览" width="680px" append-to-body>
+  <el-dialog v-model="fieldOverviewVisible" :title="$t('bpm.k0431')" width="680px" append-to-body>
     <div v-if="duplicateKeySet.size" class="mb-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
       检测到 {{ duplicateKeySet.size }} 个重复字段标识：{{ Array.from(duplicateKeySet).join('、') }}。重复标识会导致条件分支、审批人规则取值错乱，请立即修改。
     </div>
     <el-table :data="fieldOverviewRows" size="small" max-height="420">
-      <el-table-column label="标题" prop="label" min-width="120" show-overflow-tooltip />
-      <el-table-column label="字段标识" min-width="150">
+      <el-table-column :label="$t('bpm.k0853')" prop="label" min-width="120" show-overflow-tooltip />
+      <el-table-column :label="$t('bpm.k0433')" min-width="150">
         <template #default="{ row }">
           <span class="inline-flex items-center gap-1" :class="row.isDup ? 'text-red-500 font-semibold' : ''">
-            {{ row.key || '(未设置)' }}
+            {{ row.key || $t('bpm.k0003') }}
             <el-icon v-if="row.key" class="cursor-pointer text-slate-400 hover:text-indigo-500" @click="copyOverviewKey(row.key)"><CopyDocument /></el-icon>
           </span>
         </template>
       </el-table-column>
-      <el-table-column label="类型" prop="type" width="110" />
-      <el-table-column label="被引用" width="80">
+      <el-table-column :label="$t('bpm.k1033')" prop="type" width="110" />
+      <el-table-column :label="$t('bpm.k1137')" width="80">
         <template #default="{ row }">
           <span :class="row.refCount ? 'text-orange-500' : 'text-slate-400'">{{ row.refCount }}</span>
         </template>

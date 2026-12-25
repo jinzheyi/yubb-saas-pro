@@ -5,35 +5,36 @@
  */
 import { BasicColumn } from '@/components/Table';
 import { FormSchema } from '@/components/Table';
+import { bt } from '@/utils/bpmI18n'
 
 // 表格列配置
 export const columnsList: BasicColumn[] = [
   {
-    title: '转交人',
+    title: 'bpm.k1330',
     align: 'center',
     dataIndex: 'userName',
     resizable: true,
   },
   {
-    title: '代理人',
+    title: 'bpm.k0113',
     align: 'center',
     dataIndex: 'transferName',
     resizable: true,
   },
   {
-    title: '转办开始时间',
+    title: 'bpm.k1337',
     align: 'center',
     dataIndex: 'beginTime',
     resizable: true,
   },
   {
-    title: '转办结束时间',
+    title: 'bpm.k1338',
     align: 'center',
     dataIndex: 'endTime',
     resizable: true,
   },
   {
-    title: '生效流程范围',
+    title: 'bpm.k0967',
     align: 'center',
     dataIndex: 'processScope',
     resizable: true,
@@ -43,7 +44,7 @@ export const columnsList: BasicColumn[] = [
     },
   },
   {
-    title: '状态',
+    title: 'bpm.k0963',
     align: 'center',
     dataIndex: 'enable',
     resizable: true,
@@ -54,12 +55,12 @@ export const columnsList: BasicColumn[] = [
         if (!v) return NaN;
         return new Date(String(v).replace(/-/g, '/')).getTime();
       };
-      if (Number(record.enable) !== 1) return '已禁用';
+      if (Number(record.enable) !== 1) return bt('bpm.k0528');
       const begin = parse(record.beginTime);
       const end = parse(record.endTime);
-      if (!isNaN(begin) && now < begin) return '未开始';
-      if (!isNaN(end) && now > end) return '已过期';
-      return '进行中';
+      if (!isNaN(begin) && now < begin) return bt('bpm.k0824');
+      if (!isNaN(end) && now > end) return bt('bpm.k0531');
+      return bt('bpm.k1362');
     },
   },
 ];
@@ -67,7 +68,7 @@ export const columnsList: BasicColumn[] = [
 // 搜索表单配置
 export const searchFormSchema: FormSchema[] = [
   {
-    label: '转交人',
+    label: 'bpm.k1330',
     field: 'userId',
     component: 'JSelectUserByDept',
     colProps: { span: 6 },
@@ -77,7 +78,7 @@ export const searchFormSchema: FormSchema[] = [
     },
   },
   {
-    label: '代理人',
+    label: 'bpm.k0113',
     field: 'transferId',
     component: 'JSelectUserByDept',
     colProps: { span: 6 },
@@ -87,16 +88,16 @@ export const searchFormSchema: FormSchema[] = [
     },
   },
   {
-    label: '状态',
+    label: 'bpm.k0963',
     field: 'enable',
     component: 'Select',
     colProps: { span: 6 },
     componentProps: {
       options: [
-        { label: '启用', value: 1 },
-        { label: '禁用', value: 0 },
+        { label: 'bpm.k0346', value: 1 },
+        { label: 'bpm.k1022', value: 0 },
       ],
-      placeholder: '请选择',
+      placeholder: 'bpm.k1250',
       allowClear: true,
     },
   },
@@ -105,7 +106,7 @@ export const searchFormSchema: FormSchema[] = [
 // 新增/编辑表单配置
 export const formSchema: FormSchema[] = [
   {
-    label: '转交人',
+    label: 'bpm.k1330',
     field: 'userId',
     component: 'JSelectUserByDept',
     required: true,
@@ -117,7 +118,7 @@ export const formSchema: FormSchema[] = [
     },
   },
   {
-    label: '代理人',
+    label: 'bpm.k0113',
     field: 'transferId',
     component: 'JSelectUserByDept',
     required: true,
@@ -129,7 +130,7 @@ export const formSchema: FormSchema[] = [
     },
   },
   {
-    label: '转办开始时间',
+    label: 'bpm.k1337',
     field: 'beginTime',
     component: 'DatePicker',
     required: true,
@@ -137,11 +138,11 @@ export const formSchema: FormSchema[] = [
       showTime: true,
       format: 'YYYY-MM-DD HH:mm:ss',
       valueFormat: 'YYYY-MM-DD HH:mm:ss',
-      placeholder: '请选择开始时间',
+      placeholder: 'bpm.k1270',
     },
   },
   {
-    label: '转办结束时间',
+    label: 'bpm.k1338',
     field: 'endTime',
     component: 'DatePicker',
     required: true,
@@ -149,11 +150,11 @@ export const formSchema: FormSchema[] = [
       showTime: true,
       format: 'YYYY-MM-DD HH:mm:ss',
       valueFormat: 'YYYY-MM-DD HH:mm:ss',
-      placeholder: '请选择结束时间',
+      placeholder: 'bpm.k1282',
     },
   },
   {
-    label: '同步转交在途待办',
+    label: 'bpm.k0333',
     field: 'transferExisting',
     component: 'Switch',
     defaultValue: 0,

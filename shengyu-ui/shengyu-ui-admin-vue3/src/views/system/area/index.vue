@@ -1,10 +1,9 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <!-- 操作栏 -->
   <ContentWrap>
     <el-button type="primary" plain @click="openForm()">
-      <Icon icon="ep:plus" class="mr-5px" /> IP 查询
+      <Icon icon="ep:plus" class="mr-5px" /> {{ $t('v.k0022') }}
     </el-button>
   </ContentWrap>
 

@@ -93,6 +93,8 @@
 }
 
 .dark {
+  --login-bg-color: #0f172a;
+  --text-color-title: #f1f5f9;
   --app-content-bg-color: var(--el-bg-color);
   /* 暗色模式下侧边栏兜底（浅色侧边栏在暗色下切回深底浅字） */
   --left-menu-bg-color: #1F2937;

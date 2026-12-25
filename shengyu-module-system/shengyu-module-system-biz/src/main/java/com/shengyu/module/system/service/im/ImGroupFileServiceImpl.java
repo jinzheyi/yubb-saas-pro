@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -190,7 +190,7 @@ public class ImGroupFileServiceImpl implements ImGroupFileService {
         }
         groupFileMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<ImGroupFileDO>()
                 .eq(ImGroupFileDO::getId, id)
-                .setSql("download_count = IFNULL(download_count, 0) + 1"));
+                .setSql("download_count = COALESCE(download_count, 0) + 1"));
     }
 
     // ========== 私有方法 ==========

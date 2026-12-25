@@ -3,7 +3,7 @@ package com.shengyu.module.platform.controller.platform.permission.vo.menu;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 @Schema(description = "管理后台 - 菜单更新 Request VO")
 @Data

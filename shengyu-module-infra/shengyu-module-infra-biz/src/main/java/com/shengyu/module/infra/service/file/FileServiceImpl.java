@@ -23,7 +23,7 @@ import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import lombok.SneakyThrows;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 import java.util.List;
 

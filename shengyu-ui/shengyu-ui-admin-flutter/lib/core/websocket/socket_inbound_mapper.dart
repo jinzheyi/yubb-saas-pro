@@ -122,6 +122,16 @@ class SocketInboundMapper {
       ];
     }
 
+    // 租户清库/独立库初始化/数据源切换/企业切换强清缓存指令
+    if (action == 'sync_reset_required') {
+      return <ImSocketEvent>[
+        ImSocketEvent(
+          type: SocketEventTypes.syncResetRequired,
+          payload: merged,
+        ),
+      ];
+    }
+
     if (action == 'RENEW_SUGGEST') {
       return <ImSocketEvent>[
         ImSocketEvent(

@@ -26,6 +26,11 @@ public class DictDataSimpleRespDTO {
     private String label;
 
     /**
+     * 多语言标签 JSON（如 {"en":"Enabled"}）
+     */
+    private String labelI18n;
+
+    /**
      * 颜色类型
      */
     private String colorType;

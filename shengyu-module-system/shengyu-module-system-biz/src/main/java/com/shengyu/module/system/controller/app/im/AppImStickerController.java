@@ -21,9 +21,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.annotation.security.PermitAll;
-import javax.annotation.Resource;
-import javax.validation.Valid;
+import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 
 import static com.shengyu.framework.common.pojo.CommonResult.success;
 

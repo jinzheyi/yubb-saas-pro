@@ -2,7 +2,7 @@ package com.shengyu.module.system.api.plug.dto.tenant;
 
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 @Data
 public class PlugAppEnableReqDTO {

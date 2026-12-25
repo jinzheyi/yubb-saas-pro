@@ -7,9 +7,9 @@ import com.shengyu.module.system.controller.admin.plug.vo.order.PlugOrderCommitR
 import com.shengyu.module.system.controller.admin.plug.vo.order.PlugOrderDetailRespVO;
 import com.shengyu.module.system.controller.admin.plug.vo.order.PlugOrderPageReqVO;
 import com.shengyu.module.system.dal.dataobject.plug.PlugOrderDO;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 插件订单 Service 接口

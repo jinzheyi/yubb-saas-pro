@@ -12,7 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 import static com.shengyu.framework.common.exception.enums.GlobalErrorCodeConstants.UNAUTHORIZED;
 import static com.shengyu.framework.common.pojo.CommonResult.success;

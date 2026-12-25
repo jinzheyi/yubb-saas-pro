@@ -305,9 +305,31 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       // 【缓存写穿】
       _writeMessagesToCache();
     } catch (error, stackTrace) {
+      final appError = AppErrorMapper.map(error, stackTrace);
+      final isMissingConversation =
+          appError.code == '1002030001' ||
+          appError.message.contains('会话不存在');
+      if (isMissingConversation) {
+        final existingChatId = state.messages.isNotEmpty
+            ? state.messages.first.chatId
+            : '';
+        if (_unifiedCacheManager != null &&
+            _currentUserId != null &&
+            existingChatId.isNotEmpty) {
+          unawaited(
+            _unifiedCacheManager.clearMessages(_currentUserId, existingChatId),
+          );
+        }
+        state = state.copyWith(
+          status: ChatTimelineStatus.failed,
+          messages: const [],
+          error: appError,
+        );
+        return;
+      }
       state = state.copyWith(
         status: ChatTimelineStatus.failed,
-        error: AppErrorMapper.map(error, stackTrace),
+        error: appError,
       );
     }
   }
@@ -344,9 +366,28 @@ class ChatTimelineController extends StateNotifier<ChatTimelineState> {
       // 【缓存写穿】
       _writeMessagesToCache();
     } catch (error, stackTrace) {
+      final appError = AppErrorMapper.map(error, stackTrace);
+      final isMissingConversation =
+          appError.code == '1002030001' ||
+          appError.message.contains('会话不存在');
+      if (isMissingConversation) {
+        if (_unifiedCacheManager != null &&
+            _currentUserId != null &&
+            command.chatId.isNotEmpty) {
+          unawaited(
+            _unifiedCacheManager.clearMessages(_currentUserId, command.chatId),
+          );
+        }
+        state = state.copyWith(
+          status: ChatTimelineStatus.failed,
+          messages: const [],
+          error: appError,
+        );
+        return;
+      }
       state = state.copyWith(
         status: ChatTimelineStatus.failed,
-        error: AppErrorMapper.map(error, stackTrace),
+        error: appError,
       );
     }
   }

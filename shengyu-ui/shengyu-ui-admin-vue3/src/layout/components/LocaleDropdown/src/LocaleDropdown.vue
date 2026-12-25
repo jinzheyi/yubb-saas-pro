@@ -7,7 +7,6 @@ import { useDesign } from '@/hooks/web/useDesign'
 defineOptions({ name: 'LocaleDropdown' })
 
 const { getPrefixCls } = useDesign()
-
 const prefixCls = getPrefixCls('locale-dropdown')
 
 defineProps({
@@ -15,9 +14,7 @@ defineProps({
 })
 
 const localeStore = useLocaleStore()
-
 const langMap = computed(() => localeStore.getLocaleMap)
-
 const currentLang = computed(() => localeStore.getCurrentLocale)
 
 const setLang = async (lang: LocaleType) => {
@@ -29,17 +26,27 @@ const setLang = async (lang: LocaleType) => {
 
 <template>
   <ElDropdown :class="prefixCls" trigger="click" @command="setLang">
-    <Icon
-      :class="$attrs.class"
-      :color="color"
-      :size="18"
-      class="cursor-pointer !p-0"
-      icon="ion:language-sharp"
-    />
+    <span class="inline-flex items-center justify-center cursor-pointer outline-none">
+      <Icon
+        :class="$attrs.class"
+        :color="color"
+        :size="18"
+        class="!p-0"
+        icon="ion:language-sharp"
+      />
+    </span>
     <template #dropdown>
       <ElDropdownMenu>
-        <ElDropdownItem v-for="item in langMap" :key="item.lang" :command="item.lang">
-          {{ item.name }}
+        <ElDropdownItem
+          v-for="item in langMap"
+          :key="item.lang"
+          :command="item.lang"
+          :class="{ 'font-600 text-[var(--el-color-primary)]': currentLang.lang === item.lang }"
+        >
+          <span class="inline-flex items-center justify-between w-full gap-12px">
+            <span>{{ item.name }}</span>
+            <Icon v-if="currentLang.lang === item.lang" icon="ep:check" :size="14" />
+          </span>
         </ElDropdownItem>
       </ElDropdownMenu>
     </template>

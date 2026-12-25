@@ -6,6 +6,7 @@ import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.shengyu.framework.mybatis.core.mapper.BaseMapperX;
 import com.shengyu.module.platform.dal.dataobject.plug.PlugAppDO;
+import com.shengyu.framework.tenant.core.datasource.MasterDS;
 import org.apache.ibatis.annotations.Mapper;
 import com.shengyu.module.platform.controller.platform.plug.vo.app.*;
 
@@ -15,6 +16,7 @@ import com.shengyu.module.platform.controller.platform.plug.vo.app.*;
  * @author 圣钰科技
  */
 @Mapper
+@MasterDS
 public interface PlugAppMapper extends BaseMapperX<PlugAppDO> {
 
     default PageResult<PlugAppDO> selectPage(PlugAppPageReqVO reqVO) {

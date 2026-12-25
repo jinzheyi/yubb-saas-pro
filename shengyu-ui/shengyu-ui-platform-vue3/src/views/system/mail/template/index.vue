@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="邮件配置" url="https://doc.iocoder.cn/mail" />
 
   <ContentWrap>
     <!-- 搜索工作栏 -->
@@ -10,28 +9,28 @@
       :inline="true"
       label-width="150px"
     >
-      <el-form-item label="模板编码" prop="code">
+      <el-form-item :label="$t('ui.templateCode')" prop="code">
         <el-input
           v-model="queryParams.code"
-          placeholder="请输入模板编码"
+          :placeholder="$t('ui.enterTemplateCode')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="模板名称" prop="name">
+      <el-form-item :label="$t('ui.templateName')" prop="name">
         <el-input
           v-model="queryParams.name"
-          placeholder="请输入模板名称"
+          :placeholder="$t('ui.enterTemplateName')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="邮箱账号" prop="accountId">
+      <el-form-item :label="$t('ui.emailAccount')" prop="accountId">
         <el-select
           v-model="queryParams.accountId"
-          placeholder="请选择邮箱账号"
+          :placeholder="$t('ui.selectMailAccount')"
           clearable
           class="!w-240px"
         >
@@ -43,10 +42,10 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="开启状态" prop="status">
+      <el-form-item :label="$t('ui.enableStatus')" prop="status">
         <el-select
           v-model="queryParams.status"
-          placeholder="请选择开启状态"
+          :placeholder="$t('v.k0718')"
           clearable
           class="!w-240px"
         >
@@ -58,26 +57,26 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           type="daterange"
           value-format="YYYY-MM-DD HH:mm:ss"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="primary"
           plain
           @click="openForm('create')"
           v-hasPermi="['system:mail-template:create']"
         >
-          <Icon icon="ep:plus" class="mr-5px" />新增
+          <Icon icon="ep:plus" class="mr-5px" />{{ $t('ui.add') }}
         </el-button>
         <el-button
           type="danger"
@@ -86,7 +85,7 @@
           @click="handleDeleteBatch"
           v-hasPermi="['system:mail-template:delete']"
         >
-          <Icon icon="ep:delete" class="mr-5px" />批量删除
+          <Icon icon="ep:delete" class="mr-5px" />{{ $t('ui.batchDelete') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -97,58 +96,58 @@
     <el-table v-loading="loading" :data="list" @selection-change="handleRowCheckboxChange">
       <el-table-column type="selection" width="55" />
       <el-table-column
-        label="模板编码"
+        :label="$t('ui.templateCode')"
         align="center"
         prop="code"
         width="120"
         :show-overflow-tooltip="true"
       />
       <el-table-column
-        label="模板名称"
+        :label="$t('ui.templateName')"
         align="center"
         prop="name"
         width="120"
         :show-overflow-tooltip="true"
       />
       <el-table-column
-        label="模板标题"
+        :label="$t('v.k0460')"
         align="center"
         prop="title"
         width="150"
         :show-overflow-tooltip="true"
       />
       <el-table-column
-        label="模板内容"
+        :label="$t('ui.templateContent')"
         align="center"
         prop="content"
         min-width="200"
         :show-overflow-tooltip="true"
       />
-      <el-table-column label="邮箱账号" align="center" prop="accountId" width="200">
+      <el-table-column :label="$t('ui.emailAccount')" align="center" prop="accountId" width="200">
         <template #default="scope">
           {{ getAccountMail(scope.row.accountId) }}
         </template>
       </el-table-column>
       <el-table-column
-        label="发送人名称"
+        :label="$t('ui.senderName')"
         align="center"
         prop="nickname"
         width="120"
         :show-overflow-tooltip="true"
       />
-      <el-table-column label="开启状态" align="center" prop="status" width="80">
+      <el-table-column :label="$t('ui.enableStatus')" align="center" prop="status" width="80">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
       <el-table-column
-        label="创建时间"
+        :label="$t('ui.createTime')"
         align="center"
         prop="createTime"
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" width="210" fixed="right">
+      <el-table-column :label="$t('ui.actions')" align="center" width="210" fixed="right">
         <template #default="scope">
           <el-button
             link
@@ -156,7 +155,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['system:mail-template:update']"
           >
-            修改
+            {{ $t('ui.modify') }}
           </el-button>
           <el-button
             link
@@ -164,7 +163,7 @@
             @click="openSendForm(scope.row.id)"
             v-hasPermi="['system:mail-template:send-mail']"
           >
-            测试
+            {{ $t('ui.test') }}
           </el-button>
           <el-button
             link
@@ -172,7 +171,7 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:mail-template:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
         </template>
       </el-table-column>

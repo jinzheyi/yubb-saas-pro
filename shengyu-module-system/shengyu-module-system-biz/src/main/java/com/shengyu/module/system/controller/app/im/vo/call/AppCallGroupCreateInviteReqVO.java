@@ -3,8 +3,8 @@ package com.shengyu.module.system.controller.app.im.vo.call;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 
 /** One atomic request for creating a group-call session and its invited roster. */

@@ -30,6 +30,7 @@ import com.shengyu.framework.datapermission.core.annotation.DataPermission;
 import com.shengyu.framework.datapermission.core.aop.DataPermissionContextHolder;
 import com.shengyu.framework.datapermission.core.util.DataPermissionUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.tenant.core.datasource.TenantMasterOnly;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.infra.api.config.ConfigApi;
 import com.shengyu.module.platform.api.sms.SmsCodeApi;
@@ -56,6 +57,7 @@ import com.shengyu.module.system.dal.dataobject.user.SaasUserDO;
 import com.shengyu.module.system.dal.mysql.user.AdminUserMapper;
 import com.shengyu.module.system.mq.producer.im.ImSessionRevokeProducer;
 import com.shengyu.module.system.service.oauth2.OAuth2TokenService;
+import com.shengyu.module.system.service.im.ImSyncEpochService;
 import com.shengyu.module.system.service.logger.LoginLogService;
 import com.shengyu.module.system.service.tenant.TenantService;
 import com.shengyu.module.system.service.dept.DeptService;
@@ -71,15 +73,15 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
-import javax.validation.Validator;
+import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * Auth Service 实现类
@@ -96,6 +98,9 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private AdminUserMapper userMapper;
     @Resource
     private LoginLogService loginLogService;
+
+    @Resource
+    private ImSyncEpochService imSyncEpochService;
     @Resource
     private OAuth2TokenService oauth2TokenService;
 
@@ -369,9 +374,16 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     }
 
     private AuthLoginRespVO createTokenAfterLoginSuccess(AdminUserDO user, String username, LoginLogTypeEnum logType) {
-        // 插入登陆日志
+        if (user.getTenantId() != null) {
+            return TenantUtils.execute(user.getTenantId(), () -> doCreateTokenAfterLoginSuccess(user, username, logType));
+        }
+        return doCreateTokenAfterLoginSuccess(user, username, logType);
+    }
+
+    private AuthLoginRespVO doCreateTokenAfterLoginSuccess(AdminUserDO user, String username, LoginLogTypeEnum logType) {
+        // 插入登陆日志（自动落入当前租户独立库/共享库）
         createLoginLog(user.getId(), username, logType, LoginResultEnum.SUCCESS);
-        // 创建访问令牌
+        // 创建访问令牌（OAuth2TokenServiceImpl 已标记 @MasterDS，强制落入平台控制面 master）
         OAuth2AccessTokenDO accessTokenDO = oauth2TokenService.createAccessToken(user.getId(), getUserType().getValue(),
                 resolveOAuth2ClientIdForCurrentRequest(), null);
         cacheTokenDeviceMetadata(accessTokenDO);
@@ -439,29 +451,53 @@ public class AdminAuthServiceImpl implements AdminAuthService {
             if (StrUtil.isNotBlank(token)) {
                 logout(token, LoginLogTypeEnum.LOGOUT_TO_TENANT.getType());
             }
-            //更新SaaS用户信息
+            //更新SaaS用户信息（内部按目标租户切换数据源激活待审核成员，并更新 master 的 defaultTenant）
             setSaasUserInfo(saasUserDO, adminUser);
-            // 创建 Token 令牌需要基于租户用户，因为每个租户的登录逻辑是跟随租户进行的，记录登录日志
-            return createTokenAfterLoginSuccess(adminUser, saasUserDO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
+            Long oldTenantId = TenantContextHolder.getTenantId();
+            Long oldUserId = userRespVO.getId();
+            // 创建 Token 令牌与登录日志必须在目标租户数据源上下文中执行，避免写入原租户库
+            AuthLoginRespVO loginRespVO = TenantUtils.execute(adminUser.getTenantId(), () ->
+                    createTokenAfterLoginSuccess(adminUser, saasUserDO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME));
+            // 通知该用户旧租户下的在线端清空本地 IM 缓存（支持多端同步企业切换）
+            try {
+                imSyncEpochService.broadcastResetToUser(oldTenantId, oldUserId, "TENANT_SWITCH");
+            } catch (Exception e) {
+                log.warn("[toTenant] 下发企业切换强清指令失败: oldTenantId={}, oldUserId={}, error={}",
+                        oldTenantId, oldUserId, e.getMessage());
+            }
+            return loginRespVO;
         } finally {
             DataPermissionContextHolder.remove();
         }
     }
 
     @Override
+    @TenantMasterOnly // 切换部门强一致走租户主库，避免主从复制延迟导致立即刷新权限读到旧部门
     public ToDeptReqVO toDept(ToDeptReqVO reqVO) {
         // 关闭数据权限，避免因为没有数据权限，查询不到数据
         DataPermission dataPermission = getDisableDataPermissionDisable();
         DataPermissionContextHolder.add(dataPermission);
         try {
+            Long loginUserId = getLoginUserId();
+            if (reqVO.getId() == null) {
+                // 取消定位具体部门，恢复默认全量归属部门数据权限视角
+                adminUserService.updateUserDeptId(loginUserId, null);
+                return reqVO;
+            }
             DeptDO deptDO = Optional.ofNullable(deptService.getDept(reqVO.getId()))
               .orElseThrow(() -> exception(DEPT_NOT_FOUND));
-            //切换的目标部门是否合规
+            // 切换的目标部门是否合规
             if (!CommonStatusEnum.ENABLE.getStatus().equals(deptDO.getStatus())) {
                 throw exception(DEPT_NOT_ENABLE, deptDO.getName());
             }
-            adminUserService.updateUserDeptId(getLoginUserId(), reqVO.getId());
-            // 创建 Token 令牌需要基于租户用户，因为每个租户的登录逻辑是跟随租户进行的，记录登录日志
+            // 非租户管理员仅允许切换到自己归属的部门，防止越权修改定位部门绕过数据权限
+            if (!adminUserService.hasTenantAdmin(loginUserId)) {
+                java.util.Set<Long> myDeptIds = adminUserService.getUserDeptIds(loginUserId);
+                if (!myDeptIds.contains(reqVO.getId())) {
+                    throw new com.shengyu.framework.common.exception.ServiceException(403, "无权切换到未分配的部门");
+                }
+            }
+            adminUserService.updateUserDeptId(loginUserId, reqVO.getId());
             return reqVO;
         } finally {
             DataPermissionContextHolder.remove();
@@ -475,8 +511,13 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         if (accessTokenDO == null) {
             return;
         }
-        // 删除成功，则记录登出日志
-        createLogoutLog(accessTokenDO.getUserId(), accessTokenDO.getUserType(), logType);
+        // 删除成功，则记录登出日志（恢复令牌所属租户上下文与数据源，避免免 tenant-id 登出时报错）
+        if (accessTokenDO.getTenantId() != null) {
+            TenantUtils.execute(accessTokenDO.getTenantId(), () ->
+                    createLogoutLog(accessTokenDO.getUserId(), accessTokenDO.getUserType(), logType));
+        } else {
+            createLogoutLog(accessTokenDO.getUserId(), accessTokenDO.getUserType(), logType);
+        }
 
         // 通知 IM 网关撤销会话，携带精确的 deviceType/deviceId 维度
         ImSessionRevokeMessage revokeMessage = new ImSessionRevokeMessage()
@@ -567,6 +608,9 @@ public class AdminAuthServiceImpl implements AdminAuthService {
             return null;
         }
         UserRespVO user = adminUserService.getUser(userId);
+        if (user == null || user.getSaasUserId() == null) {
+            return null;
+        }
         SaasUserDO saasUserDO = saasUserService.getUser(user.getSaasUserId());
         return saasUserDO != null ? saasUserDO.getUsername() : null;
     }
@@ -600,6 +644,24 @@ public class AdminAuthServiceImpl implements AdminAuthService {
      * @return 对应租户的用户信息
      */
     private AdminUserDO getLoginAdminUser(SaasUserDO saasUserDO, Long tenantId, LoginLogTypeEnum logTypeEnum) {
+        // 1. 优先直接按默认租户路由查询（兼容独立库/远端库租户，避免仅扫描 master 找不到独立库成员）
+        if (tenantId != null) {
+            TenantRespDTO defaultTenant = tenantService.getTenantById(tenantId);
+            if (defaultTenant != null && CommonStatusEnum.ENABLE.getStatus().equals(defaultTenant.getStatus())) {
+                AtomicReference<AdminUserDO> directUserRef = new AtomicReference<>(null);
+                TenantUtils.execute(tenantId, () ->
+                        DataPermissionUtils.executeIgnore(() ->
+                                directUserRef.set(userMapper.selectByTenantIdAndSaasUserId(tenantId, saasUserDO.getId()))));
+                AdminUserDO directUser = directUserRef.get();
+                if (directUser != null
+                        && (CommonStatusEnum.ENABLE.getStatus().equals(directUser.getStatus())
+                        || CommonStatusEnum.AWAIT.getStatus().equals(directUser.getStatus()))) {
+                    return directUser;
+                }
+            }
+        }
+
+        // 2. 默认租户不可用或未命中时，回退扫描共享池 master 中归属该 SaaS 用户的可用租户成员
         AtomicReference<AdminUserDO> adminUserDO = new AtomicReference<>(null);
         //忽略多租户进行查询
         TenantUtils.executeIgnore(() -> {
@@ -652,29 +714,22 @@ public class AdminAuthServiceImpl implements AdminAuthService {
      * @return 对应租户的用户信息
      */
     private AdminUserDO getToTenantAdminUser(SaasUserDO saasUserDO, Long tenantId, LoginLogTypeEnum logTypeEnum) {
-        Long oldTenantId = TenantContextHolder.getTenantId();
-        Boolean oldIgnore = TenantContextHolder.isIgnore();
-        TenantContextHolder.setTenantId(tenantId);
-        TenantContextHolder.setIgnore(false);
-        AdminUserDO adminUserDO = adminUserService.getUserBySaasUserId(saasUserDO.getId());
-        // 检查是否被删除
-        if (Objects.isNull(adminUserDO)) {
-            TenantContextHolder.setTenantId(oldTenantId);
-            TenantContextHolder.setIgnore(oldIgnore);
-            return null;
-        }
-        // 是否禁用
-        if (CommonStatusEnum.isDisable(adminUserDO.getStatus())) {
-            if (Objects.nonNull(logTypeEnum)) {
-                createLoginLog(adminUserDO.getId(), saasUserDO.getUsername(), logTypeEnum, LoginResultEnum.USER_DISABLED);
+        // 必须通过 TenantUtils.execute 同步切换租户上下文与动态数据源（兼容跨独立库/远端库切换企业）
+        return TenantUtils.execute(tenantId, () -> {
+            AdminUserDO adminUserDO = adminUserService.getUserBySaasUserId(saasUserDO.getId());
+            // 检查是否被删除
+            if (Objects.isNull(adminUserDO)) {
+                return null;
             }
-            TenantContextHolder.setTenantId(oldTenantId);
-            TenantContextHolder.setIgnore(oldIgnore);
-            return null;
-        }
-        TenantContextHolder.setTenantId(oldTenantId);
-        TenantContextHolder.setIgnore(oldIgnore);
-        return adminUserDO;
+            // 是否禁用
+            if (CommonStatusEnum.isDisable(adminUserDO.getStatus())) {
+                if (Objects.nonNull(logTypeEnum)) {
+                    createLoginLog(adminUserDO.getId(), saasUserDO.getUsername(), logTypeEnum, LoginResultEnum.USER_DISABLED);
+                }
+                return null;
+            }
+            return adminUserDO;
+        });
     }
 
     /**
@@ -687,14 +742,12 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         if (Objects.isNull(adminUser)) {
             throw exception(AUTH_TENANT_EXCEPTION);
         }
-        //设置租户id
-        TenantContextHolder.setTenantId(adminUser.getTenantId());
-        //如果是对方邀请的该用户，然后该用户又主动点击进入租户，则被视为主动同意，修改租户用户状态为启用
+        //如果是对方邀请的该用户，然后该用户又主动点击进入租户，则被视为主动同意，在目标租户数据源下激活成员状态
         if (CommonStatusEnum.AWAIT.getStatus().equals(adminUser.getStatus())) {
-            //跟新租户用户状态信息
-            adminUserService.updateUserStatus(adminUser.getId(), CommonStatusEnum.ENABLE.getStatus());
+            TenantUtils.execute(adminUser.getTenantId(), () ->
+                    adminUserService.updateUserStatus(adminUser.getId(), CommonStatusEnum.ENABLE.getStatus()));
         }
-        //设置SaaS用户默认租户
+        //设置SaaS用户默认租户（system_saas_user 为全局表，强制走 master 控制面）
         saasUserService.updateUserDefaultTenant(saasUserDO.getId(), adminUser.getTenantId());
     }
 

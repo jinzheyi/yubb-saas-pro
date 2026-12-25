@@ -58,47 +58,50 @@
   >
     <div class="relative mx-auto h-full flex">
       <div
-        :class="`${prefixCls}__left flex-1 relative p-30px lt-xl:hidden flex flex-col justify-between`"
+        :class="`${prefixCls}__left flex-1 bg-[#1e293b] dark:bg-[#0b1220] relative p-30px lt-xl:hidden flex flex-col justify-between`"
         :style="splitLeftStyle"
       >
         <!-- 左上角的 logo + 系统标题 -->
-        <div class="relative flex items-center text-white">
+        <div class="relative flex items-center !text-white">
           <img v-if="loginConfig.customStyleEnable && loginConfig.logoUrl" alt="" class="mr-10px h-48px w-48px rounded-8px object-contain bg-white/90 p-4px" :src="loginConfig.logoUrl" />
           <img v-else alt="" class="mr-10px h-48px w-48px" src="@/assets/imgs/logo.png" />
-          <span class="text-20px font-bold">{{ displayTitle }}</span>
+          <span class="text-20px font-bold !text-white">{{ displayTitle }}</span>
         </div>
         <!-- 左边的背景图 + 欢迎语 -->
         <div class="h-[calc(100%-80px)] flex items-center justify-center">
           <TransitionGroup appear enter-active-class="animate__animated animate__bounceInLeft" tag="div">
             <img v-if="!hasCustomSplitBg" key="1" alt="" class="w-350px" src="@/assets/svgs/login-box-bg.svg" />
-            <div key="2" class="text-3xl font-bold text-white">
+            <div key="2" class="text-3xl font-bold !text-white">
               {{ (loginConfig.customStyleEnable && loginConfig.welcomeTitle) || t('login.welcome') }}
             </div>
-            <div key="3" class="mt-5 text-14px font-normal text-white/85">
+            <div key="3" class="mt-5 text-14px font-normal !text-white/80">
               {{ (loginConfig.customStyleEnable && loginConfig.welcomeSubtitle) || t('login.message') }}
             </div>
           </TransitionGroup>
         </div>
-        <div v-if="loginConfig.customStyleEnable && loginConfig.footerText" class="text-12px text-white/75">
+        <div
+          v-if="loginConfig.customStyleEnable && loginConfig.footerText"
+          class="text-12px !text-white/75"
+        >
           {{ loginConfig.footerText }}
         </div>
       </div>
 
-      <div class="relative flex-1 p-30px dark:bg-[var(--login-bg-color)] lt-sm:p-10px">
-        <div class="flex items-center justify-between text-[var(--text-color-title)] at-2xl:justify-end at-xl:justify-end">
-          <div class="flex items-center at-2xl:hidden at-xl:hidden">
+      <div class="relative flex-1 p-30px bg-[var(--el-bg-color)] dark:bg-[var(--login-bg-color)] lt-sm:p-10px">
+        <div class="flex items-center justify-between text-[var(--text-color-title)] xl:justify-end">
+          <div class="flex items-center xl:hidden">
             <img v-if="loginConfig.customStyleEnable && loginConfig.logoUrl" alt="" class="mr-10px h-48px w-48px rounded-8px object-contain" :src="loginConfig.logoUrl" />
             <img v-else alt="" class="mr-10px h-48px w-48px" src="@/assets/imgs/logo.png" />
             <span class="text-20px font-bold">{{ displayTitle }}</span>
           </div>
-          <div class="flex items-center justify-end space-x-10px">
+          <div class="relative z-20 flex items-center justify-end space-x-10px">
             <ThemeSwitch />
-            <LocaleDropdown class="dark:text-white lt-xl:text-white" />
+            <LocaleDropdown class="text-[var(--text-color-title)]" />
           </div>
         </div>
 
         <Transition appear enter-active-class="animate__animated animate__bounceInRight">
-          <div class="m-auto h-full w-[100%] flex items-center at-2xl:max-w-500px at-lg:max-w-500px at-md:max-w-500px at-xl:max-w-500px">
+          <div class="m-auto h-[calc(100%-60px)] w-[100%] flex items-center at-2xl:max-w-500px at-lg:max-w-500px at-md:max-w-500px at-xl:max-w-500px">
             <LoginForm class="m-auto h-auto p-20px lt-xl:(rounded-6px light:bg-white border border-[#E5E7EB])" />
             <MobileForm class="m-auto h-auto p-20px lt-xl:(rounded-6px light:bg-white border border-[#E5E7EB])" />
             <QrCodeForm class="m-auto h-auto p-20px lt-xl:(rounded-6px light:bg-white border border-[#E5E7EB])" />
@@ -134,7 +137,7 @@ const { getPrefixCls } = useDesign()
 const prefixCls = getPrefixCls('login')
 
 const displayTitle = computed(() =>
-  (loginConfig.value.customStyleEnable && loginConfig.value.systemTitle) || underlineToHump(appStore.getTitle)
+  (loginConfig.value.customStyleEnable && loginConfig.value.systemTitle) || t('common.appTitle')
 )
 
 const isCustomCentered = computed(() =>
@@ -163,7 +166,9 @@ const centeredBgStyle = computed(() => {
 
 const splitLeftStyle = computed(() => {
   if (!hasCustomSplitBg.value) {
-    return { backgroundColor: 'var(--el-color-primary-light-9)' }
+    return {
+      backgroundColor: appStore.getIsDark ? '#0b1220' : 'var(--el-color-primary-light-9)'
+    }
   }
   return centeredBgStyle.value
 })

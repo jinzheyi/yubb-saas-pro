@@ -6,7 +6,7 @@ import com.shengyu.module.platform.api.social.dto.SocialUserRespDTO;
 import com.shengyu.module.platform.api.social.dto.SocialUserUnbindReqDTO;
 
 import java.util.List;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 社交用户的 API 接口

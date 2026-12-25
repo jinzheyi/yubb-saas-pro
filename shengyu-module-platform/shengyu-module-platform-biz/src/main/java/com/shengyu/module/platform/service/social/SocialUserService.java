@@ -8,7 +8,7 @@ import com.shengyu.module.platform.controller.platform.socail.vo.user.SocialUser
 import com.shengyu.module.platform.dal.dataobject.social.SocialUserDO;
 import com.shengyu.framework.common.enums.social.SocialTypeEnum;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.List;
 
 /**

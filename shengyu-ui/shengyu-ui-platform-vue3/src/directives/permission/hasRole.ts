@@ -1,5 +1,6 @@
 import type { App } from 'vue'
 import { CACHE_KEY, useCache } from '@/hooks/web/useCache'
+import { useUserStoreWithOut } from '@/store/modules/user'
 
 const { t } = useI18n() // 国际化
 
@@ -8,7 +9,11 @@ export function hasRole(app: App<Element>) {
     const { wsCache } = useCache()
     const { value } = binding
     const super_admin = 'admin'
-    const roles = wsCache.get(CACHE_KEY.USER).roles
+    const userStore = useUserStoreWithOut()
+    const roles =
+      userStore.getRoles && userStore.getRoles.length > 0
+        ? userStore.getRoles
+        : wsCache.get(CACHE_KEY.USER)?.roles || []
 
     if (value && value instanceof Array && value.length > 0) {
       const roleFlag = value

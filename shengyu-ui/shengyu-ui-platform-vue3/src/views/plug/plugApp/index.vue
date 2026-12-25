@@ -8,26 +8,26 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="应用名称" prop="name">
+      <el-form-item :label="$t('ui.appName')" prop="name">
         <el-input
           v-model="queryParams.name"
-          placeholder="请输入应用名称"
+          :placeholder="$t('v.k0647')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="条码" prop="appSn">
+      <el-form-item :label="$t('v.k0447')" prop="appSn">
         <el-input
           v-model="queryParams.appSn"
-          placeholder="请输入应用条码"
+          :placeholder="$t('v.k0648')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="上架状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="请选择状态" clearable class="!w-240px">
+      <el-form-item :label="$t('v.k0065')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="$t('ui.selectStatus')" clearable class="!w-240px">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -36,8 +36,8 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="停用状态" prop="enable">
-        <el-select v-model="queryParams.enable" placeholder="请选择状态" clearable class="!w-240px">
+      <el-form-item :label="$t('v.k0116')" prop="enable">
+        <el-select v-model="queryParams.enable" :placeholder="$t('ui.selectStatus')" clearable class="!w-240px">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -46,13 +46,13 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           value-format="yyyy-MM-dd HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
@@ -61,11 +61,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon icon="ep:search" class="mr-5px" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon icon="ep:refresh" class="mr-5px" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
         <el-button
           type="primary"
@@ -74,7 +74,7 @@
           v-hasPermi="['plug:plug-app:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" />
-          新增
+          {{ $t('ui.add') }}
         </el-button>
         <el-button
           type="success"
@@ -84,7 +84,7 @@
           v-hasPermi="['plug:plug-app:export']"
         >
           <Icon icon="ep:download" class="mr-5px" />
-          导出
+          {{ $t('ui.export') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -110,7 +110,7 @@
           <div>
             <div class="card-type">
               <div
-                >是否上架：
+                >{{ $t('v.k0405') }}
                 <el-switch
                   v-model="app.status"
                   :active-value="0"
@@ -119,7 +119,7 @@
                 />
               </div>
               <div
-                >是否启用：
+                >{{ $t('v.k0409') }}
                 <el-switch
                   v-model="app.enable"
                   :active-value="0"
@@ -137,7 +137,7 @@
                   v-hasPermi="['plug:plug-app:update']"
                 >
                   <Icon class="mr-5px" icon="ep:edit" />
-                  编辑
+                  {{ $t('ui.edit') }}
                 </el-button>
               </div>
               <div class="card-update-div">
@@ -148,7 +148,7 @@
                     v-hasPermi="['plug:plug-app:menu']"
                   >
                     <Icon class="mr-5px" icon="ep:menu" />
-                    菜单
+                    {{ $t('v.k0579') }}
                   </el-button>
               </router-link>
               </div>

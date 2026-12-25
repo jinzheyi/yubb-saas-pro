@@ -8,8 +8,8 @@
       :inline="true"
       label-width="68px"
     >
-      <el-form-item label="上架状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="请选择状态" clearable class="!w-240px">
+      <el-form-item :label="$t('v.k0065')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="$t('ui.selectStatus')" clearable class="!w-240px">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -18,8 +18,8 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="停用状态" prop="enable">
-        <el-select v-model="queryParams.enable" placeholder="请选择状态" clearable class="!w-240px">
+      <el-form-item :label="$t('v.k0116')" prop="enable">
+        <el-select v-model="queryParams.enable" :placeholder="$t('ui.selectStatus')" clearable class="!w-240px">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -28,13 +28,13 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="创建时间" prop="createTime">
+      <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
           value-format="yyyy-MM-dd HH:mm:ss"
           type="daterange"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$t('ui.startDate')"
+          :end-placeholder="$t('ui.endDate')"
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-240px"
         />
@@ -43,11 +43,11 @@
       <el-form-item>
         <el-button @click="handleQuery">
           <Icon icon="ep:search" class="mr-5px" />
-          搜索
+          {{ $t('ui.search') }}
         </el-button>
         <el-button @click="resetQuery">
           <Icon icon="ep:refresh" class="mr-5px" />
-          重置
+          {{ $t('ui.reset') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -66,21 +66,21 @@
           /></h4>
           <p>{{ app.appSn }}</p>
           <p>
-            订阅状态：
+            {{ $t('v.k0598') }}
             <el-tag v-if="subStatusText(app.subStatus)" :type="subStatusType(app.subStatus)" size="small">
               {{ subStatusText(app.subStatus) }}
             </el-tag>
           </p>
-          <p>平台状态：<dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="app.enable" /></p>
+          <p>{{ $t('v.k0282') }}<dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="app.enable" /></p>
           <p v-if="app.expireTime">
-            有效期至：<b :class="{ 'expire-warn': isExpiring(app.expireTime) }">{{ formatDate(new Date(app.expireTime), 'YYYY-MM-DD') }}</b>
+            {{ $t('v.k0434') }}<b :class="{ 'expire-warn': isExpiring(app.expireTime) }">{{ formatDate(new Date(app.expireTime), 'YYYY-MM-DD') }}</b>
           </p>
-          <p v-else>有效期：长期有效</p>
+          <p v-else>{{ $t('v.k0435') }}</p>
           <p class="card-created-time">{{ app.createTime ? formatDate(new Date(app.createTime)) : '' }}</p>
           <div>
             <div class="card-type">
               <div
-                >是否上架：
+                >{{ $t('v.k0405') }}
                 <el-switch
                   v-model="app.status"
                   :active-value="0"
@@ -96,14 +96,14 @@
                 @click="openDetailForm(app.id)"
                 v-hasPermi="['plug:tenant:query']"
               >
-                查看
+                {{ $t('ui.view') }}
               </el-button>
               <el-button
                 link
                 type="primary"
                 @click="openRenewForm(app.plugAppId)"
               >
-                续订
+                {{ $t('v.k0561') }}
               </el-button>
             </div>
           </div>

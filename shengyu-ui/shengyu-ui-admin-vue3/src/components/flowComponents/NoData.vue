@@ -1,7 +1,7 @@
 <template>
   <div @click="$emit('click')" :class="['le-no-data', size, isFull ? 'le-no-data--full' : '']">
     <Icon iconClass="le-no_data" class="le-no-data__img" v-if="isShow" />
-    <div class="message" v-html="message || '暂无数据'" ></div>
+    <div class="message" v-html="message || $t('bpm.k0797')" ></div>
     <!-- 额外处理 -->
     <slot name="extraContent" ></slot>
   </div>

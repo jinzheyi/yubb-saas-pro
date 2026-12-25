@@ -52,10 +52,21 @@ const toProfile = async () => {
 const toDocument = () => {
   window.open('http://shengyukj.top/')
 }
+const handleCommand = (command: string) => {
+  if (command === 'profile') {
+    toProfile()
+  } else if (command === 'document') {
+    toDocument()
+  } else if (command === 'lock') {
+    lockScreen()
+  } else if (command === 'logout') {
+    loginOut()
+  }
+}
 </script>
 
 <template>
-  <ElDropdown class="custom-hover" :class="prefixCls" trigger="click">
+  <ElDropdown class="custom-hover" :class="prefixCls" trigger="click" @command="handleCommand">
     <div class="flex items-center">
       <ElAvatar :src="avatar" alt="" class="w-[calc(var(--logo-height)-25px)] rounded-[50%]" />
       <span class="pl-[5px] text-14px text-[var(--top-header-text-color)] <lg:hidden">
@@ -64,19 +75,19 @@ const toDocument = () => {
     </div>
     <template #dropdown>
       <ElDropdownMenu>
-        <ElDropdownItem>
+        <ElDropdownItem command="profile">
           <Icon icon="ep:tools" />
-          <div @click="toProfile">{{ t('common.profile') }}</div>
+          <div>{{ t('common.profile') }}</div>
         </ElDropdownItem>
-        <ElDropdownItem>
+        <ElDropdownItem command="document">
           <Icon icon="ep:menu" />
-          <div @click="toDocument">{{ t('common.document') }}</div>
+          <div>{{ t('common.document') }}</div>
         </ElDropdownItem>
-        <ElDropdownItem divided>
+        <ElDropdownItem divided command="lock">
           <Icon icon="ep:lock" />
-          <div @click="lockScreen">{{ t('lock.lockScreen') }}</div>
+          <div>{{ t('lock.lockScreen') }}</div>
         </ElDropdownItem>
-        <ElDropdownItem divided @click="loginOut">
+        <ElDropdownItem divided command="logout">
           <Icon icon="ep:switch-button" />
           <div>{{ t('common.loginOut') }}</div>
         </ElDropdownItem>
@@ -84,9 +95,8 @@ const toDocument = () => {
     </template>
   </ElDropdown>
 
-  <LockDialog v-if="dialogVisible" v-model="dialogVisible" />
-
   <teleport to="body">
+    <LockDialog v-model="dialogVisible" />
     <transition name="fade-bottom" mode="out-in">
       <LockPage v-if="getIsLock" />
     </transition>

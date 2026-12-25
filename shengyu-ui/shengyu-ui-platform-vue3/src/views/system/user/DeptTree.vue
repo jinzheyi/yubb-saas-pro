@@ -1,6 +1,6 @@
 <template>
   <div class="head-container">
-    <el-input v-model="deptName" class="mb-20px" clearable placeholder="请输入部门名称">
+    <el-input v-model="deptName" class="mb-20px" clearable :placeholder="$t('ui.enterDeptName')">
       <template #prefix>
         <Icon icon="ep:search" />
       </template>
@@ -31,6 +31,7 @@ defineOptions({ name: 'SystemUserDeptTree' })
 const deptName = ref('')
 const deptList = ref<Tree[]>([]) // 树形结构
 const treeRef = ref<InstanceType<typeof ElTree>>()
+const currentDeptId = ref<number | string | undefined>(undefined)
 
 /** 获得部门树 */
 const getTree = async () => {
@@ -45,8 +46,15 @@ const filterNode = (name: string, data: Tree) => {
   return data.name.includes(name)
 }
 
-/** 处理部门被点击 */
+/** 处理部门被点击（支持再次点击已选部门取消筛选） */
 const handleNodeClick = async (row: { [key: string]: any }) => {
+  if (currentDeptId.value === row.id) {
+    currentDeptId.value = undefined
+    treeRef.value?.setCurrentKey(undefined)
+    emits('node-click', { id: undefined })
+    return
+  }
+  currentDeptId.value = row.id
   emits('node-click', row)
 }
 const emits = defineEmits(['node-click'])

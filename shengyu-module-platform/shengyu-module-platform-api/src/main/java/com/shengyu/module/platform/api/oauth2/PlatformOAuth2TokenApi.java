@@ -4,7 +4,7 @@ import com.shengyu.module.platform.api.oauth2.dto.OAuth2AccessTokenCheckRespDTO;
 import com.shengyu.module.platform.api.oauth2.dto.OAuth2AccessTokenCreateReqDTO;
 import com.shengyu.module.platform.api.oauth2.dto.OAuth2AccessTokenRespDTO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * OAuth2.0 Token API 接口

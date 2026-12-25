@@ -16,6 +16,7 @@
   import { ref, onUnmounted, unref, nextTick, watchEffect } from 'vue';
   import { useFlowChartContext } from './useFlowContext';
   import PickerIcon from '@/components/flowComponents/IconPicker/PickerIcon.vue';
+import { bt } from '@/utils/bpmI18n'
   defineOptions({ name: 'FlowChartToolbar' });
 
   defineProps({});
@@ -26,41 +27,41 @@
     {
       type: ToolbarTypeEnum.ZOOM_IN,
       icon: 'zoom-out',
-      tooltip: '缩小',
+      tooltip: bt('bpm.k1074'),
     },
     {
       type: ToolbarTypeEnum.ZOOM_OUT,
       icon: 'zoom-in',
-      tooltip: '放大',
+      tooltip: bt('bpm.k0737'),
     },
     {
       type: ToolbarTypeEnum.RESET_ZOOM,
       icon: 'le-suoxiao1',
-      tooltip: '重置比例',
+      tooltip: bt('bpm.k1435'),
     },
     { separate: true },
     {
       type: ToolbarTypeEnum.UNDO,
       icon: 'DArrowLeft',
-      tooltip: '后退',
+      tooltip: bt('bpm.k0343'),
       disabled: true,
     },
     {
       type: ToolbarTypeEnum.REDO,
       icon: 'DArrowRight',
-      tooltip: '前进',
+      tooltip: bt('bpm.k0238'),
       disabled: true,
     },
     { separate: true },
     {
       type: ToolbarTypeEnum.SNAPSHOT,
       icon: 'Download',
-      tooltip: '下载',
+      tooltip: bt('bpm.k0058'),
     },
     {
       type: ToolbarTypeEnum.VIEW_DATA,
       icon: 'Document',
-      tooltip: '查看数据',
+      tooltip: bt('bpm.k0848'),
     },
   ]);
 

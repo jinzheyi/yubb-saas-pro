@@ -52,7 +52,7 @@ async function goLogin() {
   // 登出后清理
   deleteUserCache() // 清空用户缓存
   tagsViewStore.delAllViews()
-  // resetRouter() // 重置静态路由表
+  resetRouter() // 重置静态路由表
   lockStore.resetLockInfo()
   replace('/login')
 }
@@ -93,7 +93,7 @@ function handleShowForm(show = false) {
         <div :class="`${prefixCls}-entry-content`">
           <div class="flex flex-col items-center">
             <img :src="avatar" alt="" class="w-70px h-70px rounded-[50%]" />
-            <span class="text-14px my-10px text-[var(--logo-title-text-color)]">
+            <span class="text-14px my-10px text-gray-200">
               {{ userName }}
             </span>
           </div>
@@ -102,6 +102,8 @@ function handleShowForm(show = false) {
             :placeholder="t('lock.placeholder')"
             class="enter-x"
             v-model="password"
+            show-password
+            @keyup.enter="unLock"
           />
           <span :class="`text-14px ${prefixCls}-entry__err-msg enter-x`" v-if="errMsg">
             {{ t('lock.message') }}
@@ -264,6 +266,19 @@ $error-color: #ed6f6f;
     &__footer {
       display: flex;
       justify-content: space-between;
+
+      :deep(.el-button.is-link) {
+        padding: 4px 8px;
+        color: #93c5fd !important;
+        background-color: transparent !important;
+
+        &:hover,
+        &:focus-visible {
+          color: #ffffff !important;
+          background-color: rgba(255, 255, 255, 0.14) !important;
+          border-radius: 4px;
+        }
+      }
     }
   }
 }

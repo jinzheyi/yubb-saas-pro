@@ -7,11 +7,11 @@
       :rules="formRules"
       label-width="130px"
     >
-      <el-form-item label="短信签名" prop="signature">
-        <el-input v-model="formData.signature" placeholder="请输入短信签名" />
+      <el-form-item :label="$t('ui.smsSignature')" prop="signature">
+        <el-input v-model="formData.signature" :placeholder="$t('v.k0682')" />
       </el-form-item>
-      <el-form-item label="渠道编码" prop="code">
-        <el-select v-model="formData.code" clearable placeholder="请选择渠道编码">
+      <el-form-item :label="$t('v.k0478')" prop="code">
+        <el-select v-model="formData.code" clearable :placeholder="$t('v.k0730')">
           <el-option
             v-for="dict in getStrDictOptions(DICT_TYPE.SYSTEM_SMS_CHANNEL_CODE)"
             :key="dict.value"
@@ -20,7 +20,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="启用状态">
+      <el-form-item :label="$t('ui.enabledStatus')">
         <el-radio-group v-model="formData.status">
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
@@ -31,22 +31,22 @@
           </el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="备注" prop="remark">
-        <el-input v-model="formData.remark" placeholder="请输入备注" />
+      <el-form-item :label="$t('ui.remark')" prop="remark">
+        <el-input v-model="formData.remark" :placeholder="$t('ui.enterRemark')" />
       </el-form-item>
-      <el-form-item label="短信 API 的账号" prop="apiKey">
-        <el-input v-model="formData.apiKey" placeholder="请输入短信 API 的账号" />
+      <el-form-item :label="$t('v.k0517')" prop="apiKey">
+        <el-input v-model="formData.apiKey" :placeholder="$t('v.k0680')" />
       </el-form-item>
-      <el-form-item label="短信 API 的密钥" prop="apiSecret">
-        <el-input v-model="formData.apiSecret" placeholder="请输入短信 API 的密钥" />
+      <el-form-item :label="$t('v.k0515')" prop="apiSecret">
+        <el-input v-model="formData.apiSecret" :placeholder="$t('v.k0678')" />
       </el-form-item>
-      <el-form-item label="短信发送回调 URL" prop="callbackUrl">
-        <el-input v-model="formData.callbackUrl" placeholder="请输入短信发送回调 URL" />
+      <el-form-item :label="$t('v.k0520')" prop="callbackUrl">
+        <el-input v-model="formData.callbackUrl" :placeholder="$t('v.k0681')" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

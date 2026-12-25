@@ -7,45 +7,45 @@
       :rules="formRules"
       label-width="80px"
     >
-      <el-form-item label="敏感词" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入敏感词" />
+      <el-form-item :label="$t('ui.sensitiveWord')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('v.k0659')" />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
+      <el-form-item :label="$t('ui.status')" prop="status">
         <el-radio-group v-model="formData.status">
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
-            :label="dict.value"
+            :value="dict.value"
           >
             {{ dict.label }}
           </el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="备注" prop="description">
-        <el-input v-model="formData.description" placeholder="请输入内容" />
+      <el-form-item :label="$t('ui.remark')" prop="description">
+        <el-input v-model="formData.description" :placeholder="$t('ui.enterContent')" />
       </el-form-item>
-      <el-form-item label="标签" prop="tags">
+      <el-form-item :label="$t('ui.label')" prop="tags">
         <el-select
           v-model="formData.tags"
           allow-create
           filterable
           multiple
-          placeholder="请选择文章标签"
+          :placeholder="$t('v.k0725')"
           style="width: 380px"
         >
           <el-option v-for="tag in tagList" :key="tag" :label="tag" :value="tag" />
         </el-select>
       </el-form-item>
-      <el-form-item v-if="formType === 'create'" label="同步租户" prop="sync">
+      <el-form-item v-if="formType === 'create'" :label="$t('v.k0191')" prop="sync">
         <el-radio-group v-model="formData.sync">
-          <el-radio :label="true">立即同步到全部租户</el-radio>
-          <el-radio :label="false">暂不同步</el-radio>
+          <el-radio :value="true">{{ $t('v.k0539') }}</el-radio>
+          <el-radio :value="false">{{ $t('v.k0417') }}</el-radio>
         </el-radio-group>
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

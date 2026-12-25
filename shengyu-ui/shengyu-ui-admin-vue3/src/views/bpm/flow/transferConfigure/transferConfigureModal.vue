@@ -11,15 +11,15 @@
       :closable="false"
       show-icon
       class="mb-3"
-      title="每位员工仅一条代理配置；禁止自代理与循环代理（A→B→A）；开启「同步转交在途待办」会立即转交当前待办。"
+      :title="$t('bpm.k0873')"
     />
     <BasicForm @register="registerForm" />
     <el-form label-width="120px" class="px-2">
       <el-form-item>
         <template #label>
           <span class="inline-flex items-center gap-1">
-            <span>生效流程范围</span>
-            <el-tooltip content="不选默认对所有流程生效；勾选后仅对所选业务流程自动转交" placement="top">
+            <span>{{ $t('bpm.k0967') }}</span>
+            <el-tooltip :content="$t('bpm.k0069')" placement="top">
               <el-icon class="cursor-help text-slate-400"><QuestionFilled /></el-icon>
             </el-tooltip>
           </span>
@@ -31,7 +31,7 @@
           clearable
           collapse-tags
           collapse-tags-tooltip
-          placeholder="留空代表全部流程，或选择指定流程"
+          :placeholder="$t('bpm.k0980')"
           style="width: 100%"
         >
           <el-option
@@ -55,6 +55,7 @@
   import { create, update } from './api';
   import bpmProcessApi from '@/api/bpm/process';
   import { useMessage } from '@/hooks/web/useMessage';
+import { bt } from '@/utils/bpmI18n'
 
   const { createMessage } = useMessage();
   
@@ -122,14 +123,14 @@
     try {
       const values = await validate();
       if (values.userId && values.transferId && String(values.userId) === String(values.transferId)) {
-        createMessage.warning('转办人员不能设置为自己');
+        createMessage.warning(bt('bpm.k1336'));
         return;
       }
       if (values.beginTime && values.endTime) {
         const beginTs = new Date(String(values.beginTime).replace(/-/g, '/')).getTime();
         const endTs = new Date(String(values.endTime).replace(/-/g, '/')).getTime();
         if (!Number.isNaN(beginTs) && !Number.isNaN(endTs) && beginTs >= endTs) {
-          createMessage.warning('开始时间必须早于结束时间');
+          createMessage.warning(bt('bpm.k0557'));
           return;
         }
       }
@@ -147,12 +148,12 @@
           id: recordId.value,
         };
         await update(params);
-        createMessage.success('编辑成功');
+        createMessage.success(bt('bpm.k1072'));
       } else {
         // 新增
         params = { ...submitValues };
         await create(params);
-        createMessage.success('新增成功');
+        createMessage.success(bt('bpm.k0760'));
       }
       
       closeModal();

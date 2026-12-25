@@ -1,5 +1,4 @@
 <template>
-  <doc-alert title="官网地址" url="http://www.shengyukj.top/" />
 
   <ContentWrap>
     <!-- 搜索工作栏 -->
@@ -10,19 +9,19 @@
       :inline="true"
       label-width="100px"
     >
-      <el-form-item label="任务名称" prop="name">
+      <el-form-item :label="$t('ui.jobName')" prop="name">
         <el-input
           v-model="queryParams.name"
-          placeholder="请输入任务名称"
+          :placeholder="$t('v.k0623')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="任务状态" prop="status">
+      <el-form-item :label="$t('ui.jobStatus')" prop="status">
         <el-select
           v-model="queryParams.status"
-          placeholder="请选择任务状态"
+          :placeholder="$t('v.k0708')"
           clearable
           class="!w-240px"
         >
@@ -34,25 +33,25 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="处理器的名字" prop="handlerName">
+      <el-form-item :label="$t('ui.jobHandlerName')" prop="handlerName">
         <el-input
           v-model="queryParams.handlerName"
-          placeholder="请输入处理器的名字"
+          :placeholder="$t('ui.enterJobHandlerName')"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> {{ $t('ui.search') }}</el-button>
+        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> {{ $t('ui.reset') }}</el-button>
         <el-button
           type="primary"
           plain
           @click="openForm('create')"
           v-hasPermi="['infra:job:create']"
         >
-          <Icon icon="ep:plus" class="mr-5px" /> 新增
+          <Icon icon="ep:plus" class="mr-5px" /> {{ $t('ui.add') }}
         </el-button>
         <el-button
           type="success"
@@ -61,10 +60,10 @@
           :loading="exportLoading"
           v-hasPermi="['infra:job:export']"
         >
-          <Icon icon="ep:download" class="mr-5px" /> 导出
+          <Icon icon="ep:download" class="mr-5px" /> {{ $t('ui.export') }}
         </el-button>
         <el-button type="info" plain @click="handleJobLog" v-hasPermi="['infra:job:query']">
-          <Icon icon="ep:zoom-in" class="mr-5px" /> 执行日志
+          <Icon icon="ep:zoom-in" class="mr-5px" /> {{ $t('ui.execLog') }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -73,17 +72,17 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
-      <el-table-column label="任务编号" align="center" prop="id" />
-      <el-table-column label="任务名称" align="center" prop="name" />
-      <el-table-column label="任务状态" align="center" prop="status">
+      <el-table-column :label="$t('ui.jobId')" align="center" prop="id" />
+      <el-table-column :label="$t('ui.jobName')" align="center" prop="name" />
+      <el-table-column :label="$t('ui.jobStatus')" align="center" prop="status">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.INFRA_JOB_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
-      <el-table-column label="处理器的名字" align="center" prop="handlerName" />
-      <el-table-column label="处理器的参数" align="center" prop="handlerParam" />
-      <el-table-column label="CRON 表达式" align="center" prop="cronExpression" />
-      <el-table-column label="操作" align="center" width="200">
+      <el-table-column :label="$t('ui.jobHandlerName')" align="center" prop="handlerName" />
+      <el-table-column :label="$t('ui.jobHandlerParam')" align="center" prop="handlerParam" />
+      <el-table-column :label="$t('v.k0016')" align="center" prop="cronExpression" />
+      <el-table-column :label="$t('ui.actions')" align="center" width="200">
         <template #default="scope">
           <el-button
             type="primary"
@@ -91,7 +90,7 @@
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['infra:job:update']"
           >
-            修改
+            {{ $t('ui.modify') }}
           </el-button>
           <el-button
             type="primary"
@@ -107,23 +106,23 @@
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['infra:job:delete']"
           >
-            删除
+            {{ $t('ui.delete') }}
           </el-button>
           <el-dropdown
             @command="(command) => handleCommand(command, scope.row)"
             v-hasPermi="['infra:job:trigger', 'infra:job:query']"
           >
-            <el-button type="primary" link><Icon icon="ep:d-arrow-right" /> 更多</el-button>
+            <el-button type="primary" link><Icon icon="ep:d-arrow-right" /> {{ $t('ui.more') }}</el-button>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="handleRun" v-if="checkPermi(['infra:job:trigger'])">
-                  执行一次
+                  {{ $t('ui.runOnce') }}
                 </el-dropdown-item>
                 <el-dropdown-item command="openDetail" v-if="checkPermi(['infra:job:query'])">
-                  任务详细
+                  {{ $t('ui.jobDetail') }}
                 </el-dropdown-item>
                 <el-dropdown-item command="handleJobLog" v-if="checkPermi(['infra:job:query'])">
-                  调度日志
+                  {{ $t('ui.scheduleLog') }}
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>

@@ -8,7 +8,7 @@
     v-bind="$attrs"
     @register="registerModal"
     destroyOnClose
-    title="流程修改"
+    :title="$t('bpm.k0881')"
     :width="1600"
     :maxHeight="'80vh'"
     :minHeight="500"
@@ -22,10 +22,11 @@
   import { ref, nextTick } from 'vue'
 import { BasicModal, useModal, useModalInner } from "@/components/Modal";
 import ApprovedInfo from './approvedInfo.vue'
+import { bt } from '@/utils/bpmI18n'
 
 const approvedInfoRef = ref<any>(null)
 const [registerModal, { setModalProps, closeModal }] = useModalInner(async (data) => {
-  setModalProps({ confirmLoading: false, showOkBtn: false, okText: '提交', cancelText: '关闭'});
+  setModalProps({ confirmLoading: false, showOkBtn: false, okText: bt('bpm.k0692'), cancelText: bt('bpm.k0193')});
   await nextTick()
   if (approvedInfoRef.value) {
     approvedInfoRef.value.setData(data.record)

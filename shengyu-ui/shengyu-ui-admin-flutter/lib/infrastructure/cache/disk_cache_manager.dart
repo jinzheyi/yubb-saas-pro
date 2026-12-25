@@ -169,6 +169,31 @@ class DiskCacheManager {
     }
   }
 
+  /// 清空本地全部 IM 磁盘缓存（清库自愈 / dataEpoch 变更 / 强清指令时调用）
+  Future<void> clearAllForUser(String userId) async {
+    if (!kIsWeb) {
+      try {
+        final db = ImDatabase.instance;
+        await db.clearAllTables();
+      } catch (e) {
+        debugPrint('[DiskCache] clearAllTables failed: $e');
+      }
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefix = 'viewport_state:$userId:';
+      final keys = prefs
+          .getKeys()
+          .where((k) => k.startsWith(prefix) || k.startsWith('viewport_state:'))
+          .toList();
+      for (final key in keys) {
+        await prefs.remove(key);
+      }
+    } catch (e) {
+      debugPrint('[DiskCache] clear viewport states failed: $e');
+    }
+  }
+
   /// 清理过期缓存
   Future<void> cleanup(String userId) async {
     if (kIsWeb) {

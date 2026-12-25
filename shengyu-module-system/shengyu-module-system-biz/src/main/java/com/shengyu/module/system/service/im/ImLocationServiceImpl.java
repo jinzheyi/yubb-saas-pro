@@ -186,7 +186,7 @@ public class ImLocationServiceImpl implements ImLocationService {
     }
 
     private String buildTencentSuggestionUrl(String keyword, Double latitude, Double longitude, int pageSize) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(TENCENT_SUGGESTION_API)
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(TENCENT_SUGGESTION_API)
                 .queryParam("keyword", keyword)
                 .queryParam("key", tencentLbsKey)
                 .queryParam("page_size", pageSize)
@@ -198,7 +198,7 @@ public class ImLocationServiceImpl implements ImLocationService {
     }
 
     private String buildTencentReverseGeocoderUrl(Double latitude, Double longitude) {
-        return UriComponentsBuilder.fromHttpUrl(TENCENT_GEOCODER_API)
+        return UriComponentsBuilder.fromUriString(TENCENT_GEOCODER_API)
                 .queryParam("location", latitude + "," + longitude)
                 .queryParam("key", tencentLbsKey)
                 .queryParam("get_poi", 1)

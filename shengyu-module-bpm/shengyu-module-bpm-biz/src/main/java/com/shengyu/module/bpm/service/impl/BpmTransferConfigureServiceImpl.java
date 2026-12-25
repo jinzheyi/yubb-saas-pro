@@ -37,7 +37,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import com.shengyu.framework.security.core.LoginUser;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -197,9 +197,9 @@ public class BpmTransferConfigureServiceImpl extends
     public Page<TaskTransferConfigureVO> page(Page<TaskTransferConfigureQueryDTO> page, TaskTransferConfigureQueryDTO queryDTO) {
         // 构建查询条件
         LambdaQueryWrapper<BpmTransferConfigure> queryWrapper = Wrappers.<BpmTransferConfigure>lambdaQuery()
-                .eq(StrUtil.isNotBlank(queryDTO.getUserId()), BpmTransferConfigure::getUserId, queryDTO.getUserId())
-                .eq(StrUtil.isNotBlank(queryDTO.getTransferId()), BpmTransferConfigure::getTransferId, queryDTO.getTransferId())
-                .eq(queryDTO.getEnable() != null, BpmTransferConfigure::getEnable, queryDTO.getEnable())
+                .eq(queryDTO != null && StrUtil.isNotBlank(queryDTO.getUserId()), BpmTransferConfigure::getUserId, queryDTO != null ? queryDTO.getUserId() : null)
+                .eq(queryDTO != null && StrUtil.isNotBlank(queryDTO.getTransferId()), BpmTransferConfigure::getTransferId, queryDTO != null ? queryDTO.getTransferId() : null)
+                .eq(queryDTO != null && queryDTO.getEnable() != null, BpmTransferConfigure::getEnable, queryDTO != null ? queryDTO.getEnable() : null)
                 .orderByDesc(BpmTransferConfigure::getCreateTime);
 
         // 执行分页查询

@@ -9,11 +9,12 @@ const { getPrefixCls } = useDesign()
 
 const prefixCls = getPrefixCls('logo')
 
+const { t } = useI18n()
 const appStore = useAppStore()
 
 const show = ref(true)
 
-const title = computed(() => appStore.getTitle)
+const title = computed(() => t('common.appTitle') || appStore.getTitle)
 
 const layout = computed(() => appStore.getLayout)
 

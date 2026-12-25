@@ -127,15 +127,24 @@ export function insertAtCursor(textareaEl, text) {
   return true;
 }
 
-/** 各编码字段的说明文案：统一「是什么 / 什么时候需要 / 示例」三段式 */
-export const CODE_FIELD_HELP = {
-  processKey: '流程标识是流程在系统中的唯一英文编号，供外部业务系统通过接口发起该流程时使用。系统会自动生成，一般无需修改；创建后不建议更改，否则已对接的接口会找不到流程。',
-  matrixCode: '矩阵编码是审批矩阵的唯一英文编号，流程节点通过它引用矩阵。系统会自动生成，一般无需修改；创建后不可更改。',
-  dsCode: '数据源编码是数据源的唯一英文编号，表单联动、触发器和处理器通过它调用数据源。系统会自动生成，一般无需修改。',
-  outputColKey: '结果列的英文编号由系统根据名称自动生成，仅用于保存数据，无需关心。',
-  paramKey: '参数名必须与数据源或接口定义的入参名完全一致，否则对方收不到值。下拉列出的是系统从数据源配置中自动识别的参数；HTTP 接口请填写接口文档约定的参数名。',
-  returnKey: '返回字段名是接口返回 JSON 中的字段名，例如返回 {"erpOrderNo":"PO123"} 时填 erpOrderNo。可粘贴一段返回示例，系统会自动列出字段供选择。',
-  fieldKey: '字段标识是字段在系统中的唯一英文编号，会被条件分支、审批人、触发器、套打模板等引用。建议用有含义的英文名（如 amount、leaveDays）；修改时系统会提示并同步更新已引用的位置。',
-  beanName: '已注册服务是后端开发人员通过 @BpmAction 或 BpmAction 接口登记的业务动作，只能从下拉中选择，不能手工输入。',
-  scope: '授权范围决定外部应用可以调用哪些接口：发起流程、查询流程、审批通过、审批驳回。按需勾选，全部勾选相当于 *。',
+import { bt } from '@/utils/bpmI18n';
+
+/** 各编码字段的说明文案：统一「是什么 / 什么时候需要 / 示例」三段式（支持响应式国际化） */
+const CODE_FIELD_HELP_KEYS = {
+  processKey: 'bpm.helpProcessKey',
+  matrixCode: 'bpm.helpMatrixCode',
+  dsCode: 'bpm.helpDsCode',
+  outputColKey: 'bpm.helpOutputColKey',
+  paramKey: 'bpm.helpParamKey',
+  returnKey: 'bpm.helpReturnKey',
+  fieldKey: 'bpm.helpFieldKey',
+  beanName: 'bpm.helpBeanName',
+  scope: 'bpm.helpScope',
 };
+
+export const CODE_FIELD_HELP = new Proxy(CODE_FIELD_HELP_KEYS, {
+  get(target, prop) {
+    const k = target[prop];
+    return typeof k === 'string' ? bt(k) : undefined;
+  },
+});

@@ -17,7 +17,11 @@ import com.shengyu.framework.datapermission.core.annotation.DataPermission;
 import com.shengyu.framework.datapermission.core.aop.DataPermissionContextHolder;
 import com.shengyu.framework.datapermission.core.util.DataPermissionUtils;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.tenant.core.datasource.TenantDataSourceRoute;
+import com.shengyu.framework.tenant.core.datasource.TenantDataSourceRouter;
+import com.shengyu.framework.tenant.core.datasource.TenantIsolationModeEnum;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
+import com.shengyu.module.platform.api.tenant.TenantApi;
 import com.shengyu.module.infra.api.file.FileApi;
 import com.shengyu.module.platform.api.mail.MailSendApi;
 import com.shengyu.module.platform.api.tenant.dto.tenant.TenantRespDTO;
@@ -52,7 +56,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
+import org.springframework.beans.factory.ObjectProvider;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -113,6 +118,12 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Resource
     @Lazy // 懒加载，避免循环依赖
     private com.shengyu.module.system.service.im.ImCacheService imCacheService;
+
+    @Resource
+    private ObjectProvider<TenantDataSourceRouter> tenantDataSourceRouterProvider;
+
+    @Resource
+    private TenantApi tenantApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -175,7 +186,7 @@ public class AdminUserServiceImpl implements AdminUserService {
             userPostMapper.insertBatch(convertList(createReqVO.getPostIds(),
                 postId -> new UserPostDO().setUserId(user.getId()).setPostId(postId)));
         }
-        UserRespVO userRespVO = userMapper.selectJoinOne(user.getId());
+        UserRespVO userRespVO = getUser(user.getId());
         TenantRespDTO tenantRespDTO = tenantService.getTenantById(userRespVO.getTenantId());
         //是否是新注册的平台用户
         if (registerSaasUser) {
@@ -264,7 +275,7 @@ public class AdminUserServiceImpl implements AdminUserService {
             userPostMapper.insertBatch(convertList(createReqVO.getPostIds(),
                 postId -> new UserPostDO().setUserId(user.getId()).setPostId(postId)));
         }
-        UserRespVO userRespVO = userMapper.selectJoinOne(user.getId());
+        UserRespVO userRespVO = getUser(user.getId());
         TenantRespDTO tenantRespDTO = tenantService.getTenantById(userRespVO.getTenantId());
         Map<String, Object> mailParam = new HashMap<String, Object>();
         mailParam.put("mail", createReqVO.getUsername());
@@ -472,11 +483,10 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
         }
-        // 更新状态
-        AdminUserDO updateObj = new AdminUserDO();
-        updateObj.setId(id);
-        updateObj.setDeptId(deptId);
-        userMapper.updateById(updateObj);
+        // 更新当前定位部门（使用 LambdaUpdateWrapper 以支持置空 dept_id）
+        userMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers.<AdminUserDO>lambdaUpdate()
+                .eq(AdminUserDO::getId, id)
+                .set(AdminUserDO::getDeptId, deptId));
         imCacheService.evictUserCache(id);
     }
 
@@ -508,23 +518,81 @@ public class AdminUserServiceImpl implements AdminUserService {
                 return PageResult.empty();
             }
         }
-        PageResult<UserRespVO> userRespVOPageResult = userMapper.selectJoinPage(reqVO, deptUserIds);
-        if (CollUtil.isEmpty(userRespVOPageResult.getList())) {
-            return userRespVOPageResult;
+        // 跨数据源两段式查询：先查 master 控制面 system_saas_user，再查租户独立库 system_users，杜绝跨物理库 SQL JOIN
+        Set<Long> matchedSaasIdsByMobile = null;
+        if (StrUtil.isNotBlank(reqVO.getMobile())) {
+            matchedSaasIdsByMobile = convertSet(saasUserMapper.selectListByMobileLike(reqVO.getMobile()), SaasUserDO::getId);
+            if (CollUtil.isEmpty(matchedSaasIdsByMobile)) {
+                return PageResult.empty();
+            }
         }
-        Map<Long, List<UserPostRespVO>> userPostMap = postService.getUserPostMap(userRespVOPageResult.getList().stream().map(UserRespVO::getId).collect(Collectors.toSet()));
-        userRespVOPageResult.getList().forEach(userRespVO -> {
+        Set<Long> matchedSaasIdsByUsername = null;
+        if (StrUtil.isNotBlank(reqVO.getUsername())) {
+            matchedSaasIdsByUsername = convertSet(saasUserMapper.selectListByUsernameLike(reqVO.getUsername()), SaasUserDO::getId);
+        }
+        PageResult<AdminUserDO> pageResult = userMapper.selectPageForTenant(
+                reqVO, deptUserIds, matchedSaasIdsByUsername, matchedSaasIdsByMobile);
+        if (CollUtil.isEmpty(pageResult.getList())) {
+            return PageResult.empty(pageResult.getTotal());
+        }
+        List<UserRespVO> respList = assembleUserRespVOList(pageResult.getList());
+        Map<Long, List<UserPostRespVO>> userPostMap = postService.getUserPostMap(
+                respList.stream().map(UserRespVO::getId).collect(Collectors.toSet()));
+        respList.forEach(userRespVO -> {
             List<UserPostRespVO> userPostRespVOList = userPostMap.get(userRespVO.getId());
             if (CollUtil.isNotEmpty(userPostRespVOList)) {
                 userRespVO.setPostIds(userPostRespVOList.stream().map(UserPostRespVO::getPostId).collect(Collectors.toSet()));
             }
         });
-        return userRespVOPageResult;
+        return new PageResult<>(respList, pageResult.getTotal());
     }
 
     @Override
     public UserRespVO getUser(Long id) {
-        return userMapper.selectJoinOne(id);
+        if (id == null) {
+            return null;
+        }
+        AdminUserDO user = userMapper.selectById(id);
+        if (user == null) {
+            return null;
+        }
+        return assembleUserRespVO(user);
+    }
+
+    private UserRespVO assembleUserRespVO(AdminUserDO user) {
+        UserRespVO vo = BeanUtils.toBean(user, UserRespVO.class);
+        if (user.getSaasUserId() != null) {
+            SaasUserDO saasUser = saasUserMapper.selectById(user.getSaasUserId());
+            if (saasUser != null) {
+                vo.setUsername(saasUser.getUsername());
+                vo.setMobile(saasUser.getMobile());
+                vo.setSex(saasUser.getSex());
+                vo.setEmail(saasUser.getUsername());
+            }
+        }
+        return vo;
+    }
+
+    private List<UserRespVO> assembleUserRespVOList(List<AdminUserDO> users) {
+        Set<Long> saasUserIds = users.stream()
+                .map(AdminUserDO::getSaasUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, SaasUserDO> saasUserMap = CollUtil.isEmpty(saasUserIds)
+                ? Collections.emptyMap()
+                : saasUserMapper.selectBatchIds(saasUserIds).stream()
+                        .collect(Collectors.toMap(SaasUserDO::getId, item -> item, (a, b) -> a));
+        return users.stream().map(user -> {
+            UserRespVO vo = BeanUtils.toBean(user, UserRespVO.class);
+            SaasUserDO saasUser = user.getSaasUserId() != null ? saasUserMap.get(user.getSaasUserId()) : null;
+            if (saasUser != null) {
+                vo.setUsername(saasUser.getUsername());
+                vo.setMobile(saasUser.getMobile());
+                vo.setSex(saasUser.getSex());
+                vo.setEmail(saasUser.getUsername());
+            }
+            return vo;
+        }).collect(Collectors.toList());
     }
 
     @Override
@@ -770,28 +838,68 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (user == null) {
             return Collections.emptyList();
         }
-        List<MyTenantRespVO> tenantList = new ArrayList<>();
-        //忽略多租户进行查询
-        TenantUtils.executeIgnore(() -> {
-            // 关闭数据权限，避免因为没有数据权限，查询不到数据
-            DataPermissionUtils.executeIgnore(() -> {
-                List<AdminUserDO> userDOList = userMapper.selectList(AdminUserDO::getSaasUserId, user.getSaasUserId());
-                for (AdminUserDO userDO : userDOList) {
-                    MyTenantRespVO tenant = new MyTenantRespVO();
-                    TenantRespDTO tenantRespDTO = tenantService.getTenantById(userDO.getTenantId());
-                    if (Objects.isNull(tenantRespDTO)) {
+        Long saasUserId = user.getSaasUserId();
+        Map<Long, AdminUserDO> userByTenantId = new LinkedHashMap<>();
+        if (user.getTenantId() != null) {
+            userByTenantId.put(user.getTenantId(), user);
+        }
+
+        // 1. 扫描平台共享池（master）中归属该 SaaS 用户的全部租户成员
+        TenantUtils.executeIgnore(() -> DataPermissionUtils.executeIgnore(() -> {
+            List<AdminUserDO> sharedUsers = userMapper.selectList(AdminUserDO::getSaasUserId, saasUserId);
+            if (CollUtil.isNotEmpty(sharedUsers)) {
+                for (AdminUserDO u : sharedUsers) {
+                    if (u != null && u.getTenantId() != null) {
+                        userByTenantId.putIfAbsent(u.getTenantId(), u);
+                    }
+                }
+            }
+        }));
+
+        // 2. 扫描独立库 / 分组库 / 远端专有库租户，避免清完共享库残留数据后遗漏独立库企业
+        TenantDataSourceRouter router = tenantDataSourceRouterProvider.getIfAvailable();
+        if (router != null) {
+            List<Long> allTenantIds = tenantApi.getTenantIdList();
+            if (CollUtil.isNotEmpty(allTenantIds)) {
+                for (Long tid : allTenantIds) {
+                    if (tid == null || userByTenantId.containsKey(tid)) {
                         continue;
                     }
-                    tenant.setId(tenantRespDTO.getId());
-                    tenant.setTenantName(tenantRespDTO.getName());
-                    tenant.setStatus(CommonStatusEnum.isEnable(tenantRespDTO.getStatus())? "正常" : "禁用");
-                    tenant.setUserStatus(userDO.getStatus());
-                    tenant.setWaitingConfirm(CommonStatusEnum.isAwait(userDO.getStatus()));
-                    tenant.setLoginDate(userDO.getLoginDate());
-                    tenantList.add(tenant);
+                    try {
+                        TenantDataSourceRoute route = router.resolveRoute(tid);
+                        if (route == null || route.getIsolationMode() == TenantIsolationModeEnum.SHARED_POOL) {
+                            continue;
+                        }
+                        TenantUtils.execute(tid, () -> DataPermissionUtils.executeIgnore(() -> {
+                            AdminUserDO dedicatedUser = userMapper.selectByTenantIdAndSaasUserId(tid, saasUserId);
+                            if (dedicatedUser != null) {
+                                userByTenantId.put(tid, dedicatedUser);
+                            }
+                        }));
+                    } catch (Exception e) {
+                        log.warn("[getMyTenantList] 查询独立库租户成员失败，已跳过以防影响主列表: tenantId={}, error={}",
+                                tid, e.getMessage());
+                    }
                 }
-            });
-        });
+            }
+        }
+
+        // 3. 统一在控制面组装租户元信息
+        List<MyTenantRespVO> tenantList = new ArrayList<>();
+        for (AdminUserDO userDO : userByTenantId.values()) {
+            TenantRespDTO tenantRespDTO = tenantService.getTenantById(userDO.getTenantId());
+            if (Objects.isNull(tenantRespDTO)) {
+                continue;
+            }
+            MyTenantRespVO tenant = new MyTenantRespVO();
+            tenant.setId(tenantRespDTO.getId());
+            tenant.setTenantName(tenantRespDTO.getName());
+            tenant.setStatus(CommonStatusEnum.isEnable(tenantRespDTO.getStatus()) ? "正常" : "禁用");
+            tenant.setUserStatus(userDO.getStatus());
+            tenant.setWaitingConfirm(CommonStatusEnum.isAwait(userDO.getStatus()));
+            tenant.setLoginDate(userDO.getLoginDate());
+            tenantList.add(tenant);
+        }
         return tenantList;
     }
 
@@ -805,7 +913,35 @@ public class AdminUserServiceImpl implements AdminUserService {
             if (user == null) {
                 return Collections.emptyList();
             }
-            return userDeptMapper.selectListByUserIds(Collections.singleton(user.getId()));
+            List<UserDeptRespVO> list = userDeptMapper.selectListByUserIds(Collections.singleton(user.getId()));
+            if (CollUtil.isEmpty(list)) {
+                return Collections.emptyList();
+            }
+            Map<Long, DeptDO> deptMap = deptService.getDeptMap(convertSet(list, UserDeptRespVO::getDeptId));
+            return list.stream()
+                    .filter(item -> {
+                        DeptDO dept = deptMap.get(item.getDeptId());
+                        return dept != null && CommonStatusEnum.ENABLE.getStatus().equals(dept.getStatus());
+                    })
+                    .collect(Collectors.toList());
+        } finally {
+            DataPermissionContextHolder.remove();
+        }
+    }
+
+    @Override
+    public Set<Long> getUserDeptIds(Long userId) {
+        if (userId == null) {
+            return Collections.emptySet();
+        }
+        DataPermission dataPermission = getDisableDataPermissionDisable();
+        DataPermissionContextHolder.add(dataPermission);
+        try {
+            List<UserDeptRespVO> list = userDeptMapper.selectListByUserIds(Collections.singleton(userId));
+            if (CollUtil.isEmpty(list)) {
+                return Collections.emptySet();
+            }
+            return convertSet(list, UserDeptRespVO::getDeptId);
         } finally {
             DataPermissionContextHolder.remove();
         }

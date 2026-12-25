@@ -1,6 +1,6 @@
 <template>
   <div class="w-full space-y-2">
-    <div v-if="!rows.length" class="text-xs text-slate-400">{{ emptyText || '暂无参数，可留空或点击下方添加' }}</div>
+    <div v-if="!rows.length" class="text-xs text-slate-400">{{ emptyText || $t('bpm.k0787') }}</div>
     <div v-for="(row, idx) in rows" :key="idx" class="flex items-center gap-2">
       <el-input v-model="row.key" :placeholder="keyPlaceholder" style="width: 200px" />
       <el-input v-model="row.value" :placeholder="valuePlaceholder" class="flex-1">
@@ -10,7 +10,7 @@
       </el-input>
       <el-button link type="danger" :icon="Delete" @click="removeRow(idx)" />
     </div>
-    <el-button link type="primary" :icon="Plus" @click="addRow">{{ addText || '添加参数' }}</el-button>
+    <el-button link type="primary" :icon="Plus" @click="addRow">{{ addText || $t('bpm.k0928') }}</el-button>
     <div v-if="tip" class="text-xs text-slate-400">{{ tip }}</div>
   </div>
 </template>

@@ -1,15 +1,15 @@
 <template>
   <!-- 收回弹窗 -->
-  <el-dialog v-model="reviewVisibleDialog" class="le-dialog" title="收回审批" width="700" destroy-on-close :close-on-click-modal="false">
+  <el-dialog v-model="reviewVisibleDialog" class="le-dialog" :title="$t('bpm.k0734')" width="700" destroy-on-close :close-on-click-modal="false">
     <el-form ref="formRef" v-loading="uploadLoading" label-position="top" element-loading-text="图片上传中..." :model="form" label-width="80px">
-      <el-form-item label="审批内容" prop="opinion" :rules="[{ required: true, message: '内容不能为空' }]">
-        <el-input v-model="form.opinion" type="textarea" placeholder="请输入内容" :maxlength="200" show-word-limit/>
+      <el-form-item :label="$t('bpm.k0459')" prop="opinion" :rules="[{ required: true, message: $t('bpm.k0202') }]">
+        <el-input v-model="form.opinion" type="textarea" :placeholder="$t('ui.enterContent')" :maxlength="200" show-word-limit/>
       </el-form-item>
     </el-form>
     <template #footer>
       <span class="dialog-footer">
-        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">取 消</el-button>
-        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">确 定</el-button>
+        <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">{{ $t('bpm.k0290') }}</el-button>
+        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">{{ $t('bpm.k0997') }}</el-button>
       </span>
     </template>
   </el-dialog>
@@ -20,6 +20,7 @@
   import { reclaim } from '@/api/bpm/processTask';
   import { ElMessage } from 'element-plus';
   import { debounce } from 'lodash-es';
+import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
     modelValue: {
@@ -61,7 +62,7 @@
       const data = await reclaim(formData);
       if (!data) {
         ElMessage({
-          message: '执行失败',
+          message: bt('bpm.k0647'),
           type: 'error',
         });
         return;

@@ -10,7 +10,7 @@ import com.shengyu.module.system.controller.admin.auth.vo.ToDeptReqVO;
 import com.shengyu.module.system.controller.admin.auth.vo.ToTenantReqVO;
 import com.shengyu.module.system.dal.dataobject.user.AdminUserDO;
 import com.shengyu.framework.common.enums.logger.LoginLogTypeEnum;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 /**
  * 管理后台的认证 Service 接口

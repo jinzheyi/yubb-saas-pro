@@ -8,7 +8,7 @@ import com.shengyu.module.platform.controller.platform.user.vo.user.*;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.module.platform.dal.dataobject.user.PlatformUserDO;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.io.InputStream;
 import java.util.*;
 

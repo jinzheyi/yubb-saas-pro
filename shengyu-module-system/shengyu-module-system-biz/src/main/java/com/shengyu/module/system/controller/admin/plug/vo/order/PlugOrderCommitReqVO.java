@@ -3,7 +3,7 @@ package com.shengyu.module.system.controller.admin.plug.vo.order;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 @Schema(description = "管理后台 - 插件订单重提审核 Request VO")
 @Data

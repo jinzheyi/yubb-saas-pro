@@ -1,7 +1,7 @@
 package com.shengyu.module.system.service.plug;
 
 import com.shengyu.module.system.dal.dataobject.plug.PlugOrderItemDO;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 /**
  * 订单项 Service 接口

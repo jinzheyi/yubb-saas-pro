@@ -30,15 +30,16 @@ import com.shengyu.module.system.dal.dataobject.plug.PlugOrderDO;
 import com.shengyu.module.system.dal.dataobject.plug.PlugOrderItemDO;
 import com.shengyu.module.system.dal.dataobject.plug.PlugTenantDO;
 import com.shengyu.module.system.dal.mysql.plug.PlugOrderMapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import com.shengyu.framework.tenant.core.datasource.MasterDS;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -49,6 +50,7 @@ import org.springframework.validation.annotation.Validated;
  * @author 圣钰科技
  */
 @Service
+@MasterDS
 @Validated
 @Slf4j
 public class PlugOrderServiceImpl extends ServiceImpl<PlugOrderMapper, PlugOrderDO> implements PlugOrderService {

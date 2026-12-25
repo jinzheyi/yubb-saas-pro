@@ -5,7 +5,7 @@ import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformOAuth2ClientDO;
 import com.shengyu.module.platform.service.oauth2.PlatformOAuth2ClientService;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collection;
 
 /**

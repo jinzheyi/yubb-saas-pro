@@ -7,8 +7,8 @@
       :rules="formRules"
       label-width="140px"
     >
-      <el-form-item label="邮箱账号" prop="accountId">
-        <el-select v-model="formData.accountId" placeholder="请选择邮箱账号">
+      <el-form-item :label="$t('ui.emailAccount')" prop="accountId">
+        <el-select v-model="formData.accountId" :placeholder="$t('ui.selectMailAccount')">
           <el-option
             v-for="account in accountList"
             :key="account.id"
@@ -17,22 +17,22 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="模板编码" prop="code">
-        <el-input v-model="formData.code" placeholder="请输入模板编码" />
+      <el-form-item :label="$t('ui.templateCode')" prop="code">
+        <el-input v-model="formData.code" :placeholder="$t('ui.enterTemplateCode')" />
       </el-form-item>
-      <el-form-item label="模板名称" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入模板名称" />
+      <el-form-item :label="$t('ui.templateName')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('ui.enterTemplateName')" />
       </el-form-item>
-      <el-form-item label="发送人名称" prop="nickname">
-        <el-input v-model="formData.nickname" placeholder="请输入发送人名称" />
+      <el-form-item :label="$t('ui.senderName')" prop="nickname">
+        <el-input v-model="formData.nickname" :placeholder="$t('v.k0629')" />
       </el-form-item>
-      <el-form-item label="模板标题" prop="title">
-        <el-input v-model="formData.title" placeholder="请输入模板标题" />
+      <el-form-item :label="$t('v.k0460')" prop="title">
+        <el-input v-model="formData.title" :placeholder="$t('v.k0669')" />
       </el-form-item>
-      <el-form-item label="模板内容" prop="content">
+      <el-form-item :label="$t('ui.templateContent')" prop="content">
         <Editor v-model="formData.content" height="200px" />
       </el-form-item>
-      <el-form-item label="开启状态" prop="status">
+      <el-form-item :label="$t('ui.enableStatus')" prop="status">
         <el-radio-group v-model="formData.status">
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
@@ -45,8 +45,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

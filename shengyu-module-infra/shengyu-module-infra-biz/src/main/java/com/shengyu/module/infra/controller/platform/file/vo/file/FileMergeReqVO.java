@@ -3,7 +3,7 @@ package com.shengyu.module.infra.controller.platform.file.vo.file;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotBlank;
 
 @Schema(description = "管理后台 - 合并分片 Request VO")
 @Data

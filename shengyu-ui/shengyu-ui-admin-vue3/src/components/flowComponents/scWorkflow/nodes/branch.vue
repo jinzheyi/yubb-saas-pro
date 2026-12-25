@@ -4,7 +4,7 @@
 	<div class="branch-wrap" :class="[disabled ? 'branch-wrap--disabled' : '']">
 		<div class="branch-box-wrap">
 			<div class="branch-box">
-				<el-button class="add-branch" type="success" plain round @click="addTerm"> 添加条件 </el-button>
+				<el-button class="add-branch" type="success" plain round @click="addTerm"> {{ $t('bpm.k0935') }} </el-button>
 				<div v-for="(item, index) in nodeConfig.conditionNodes" :key="index" class="col-box">
 					<div class="condition-node">
 						<div class="condition-node-box">
@@ -15,7 +15,7 @@
 								</div>
 								<div class="title">
 									<span class="node-title" :class="[index === nodeConfig.conditionNodes.length - 1 ? 'last-child-title' : '']">{{
-										index === nodeConfig.conditionNodes.length - 1 ? '默认条件' : item.nodeName
+										index === nodeConfig.conditionNodes.length - 1 ? $t('bpm.k1469') : item.nodeName
 									}}</span>
 									<span class="priority-title">优先级{{ item.priorityLevel }}</span>
 									<el-icon v-if="index != nodeConfig.conditionNodes.length - 1" class="close" @click.stop="delTerm(index)">
@@ -29,7 +29,7 @@
 											<div v-html="toText(nodeConfig, index)" ></div>
 										</template>
 									</el-tooltip>
-									<span v-else class="placeholder"> 请设置条件 </span>
+									<span v-else class="placeholder"> {{ $t('bpm.k1225') }} </span>
 								</div>
 								<!-- 最后一个没有，长度大于2倒数第二个没有 -->
 								<div
@@ -58,7 +58,7 @@
 			</div>
 			<add-node v-model="nodeConfig.childNode" :disabled="disabled"/>
 		</div>
-		<el-drawer v-model="drawer" title="条件设置" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760">
+		<el-drawer v-model="drawer" :title="$t('bpm.k0839')" destroy-on-close append-to-body :size="isFullscreen ? '100%' : 760">
 			<template #header>
 				<div class="node-wrap-drawer__title flex items-center">
 					<label v-if="!isEditTitle" @click="editTitle">
@@ -88,8 +88,8 @@
 					/>
 				</el-main>
 				<el-footer>
-					<el-button type="primary" @click="save"> 保存 </el-button>
-					<el-button @click="drawer = false">取消</el-button>
+					<el-button type="primary" @click="save"> {{ $t('bpm.k0131') }} </el-button>
+					<el-button @click="drawer = false">{{ $t('bpm.k0293') }}</el-button>
 				</el-footer>
 			</el-container>
 		</el-drawer>
@@ -108,6 +108,7 @@ import { getNodeKey } from '@/utils/workflow'
 import { ElMessage } from 'element-plus'
 import { generateNodeKey } from '../utils/extendConfig.js'
 import { $log } from '@/utils'
+import { bt } from '@/utils/bpmI18n'
 
 const escapeHtml = (val) =>
 	String(val ?? '')
@@ -187,7 +188,7 @@ export default {
 		},
 		saveTitle() {
 			if (!this.form.nodeName) {
-				return ElMessage.warning('标题不能为空')
+				return ElMessage.warning(bt('bpm.k0854'))
 			}
 			this.isEditTitle = false
 		},
@@ -274,7 +275,7 @@ export default {
 				return text
 			} else {
 				if (index === nodeConfig.conditionNodes.length - 1) {
-					return '未满足时其他条件时，将进入默认流程'
+					return bt('bpm.k0827')
 				} else {
 					return ''
 				}

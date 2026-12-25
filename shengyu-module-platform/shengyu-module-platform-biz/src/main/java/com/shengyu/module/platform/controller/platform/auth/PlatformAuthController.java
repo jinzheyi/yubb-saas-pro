@@ -10,6 +10,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.common.enums.logger.LoginLogTypeEnum;
+import com.shengyu.framework.common.enums.permission.MenuTypeEnum;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.operatelog.core.annotations.OperateLog;
 import com.shengyu.framework.security.config.SecurityProperties;
@@ -31,13 +32,18 @@ import com.shengyu.module.platform.service.user.PlatformUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import javax.annotation.Resource;
-import javax.annotation.security.PermitAll;
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.Valid;
+import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,6 +62,8 @@ public class PlatformAuthController {
 
     @Resource
     private PlatformAuthService authService;
+    @Resource
+    private com.shengyu.module.platform.service.social.SocialClientService socialClientService;
     @Resource
     private PlatformUserService platformUserService;
     @Resource
@@ -114,8 +122,9 @@ public class PlatformAuthController {
         }
         List<PlatformRoleDO> roles = Collections.emptyList();
         Set<Long> menuIds;
+        boolean superAdmin = platformUserService.hasSuperAdmin(user.getId());
         // 如果是管理员的情况下，获取全部菜单编号
-        if (platformUserService.hasSuperAdmin(user.getId())) {
+        if (superAdmin) {
             menuIds = convertSet(platformMenuService.getMenuList(), MenuDO::getId);
         } else {
             // 1.2 获得角色列表
@@ -130,12 +139,79 @@ public class PlatformAuthController {
             // 1.3 获得菜单列表
             menuIds = platformPermissionService.getRoleMenuListByRoleId(convertSet(roles, PlatformRoleDO::getId));
         }
+        if (CollUtil.isEmpty(menuIds)) {
+            return success(AuthConvert.INSTANCE.convert(user, roles, Collections.emptyList()));
+        }
         List<MenuDO> menuList = platformMenuService.getMenuList(menuIds);
         // 移除禁用的菜单
         menuList.removeIf(menu -> !CommonStatusEnum.ENABLE.getStatus().equals(menu.getStatus()));
+        if (!superAdmin && CollUtil.isNotEmpty(menuList)) {
+            menuList = filterAccessibleMenus(menuList, menuIds);
+        }
 
         // 2. 拼接结果返回
         return success(AuthConvert.INSTANCE.convert(user, roles, menuList));
+    }
+
+    /**
+     * 过滤「有菜单但无任何页面查询权限」的幽灵菜单，并裁剪空目录，确保菜单可见性与接口鉴权闭环
+     */
+    private List<MenuDO> filterAccessibleMenus(List<MenuDO> assignedMenus, Set<Long> assignedMenuIds) {
+        List<MenuDO> allMenus = platformMenuService.getMenuList();
+        Map<Long, List<Long>> queryButtonIdsByParent = new HashMap<>();
+        for (MenuDO item : allMenus) {
+            if (!CommonStatusEnum.ENABLE.getStatus().equals(item.getStatus())
+                    || !Objects.equals(item.getType(), MenuTypeEnum.BUTTON.getType())) {
+                continue;
+            }
+            String perm = item.getPermission();
+            if (StrUtil.isNotBlank(perm) && (perm.endsWith(":query") || perm.endsWith(":page")
+                    || perm.endsWith(":list") || perm.endsWith(":get") || perm.endsWith(":overview"))) {
+                queryButtonIdsByParent.computeIfAbsent(item.getParentId(), k -> new ArrayList<>()).add(item.getId());
+            }
+        }
+        Set<Long> accessibleMenuIds = new HashSet<>();
+        List<MenuDO> stage1 = new ArrayList<>(assignedMenus.size());
+        for (MenuDO menu : assignedMenus) {
+            if (Objects.equals(menu.getType(), MenuTypeEnum.MENU.getType())) {
+                List<Long> requiredQueryButtons = queryButtonIdsByParent.get(menu.getId());
+                if (CollUtil.isNotEmpty(requiredQueryButtons)
+                        && requiredQueryButtons.stream().noneMatch(assignedMenuIds::contains)) {
+                    continue;
+                }
+                accessibleMenuIds.add(menu.getId());
+            }
+            stage1.add(menu);
+        }
+        Map<Long, MenuDO> menuById = new HashMap<>(stage1.size());
+        for (MenuDO m : stage1) {
+            menuById.put(m.getId(), m);
+        }
+        Set<Long> reachableDirIds = new HashSet<>();
+        for (MenuDO m : stage1) {
+            if (!Objects.equals(m.getType(), MenuTypeEnum.MENU.getType())) {
+                continue;
+            }
+            Long pid = m.getParentId();
+            while (pid != null && pid > 0 && menuById.containsKey(pid)) {
+                if (!reachableDirIds.add(pid)) {
+                    break;
+                }
+                pid = menuById.get(pid).getParentId();
+            }
+        }
+        List<MenuDO> result = new ArrayList<>(stage1.size());
+        for (MenuDO m : stage1) {
+            if (Objects.equals(m.getType(), MenuTypeEnum.DIR.getType()) && !reachableDirIds.contains(m.getId())) {
+                continue;
+            }
+            if (Objects.equals(m.getType(), MenuTypeEnum.BUTTON.getType())
+                    && !accessibleMenuIds.contains(m.getParentId())) {
+                continue;
+            }
+            result.add(m);
+        }
+        return result;
     }
 
     // ========== 短信登录相关 ==========
@@ -183,6 +259,29 @@ public class PlatformAuthController {
                     "邮箱或手机号不能为空");
         }
         return success(true);
+    }
+
+    // ========== 社交登录相关 ==========
+
+    @GetMapping("/social-auth-redirect")
+    @PermitAll
+    @Operation(summary = "社交授权的跳转")
+    @io.swagger.v3.oas.annotations.Parameters({
+            @Parameter(name = "type", description = "社交类型", required = true),
+            @Parameter(name = "redirectUri", description = "回调路径")
+    })
+    public CommonResult<String> socialLogin(@RequestParam("type") Integer type,
+                                            @RequestParam("redirectUri") String redirectUri) {
+        return success(socialClientService.getAuthorizeUrl(
+                type, com.shengyu.framework.common.enums.UserTypeEnum.PLATFORM.getValue(), redirectUri));
+    }
+
+    @PostMapping("/social-login")
+    @PermitAll
+    @Operation(summary = "社交快捷登录，使用 code 授权码", description = "适合未登录的用户，但是社交账号已绑定用户")
+    @OperateLog(enable = false)
+    public CommonResult<AuthLoginRespVO> socialQuickLogin(@RequestBody @Valid com.shengyu.module.platform.controller.platform.auth.vo.AuthSocialLoginReqVO reqVO) {
+        return success(authService.socialLogin(reqVO));
     }
 
 }

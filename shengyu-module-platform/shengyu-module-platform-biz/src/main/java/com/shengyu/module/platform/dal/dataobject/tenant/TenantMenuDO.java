@@ -31,6 +31,10 @@ public class TenantMenuDO extends BaseDO {
      */
     private String name;
     /**
+     * 多语言名称 JSON（如 {"en":"System"}）
+     */
+    private String nameI18n;
+    /**
      * 权限标识
      *
      * 一般格式为：${系统}:${模块}:${操作}

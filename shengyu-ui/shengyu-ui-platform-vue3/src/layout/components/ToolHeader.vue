@@ -50,14 +50,14 @@ export default defineComponent({
         ]}
       >
         {layout.value !== 'top' ? (
-          <div class="h-full flex items-center">
+          <div class="h-full flex items-center tool-header-actions">
             {hamburger.value && layout.value !== 'cutMenu' ? (
               <Collapse class="custom-hover" color="var(--top-header-text-color)"></Collapse>
             ) : undefined}
             {breadcrumb.value ? <Breadcrumb class="lt-md:hidden"></Breadcrumb> : undefined}
           </div>
         ) : undefined}
-        <div class="h-full flex items-center">
+        <div class="h-full flex items-center tool-header-actions">
           {screenfull.value ? (
             <Screenfull class="custom-hover" color="var(--top-header-text-color)"></Screenfull>
           ) : undefined}
@@ -84,5 +84,30 @@ $prefix-cls: #{$namespace}-tool-header;
 
 .#{$prefix-cls} {
   transition: left var(--transition-time-02);
+
+  :deep(.tool-header-actions) {
+    > .custom-hover,
+    > .message {
+      display: inline-flex !important;
+      align-items: center !important;
+      height: 100% !important;
+    }
+
+    .el-badge,
+    .el-tooltip__trigger,
+    .el-dropdown {
+      display: inline-flex !important;
+      align-items: center !important;
+      height: 100% !important;
+    }
+
+    .el-icon,
+    .v-icon {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      vertical-align: middle !important;
+    }
+  }
 }
 </style>

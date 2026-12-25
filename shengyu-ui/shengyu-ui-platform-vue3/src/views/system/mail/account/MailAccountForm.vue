@@ -7,32 +7,32 @@
       :rules="formRules"
       label-width="150px"
     >
-      <el-form-item label="邮箱" prop="mail">
-        <el-input v-model="formData.mail" placeholder="请输入邮箱" />
+      <el-form-item :label="$t('ui.email')" prop="mail">
+        <el-input v-model="formData.mail" :placeholder="$t('ui.enterEmail')" />
       </el-form-item>
-      <el-form-item label="用户名" prop="username">
-        <el-input v-model="formData.username" placeholder="请输入用户名" />
+      <el-form-item :label="$t('ui.userName')" prop="username">
+        <el-input v-model="formData.username" :placeholder="$t('v.k0672')" />
       </el-form-item>
-      <el-form-item label="密码" prop="password">
+      <el-form-item :label="$t('ui.password')" prop="password">
         <el-input
           v-model="formData.password"
-          placeholder="请输入密码"
+          :placeholder="$t('ui.enterPassword')"
           type="password"
           show-password
         />
       </el-form-item>
-      <el-form-item label="SMTP 服务器域名" prop="host">
-        <el-input v-model="formData.host" placeholder="请输入 SMTP 服务器域名" />
+      <el-form-item :label="$t('v.k0033')" prop="host">
+        <el-input v-model="formData.host" :placeholder="$t('v.k0616')" />
       </el-form-item>
-      <el-form-item label="SMTP 服务器端口" prop="port">
+      <el-form-item :label="$t('v.k0034')" prop="port">
         <el-input-number
           v-model="formData.port"
-          placeholder="请输入 SMTP 服务器端口"
+          :placeholder="$t('v.k0617')"
           :min="1"
           :max="65535"
         />
       </el-form-item>
-      <el-form-item label="是否开启 SSL">
+      <el-form-item :label="$t('v.k0411')">
         <el-radio-group v-model="formData.sslEnable">
           <el-radio
             v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
@@ -43,7 +43,7 @@
           </el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="是否开启 STARTTLS">
+      <el-form-item :label="$t('v.k0412')">
         <el-radio-group v-model="formData.starttlsEnable">
           <el-radio
             v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
@@ -56,8 +56,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="formLoading" type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button :disabled="formLoading" type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

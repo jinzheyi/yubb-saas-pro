@@ -3,15 +3,16 @@
 <h1>圣钰 SaaS Pro</h1>
 
 <p>
-  <strong>真·多租户架构 · 自研 BPM 流程引擎 · 钰信企业 IM 与私有化音视频 · 全链路加密 · 插件市场商业闭环</strong>
+  <strong>混合多租户动态多数据源 · JDK 25 + Spring Boot 4 · 自研 BPM 流程引擎 · 钰信企业 IM 与私有化音视频 · 全链路加密 · 插件市场商业闭环</strong>
 </p>
 
 <p>
   <a href="https://shengyukj.top/"><img src="https://img.shields.io/badge/Docs-shengyukj.top-4f46e5.svg" alt="Official Docs"></a>
-  <img src="https://img.shields.io/badge/JDK-8%20%2F%2017-blue.svg" alt="JDK 8/17">
-  <img src="https://img.shields.io/badge/Spring%20Boot-2.7.18-6db33f.svg" alt="Spring Boot 2.7.18">
-  <img src="https://img.shields.io/badge/Vue-3.5-42b883.svg" alt="Vue 3.5">
+  <img src="https://img.shields.io/badge/JDK-25%2B-blue.svg" alt="JDK 25+">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2.1-6db33f.svg" alt="Spring Boot 4.2.1">
+  <img src="https://img.shields.io/badge/Vue-3.5%20%2B%20Vite%206-42b883.svg" alt="Vue 3.5 + Vite 6">
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B.svg" alt="Flutter 3">
+  <img src="https://img.shields.io/badge/DB-MySQL%208%20%7C%20PostgreSQL%20%7C%20DM8-00758f.svg" alt="Multi-DB">
   <img src="https://img.shields.io/badge/LiveKit-Private%20RTC-orange.svg" alt="LiveKit">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="Apache-2.0"></a>
 </p>
@@ -40,19 +41,20 @@
 - **平台运营端**（Vue 3）负责租户、套餐、插件上架审核与 App 版本分发；
 - **租户管理端**（Vue 3）负责组织权限、自研 BPM 审批流、插件订阅与 IM 审计；
 - **钰信客户端**（Flutter Android / iOS / Web）直接复用租户通讯录，实现单聊群聊、群文件预览与私有化音视频通话；
-- **底层核心库** `shengyu-core`（20 个 Starter 模块）独立沉淀并发布至 Maven 中央仓库（`io.github.jinzheyi:shengyu-core:1.1.0`），业务仓库保持清晰边界，适合直接二次开发与长期私有化交付。
+- **底层核心库** `shengyu-core`（20 个 Starter 模块，全面升级 **JDK 25 + Spring Boot 4.2.1**）独立沉淀并发布至 Maven 中央仓库（`io.github.jinzheyi:shengyu-core:2.0.0`），业务仓库保持清晰边界，适合直接二次开发与长期私有化交付。
 
 ---
 
 ## 五大核心能力
 
-### 1. 真·多租户架构
+### 1. 真·多租户架构 & 混合动态多数据源治理
 
-不是在表里加一列 `tenant_id` 了事，本项目从前端入口到缓存和异步任务做了全链路物理与逻辑隔离：
+不是在表里加一列 `tenant_id` 了事，本项目从前端入口到缓存、数据库路由和异步任务做了全链路物理与逻辑隔离：
 
 - **双端物理拆分**：平台端（`shengyu-ui-platform-vue3` → `/platform-api`，`@ps.hasPermission`）与租户端（`shengyu-ui-admin-vue3` → `/admin-api`，`@ss.hasPermission`）彻底分治；移动端与钰信走 `/app-api`。
+- **混合多租户动态多数据源**：大厂级四档隔离策略自由组合——**共享池（`SHARED_POOL`） / Cell 分片池（`CELL_POOL`） / 独立库主从读写分离（`DEDICATED_DB`） / 客户远端托管库（`REMOTE_DEDICATED`，支持直连 / SSL / SSH 隧道）**；原生兼容 **MySQL 8 + PostgreSQL + 国产达梦 DM8**；平台端可视化支持**一键探活、建表与基线数据初始化、动态热重载、防误降级护栏与反向回迁清理闭环**。
 - **数据、缓存与异步透传**：`shengyu-spring-boot-starter-biz-tenant` 通过 MyBatis-Plus 自动拼接 `tenant_id`（`platform` / `tenant` / `infra` 等全局前缀自动豁免）；`TenantRedisCacheManager` 自动追加 `:<tenantId>` 键后缀；MQ 与 `@TenantJob` 定时任务自动维护租户上下文。
-- **套餐、席位与多企业切换**：支持租户套餐菜单集、最大席位配额（`account_count`）、OAuth2 客户端租户级覆盖，以及单账号（`system_saas_user`）关联多企业后的安全切换。
+- **租户级深度治理与全链路国际化**：支持租户套餐菜单集、最大席位配额（`account_count`）、**租户级独立三方社交登录（钉钉/企业微信，三级兜底）**、OAuth2 客户端租户级覆盖、平台参数热生效（`infra_config` 无需重启）、单账号（`system_saas_user`）多企业安全切换，以及前后端联动**中/英全链路国际化（菜单树 + 服务端错误码 + 字典 + 页面）与深色主题**。
 
 | 平台运营后台 | 租户与套餐治理 |
 | :---: | :---: |
@@ -90,7 +92,7 @@
 - **组织即通讯录**：直接消费租户端部门、成员与权限边界，切换企业时通讯录与会话列表同步切换。
 - **完整企业协同**：单聊/群聊、未读角标、已读回执、消息撤回（成员 120s / 管理员 24h）、引用回复、逐条/合并转发、@ 提及、消息收藏、全局搜索、群文件与 `kkFileView 4.4.0` 在线预览。
 - **自研呼叫控制面 + 私有化 LiveKit 媒体面**：呼叫状态机（发起/响铃/接听/拒接/取消/超时/挂断/群通话）由服务端统一控制，数据库条件更新防多端并发接听冲突，呼叫事件走事务 Outbox 防“幽灵来电”；LiveKit 仅承载音视频流与 ICE/TURN，可完全部署在客户内网。
-- **离线与跨端**：内置 Drift（SQLite）本地缓存、多设备会话管理与互踢、可选 FCM 离线推送，支持中/英/日/韩四语。
+- **离线、缓存自愈与跨端**：内置 Drift（SQLite）本地缓存、**服务端 `dataEpoch` 版本自愈与切库/清库 WebSocket 实时强清指令**、多设备会话管理与互踢、可选 FCM 离线推送，支持中/英/日/韩四语。
 
 ![钰信移动协作与音视频通话](docs/images/product/yuxin-call-collaboration.png)
 
@@ -150,8 +152,8 @@ Flutter Release 包同时支持禁代理直连、仅信任系统 CA、证书指�
 
 | 层次 | 核心技术 |
 | --- | --- |
-| 后端 | JDK 8 / 17 · Spring Boot 2.7.18 · Spring Security 5.8 · MyBatis-Plus 3.5.15 · Redisson · Lock4j · Netty 4.1.124 · Protobuf 3.21 · Quartz · FastExcel · Knife4j |
-| Web 前端 | Vue 3.5 · TypeScript 5.3 · Vite 5.1 · Element Plus 2.14 · Pinia · UnoCSS · ECharts · LogicFlow · Monaco Editor |
+| 后端 | JDK 25+ · Spring Boot 4.2.1 · Spring Security 7 · MyBatis-Plus 3.5.16 · Dynamic-DataSource 4.3 · Redisson · Lock4j · Netty 4.1 · Protobuf · Quartz · FastExcel · Knife4j |
+| Web 前端 | Vue 3.5 · TypeScript 5.8 · Vite 6.4 · Element Plus 2.14 · Pinia 3 · UnoCSS · ECharts · LogicFlow · Monaco Editor |
 | 钰信客户端 | Flutter 3.x (Dart 3.11) · Riverpod · GoRouter · Dio · Drift (SQLite) · PointyCastle · LiveKit Client · CallKit · FCM |
 
 ---
@@ -160,15 +162,15 @@ Flutter Release 包同时支持禁代理直连、仅信任系统 CA、证书指�
 
 ### 环境要求
 
-- JDK 8（编译运行兼容 JDK 17）、Maven 3.6+
-- MySQL 8.0+、Redis 6.0+
-- Node.js 18+、pnpm 8.6+
+- JDK 25+、Maven 3.9+
+- MySQL 8.0+（多数据源同时兼容 PostgreSQL 15+ / 达梦 DM8）、Redis 6.0+
+- Node.js 22+、pnpm 9+
 - Flutter stable（仅运行或打包钰信客户端时需要）
 
 ### 本地源码启动
 
 ```bash
-# 1. 克隆仓库并导入唯一数据库基线（147 张表，已包含 30 张 BPM 表与基础数据）
+# 1. 克隆仓库并导入唯一数据库基线（150 张表，已包含动态多数据源治理表、30 张 BPM 表与完整基线数据）
 git clone https://gitee.com/jinzheyi/yubb-saas-pro.git
 cd yubb-saas-pro
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS \`shengyu-saas\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"

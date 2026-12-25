@@ -54,7 +54,7 @@
         <span class="title_label">{{ nodeConfig.nodeName }}</span>
       </div>
       <div class="content">
-        <span>流程结束</span>
+        <span>{{ $t('bpm.k0909') }}</span>
       </div>
     </div>
   </div>

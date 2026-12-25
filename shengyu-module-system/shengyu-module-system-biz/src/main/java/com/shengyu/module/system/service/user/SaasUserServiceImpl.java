@@ -9,7 +9,7 @@ import com.shengyu.framework.common.util.string.StrUtils;
 import com.shengyu.module.system.dal.dataobject.user.SaasUserDO;
 import com.shengyu.module.system.dal.mysql.user.SaasUserMapper;
 import com.google.common.annotations.VisibleForTesting;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;

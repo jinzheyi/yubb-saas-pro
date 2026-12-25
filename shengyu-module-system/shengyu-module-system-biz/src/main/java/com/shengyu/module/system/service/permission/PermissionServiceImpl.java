@@ -32,7 +32,7 @@ import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.function.Supplier;
 
@@ -346,9 +346,18 @@ public class PermissionServiceImpl implements PermissionService {
             return result;
         }
 
-        // 获得用户的部门编号的缓存，通过 Guava 的 Suppliers 惰性求值，即有且仅有第一次发起 DB 的查询
-        Supplier<Long> userDeptId = Suppliers.memoize(
-            () -> adminUserService.getUser(userId).getDeptId());
+        // 获得用户的定位部门及归属部门集合（已定位具体部门时聚焦该部门；取消定位时回退到全部归属部门）
+        Supplier<Long> userDeptId = Suppliers.memoize(() -> {
+            var user = adminUserService.getUser(userId);
+            return user != null ? user.getDeptId() : null;
+        });
+        Supplier<Set<Long>> effectiveDeptIds = Suppliers.memoize(() -> {
+            Long focusedDeptId = userDeptId.get();
+            if (focusedDeptId != null) {
+                return Collections.singleton(focusedDeptId);
+            }
+            return adminUserService.getUserDeptIds(userId);
+        });
         // 遍历每个角色，计算
         for (RoleDO role : roles) {
             // 为空时，跳过
@@ -365,20 +374,22 @@ public class PermissionServiceImpl implements PermissionService {
                 CollUtil.addAll(result.getDeptIds(), role.getDataScopeDeptIds());
                 // 自定义可见部门时，保证可以看到自己所在的部门。否则，一些场景下可能会有问题。
                 // 例如说，登录时，基于 t_user 的 username 查询会可能被 dept_id 过滤掉
-                CollUtil.addAll(result.getDeptIds(), userDeptId.get());
+                CollUtil.addAll(result.getDeptIds(), effectiveDeptIds.get());
                 continue;
             }
             // 情况三，DEPT_ONLY
             if (Objects.equals(role.getDataScope(), DataScopeEnum.DEPT_ONLY.getScope())) {
-                CollectionUtils.addIfNotNull(result.getDeptIds(), userDeptId.get());
+                CollUtil.addAll(result.getDeptIds(), effectiveDeptIds.get());
                 continue;
             }
             // 情况四，DEPT_DEPT_AND_CHILD
             if (Objects.equals(role.getDataScope(), DataScopeEnum.DEPT_AND_CHILD.getScope())) {
-                CollUtil.addAll(result.getDeptIds(),
-                    deptService.getChildDeptIdListFromCache(userDeptId.get()));
-                // 添加本身部门编号
-                CollUtil.addAll(result.getDeptIds(), userDeptId.get());
+                for (Long dId : effectiveDeptIds.get()) {
+                    CollUtil.addAll(result.getDeptIds(),
+                        deptService.getChildDeptIdListFromCache(dId));
+                    // 添加本身部门编号
+                    CollectionUtils.addIfNotNull(result.getDeptIds(), dId);
+                }
                 continue;
             }
             // 情况五，SELF

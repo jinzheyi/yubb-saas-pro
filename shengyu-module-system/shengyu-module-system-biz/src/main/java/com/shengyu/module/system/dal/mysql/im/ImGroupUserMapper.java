@@ -86,7 +86,7 @@ public interface ImGroupUserMapper extends BaseMapperX<ImGroupUserDO> {
         return selectList(new LambdaQueryWrapperX<ImGroupUserDO>()
                 .eq(ImGroupUserDO::getGroupId, groupId)
                 .orderByAsc(ImGroupUserDO::getJoinTime)
-                .last("LIMIT " + offset + ", " + pageSize));
+                .last("LIMIT " + pageSize + " OFFSET " + offset));
     }
 
     /**

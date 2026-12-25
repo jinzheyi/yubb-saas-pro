@@ -1,7 +1,7 @@
 package com.shengyu.module.platform.mq.producer.mail;
 
 import com.shengyu.module.platform.mq.message.mail.MailSendMessage;
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;

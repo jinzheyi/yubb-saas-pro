@@ -1,11 +1,11 @@
 <template>
-	<el-input v-model="currentSelect" class="le-icon-picker" :disabled="disabled" clearable placeholder="请输入图标名称">
+	<el-input v-model="currentSelect" class="le-icon-picker" :disabled="disabled" clearable :placeholder="$t('bpm.k1237')">
 		<template #append>
 			<el-popover v-model:visible="visible" popper-class="le-icon-picker_popover" placement="bottom-end" trigger="click">
 				<template #reference>
 					<PickerIcon class="icon-selected" :icon-class="currentSelect || 'Grid'" />
 				</template>
-				<el-input v-model="searchValue" placeholder="搜索图标" clearable @clear="searchIconsHandler" @input="searchIconsHandler">
+				<el-input v-model="searchValue" :placeholder="$t('bpm.k0706')" clearable @clear="searchIconsHandler" @input="searchIconsHandler">
 					<template #prepend>
 						<el-select v-model="curIconType" :teleported="false" placeholder="Select" style="width: 100px">
 							<el-option v-for="item in iconTypeOptions" :key="item.value" :label="item.label" :value="item.value" />

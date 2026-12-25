@@ -36,7 +36,7 @@
         <el-radio
           v-for="opt in getFieldOptions(item)"
           :key="opt.value"
-          :label="opt.value"
+          :value="opt.value"
         >
           {{ opt.label }}
         </el-radio>

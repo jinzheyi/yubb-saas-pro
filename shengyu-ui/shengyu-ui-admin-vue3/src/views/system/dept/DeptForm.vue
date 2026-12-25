@@ -7,25 +7,25 @@
       :rules="formRules"
       label-width="100px"
     >
-      <el-form-item label="上级部门" prop="parentId">
+      <el-form-item :label="$t('v.k0067')" prop="parentId">
         <el-tree-select
           v-model="formData.parentId"
           :data="deptTree"
           :props="defaultProps"
           check-strictly
           default-expand-all
-          placeholder="请选择上级部门"
+          :placeholder="$t('v.k0707')"
           value-key="deptId"
         />
       </el-form-item>
-      <el-form-item label="部门名称" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入部门名称" />
+      <el-form-item :label="$t('ui.deptName')" prop="name">
+        <el-input v-model="formData.name" :placeholder="$t('ui.enterDeptName')" />
       </el-form-item>
-      <el-form-item label="显示排序" prop="sort">
+      <el-form-item :label="$t('ui.displaySort')" prop="sort">
         <el-input-number v-model="formData.sort" :min="0" controls-position="right" />
       </el-form-item>
-      <el-form-item label="负责人" prop="leaderUserId">
-        <el-select v-model="formData.leaderUserId" clearable placeholder="请输入负责人">
+      <el-form-item :label="$t('v.k0745')" prop="leaderUserId">
+        <el-select v-model="formData.leaderUserId" clearable :placeholder="$t('v.k0695')">
           <el-option
             v-for="item in userList"
             :key="item.id"
@@ -34,14 +34,14 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="联系电话" prop="phone">
-        <el-input v-model="formData.phone" maxlength="11" placeholder="请输入联系电话" />
+      <el-form-item :label="$t('v.k0567')" prop="phone">
+        <el-input v-model="formData.phone" maxlength="11" :placeholder="$t('v.k0689')" />
       </el-form-item>
-      <el-form-item label="邮箱" prop="email">
-        <el-input v-model="formData.email" maxlength="50" placeholder="请输入邮箱" />
+      <el-form-item :label="$t('ui.email')" prop="email">
+        <el-input v-model="formData.email" maxlength="50" :placeholder="$t('ui.enterEmail')" />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="formData.status" clearable placeholder="请选择状态">
+      <el-form-item :label="$t('ui.status')" prop="status">
+        <el-select v-model="formData.status" clearable :placeholder="$t('ui.selectStatus')">
           <el-option
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
             :key="dict.value"
@@ -52,8 +52,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button type="primary" @click="submitForm">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <el-button type="primary" @click="submitForm">{{ $t('v.k0525') }}</el-button>
+      <el-button @click="dialogVisible = false">{{ $t('v.k0173') }}</el-button>
     </template>
   </Dialog>
 </template>

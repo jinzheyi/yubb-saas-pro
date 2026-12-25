@@ -45,15 +45,34 @@ class ConversationRepositoryImpl implements ConversationRepository {
   @override
   Future<ConversationSyncResult> syncConversationsIncrementally({
     required String cursorVersion,
+    String? clientDataEpoch,
   }) async {
     var nextCursor = cursorVersion.trim().isEmpty ? '0' : cursorVersion.trim();
     var hasMore = true;
+    var latestEpoch = '';
+    var latestServerMaxCursor = '0';
     final items = <Conversation>[];
     while (hasMore) {
       final response = await _remoteDataSource.syncConversationList(
         cursorVersion: nextCursor,
         limit: 200,
+        clientDataEpoch: clientDataEpoch,
       );
+      if (response.dataEpoch.isNotEmpty) {
+        latestEpoch = response.dataEpoch;
+      }
+      latestServerMaxCursor = response.serverMaxCursorVersion;
+      if (response.needFullReset) {
+        return ConversationSyncResult(
+          cursorVersion: '0',
+          items: const [],
+          hasMore: false,
+          dataEpoch: response.dataEpoch,
+          serverMaxCursorVersion: response.serverMaxCursorVersion,
+          needFullReset: true,
+          resetReason: response.resetReason,
+        );
+      }
       items.addAll(response.items.map(ConversationDtoMapper.toEntity));
       nextCursor = response.cursorVersion;
       hasMore = response.hasMore;
@@ -65,6 +84,9 @@ class ConversationRepositoryImpl implements ConversationRepository {
       cursorVersion: nextCursor,
       items: items,
       hasMore: false,
+      dataEpoch: latestEpoch,
+      serverMaxCursorVersion: latestServerMaxCursor,
+      needFullReset: false,
     );
   }
 

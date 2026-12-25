@@ -10,6 +10,7 @@ defineProps({
   color: propTypes.string.def('')
 })
 
+const { t } = useI18n()
 const { push } = useRouter()
 const userStore = useUserStoreWithOut()
 const activeName = ref('notice')
@@ -63,7 +64,7 @@ onMounted(() => {
         </ElBadge>
       </template>
       <ElTabs v-model="activeName">
-        <ElTabPane label="我的站内信" name="notice">
+        <ElTabPane :label="t('layout.myInbox')" name="notice">
           <el-scrollbar class="message-list">
             <template v-for="item in list" :key="item.id">
               <div class="message-item">
@@ -83,7 +84,7 @@ onMounted(() => {
       </ElTabs>
       <!-- 更多 -->
       <div style="margin-top: 10px; text-align: right">
-        <XButton preIcon="ep:view" title="查看全部" type="primary" @click="goMyList" />
+        <XButton preIcon="ep:view" :title="t('home.viewAll')" type="primary" @click="goMyList" />
       </div>
     </ElPopover>
   </div>

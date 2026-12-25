@@ -1,17 +1,17 @@
 <template>
   <div class="le-select-user">
     <el-input :model-value="modelValue" style="display: none" />
-    <el-tooltip v-if="!disabled" content="选择人员" placement="left">
+    <el-tooltip v-if="!disabled" :content="$t('bpm.k1372')" placement="left">
       <el-button style="width: 32px" @click="selectHandler">
         <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
       </el-button>
     </el-tooltip>
     <FlowNodeAvatar v-for="(item, i) of modelValue" :key="i" :name="item.name" />
-    <el-dialog v-model="dialogVisible" class="le-dialog" title="选择人员" :width="720" destroy-on-close append-to-body>
+    <el-dialog v-model="dialogVisible" class="le-dialog" :title="$t('bpm.k1372')" :width="720" destroy-on-close append-to-body>
       <div class="sc-user-select sc-user-select-role">
         <div class="sc-user-select__left">
           <div class="sc-user-select__search">
-            <el-input v-model="searchParams.username" prefix-icon="Search" placeholder="搜索成员" @keyup.enter="searchHandler">
+            <el-input v-model="searchParams.username" prefix-icon="Search" :placeholder="$t('bpm.k0709')" @keyup.enter="searchHandler">
               <template #append>
                 <el-button icon="Search" @click="searchHandler"/>
               </template>
@@ -68,13 +68,13 @@
           <el-icon><ArrowRight /></el-icon>
         </div>
         <div class="sc-user-select__selected">
-          <header>已选 ({{ selected.length }})</header>
+          <header>{{ $t('bpm.selectedCount', { count: selected.length }) }}</header>
           <ul style="padding: 0; margin: 0">
             <el-scrollbar>
               <li v-for="(item, index) in selected" :key="item.id">
                 <span class="name">
                   <el-avatar class="shrink-0" size="small">{{ item.name?.substring(0, 1) }}</el-avatar>
-                  <le-text :value="item.name || '-'"/>
+                  <span class="truncate">{{ item.name || '-' }}</span>
                 </span>
                 <span class="actions">
                   <el-button v-if="index !== 0" icon="ArrowUp" circle size="small" @click="sortItem(index, 'up')" />
@@ -87,8 +87,8 @@
         </div>
       </div>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submit">确认</el-button>
+        <el-button @click="dialogVisible = false">{{ $t('bpm.k0293') }}</el-button>
+        <el-button type="primary" @click="submit">{{ $t('bpm.k1005') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -99,6 +99,7 @@
   import user from '@/api/bpm/system/user.ts';
   import { ElMessage } from 'element-plus';
   import department from '@/api/bpm/system/department.ts';
+import { bt } from '@/utils/bpmI18n'
 
   defineOptions({ name: 'LeSelectUser' });
   const emit = defineEmits(['update:modelValue', 'change', 'input', 'update:visible', 'getCurRow']);
@@ -253,7 +254,7 @@
   const submit = () => {
     // props.modelValue
     const _selected = selected.value;
-    if (!Array.isArray(_selected)) return ElMessage.warning('请选择数据');
+    if (!Array.isArray(_selected)) return ElMessage.warning(bt('bpm.k1274'));
     // 最小限制
     if (_selected.length < props.min) return ElMessage.warning(`选中的数据个数不能小于${props.min}条`);
     // 最大限制
@@ -326,13 +327,13 @@
     .sc-user-select__select {
       display: flex;
       border: 1px solid var(--el-border-color-light);
-      background: var(--el-color-white);
+      background: var(--el-bg-color);
     }
     .sc-user-select__selected {
       height: 345px;
       width: 240px;
       border: 1px solid var(--el-border-color-light);
-      background: var(--el-color-white);
+      background: var(--el-bg-color);
       header {
         height: 43px;
         line-height: 43px;

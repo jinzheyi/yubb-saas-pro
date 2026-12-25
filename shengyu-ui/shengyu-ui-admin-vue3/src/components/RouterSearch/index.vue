@@ -1,10 +1,10 @@
 <template>
-  <ElDialog v-if="isModal" v-model="showSearch" :show-close="false" title="菜单搜索">
+  <ElDialog v-if="isModal" v-model="showSearch" :show-close="false" :title="$t('common.menuSearch')">
     <el-select
       filterable
       :reserve-keyword="false"
       remote
-      placeholder="请输入菜单内容"
+      :placeholder="$t('common.searchMenuPlaceholder')"
       :remote-method="remoteMethod"
       style="width: 100%"
       @change="handleChange"
@@ -17,14 +17,15 @@
       />
     </el-select>
   </ElDialog>
-  <div v-else class="custom-hover" @click.stop="showTopSearch = !showTopSearch">
+  <div v-else class="custom-hover flex h-full items-center" @click.stop="showTopSearch = !showTopSearch">
     <Icon icon="ep:search" :color="color"/>
     <el-select
+      v-show="showTopSearch"
       @click.stop
       filterable
       :reserve-keyword="false"
       remote
-      placeholder="请输入菜单内容"
+      :placeholder="$t('common.searchMenuPlaceholder')"
       :remote-method="remoteMethod"
       class="overflow-hidden transition-all-600"
       :class="showTopSearch ? '!w-220px ml2' : '!w-0'"

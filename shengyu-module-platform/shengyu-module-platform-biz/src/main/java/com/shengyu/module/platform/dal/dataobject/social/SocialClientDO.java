@@ -78,4 +78,9 @@ public class SocialClientDO extends BaseDO {
      */
     private String agentId;
 
+    /**
+     * 租户编号（0 表示平台全局默认配置；>0 表示特定租户独立覆盖配置）
+     */
+    private Long tenantId;
+
 }

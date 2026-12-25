@@ -2,8 +2,8 @@ package com.shengyu.module.infra.api.file;
 
 import com.shengyu.module.infra.api.file.dto.FileDTO;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * 文件 API 接口

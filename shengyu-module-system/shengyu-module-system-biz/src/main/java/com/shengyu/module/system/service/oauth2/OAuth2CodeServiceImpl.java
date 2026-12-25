@@ -2,12 +2,13 @@ package com.shengyu.module.system.service.oauth2;
 
 import cn.hutool.core.util.IdUtil;
 import com.shengyu.framework.common.util.date.DateUtils;
+import com.shengyu.framework.tenant.core.datasource.MasterDS;
 import com.shengyu.module.system.dal.dataobject.oauth2.OAuth2CodeDO;
 import com.shengyu.module.system.dal.mysql.oauth2.OAuth2CodeMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,6 +23,7 @@ import static com.shengyu.module.system.enums.ErrorCodeConstants.OAUTH2_CODE_NOT
  */
 @Service
 @Validated
+@MasterDS
 public class OAuth2CodeServiceImpl implements OAuth2CodeService {
 
     /**

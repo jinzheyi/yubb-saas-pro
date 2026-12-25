@@ -21,7 +21,8 @@ export default {
     const ER = inject('Everright')
     const ns = hooks.useNamespace('Fields')
     const {
-      t
+      t,
+      lang
     } = hooks.useI18n()
     const {
       state,
@@ -93,12 +94,12 @@ export default {
               vModel={keyword.value}
               clearable
               size="small"
-              placeholder="搜索字段（名称/类型）"
+              placeholder={lang.value === 'en' ? 'Search fields (name/type)' : '搜索字段（名称/类型）'}
             />
           </div>
           <el-scrollbar>
             {filteredFieldsConfig.value.length === 0 ? (
-              <el-empty description="未找到匹配字段" image-size={60} />
+              <el-empty description={lang.value === 'en' ? 'No matching fields' : '未找到匹配字段'} image-size={60} />
             ) : (
               <el-menu
                 key={normalizedKeyword.value ? `search-${normalizedKeyword.value}` : 'default'}

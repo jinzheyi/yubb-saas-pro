@@ -3,8 +3,8 @@ package com.shengyu.module.platform.controller.platform.auth.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotEmpty;
 
 @Schema(description = "平台端 - 发送找回密码邮箱验证码 Request VO")
 @Data

@@ -345,14 +345,18 @@ export const useAppStore = defineStore('app', {
       // (优先级 1,0,0,0) 覆盖 var.css .dark 块 (0,1,0,0) 导致暗色下菜单白底
       const darkMenuVars: Record<string, string> = this.isDark
         ? {
-            leftMenuBgColor: '#1F2937',
-            leftMenuBgLightColor: '#111827',
-            leftMenuBgActiveColor: '#374151',
-            leftMenuTextColor: '#9CA3AF',
-            leftMenuTextActiveColor: '#60A5FA',
+            leftMenuBgColor: '#162033',
+            leftMenuBgLightColor: '#1b2940',
+            leftMenuBgActiveColor: 'rgba(99, 102, 241, 0.22)',
+            leftMenuTextColor: '#cbd5e1',
+            leftMenuTextActiveColor: '#818cf8',
             leftMenuCollapseBgActiveColor: 'var(--el-color-primary)',
-            logoTitleTextColor: '#F3F4F6',
-            logoBorderColor: 'inherit'
+            logoTitleTextColor: '#f1f5f9',
+            logoBorderColor: '#27364d',
+            topHeaderBgColor: '#162033',
+            topHeaderTextColor: '#e2e8f0',
+            topHeaderHoverColor: '#1e293b',
+            topToolBorderColor: '#27364d'
           }
         : {}
       for (const key in this.theme) {

@@ -10,7 +10,7 @@ import com.shengyu.module.system.service.im.ImAuditLogService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 /**
  * IM 审计日志会话生命周期监听器

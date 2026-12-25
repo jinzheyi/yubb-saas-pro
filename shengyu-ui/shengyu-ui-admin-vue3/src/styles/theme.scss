@@ -692,6 +692,22 @@ html.dark .tenant-workbench {
 
   .metric-card:hover,
   .quick-action:hover { background: var(--el-fill-color-light) !important; }
+  .bpm-card {
+    background: var(--el-fill-color-light) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+  }
+  .bpm-card:hover {
+    background: var(--el-fill-color) !important;
+    border-color: var(--el-color-primary-light-5) !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25) !important;
+  }
+  .bpm-card__title,
+  .bpm-card__count { color: var(--el-text-color-primary) !important; }
+  .bpm-card__sub { color: var(--el-text-color-secondary) !important; }
+  .bpm-card--indigo .bpm-card__icon { background: #282550 !important; color: #a9a2ff !important; }
+  .bpm-card--cyan .bpm-card__icon { background: #153b46 !important; color: #70d7ed !important; }
+  .bpm-card--amber .bpm-card__icon { background: #472f16 !important; color: #ffbf63 !important; }
+  .bpm-card--mint .bpm-card__icon { background: #153b35 !important; color: #5fddad !important; }
   .quick-action { color: var(--el-text-color-primary) !important; }
   .notice-item { border-bottom-color: rgba(255, 255, 255, 0.07) !important; }
   .notice-content b { color: var(--el-text-color-primary) !important; }
@@ -706,4 +722,28 @@ html.dark .tenant-workbench {
   .quick-icon.violet { background: #38234d !important; color: #d1a8ff !important; }
   .quick-icon.cyan { background: #153b46 !important; color: #70d7ed !important; }
   .notice-dot { box-shadow: 0 0 0 4px #29254c !important; }
+}
+
+/* 全局表单标签与输入框/选择框垂直居中对齐 */
+body.semi {
+  .el-form:not(.el-form--label-top) .el-form-item:not(.is-label-top) {
+    > .el-form-item__label {
+      display: inline-flex !important;
+      align-items: center !important;
+      min-height: var(--el-component-size, 32px) !important;
+      height: auto !important;
+      line-height: 1.4 !important;
+    }
+
+    > .el-form-item__content {
+      min-height: var(--el-component-size, 32px) !important;
+      align-items: center !important;
+    }
+  }
+
+  .el-form:not(.el-form--label-top):not(.el-form--small)
+    .el-form-item:not(.el-form-item--small):not(.is-label-top)
+    > .el-form-item__label {
+    min-height: 36px !important;
+  }
 }

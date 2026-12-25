@@ -11,6 +11,7 @@ import {useTagsViewStore} from "@/store/modules/tagsView";
 
 defineOptions({ name: 'MyTenant' })
 
+const { t } = useI18n()
 const activeName = ref('myTenant')
 const list = ref<any[]>([]) // 租户列表
 const redirect = ref<string>('')
@@ -24,13 +25,19 @@ const getList = async () => {
   list.value = await UserApi.getMyTenantList()
 }
 
+const isCurrentTenant = (item: any) => String(item.id) === String(getTenantId())
+
 // 跳转到目标租户
 const toTenant = async (item: any) => {
+  if (isCurrentTenant(item)) {
+    message.info(t('layout.alreadyInCurrentTenant'))
+    return
+  }
   if (item.waitingConfirm || item.userStatus === -1) {
     try {
       await message.confirm(
-        `你已被邀请加入“${item.tenantName}”。切换进入后，将正式加入该企业并启用对应员工身份。`,
-        '确认加入企业'
+        t('layout.confirmJoinEnterpriseMsg', { name: item.tenantName }),
+        t('layout.confirmJoinEnterprise')
       )
     } catch {
       return
@@ -61,17 +68,26 @@ const toTenant = async (item: any) => {
         </ElBadge>
       </template>
       <ElTabs v-model="activeName">
-        <ElTabPane label="我的企业/租户" name="myTenant">
+        <ElTabPane :label="t('layout.myTenant')" name="myTenant">
           <el-scrollbar class="message-list">
             <template v-for="item in list" :key="item.id">
-              <div class="message-item" @click="toTenant(item)" :class="item.id==getTenantId()? 'back-blue' : ''">
+              <div
+                class="message-item"
+                :class="isCurrentTenant(item) ? 'back-blue cursor-default' : 'cursor-pointer'"
+                @click="toTenant(item)"
+              >
                 <!--                <img alt="" class="message-icon" src="@/assets/imgs/avatar.gif" />-->
-                <div class="message-content">
-                  <span class="message-title">
-                    {{ item.tenantName }}【{{ item.waitingConfirm || item.userStatus === -1 ? '待确认加入' : item.status }}】
-                  </span>
+                <div class="message-content w-full px-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="message-title">
+                      {{ item.tenantName }}【{{ item.waitingConfirm || item.userStatus === -1 ? t('layout.waitingConfirmJoin') : (item.status === '正常' ? t('layout.statusNormal') : item.status) }}】
+                    </span>
+                    <el-tag v-if="isCurrentTenant(item)" size="small" type="primary" effect="light">
+                      {{ t('layout.currentEnterpriseBadge') }}
+                    </el-tag>
+                  </div>
                   <span class="message-date">
-                    最后登录时间：{{ formatDate(item.loginDate) }}
+                    {{ t('layout.lastLoginTime') }}{{ formatDate(item.loginDate) }}
                   </span>
                 </div>
               </div>
@@ -93,7 +109,12 @@ const toTenant = async (item: any) => {
 }
 
 .back-blue {
-  background-color: #7fc1f1;
+  background-color: var(--el-color-primary-light-9);
+  border-radius: 8px;
+  .message-title {
+    color: var(--el-color-primary);
+    font-weight: 600;
+  }
 }
 
 .message-list {
@@ -104,8 +125,15 @@ const toTenant = async (item: any) => {
   .message-item {
     display: flex;
     align-items: center;
-    padding: 20px 0;
+    padding: 14px 12px;
     border-bottom: 1px solid var(--el-border-color-light);
+    cursor: pointer;
+    border-radius: 8px;
+    transition: background-color 0.2s ease;
+
+    &:hover {
+      background-color: var(--el-fill-color-light);
+    }
 
     &:last-child {
       border: none;

@@ -7,7 +7,7 @@ import com.shengyu.module.platform.service.area.PlatformAreaService;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.List;
 
 /**
