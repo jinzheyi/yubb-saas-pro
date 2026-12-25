@@ -58,6 +58,25 @@ export const getTenantByWebsite = (website: string) => {
   return request.get({ url: '/system/tenant/get-by-website?website=' + website })
 }
 
+// 发送企业自助注册邮箱验证码
+export const sendRegisterEmailCode = (email: string) => {
+  return request.post({ url: '/system/register/send-email-code', data: { email } })
+}
+
+// 邮箱验证码自助注册并创建企业
+export const registerTenant = (data: {
+  username: string
+  emailCode: string
+  nickname: string
+  tenantName: string
+  mobile?: string
+  deviceType?: number
+  deviceId?: string
+  clientVersion?: string
+}) => {
+  return request.post({ url: '/system/register/tenant', data })
+}
+
 // 登出
 export const loginOut = () => {
   return request.post({ url: '/system/auth/logout' })
