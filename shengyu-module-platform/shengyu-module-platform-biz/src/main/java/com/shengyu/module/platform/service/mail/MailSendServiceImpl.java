@@ -95,11 +95,37 @@ public class MailSendServiceImpl implements MailSendService {
     public void doSendMail(MailSendMessage message) {
         // 1. 创建发送账号
         MailAccountDO account = validateMailAccount(message.getAccountId());
-        MailAccount mailAccount  = MailAccountConvert.INSTANCE.convert(account, message.getNickname());
-        // 2. 发送邮件
+        // 2. 使用 Spring Boot 4 原生 Jakarta Mail (JavaMailSenderImpl) 发送邮件，避免 javax.mail 与 angus-mail mailcap 冲突
         try {
-            String messageId = MailUtil.send(mailAccount, message.getMail(),
-                    message.getTitle(), message.getContent(),true);
+            org.springframework.mail.javamail.JavaMailSenderImpl sender = new org.springframework.mail.javamail.JavaMailSenderImpl();
+            sender.setHost(account.getHost());
+            sender.setPort(account.getPort());
+            sender.setUsername(account.getUsername());
+            sender.setPassword(account.getPassword());
+            sender.setDefaultEncoding("UTF-8");
+            java.util.Properties props = sender.getJavaMailProperties();
+            props.put("mail.transport.protocol", "smtp");
+            props.put("mail.smtp.auth", "true");
+            if (Boolean.TRUE.equals(account.getSslEnable())) {
+                props.put("mail.smtp.ssl.enable", "true");
+                props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
+            } else {
+                props.put("mail.smtp.starttls.enable", "true");
+            }
+            props.put("mail.smtp.connectiontimeout", "10000");
+            props.put("mail.smtp.timeout", "10000");
+
+            jakarta.mail.internet.MimeMessage mimeMessage = sender.createMimeMessage();
+            org.springframework.mail.javamail.MimeMessageHelper helper =
+                    new org.springframework.mail.javamail.MimeMessageHelper(mimeMessage, true, "UTF-8");
+            String fromName = cn.hutool.core.util.StrUtil.isNotBlank(message.getNickname())
+                    ? message.getNickname() : account.getMail();
+            helper.setFrom(account.getMail(), fromName);
+            helper.setTo(message.getMail());
+            helper.setSubject(message.getTitle());
+            helper.setText(message.getContent(), true);
+            sender.send(mimeMessage);
+            String messageId = mimeMessage.getMessageID();
             // 3. 更新结果（成功）
             mailLogService.updateMailSendResult(message.getLogId(), messageId, null);
         } catch (Exception e) {
