@@ -212,10 +212,17 @@
                 </exclusions>
             </dependency>
 
-            <!-- 圣钰 SaaS 独立核心框架 BOM -->
+            <!-- 圣钰 SaaS 独立核心框架 BOM & 依赖基线 -->
             <dependency>
                 <groupId>io.github.jinzheyi</groupId>
                 <artifactId>shengyu-core-bom</artifactId>
+                <version>${shengyu.core.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.github.jinzheyi</groupId>
+                <artifactId>shengyu-core-dependencies</artifactId>
                 <version>${shengyu.core.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
@@ -494,12 +501,6 @@
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
                 <version>${guava.version}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>com.google.inject</groupId>
-                <artifactId>guice</artifactId>
-                <version>${guice.version}</version>
             </dependency>
 
             <dependency>

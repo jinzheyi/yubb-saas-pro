@@ -17,7 +17,8 @@ import java.util.Arrays;
 public enum ImConversationTypeEnum implements ArrayValuable<Integer> {
 
     SINGLE(1, "单聊"),
-    GROUP(2, "群聊");
+    GROUP(2, "群聊"),
+    SERVICE_ACCOUNT(3, "服务号");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(ImConversationTypeEnum::getType).toArray(Integer[]::new);
 
@@ -41,6 +42,10 @@ public enum ImConversationTypeEnum implements ArrayValuable<Integer> {
 
     public static boolean isGroup(Integer type) {
         return ObjUtil.equal(GROUP.type, type);
+    }
+
+    public static boolean isServiceAccount(Integer type) {
+        return ObjUtil.equal(SERVICE_ACCOUNT.type, type);
     }
 
 }

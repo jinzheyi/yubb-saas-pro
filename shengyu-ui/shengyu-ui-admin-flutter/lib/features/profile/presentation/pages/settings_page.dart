@@ -4,13 +4,18 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_args/browser_page_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
+import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
 import 'package:shengyu_ui_admin_im/features/profile/domain/entities/user_profile.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
 import 'package:shengyu_ui_admin_im/features/update/presentation/providers/update_providers.dart';
+import 'package:shengyu_ui_admin_im/infrastructure/cache/conversation_preview_cache.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -20,18 +25,12 @@ class SettingsPage extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final profileAsync = ref.watch(currentUserProfileProvider);
     final profile = profileAsync.valueOrNull;
+    final packageInfo = ref.watch(packageInfoProvider).valueOrNull;
     final updateInfo = ref.watch(updateControllerProvider).valueOrNull;
     final hasUpdate = updateInfo?.hasUpdate == true;
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.chevron_left_rounded, size: 22),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        centerTitle: true,
-        title: Text(strings.settingsTitle),
-      ),
+      appBar: ImSubPageAppBar(title: strings.settingsTitle),
       body: ListView(
         padding: const EdgeInsets.only(top: 10, bottom: 24),
         children: [
@@ -78,11 +77,25 @@ class SettingsPage extends ConsumerWidget {
           _SettingsGroup(
             children: [
               _SettingsNavTile(
+                icon: Icons.edit_outlined,
+                iconColor: const Color(0xFF0EA5E9),
+                title: '编辑个人资料',
+                subtitle: '修改昵称与性别信息',
+                onTap: () => _showEditProfileDialog(context, ref, profile),
+              ),
+              _SettingsNavTile(
                 icon: Icons.lock_outline_rounded,
                 iconColor: const Color(0xFF5A7CF3),
                 title: '修改密码',
                 subtitle: '修改当前账号的登录密码',
                 onTap: () => context.pushNamed(RouteNames.changePassword),
+              ),
+              _SettingsNavTile(
+                icon: Icons.cleaning_services_outlined,
+                iconColor: const Color(0xFF10B981),
+                title: '清理本地缓存',
+                subtitle: '释放离线消息与预览缓存空间',
+                onTap: () => _confirmClearCache(context, ref),
               ),
               _SettingsNavTile(
                 icon: Icons.devices_outlined,
@@ -94,6 +107,13 @@ class SettingsPage extends ConsumerWidget {
                 icon: Icons.shield_outlined,
                 iconColor: const Color(0xFFFF9F43),
                 title: strings.profilePrivacy,
+                onTap: () => context.pushNamed(
+                  RouteNames.browser,
+                  extra: const BrowserPageArgs(
+                    url: 'https://preview.shengyukj.top/privacy',
+                    title: '隐私政策',
+                  ),
+                ),
               ),
               _SettingsNavTile(
                 icon: Icons.info_outline_rounded,
@@ -113,7 +133,9 @@ class SettingsPage extends ConsumerWidget {
                       ),
                     if (hasUpdate) const SizedBox(width: 8),
                     Text(
-                      strings.settingsVersionValue,
+                      packageInfo != null
+                          ? 'v${packageInfo.version}'
+                          : strings.settingsVersionValue,
                       style: TextStyle(
                         fontSize: 12,
                         color: ThemeColors.textSecondary(context),
@@ -128,6 +150,141 @@ class SettingsPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _showEditProfileDialog(
+    BuildContext context,
+    WidgetRef ref,
+    UserProfile? profile,
+  ) async {
+    final nicknameController = TextEditingController(
+      text: profile?.nickname ?? '',
+    );
+    int? selectedSex = profile?.sex;
+    var saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Text('编辑个人资料'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nicknameController,
+                    maxLength: 30,
+                    decoration: const InputDecoration(
+                      labelText: '昵称',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<int>(
+                    initialValue: (selectedSex == 1 || selectedSex == 2)
+                        ? selectedSex
+                        : 3,
+                    decoration: const InputDecoration(
+                      labelText: '性别',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 1, child: Text('男')),
+                      DropdownMenuItem(value: 2, child: Text('女')),
+                      DropdownMenuItem(value: 3, child: Text('保密')),
+                    ],
+                    onChanged: saving
+                        ? null
+                        : (v) => setDialogState(() => selectedSex = v),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+                  child: const Text('取消'),
+                ),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final nickname = nicknameController.text.trim();
+                          if (nickname.isEmpty) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              const SnackBar(content: Text('昵称不能为空')),
+                            );
+                            return;
+                          }
+                          setDialogState(() => saving = true);
+                          try {
+                            await ref
+                                .read(profileRemoteDataSourceProvider)
+                                .updateProfile(
+                                  nickname: nickname,
+                                  sex: selectedSex,
+                                );
+                            ref.invalidate(currentUserProfileProvider);
+                            ref.invalidate(conversationListControllerProvider);
+                            if (ctx.mounted) {
+                              Navigator.of(ctx).pop();
+                            }
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('个人资料已更新')),
+                              );
+                            }
+                          } catch (e) {
+                            setDialogState(() => saving = false);
+                            if (ctx.mounted) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(content: Text('保存失败：$e')),
+                              );
+                            }
+                          }
+                        },
+                  child: Text(saving ? '保存中...' : '保存'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    nicknameController.dispose();
+  }
+
+  Future<void> _confirmClearCache(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('清理本地缓存'),
+        content: const Text('将清空本地消息预览与会话缓存（不影响云端历史记录），是否继续？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('确定清理'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final userId = ref.read(authSessionProvider).userId;
+    if (userId.isNotEmpty) {
+      await ref.read(unifiedCacheManagerProvider).clearAllForUser(userId);
+    }
+    ConversationPreviewCache.instance.evictAll();
+    ref.invalidate(conversationListControllerProvider);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('本地缓存已清理')),
+      );
+    }
   }
 
   /// 弹出头像操作面板
@@ -192,11 +349,17 @@ class SettingsPage extends ConsumerWidget {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.image,
       allowMultiple: false,
+      withData: true,
     );
     if (result == null || result.files.isEmpty || !context.mounted) return;
     final picked = result.files.single;
     final bytes = picked.bytes;
-    if (bytes == null || bytes.isEmpty) return;
+    if (bytes == null || bytes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.profileAvatarUploadFailed)),
+      );
+      return;
+    }
     final fileName = picked.name.isNotEmpty ? picked.name : 'avatar.jpg';
 
     if (!context.mounted) return;
@@ -486,14 +649,14 @@ class _SettingsNavTile extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
-                color: iconColor,
-                borderRadius: BorderRadius.circular(10),
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
               ),
               alignment: Alignment.center,
-              child: Icon(icon, size: 18, color: Colors.white),
+              child: Icon(icon, size: 17, color: iconColor),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -503,8 +666,8 @@ class _SettingsNavTile extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
                       color: ThemeColors.textPrimary(context),
                     ),
                   ),

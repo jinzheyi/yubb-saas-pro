@@ -3,6 +3,7 @@ import 'package:shengyu_ui_admin_im/app/theme/app_design_tokens.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class PrimaryPageScaffold extends StatelessWidget {
   const PrimaryPageScaffold({
@@ -30,32 +31,50 @@ class PrimaryPageScaffold extends StatelessWidget {
 
     final innerContent = Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Row(
+        Container(
+          color: ThemeColors.surface(context),
+          child: Column(
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: ThemeColors.textPrimary(context),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: SizedBox(
+                  height: 36,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w600,
+                            color: ThemeColors.textPrimary(context),
+                          ),
+                        ),
+                      ),
+                      ...actions,
+                    ],
                   ),
                 ),
               ),
-              ...actions,
+              if (searchBar != null) ...[
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: searchBar!,
+                ),
+              ] else
+                const SizedBox(height: 10),
+              Divider(
+                height: 0.6,
+                thickness: 0.6,
+                color: ThemeColors.divider(context).withValues(alpha: 0.85),
+              ),
             ],
           ),
         ),
-        if (searchBar != null) ...[
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: searchBar!,
-          ),
-        ],
-        SizedBox(height: headerBottomSpacing),
+        if (headerBottomSpacing > 0) SizedBox(height: headerBottomSpacing),
         Expanded(child: body),
       ],
     );
@@ -83,38 +102,7 @@ class PrimarySearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          height: 38,
-          decoration: BoxDecoration(
-            color: ThemeColors.searchBarBg(context),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              AppIcon(
-                AppIconKind.search,
-                size: 19,
-                color: ThemeColors.searchIcon(context),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                hintText,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: ThemeColors.textSecondary(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return SySearchBar.trigger(hintText: hintText, onTap: onTap);
   }
 }
 
@@ -131,19 +119,27 @@ class PrimaryActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 10),
+      padding: const EdgeInsets.only(left: 8),
       child: Material(
         color: ThemeColors.surface(context),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox(
-            width: 32,
-            height: 32,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: ThemeColors.divider(context).withValues(alpha: 0.85),
+                width: 0.8,
+              ),
+            ),
+            alignment: Alignment.center,
             child: AppIcon(
               icon,
-              size: 19,
+              size: 18,
               color: ThemeColors.textPrimary(context),
             ),
           ),
@@ -167,19 +163,15 @@ class PrimarySectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
       margin: margin,
       decoration: BoxDecoration(
         color: ThemeColors.surface(context),
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: ThemeColors.divider(context).withValues(alpha: 0.7),
+          color: ThemeColors.divider(context).withValues(alpha: 0.85),
           width: 0.8,
         ),
-        boxShadow: theme.brightness == Brightness.dark
-            ? null
-            : AppShadows.cardLight,
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -343,14 +335,14 @@ class PrimaryMenuTile extends StatelessWidget {
               width: iconBoxSize,
               height: iconBoxSize,
               decoration: BoxDecoration(
-                color: iconColor,
+                color: iconColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(iconBorderRadius),
               ),
               alignment: Alignment.center,
               child: _buildIconWidget(
                 icon,
                 size: iconSize,
-                color: Colors.white,
+                color: iconColor,
               ),
             ),
             const SizedBox(width: 14),
@@ -358,7 +350,7 @@ class PrimaryMenuTile extends StatelessWidget {
               child: Text(
                 title,
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.w500,
                   color: ThemeColors.textPrimary(context),
                 ),

@@ -17,6 +17,7 @@ import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat
 import 'package:shengyu_ui_admin_im/features/im/favorite/domain/entities/favorite_detail.dart';
 import 'package:shengyu_ui_admin_im/features/im/favorite/presentation/providers/favorite_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/shared/emoji/chat_emoji_text.dart';
 
 class FavoriteDetailPage extends ConsumerStatefulWidget {
@@ -44,7 +45,7 @@ class _FavoriteDetailPageState extends ConsumerState<FavoriteDetailPage> {
     final detail = _detail;
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
-      appBar: AppBar(title: Text(strings.favoriteDetailTitle)),
+      appBar: ImSubPageAppBar(title: strings.favoriteDetailTitle),
       body: Column(
         children: [
           Expanded(

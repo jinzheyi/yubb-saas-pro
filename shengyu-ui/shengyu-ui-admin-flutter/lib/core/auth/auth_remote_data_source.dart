@@ -112,7 +112,8 @@ class AuthRemoteDataSource {
     String? tenantId,
   }) async {
     final response = await _dio.post(
-      '/system/auth/refresh-token?refreshToken=$refreshToken',
+      '/system/auth/refresh-token',
+      queryParameters: {'refreshToken': refreshToken},
       options: Options(
         headers: _buildPermissionHeaders(
           path: '/system/auth/refresh-token',
@@ -224,14 +225,57 @@ class AuthRemoteDataSource {
     ).requireData();
   }
 
+  /// 发送忘记密码邮箱验证码
+  Future<void> sendResetEmailCode({required String email}) async {
+    final response = await _dio.post(
+      '/system/auth/send-reset-email-code',
+      data: {'email': email},
+    );
+    ApiResult.fromJson<bool>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) => raw == true,
+    ).requireData();
+  }
+
+  /// 忘记密码重置（支持邮箱或短信验证码）
+  Future<void> resetPassword({
+    String? email,
+    String? mobile,
+    required String code,
+    required String password,
+  }) async {
+    final response = await _dio.post(
+      '/system/auth/reset-password',
+      data: {
+        if (email != null && email.isNotEmpty) 'email': email,
+        if (mobile != null && mobile.isNotEmpty) 'mobile': mobile,
+        'code': code,
+        'password': password,
+      },
+    );
+    ApiResult.fromJson<bool>(
+      response.data as Map<String, dynamic>,
+      dataParser: (raw) => raw == true,
+    ).requireData();
+  }
+
   /// 短信验证码登录
   Future<AuthTokenDto> smsLogin({
     required String mobile,
     required String code,
+    required int deviceType,
+    required String deviceId,
+    required String clientVersion,
   }) async {
     final response = await _dio.post(
       '/system/auth/sms-login',
-      data: {'mobile': mobile, 'code': code},
+      data: {
+        'mobile': mobile,
+        'code': code,
+        'deviceType': deviceType,
+        'deviceId': deviceId,
+        'clientVersion': clientVersion,
+      },
     );
     final result = ApiResult.fromJson<AuthTokenDto>(
       response.data as Map<String, dynamic>,
@@ -255,16 +299,16 @@ class AuthRemoteDataSource {
     return result.requireData();
   }
 
-  /// 扫码登录：App 端确认登录
+  /// 扫码登录：App 端确认登录（tenantId 保持 String 避免 Web 端 64 位雪花 ID 精度丢失）
   Future<void> confirmQrLogin({
     required String qrId,
-    int? tenantId,
+    String? tenantId,
   }) async {
     final response = await _dio.post(
       '/system/auth/qr/confirm',
       data: {
         'qrId': qrId,
-        if (tenantId != null) 'tenantId': tenantId,
+        if (tenantId != null && tenantId.isNotEmpty) 'tenantId': tenantId,
       },
     );
     ApiResult.fromJson<bool>(

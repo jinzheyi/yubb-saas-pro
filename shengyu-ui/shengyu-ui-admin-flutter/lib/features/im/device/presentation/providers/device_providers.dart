@@ -80,7 +80,7 @@ class DeviceListController extends StateNotifier<DeviceListState> {
 
   Future<void> refresh() => load();
 
-  Future<void> kickDevice(int deviceType, {String? deviceId}) async {
+  Future<bool> kickDevice(int deviceType, {String? deviceId}) async {
     state = state.copyWith(kickingDeviceType: deviceType);
     try {
       await _dataSource.kickDevice(deviceType, deviceId: deviceId);
@@ -92,10 +92,12 @@ class DeviceListController extends StateNotifier<DeviceListState> {
             .toList(growable: false),
       );
       await load();
+      return true;
     } catch (error, stackTrace) {
       state = state.copyWith(
         error: AppErrorMapper.map(error, stackTrace).toString(),
       );
+      return false;
     } finally {
       state = state.copyWith(clearKickingDeviceType: true);
     }

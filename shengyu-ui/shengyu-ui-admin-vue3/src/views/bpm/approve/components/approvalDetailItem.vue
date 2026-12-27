@@ -237,27 +237,27 @@
             4、我收到的任务显示评论
             -->
         <div class="flow-actions">
-          <el-button :icon="MagicStick" :loading="aiReviewLoading" @click="openAiReview">{{ $t('bpm.k0014') }}</el-button>
+          <el-button v-if="canApproveTask" :icon="MagicStick" :loading="aiReviewLoading" @click="openAiReview">{{ $t('bpm.k0014') }}</el-button>
           <el-button
-            v-if="Number(currentDataDetail?.instanceState) === 0 && (currentTaskType === 'myApplication' || currentDataDetail?.allowReclaim)"
+            v-if="canUrgeTask"
             :icon="Bell"
             @click="openUrgeModal"
             >{{ $t('bpm.k0153') }}</el-button
           >
-          <el-button :icon="ChatLineSquare" @click="openComment('reviewVisible', 'review')">{{ $t('ui.comment') }}</el-button>
-          <el-button v-if="currentDataDetail.currentHandler" :icon="Check" type="primary" @click="handleFormValid"
+          <el-button v-if="isActiveInstance" :icon="ChatLineSquare" @click="openComment('reviewVisible', 'review')">{{ $t('ui.comment') }}</el-button>
+          <el-button v-if="canApproveTask" :icon="Check" type="primary" @click="handleFormValid()"
             >{{ $t('bpm.k0325') }}</el-button
           >
           <el-button
             :icon="Check"
-            v-if="currentDataDetail.allowReSubmit"
+            v-if="isActiveInstance && currentDataDetail.allowReSubmit"
             :loading="resubmitLoading"
             type="primary"
             @click="handleFormValid('launch')"
             >{{ $t('bpm.k1429') }}</el-button
           >
           <el-button
-            v-if="currentDataDetail.allowRefuse"
+            v-if="canApproveTask && currentDataDetail.allowRefuse"
             :icon="Close"
             type="danger"
             :title="$t('bpm.k0664')"
@@ -265,7 +265,7 @@
             >{{ $t('bpm.k0665') }}</el-button
           >
           <el-button
-            v-if="!!currentDataDetail.reclaimTaskId"
+            v-if="isActiveInstance && !!currentDataDetail.reclaimTaskId"
             :icon="Close"
             type="warning"
             :title="$t('bpm.k0733')"
@@ -273,7 +273,7 @@
             >{{ $t('bpm.k0732') }}</el-button
           >
           <el-button
-            v-if="currentDataDetail.allowRejection"
+            v-if="canApproveTask && currentDataDetail.allowRejection"
             :icon="Close"
             type="warning"
             :title="$t('bpm.k1459')"
@@ -281,14 +281,14 @@
             >{{ $t('bpm.k1455') }}</el-button
           >
           <el-button
-            v-if="currentDataDetail.allowReclaim"
+            v-if="isActiveInstance && !isReturnedToInitiator && currentDataDetail.allowReclaim"
             :icon="Close"
             type="warning"
             :title="$t('bpm.k0718')"
             @click="openComment('reviewVisible', 'revoke')"
             >{{ $t('bpm.k0717') }}</el-button
           >
-          <el-popconfirm :title="$t('bpm.k1008')" @confirm="onDeleteFLow" v-if="currentDataDetail.allowDelete">
+          <el-popconfirm :title="$t('bpm.k1008')" @confirm="onDeleteFLow" v-if="isActiveInstance && currentDataDetail.allowDelete">
             <template #reference>
               <el-button :icon="Close" type="danger">{{ $t('ui.delete') }}</el-button>
             </template>
@@ -296,13 +296,13 @@
           
             <!-- <el-button v-if="currentTaskType === 'pendingClaim'" :icon="Close" @click="claimTaskEv">认领</el-button> -->
 
-            <template v-if="currentDataDetail?.instanceState === -1">
+            <template v-if="isDraftInstance">
               <el-button :icon="Check" type="primary" @click="handleFormValid('launch')">{{ $t('ui.startApproval') }}</el-button>
               <el-button type="danger" icon="Delete" @click="handleDelete">{{ $t('ui.delete') }}</el-button>
             </template>
 
             <el-dropdown
-              v-if="currentDataDetail.allowCc || currentDataDetail.allowRollback || currentDataDetail.allowAppendNode || currentDataDetail.allowTransfer"
+              v-if="hasMoreActions"
               style="margin-left: 12px"
             >
               <el-button :icon="More">{{ $t('ui.more') }}</el-button>
@@ -312,17 +312,21 @@
                     <el-icon><DArrowLeft /></el-icon>
                     {{ $t('ui.cc') }}
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="currentDataDetail.allowTransfer" @click="openComment('deliverToReviewVisible')">
+                  <el-dropdown-item v-if="canApproveTask && currentDataDetail.allowTransfer" @click="openComment('deliverToReviewVisible')">
                     <el-icon><DArrowLeft /></el-icon>
                     {{ $t('bpm.k1329') }}
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="currentDataDetail.allowRollback" @click="openComment('rollbackVisible')">
+                  <el-dropdown-item v-if="canApproveTask && currentDataDetail.allowRollback" @click="openComment('rollbackVisible')">
                     <el-icon><Switch /></el-icon>
                     {{ $t('bpm.k0361') }}
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="currentDataDetail.allowAppendNode" @click="openComment('addSignVisible')">
+                  <el-dropdown-item v-if="canApproveTask && currentDataDetail.allowAppendNode" @click="openComment('addSignVisible')">
                     <el-icon><Plus /></el-icon>
                     {{ $t('bpm.k0242') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="canApproveTask && currentDataDetail.allowAppendNode" @click="openComment('loseSignVisible')">
+                    <el-icon><Minus /></el-icon>
+                    {{ $t('bpm.k0460') }}
                   </el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -573,13 +577,36 @@
   const setSubFormRef = (idx: number, el: any) => {
     if (el) subFormRefs.value[idx] = el;
   };
+  const isActiveInstance = computed(() => Number(currentDataDetail.value?.instanceState) === 0);
+  const isDraftInstance = computed(() => Number(currentDataDetail.value?.instanceState) === -1);
+  const isReturnedToInitiator = computed(() => {
+    const detail = currentDataDetail.value || {};
+    return Boolean(isActiveInstance.value && (detail.sponsor || detail.allowReSubmit));
+  });
+  const canApproveTask = computed(() => {
+    const detail = currentDataDetail.value || {};
+    return Boolean(isActiveInstance.value && detail.currentHandler && !detail.sponsor && !detail.allowReSubmit);
+  });
+  const canUrgeTask = computed(() => {
+    const detail = currentDataDetail.value || {};
+    return Boolean(
+      isActiveInstance.value &&
+      !isReturnedToInitiator.value &&
+      (props.currentTaskType === 'myApplication' || detail.allowReclaim)
+    );
+  });
+  const hasMoreActions = computed(() => {
+    const detail = currentDataDetail.value || {};
+    return Boolean(
+      detail.allowCc ||
+      (canApproveTask.value && (detail.allowRollback || detail.allowAppendNode || detail.allowTransfer))
+    );
+  });
   const canActNow = computed(() => {
     const detail = currentDataDetail.value || {};
-    const state = Number(detail.instanceState);
-    const isActive = state === 0 || state === -1;
-    return Boolean(detail.currentHandler && isActive);
+    return Boolean(canApproveTask.value || (isActiveInstance.value && detail.allowReSubmit) || isDraftInstance.value);
   });
-  const visibleSubForms = computed(() => (canActNow.value ? subFormList.value.filter((sf) => sf.id && sf.structure) : []));
+  const visibleSubForms = computed(() => (canApproveTask.value ? subFormList.value.filter((sf) => sf.id && sf.structure) : []));
   const showNodeSubForm = computed(() => visibleSubForms.value.length > 0);
 
   // 字段级权限应用（与主表单同规则：0 只读 / 1 编辑 / 2 隐藏 + 必填）
@@ -1225,26 +1252,35 @@ import { bt } from '@/utils/bpmI18n'
             const [tplId, tplName] = String(data.actionUrl).split(':');
             if (tplId) subFormCfgs.push({ templateId: tplId, templateName: tplName });
           }
-          subFormCfgs.forEach((cfg: any, idx: number) => {
-            const tplId = cfg.templateId != null ? String(cfg.templateId) : '';
-            if (!tplId) return;
-            const perms = Array.isArray(cfg.fieldPermissions) ? cfg.fieldPermissions : [];
-            formTemplateApi.formTemplateDetailApi(tplId).then((tplRes: any) => {
-              if (tplRes?.content) {
-                const raw = typeof tplRes.content === 'string' ? JSON.parse(tplRes.content) : tplRes.content;
-                const structure = applyFieldPermissions(raw?.formStructure || raw || {}, perms);
-                subFormList.value.push({
-                  id: tplId,
-                  name: cfg.templateName || tplRes.name || '补充表单',
-                  structure,
-                  requiredOnAgree: Boolean(cfg.requiredOnAgree),
-                });
-                nextTick(() => {
-                  const refIdx = subFormList.value.findIndex((x) => x.id === tplId);
-                  subFormRefs.value[refIdx]?.setData?.(structure);
-                });
+          Promise.all(
+            subFormCfgs.map(async (cfg: any) => {
+              const tplId = cfg.templateId != null ? String(cfg.templateId) : '';
+              if (!tplId) return null;
+              const perms = Array.isArray(cfg.fieldPermissions) ? cfg.fieldPermissions : [];
+              try {
+                const tplRes: any = await formTemplateApi.formTemplateDetailApi(tplId);
+                if (tplRes?.content) {
+                  const raw = typeof tplRes.content === 'string' ? JSON.parse(tplRes.content) : tplRes.content;
+                  const structure = applyFieldPermissions(raw?.formStructure || raw || {}, perms);
+                  return {
+                    id: tplId,
+                    name: cfg.templateName || tplRes.name || '补充表单',
+                    structure,
+                    requiredOnAgree: Boolean(cfg.requiredOnAgree),
+                  };
+                }
+              } catch (err: any) {
+                console.error('[NodeSubForm] load failed:', err);
               }
-            }).catch((err: any) => console.error('[NodeSubForm] load failed:', err));
+              return null;
+            })
+          ).then((loadedSubForms) => {
+            subFormList.value = loadedSubForms.filter(Boolean) as any[];
+            nextTick(() => {
+              subFormList.value.forEach((sf, refIdx) => {
+                subFormRefs.value[refIdx]?.setData?.(sf.structure);
+              });
+            });
           });
           cur_formData = formData;
           // 提取 AI 自动预审信息（流程变量）
@@ -1617,6 +1653,13 @@ import { bt } from '@/utils/bpmI18n'
           // 选择字典（.el-select）
           //.Everright-formEditor-FormTypesSelectDict_pc {
           .el-select {
+            .el-select__wrapper {
+              background-color: transparent;
+              box-shadow: unset;
+            }
+            .el-select__suffix {
+              display: none;
+            }
             .el-input {
               &__wrapper {
                 background-color: transparent;

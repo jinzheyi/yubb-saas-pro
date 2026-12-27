@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_remote_data_source.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/auth/tenant_list_item_dto.dart';
@@ -25,7 +27,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
   String _webIp = '';
   String _webDeviceDesc = 'Web 浏览器';
   List<TenantListItemDto> _tenants = const [];
-  int? _selectedTenantId;
+  String? _selectedTenantId;
 
   @override
   void initState() {
@@ -47,19 +49,22 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
       } catch (_) {
         // 租户列表加载失败时回退使用当前会话租户
       }
-      final rawTenantId = scanInfo['currentTenantId'] ??
-          int.tryParse(ref.read(authSessionProvider).tenantId);
-      final parsedTenantId = rawTenantId is int
-          ? rawTenantId
-          : int.tryParse(rawTenantId?.toString() ?? '');
+      final rawTenantId =
+          scanInfo['currentTenantId']?.toString() ??
+          ref.read(authSessionProvider).tenantId;
+      final normalizedTenantId =
+          rawTenantId.trim().isNotEmpty ? rawTenantId.trim() : null;
       if (!mounted) return;
       setState(() {
         _webIp = (scanInfo['webIp'] ?? '').toString();
         _webDeviceDesc =
             (scanInfo['webDeviceDesc'] ?? 'Web 浏览器').toString();
         _tenants = tenants;
-        _selectedTenantId = parsedTenantId ??
-            (tenants.isNotEmpty ? int.tryParse(tenants.first.id) : null);
+        final matched = normalizedTenantId != null &&
+            (tenants.isEmpty || tenants.any((t) => t.id == normalizedTenantId));
+        _selectedTenantId = matched
+            ? normalizedTenantId
+            : (tenants.isNotEmpty ? tenants.first.id : normalizedTenantId);
         _loading = false;
       });
     } catch (e) {
@@ -112,12 +117,10 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('扫码登录确认'),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: _cancel,
-        ),
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      appBar: ImSubPageAppBar(
+        title: '扫码登录确认',
+        onBack: _cancel,
       ),
       body: SafeArea(
         child: Padding(
@@ -164,58 +167,78 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
     return Column(
       children: [
         const Spacer(),
-        Icon(
-          Icons.computer_rounded,
-          size: 88,
-          color: theme.colorScheme.primary,
-        ),
-        const SizedBox(height: 20),
-        Text(
-          '即将登录圣钰 SaaS Web 端',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
+        Container(
+          width: 60,
+          height: 60,
+          decoration: BoxDecoration(
+            color: ThemeColors.noticeBg(context),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.computer_rounded,
+            size: 32,
+            color: ImBrandColors.primary,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        Text(
+          '即将登录圣钰 SaaS Web 端',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: ThemeColors.textPrimary(context),
+          ),
+        ),
+        const SizedBox(height: 14),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest
-                .withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(12),
+            color: ThemeColors.surface(context),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: ThemeColors.divider(context).withValues(alpha: 0.85),
+              width: 0.8,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_webIp.isNotEmpty)
-                Text('登录 IP：$_webIp', style: theme.textTheme.bodyMedium),
+                Text(
+                  '登录 IP：$_webIp',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: ThemeColors.textPrimary(context),
+                  ),
+                ),
               const SizedBox(height: 4),
               Text(
                 '设备信息：$_webDeviceDesc',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: ThemeColors.textSecondary(context),
                 ),
               ),
             ],
           ),
         ),
         if (_tenants.length > 1) ...[
-          const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
             initialValue: _selectedTenantId,
             decoration: const InputDecoration(
               labelText: '选择登录企业/租户',
-              border: OutlineInputBorder(),
             ),
             items: _tenants
-                .map((t) => DropdownMenuItem<int>(
-                      value: int.tryParse(t.id),
+                .where((t) => t.id.isNotEmpty)
+                .map((t) => DropdownMenuItem<String>(
+                      value: t.id,
                       child: Text(t.tenantName),
                     ))
-                .where((item) => item.value != null)
                 .toList(),
             onChanged: _submitting
                 ? null
@@ -225,23 +248,26 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
         const Spacer(flex: 2),
         SizedBox(
           width: double.infinity,
-          height: 48,
+          height: 44,
           child: FilledButton(
             onPressed: _submitting ? null : _confirm,
             child: _submitting
                 ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Text('确认登录'),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,
-          height: 48,
-          child: TextButton(
+          height: 44,
+          child: OutlinedButton(
             onPressed: _submitting ? null : _cancel,
             child: const Text('取消登录'),
           ),

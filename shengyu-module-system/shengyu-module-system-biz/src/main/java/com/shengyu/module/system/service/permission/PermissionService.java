@@ -3,7 +3,7 @@ package com.shengyu.module.system.service.permission;
 import static java.util.Collections.singleton;
 
 import com.shengyu.module.platform.api.tenant.dto.menu.TenantMenuRespDTO;
-import com.shengyu.module.system.api.permission.dto.DeptDataPermissionRespDTO;
+import com.shengyu.framework.common.pojo.DeptDataPermissionRespDTO;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;

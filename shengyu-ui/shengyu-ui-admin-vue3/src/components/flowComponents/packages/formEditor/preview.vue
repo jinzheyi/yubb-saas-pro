@@ -44,17 +44,37 @@
   const { runBeforeSubmit } = useFormEnhance(state);
   const getData = () => {
     const result = {};
+    const labelSnapshots = {};
     state.fields.forEach((e) => {
       if (e.type === 'subform') {
         result[e.key] = utils.getSubFormValues(e);
       } else {
         try {
           if (!utils.checkIsInSubform(e)) {
-            result[e.key] = e.options.defaultValue;
+            const val = e.options.defaultValue;
+            result[e.key] = val;
+            if (val !== undefined && val !== null && val !== '') {
+              if (e.options?.optionSource === 'datasource' && e.options?.dsCode && typeof window !== 'undefined' && window.__dsOptionsStore) {
+                const dsEntry = Object.values(window.__dsOptionsStore).find((entry) =>
+                  Array.isArray(entry?.list) && entry.list.some((opt) => String(opt.value) === String(val))
+                );
+                const matched = dsEntry?.list?.find((opt) => String(opt.value) === String(val));
+                if (matched?.label) {
+                  labelSnapshots[e.key] = matched.label;
+                  e.options.__optionSnapshots = {
+                    ...(e.options.__optionSnapshots || {}),
+                    [String(val)]: matched.label,
+                  };
+                }
+              }
+            }
           }
-        } catch (e) {}
+        } catch (err) {}
       }
     });
+    if (Object.keys(labelSnapshots).length > 0) {
+      result.__labelSnapshots = labelSnapshots;
+    }
     return _.cloneDeep(result);
   };
   const fireEvent = (type, data) => {
@@ -122,6 +142,7 @@
     state.remoteValues.clear();
     const subforms = _.cloneDeep(state.fields.filter((e) => e.type === 'subform'));
     if (!_.isEmpty(value)) {
+      const labelSnapshots = value.__labelSnapshots && typeof value.__labelSnapshots === 'object' ? value.__labelSnapshots : {};
       for (const key in value) {
         state.remoteValues.set(key, value[key]);
       }
@@ -129,6 +150,13 @@
         if (field.type !== 'subform') {
           try {
             if (!utils.checkIsInSubform(field) && value[field.key] !== undefined) {
+              if (labelSnapshots[field.key] != null) {
+                field.options = field.options || {};
+                field.options.__optionSnapshots = {
+                  ...(field.options.__optionSnapshots || {}),
+                  [String(value[field.key])]: String(labelSnapshots[field.key]),
+                };
+              }
               setValue(field, value[field.key]);
             }
           } catch (e) {}

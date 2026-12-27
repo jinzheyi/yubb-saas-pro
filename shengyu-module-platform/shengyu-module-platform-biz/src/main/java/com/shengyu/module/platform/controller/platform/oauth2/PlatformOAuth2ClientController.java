@@ -36,7 +36,7 @@ public class PlatformOAuth2ClientController {
     @Resource
     private PlatformOAuth2ClientService platformOAuth2ClientService;
     @Resource
-    private com.shengyu.module.platform.framework.demo.DemoSecretMasker demoSecretMasker;
+    private com.shengyu.framework.web.core.demo.DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/create")
     @Operation(summary = "创建 OAuth2 客户端")

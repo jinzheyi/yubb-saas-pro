@@ -9,7 +9,7 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
-  String get appName => '钰信';
+  String get appName => 'Yuxin';
 
   @override
   String get loginIntro => 'Enterprise IM and collaboration entry';
@@ -2952,7 +2952,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get joinedGroup => 'Joined the group';
 
   @override
-  String get submittingAction => 'Submitting...';
+  String get submittingAction => '제출 중...';
 
   @override
   String get submitApplication => 'Submit Application';
@@ -3350,4 +3350,159 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get accountKicked => 'Your account has been signed out.';
+
+  @override
+  String get phoneNumberLabel => '휴대폰 번호';
+
+  @override
+  String get smsCodeLabel => 'SMS 인증번호';
+
+  @override
+  String get getVerificationCode => '인증번호 받기';
+
+  @override
+  String get sendingCode => '전송 중...';
+
+  @override
+  String get forgotPasswordAction => '비밀번호 찾기';
+
+  @override
+  String get joinOrCreateOrgAction => '기업 참여 또는 생성';
+
+  @override
+  String loginCopyright(String appName) {
+    return 'Copyright © 2026 $appName';
+  }
+
+  @override
+  String get forgotPasswordTitle => '비밀번호 찾기';
+
+  @override
+  String get verifyByEmailTab => '이메일 인증';
+
+  @override
+  String get verifyByMobileTab => '휴대폰 인증';
+
+  @override
+  String get registeredEmailLabel => '등록된 이메일';
+
+  @override
+  String get boundMobileLabel => '등록된 휴대폰';
+
+  @override
+  String get verificationCodeLabel => '인증번호';
+
+  @override
+  String get newPasswordRangeLabel => '새 비밀번호 (6-20자)';
+
+  @override
+  String get confirmNewPasswordLabel => '새 비밀번호 확인';
+
+  @override
+  String get resetPasswordButton => '비밀번호 재설정';
+
+  @override
+  String get invalidEmailError => '올바른 이메일을 입력하세요';
+
+  @override
+  String get invalidMobileError => '올바른 휴대폰 번호를 입력하세요';
+
+  @override
+  String get enterVerificationCodeError => '인증번호를 입력하세요';
+
+  @override
+  String get passwordRange6To20Error => '비밀번호는 6-20자여야 합니다';
+
+  @override
+  String get passwordMismatchError => '비밀번호가 일치하지 않습니다';
+
+  @override
+  String get resetEmailCodeSent => '재설정 인증번호를 전송했습니다. 이메일을 확인하세요';
+
+  @override
+  String get smsCodeSent => 'SMS 인증번호를 전송했습니다';
+
+  @override
+  String get resetPasswordSuccess => '비밀번호가 재설정되었습니다. 새 비밀번호로 로그인하세요';
+
+  @override
+  String get operationFailedRetry => '작업에 실패했습니다. 잠시 후 다시 시도하세요';
+
+  @override
+  String get registerTitle => '기업 참여 또는 생성';
+
+  @override
+  String get joinOrgTab => '기업 참여';
+
+  @override
+  String get createOrgTab => '기업 생성';
+
+  @override
+  String get joinOrgHint => '초대 코드로 참여합니다. 처음 사용하는 이메일에는 초기 비밀번호가 발송됩니다.';
+
+  @override
+  String get createOrgHint =>
+      '이메일 인증으로 새 기업을 생성합니다. 처음 사용하는 이메일에는 초기 비밀번호가 발송됩니다.';
+
+  @override
+  String get emailAccountLabel => '이메일 계정';
+
+  @override
+  String get emailCodeLabel => '이메일 인증번호';
+
+  @override
+  String get sendCodeAction => '인증번호 발송';
+
+  @override
+  String resendAfterSeconds(int seconds) {
+    return '$seconds초 후 재발송';
+  }
+
+  @override
+  String get enterSixDigitEmailCodeError => '6자리 이메일 인증번호를 입력하세요';
+
+  @override
+  String get inviteCodeLabel => '초대 코드';
+
+  @override
+  String get enterInviteCodeError => '기업 초대 코드를 입력하세요';
+
+  @override
+  String get nicknameOptionalLabel => '이름/닉네임 (선택)';
+
+  @override
+  String get nicknameLabel => '이름/닉네임';
+
+  @override
+  String get enterNicknameError => '이름 또는 닉네임을 입력하세요';
+
+  @override
+  String get orgNameLabel => '기업명';
+
+  @override
+  String get enterOrgNameError => '기업명을 입력하세요';
+
+  @override
+  String get mobileOptionalLabel => '휴대폰 번호 (선택)';
+
+  @override
+  String get verifyAndJoinOrgAction => '인증 및 기업 참여';
+
+  @override
+  String get verifyAndCreateOrgAction => '인증 및 기업 생성';
+
+  @override
+  String get alreadyHaveAccountBackToLogin => '이미 계정이 있습니다. 로그인하기';
+
+  @override
+  String get emailCodeSentCheckInbox => '인증번호가 발송되었습니다. 이메일을 확인하세요';
+
+  @override
+  String get submitSuccessTitle => '제출 완료';
+
+  @override
+  String get registerSuccessDefaultMsg => '완료되었습니다. 이메일 계정으로 로그인하세요.';
+
+  @override
+  String get goToLoginAction => '로그인하러 가기';
 }

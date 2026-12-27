@@ -32,6 +32,7 @@ import 'package:shengyu_ui_admin_im/shared/icons/shengyu_icon_font.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_empty_view.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_error_view.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/pages/tenant_switch_page.dart';
 
 class ConversationListPage extends ConsumerStatefulWidget {
@@ -260,69 +261,21 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Container(
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: ThemeColors.searchBarBg(context),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            InkWell(
-                              onTap: _handleSearch,
-                              child: Icon(
-                                ShengyuIconFont.chaxun,
-                                size: 16,
-                                color: ThemeColors.searchIcon(context),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: _searchController,
-                                focusNode: _searchFocusNode,
-                                textInputAction: TextInputAction.search,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: ThemeColors.searchText(context),
-                                ),
-                                decoration: InputDecoration(
-                                  hintText: strings.searchHint,
-                                  border: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  disabledBorder: InputBorder.none,
-                                  isCollapsed: true,
-                                  hintStyle: TextStyle(
-                                    fontSize: 14,
-                                    color: ThemeColors.searchHint(context),
-                                  ),
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                                onChanged: (_) => setState(() {}),
-                                onSubmitted: (_) => _handleSearch(),
-                              ),
-                            ),
-                            if (_searchController.text.trim().isNotEmpty)
-                              InkWell(
-                                onTap: _handleSearch,
-                                child: Icon(
-                                  ShengyuIconFont.fasong,
-                                  size: 16,
-                                  color: ThemeColors.searchIcon(context),
-                                ),
-                              ),
-                          ],
-                        ),
+                      const SizedBox(height: 6),
+                      SySearchBar(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        hintText: strings.searchHint,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (_) => _handleSearch(),
+                        onClear: () => setState(() {}),
                       ),
                     ],
                   ),
                 ),
                 Container(
                   color: ThemeColors.surface(context),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -339,6 +292,11 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
                         ),
                     ],
                   ),
+                ),
+                Divider(
+                  height: 0.6,
+                  thickness: 0.6,
+                  color: ThemeColors.divider(context).withValues(alpha: 0.85),
                 ),
                 const SizedBox(height: 8),
                 if (_inlineNoticeVisible)
@@ -467,19 +425,32 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
     return GestureDetector(
       onTap: () => TenantSwitchPage.showAsLeftSheet(context),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        color: ThemeColors.surface(context),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: ThemeColors.surface(context),
+          border: Border(
+            bottom: BorderSide(
+              color: ThemeColors.divider(context).withValues(alpha: 0.75),
+              width: 0.6,
+            ),
+          ),
+        ),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: const Color(0xFF1677FF),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: const Color(0xFF246BFD).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              alignment: Alignment.center,
               child: Text(
-                tenantName.isNotEmpty ? tenantName[0] : '?',
+                tenantName.isNotEmpty ? tenantName[0] : '企',
                 style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF246BFD),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -487,15 +458,20 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
             Expanded(
               child: Text(
                 tenantName.isNotEmpty ? tenantName : '加载中...',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
+                  color: ThemeColors.textPrimary(context),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const Icon(Icons.arrow_drop_down, color: Colors.grey, size: 20),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: ThemeColors.textSecondary(context),
+              size: 18,
+            ),
           ],
         ),
       ),

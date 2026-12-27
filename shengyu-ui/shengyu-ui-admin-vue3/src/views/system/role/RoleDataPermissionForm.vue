@@ -77,7 +77,13 @@ const message = useMessage() // 消息弹窗
 
 const dialogVisible = ref(false) // 弹窗的是否展示
 const formLoading = ref(false) // 表单的加载中：1）修改时的数据加载；2）提交的按钮禁用
-const formData = reactive({
+const formData = ref<{
+  id: number
+  name: string
+  code: string
+  dataScope: number | undefined
+  dataScopeDeptIds: number[]
+}>({
   id: 0,
   name: '',
   code: '',
@@ -98,12 +104,13 @@ const open = async (row: RoleApi.RoleVO) => {
   // 加载 Dept 列表。注意，必须放在前面，不然下面 setChecked 没数据节点
   deptOptions.value = handleTree(await DeptApi.getSimpleDeptList())
   // 设置数据
-  formData.id = row.id
-  formData.name = row.name
-  formData.code = row.code
-  formData.dataScope = row.dataScope
+  formData.value.id = row.id
+  formData.value.name = row.name
+  formData.value.code = row.code
+  formData.value.dataScope = row.dataScope
+  await nextTick()
   row.dataScopeDeptIds?.forEach((deptId: number) => {
-    treeRef.value.setChecked(deptId, true, false)
+    treeRef.value?.setChecked(deptId, true, false)
   })
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗
@@ -114,12 +121,12 @@ const submitForm = async () => {
   formLoading.value = true
   try {
     const data = {
-      roleId: formData.id,
-      dataScope: formData.dataScope,
+      roleId: formData.value.id,
+      dataScope: formData.value.dataScope!,
       dataScopeDeptIds:
-        formData.dataScope !== SystemDataScopeEnum.DEPT_CUSTOM
+        formData.value.dataScope !== SystemDataScopeEnum.DEPT_CUSTOM
           ? []
-          : treeRef.value.getCheckedKeys(false)
+          : (treeRef.value?.getCheckedKeys(false) as number[]) ?? []
     }
     await PermissionApi.assignRoleDataScope(data)
     message.success(t('common.updateSuccess'))

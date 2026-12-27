@@ -1,8 +1,11 @@
 package com.shengyu.module.platform.controller.platform.mail;
 
 import com.shengyu.framework.common.pojo.CommonResult;
+import com.shengyu.framework.common.pojo.PageParam;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.common.util.object.BeanUtils;
+import com.shengyu.framework.excel.core.util.ExcelUtils;
+import com.shengyu.framework.operatelog.core.annotations.OperateLog;
 import com.shengyu.module.platform.controller.platform.mail.vo.log.MailLogRespVO;
 import com.shengyu.module.platform.controller.platform.mail.vo.log.MailLogPageReqVO;
 import com.shengyu.module.platform.dal.dataobject.mail.MailLogDO;
@@ -17,9 +20,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
+import java.util.List;
 
 import static com.shengyu.framework.common.pojo.CommonResult.success;
+import static com.shengyu.framework.operatelog.core.enums.OperateTypeEnum.EXPORT;
 
 @Tag(name = "管理后台 - 邮件日志")
 @RestController
@@ -44,6 +51,18 @@ public class MailLogController {
     public CommonResult<MailLogRespVO> getMailTemplate(@RequestParam("id") Long id) {
         MailLogDO log = mailLogService.getMailLog(id);
         return success(BeanUtils.toBean(log, MailLogRespVO.class));
+    }
+
+    @GetMapping("/export-excel")
+    @Operation(summary = "导出邮件日志 Excel")
+    @PreAuthorize("@ps.hasPermission('system:mail-log:export')")
+    @OperateLog(type = EXPORT)
+    public void exportMailLogExcel(@Valid MailLogPageReqVO exportReqVO,
+                                   HttpServletResponse response) throws IOException {
+        exportReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
+        List<MailLogDO> list = mailLogService.getMailLogPage(exportReqVO).getList();
+        ExcelUtils.write(response, "邮件日志.xls", "数据", MailLogRespVO.class,
+                BeanUtils.toBean(list, MailLogRespVO.class));
     }
 
 }

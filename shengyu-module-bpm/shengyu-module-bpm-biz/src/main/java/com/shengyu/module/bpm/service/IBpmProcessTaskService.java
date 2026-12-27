@@ -16,7 +16,9 @@ import com.shengyu.module.bpm.controller.admin.vo.dto.TaskCirculateViewDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskJumpDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskReclaimDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskRefuseDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.TaskRemoveActorDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferDTO;
+import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BatchExecuteResultVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceSimpleVO;
@@ -215,6 +217,16 @@ public interface IBpmProcessTaskService {
     boolean appendNode(TaskAppendNodeDTO dto, boolean isMonitor);
 
     /**
+     * 查询当前活跃任务的审批参与者列表（用于减签选择）
+     */
+    List<BpmTaskActor> listTaskActors(Long taskId);
+
+    /**
+     * 减签（移除当前任务的部分参与者，至少需保留一位审批人）
+     */
+    boolean removeTaskActor(TaskRemoveActorDTO dto, boolean isMonitor);
+
+    /**
      * 执行节点跳转任务
      * @param dto 入参 数据
      * @param isMonitor 是否监控场景，true 监控场景，false 非监控场
@@ -226,6 +238,11 @@ public interface IBpmProcessTaskService {
      * 当前用户待办任务数量
      */
     Long countPendingApproval();
+
+    /**
+     * 按指定用户ID统计待我审批任务数量（支持异步线程与跨用户角标聚合）
+     */
+    Long countPendingApproval(Long userId);
 
     /**
      * 流程任务催办

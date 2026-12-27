@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/app/l10n/app_locale_controller.dart';
 import 'package:shengyu_ui_admin_im/app/l10n/app_strings.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
+import 'package:shengyu_ui_admin_im/app/theme/app_design_tokens.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/login/presentation/providers/login_providers.dart';
 import 'package:shengyu_ui_admin_im/features/login/presentation/states/login_page_state.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_error_view.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -22,6 +25,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   late final TextEditingController _passwordController;
   late final TextEditingController _mobileController;
   late final TextEditingController _smsCodeController;
+  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -52,357 +56,425 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final state = ref.watch(loginControllerProvider);
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF3A6FF7), Color(0xFFF4F6FA), Color(0xFFF4F6FA)],
-            stops: [0, 0.24, 0.24],
-          ),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton.icon(
-                      onPressed: () => _showLanguageSheet(context, ref),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.35),
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    onTap: () => _showLanguageSheet(context, ref),
+                    child: Container(
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: ThemeColors.surface(context),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: ThemeColors.divider(context)
+                              .withValues(alpha: 0.85),
+                          width: 0.8,
                         ),
                       ),
-                      icon: const AppIcon(
-                        AppIconKind.badge,
-                        size: 18,
-                        color: Colors.white,
-                      ),
-                      label: Text(
-                        _languageLabel(strings, localeState.languageMode),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.translate_rounded,
+                            size: 15,
+                            color: ThemeColors.textSecondary(context),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _languageLabel(strings, localeState.languageMode),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: ThemeColors.textPrimary(context),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 380),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 76,
-                              height: 76,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(22),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.08),
-                                    blurRadius: 20,
-                                    offset: const Offset(0, 10),
-                                  ),
-                                ],
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '钰信',
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(
-                                      color: const Color(0xFF246BFD),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            Text(
-                              strings.appName,
-                              style: Theme.of(context).textTheme.headlineMedium
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              strings.loginIntro,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: Colors.white70),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 18),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(22),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.06),
-                                    blurRadius: 24,
-                                    offset: const Offset(0, 12),
-                                  ),
-                                ],
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  18,
-                                  16,
-                                  16,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // 企业级扁平品牌头（对齐工作台与 Web SaaS 风格）
+                          Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: ImBrandColors.primary,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.lg),
                                 ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  strings.appName.isNotEmpty
+                                      ? strings.appName.substring(0, 1)
+                                      : 'S',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: InkWell(
-                                            onTap: () => ref
-                                                .read(loginControllerProvider.notifier)
-                                                .switchLoginMode(false),
-                                            child: Padding(
-                                              padding: const EdgeInsets.symmetric(vertical: 6),
-                                              child: Center(
-                                                child: Text(
-                                                  strings.usernamePasswordLogin,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .titleMedium
-                                                      ?.copyWith(
-                                                        color: !state.isPhoneLogin
-                                                            ? const Color(0xFF246BFD)
-                                                            : Theme.of(context)
-                                                                .colorScheme
-                                                                .onSurfaceVariant,
-                                                        fontWeight: !state.isPhoneLogin
-                                                            ? FontWeight.w700
-                                                            : FontWeight.w600,
-                                                      ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        if (state.enableSmsLogin)
-                                          Expanded(
-                                            child: InkWell(
-                                              onTap: () => ref
-                                                  .read(loginControllerProvider.notifier)
-                                                  .switchLoginMode(true),
-                                              child: Padding(
-                                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                                child: Center(
-                                                  child: Text(
-                                                    strings.phoneLogin,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .titleMedium
-                                                        ?.copyWith(
-                                                          color: state.isPhoneLogin
-                                                              ? const Color(0xFF246BFD)
-                                                              : Theme.of(context)
-                                                                  .colorScheme
-                                                                  .onSurfaceVariant,
-                                                          fontWeight: state.isPhoneLogin
-                                                              ? FontWeight.w700
-                                                              : FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
+                                    Text(
+                                      strings.appName,
+                                      style: TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        color: ThemeColors.textPrimary(context),
+                                      ),
                                     ),
-                                    const SizedBox(height: 18),
-                                    if (!state.isPhoneLogin) ...[
-                                      TextField(
-                                        controller: _usernameController,
-                                        onChanged: ref
-                                            .read(
-                                              loginControllerProvider.notifier,
-                                            )
-                                            .updateUsername,
-                                        decoration: InputDecoration(
-                                          labelText: strings.usernameLabel,
-                                          prefixIcon: const Padding(
-                                            padding: EdgeInsets.all(12),
-                                            child: AppIcon(
-                                              AppIconKind.personOutline,
-                                              size: 18,
-                                              color: Color(0xFF98A1B2),
-                                            ),
-                                          ),
-                                        ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      strings.loginIntro,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color:
+                                            ThemeColors.textSecondary(context),
                                       ),
-                                      const SizedBox(height: 12),
-                                      TextField(
-                                        controller: _passwordController,
-                                        obscureText: true,
-                                        onChanged: ref
-                                            .read(
-                                              loginControllerProvider.notifier,
-                                            )
-                                            .updatePassword,
-                                        decoration: InputDecoration(
-                                          labelText: strings.passwordLabel,
-                                          prefixIcon: const Padding(
-                                            padding: EdgeInsets.all(12),
-                                            child: AppIcon(
-                                              AppIconKind.folder,
-                                              size: 18,
-                                              color: Color(0xFF98A1B2),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ] else ...[
-                                      TextField(
-                                        controller: _mobileController,
-                                        keyboardType: TextInputType.phone,
-                                        onChanged: ref
-                                            .read(
-                                              loginControllerProvider.notifier,
-                                            )
-                                            .updateMobile,
-                                        decoration: const InputDecoration(
-                                          labelText: '手机号',
-                                          prefixIcon: Icon(
-                                            Icons.phone_iphone_outlined,
-                                            size: 18,
-                                            color: Color(0xFF98A1B2),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: TextField(
-                                              controller: _smsCodeController,
-                                              keyboardType: TextInputType.number,
-                                              onChanged: ref
-                                                  .read(
-                                                    loginControllerProvider.notifier,
-                                                  )
-                                                  .updateSmsCode,
-                                              decoration: const InputDecoration(
-                                                labelText: '短信验证码',
-                                                prefixIcon: Icon(
-                                                  Icons.sms_outlined,
-                                                  size: 18,
-                                                  color: Color(0xFF98A1B2),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          SizedBox(
-                                            height: 48,
-                                            child: OutlinedButton(
-                                              onPressed: (state.mobile.trim().isEmpty ||
-                                                      state.isSendingSms ||
-                                                      state.smsCountdown > 0)
-                                                  ? null
-                                                  : () => ref
-                                                      .read(loginControllerProvider.notifier)
-                                                      .sendSmsCode(),
-                                              child: Text(
-                                                state.smsCountdown > 0
-                                                    ? '${state.smsCountdown}s'
-                                                    : (state.isSendingSms
-                                                        ? '发送中...'
-                                                        : '获取验证码'),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                    if (state.error != null) ...[
-                                      const SizedBox(height: 12),
-                                      AppErrorView(
-                                        error: state.error,
-                                        onRetry: null,
-                                      ),
-                                    ],
-                                    const SizedBox(height: 18),
-                                    FilledButton(
-                                      onPressed:
-                                          state.status ==
-                                              LoginPageStatus.submitting
-                                          ? null
-                                          : () async {
-                                              await ref
-                                                  .read(
-                                                    loginControllerProvider
-                                                        .notifier,
-                                                  )
-                                                  .submit(locale: locale);
-                                              if (!context.mounted) {
-                                                return;
-                                              }
-                                              if (ref
-                                                      .read(
-                                                        loginControllerProvider,
-                                                      )
-                                                      .error ==
-                                                  null) {
-                                                context.goNamed(
-                                                  RouteNames.conversations,
-                                                );
-                                              }
-                                            },
-                                      style: FilledButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 16,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            14,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Text(strings.loginAction),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    TextButton(
-                                      onPressed: () => context.pushNamed(
-                                        RouteNames.register,
-                                      ),
-                                      child: const Text('没有账号？加入或创建企业'),
                                     ),
                                   ],
                                 ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: ThemeColors.surface(context),
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              border: Border.all(
+                                color: ThemeColors.divider(context)
+                                    .withValues(alpha: 0.85),
+                                width: 0.8,
+                              ),
                             ),
-                          ],
-                        ),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                14,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (state.enableSmsLogin) ...[
+                                    Container(
+                                      height: 36,
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        color: ThemeColors.searchBarBg(context),
+                                        borderRadius:
+                                            BorderRadius.circular(AppRadius.md),
+                                        border: Border.all(
+                                          color: ThemeColors.divider(context)
+                                              .withValues(alpha: 0.8),
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: _LoginModeTab(
+                                              label:
+                                                  strings.usernamePasswordLogin,
+                                              selected: !state.isPhoneLogin,
+                                              onTap: () => ref
+                                                  .read(loginControllerProvider
+                                                      .notifier)
+                                                  .switchLoginMode(false),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: _LoginModeTab(
+                                              label: strings.phoneLogin,
+                                              selected: state.isPhoneLogin,
+                                              onTap: () => ref
+                                                  .read(loginControllerProvider
+                                                      .notifier)
+                                                  .switchLoginMode(true),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                  ] else ...[
+                                    Text(
+                                      strings.usernamePasswordLogin,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: ThemeColors.textPrimary(context),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  if (!state.isPhoneLogin) ...[
+                                    TextField(
+                                      controller: _usernameController,
+                                      onChanged: ref
+                                          .read(
+                                            loginControllerProvider.notifier,
+                                          )
+                                          .updateUsername,
+                                      decoration: InputDecoration(
+                                        labelText: strings.usernameLabel,
+                                        prefixIcon: Icon(
+                                          Icons.person_outline_rounded,
+                                          size: 18,
+                                          color: ThemeColors.textSecondary(
+                                              context),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    TextField(
+                                      controller: _passwordController,
+                                      obscureText: _obscurePassword,
+                                      textInputAction: TextInputAction.done,
+                                      onChanged: ref
+                                          .read(
+                                            loginControllerProvider.notifier,
+                                          )
+                                          .updatePassword,
+                                      onSubmitted: (_) {
+                                        if (state.canSubmit &&
+                                            state.status !=
+                                                LoginPageStatus.submitting) {
+                                          ref
+                                              .read(
+                                                loginControllerProvider
+                                                    .notifier,
+                                              )
+                                              .submit(locale: locale);
+                                        }
+                                      },
+                                      decoration: InputDecoration(
+                                        labelText: strings.passwordLabel,
+                                        prefixIcon: Icon(
+                                          Icons.lock_outline_rounded,
+                                          size: 18,
+                                          color: ThemeColors.textSecondary(
+                                              context),
+                                        ),
+                                        suffixIcon: IconButton(
+                                          icon: Icon(
+                                            _obscurePassword
+                                                ? Icons.visibility_off_outlined
+                                                : Icons.visibility_outlined,
+                                            size: 18,
+                                            color: ThemeColors.textSecondary(
+                                                context),
+                                          ),
+                                          onPressed: () => setState(
+                                            () => _obscurePassword =
+                                                !_obscurePassword,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ] else ...[
+                                    TextField(
+                                      controller: _mobileController,
+                                      keyboardType: TextInputType.phone,
+                                      onChanged: ref
+                                          .read(
+                                            loginControllerProvider.notifier,
+                                          )
+                                          .updateMobile,
+                                      decoration: InputDecoration(
+                                        labelText: strings.phoneNumberLabel,
+                                        prefixIcon: Icon(
+                                          Icons.phone_iphone_outlined,
+                                          size: 18,
+                                          color: ThemeColors.textSecondary(
+                                              context),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: TextField(
+                                            controller: _smsCodeController,
+                                            keyboardType: TextInputType.number,
+                                            onChanged: ref
+                                                .read(
+                                                  loginControllerProvider
+                                                      .notifier,
+                                                )
+                                                .updateSmsCode,
+                                            decoration: InputDecoration(
+                                              labelText: strings.smsCodeLabel,
+                                              prefixIcon: Icon(
+                                                Icons.sms_outlined,
+                                                size: 18,
+                                                color:
+                                                    ThemeColors.textSecondary(
+                                                        context),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        SizedBox(
+                                          height: 44,
+                                          child: OutlinedButton(
+                                            onPressed: (state.mobile
+                                                        .trim()
+                                                        .isEmpty ||
+                                                    state.isSendingSms ||
+                                                    state.smsCountdown > 0)
+                                                ? null
+                                                : () => ref
+                                                    .read(
+                                                        loginControllerProvider
+                                                            .notifier)
+                                                    .sendSmsCode(),
+                                            child: Text(
+                                              state.smsCountdown > 0
+                                                  ? '${state.smsCountdown}s'
+                                                  : (state.isSendingSms
+                                                      ? strings.sendingCode
+                                                      : strings
+                                                          .getVerificationCode),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                  if (state.error != null) ...[
+                                    const SizedBox(height: 12),
+                                    AppErrorView(
+                                      error: state.error,
+                                      onRetry: null,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 18),
+                                  SizedBox(
+                                    height: 44,
+                                    child: FilledButton(
+                                      onPressed:
+                                          (!state.canSubmit ||
+                                                  state.status ==
+                                                      LoginPageStatus
+                                                          .submitting)
+                                              ? null
+                                              : () async {
+                                                  await ref
+                                                      .read(
+                                                        loginControllerProvider
+                                                            .notifier,
+                                                      )
+                                                      .submit(locale: locale);
+                                                },
+                                      child: state.status ==
+                                              LoginPageStatus.submitting
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : Text(strings.loginAction),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: [
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 6,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        onPressed: () => context.pushNamed(
+                                          RouteNames.forgotPassword,
+                                        ),
+                                        child: Text(
+                                          strings.forgotPasswordAction,
+                                        ),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 6,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        onPressed: () => context.pushNamed(
+                                          RouteNames.register,
+                                        ),
+                                        child: Text(
+                                          strings.joinOrCreateOrgAction,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 18),
-                  child: Text(
-                    'Copyright © 2026 钰信',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text(
+                  strings.loginCopyright(strings.appName),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: ThemeColors.textSecondary(context),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -455,6 +527,28 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   }
                 },
               ),
+              _LanguageOptionTile(
+                title: strings.languageModeJaTitle,
+                description: strings.languageModeJaDescription,
+                selected: state.languageMode == AppLanguageMode.ja,
+                onTap: () async {
+                  await controller.selectLanguageMode(AppLanguageMode.ja);
+                  if (context.mounted) {
+                    Navigator.of(context).pop();
+                  }
+                },
+              ),
+              _LanguageOptionTile(
+                title: strings.languageModeKoTitle,
+                description: strings.languageModeKoDescription,
+                selected: state.languageMode == AppLanguageMode.ko,
+                onTap: () async {
+                  await controller.selectLanguageMode(AppLanguageMode.ko);
+                  if (context.mounted) {
+                    Navigator.of(context).pop();
+                  }
+                },
+              ),
             ],
           ),
         );
@@ -499,6 +593,43 @@ class _LanguageOptionTile extends StatelessWidget {
               color: Color(0xFF246BFD),
             )
           : null,
+    );
+  }
+}
+
+class _LoginModeTab extends StatelessWidget {
+  const _LoginModeTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: selected ? ThemeColors.surface(context) : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected
+                ? ThemeColors.textPrimary(context)
+                : ThemeColors.textSecondary(context),
+          ),
+        ),
+      ),
     );
   }
 }

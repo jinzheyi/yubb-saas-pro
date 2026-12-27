@@ -14,8 +14,9 @@ export interface NotifyTemplateVO {
 
 export interface NotifySendReqVO {
   userId: number | null
+  userType: number
   templateCode: string
-  templateParams: Map<String, Object>
+  templateParams: Record<string, any>
 }
 
 // 查询站内信模板列表

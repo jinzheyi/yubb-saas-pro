@@ -108,7 +108,10 @@ class ProfilePage extends ConsumerWidget {
                   },
                   style: OutlinedButton.styleFrom(
                     backgroundColor: ThemeColors.surface(context),
-                    side: BorderSide.none,
+                    side: BorderSide(
+                      color: ThemeColors.divider(context),
+                      width: 0.8,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -116,8 +119,8 @@ class ProfilePage extends ConsumerWidget {
                   child: Text(
                     strings.profileLogout,
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
                       color: ThemeColors.errorText(context),
                     ),
                   ),
@@ -182,6 +185,7 @@ class ProfilePage extends ConsumerWidget {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.image,
       allowMultiple: false,
+      withData: true,
     );
     if (result == null || result.files.isEmpty || !context.mounted) {
       return;
@@ -189,6 +193,7 @@ class ProfilePage extends ConsumerWidget {
     final picked = result.files.single;
     final bytes = picked.bytes;
     if (bytes == null || bytes.isEmpty) {
+      _showToast(context, strings.profileAvatarUploadFailed, success: false);
       return;
     }
     final fileName = picked.name.isNotEmpty ? picked.name : 'avatar.jpg';
@@ -290,9 +295,10 @@ class ProfilePage extends ConsumerWidget {
 
     final success = await ref.read(avatarUploadStateProvider.notifier).delete();
 
-    if (context.mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
+    if (!context.mounted) {
+      return;
     }
+    Navigator.of(context, rootNavigator: true).pop();
 
     if (success) {
       _showToast(context, strings.profileAvatarRemoveSuccess, success: true);
@@ -412,7 +418,10 @@ class ProfilePage extends ConsumerWidget {
                   },
                   style: OutlinedButton.styleFrom(
                     backgroundColor: ThemeColors.surface(context),
-                    side: BorderSide.none,
+                    side: BorderSide(
+                      color: ThemeColors.divider(context),
+                      width: 0.8,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -420,8 +429,8 @@ class ProfilePage extends ConsumerWidget {
                   child: Text(
                     strings.profileLogout,
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
                       color: ThemeColors.errorText(context),
                     ),
                   ),
@@ -567,8 +576,16 @@ class _ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      color: const Color(0xFF3D6FF5),
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+      decoration: BoxDecoration(
+        color: ThemeColors.surface(context),
+        border: Border(
+          bottom: BorderSide(
+            color: ThemeColors.divider(context).withValues(alpha: 0.8),
+            width: 0.6,
+          ),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -589,13 +606,17 @@ class _ProfileHeader extends StatelessWidget {
                       bottom: 0,
                       child: Container(
                         padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF3D6FF5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF246BFD),
                           shape: BoxShape.circle,
+                          border: Border.all(
+                            color: ThemeColors.surface(context),
+                            width: 1.5,
+                          ),
                         ),
                         child: const Icon(
                           Icons.camera_alt,
-                          size: 14,
+                          size: 12,
                           color: Colors.white,
                         ),
                       ),
@@ -614,18 +635,18 @@ class _ProfileHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontSize: 18,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                        color: ThemeColors.textPrimary(context),
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     if (secondaryLine.isNotEmpty)
                       Text(
                         secondaryLine,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Color(0xFFDDE6FF),
-                          fontWeight: FontWeight.w500,
+                          color: ThemeColors.textSecondary(context),
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                   ],
@@ -633,15 +654,17 @@ class _ProfileHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            summary,
-            style: const TextStyle(
-              fontSize: 14,
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
+          if (summary.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              summary,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: ThemeColors.textSecondary(context),
+                fontWeight: FontWeight.w400,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -18,6 +18,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       avatarUrl: dto.avatarUrl,
       departmentName: dto.departmentName,
       postName: dto.postName,
+      sex: dto.sex,
     );
   }
 

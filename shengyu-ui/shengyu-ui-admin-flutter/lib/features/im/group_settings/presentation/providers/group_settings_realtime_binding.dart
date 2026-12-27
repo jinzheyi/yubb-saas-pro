@@ -48,6 +48,7 @@ void _handleGroupSocketEvent(
       action != 'group_member_mute_changed' &&
       action != 'group_mute_all_changed' &&
       action != 'group_owner_transferred' &&
+      action != 'group_info_updated' &&
       action != 'group_disbanded') {
     return;
   }

@@ -54,7 +54,7 @@ const toTenant = async (item: any) => {
   if (!redirect.value) {
     redirect.value = '/'
   }
-  push({ path: redirect.value || permissionStore.addRouters[0].path })
+  await push({ path: redirect.value || permissionStore.addRouters[0].path })
   location.reload();
 }
 

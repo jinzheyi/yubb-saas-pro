@@ -40,13 +40,20 @@ abstract final class DioClientFactory {
     // 非 Web 使用 IOHttpClientAdapter + 连接池优化
     configureDioAdapter(dio);
 
+    final authInterceptor = AuthInterceptor(
+      ref,
+      ref.read(refreshTokenCoordinatorProvider),
+      dio: dio,
+    );
     dio.interceptors.addAll([
       if (AppConfig.isLocalEnv) LocalHostInterceptor(dio),
-      AuthInterceptor(ref, ref.read(refreshTokenCoordinatorProvider)),
+      authInterceptor,
       TenantInterceptor(ref),
       LocaleInterceptor(ref),
       RequestIdInterceptor(),
       ApiSecurityInterceptor(dio),
+      // 必须在 ApiSecurityInterceptor 解密响应体之后拦截业务 code == 401，确保刷新令牌与失效登出全链路生效
+      authInterceptor.createResponseInterceptor(),
       WeakNetworkInterceptor(NetworkMonitorService(), dio: dio),
     ]);
     return dio;

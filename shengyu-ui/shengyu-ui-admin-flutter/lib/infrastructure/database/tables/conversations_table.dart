@@ -65,7 +65,9 @@ class Conversations extends Table {
   /// 更新时间
   DateTimeColumn get updatedAt => dateTime()();
 
-  /// === 用户隔离 ===
+  /// === 用户与租户隔离 ===
+  TextColumn get tenantId => text().withDefault(const Constant(''))();
+
   TextColumn get userId => text().withDefault(const Constant(''))();
 
   /// === 缓存时间戳（毫秒级） ===
@@ -88,5 +90,5 @@ class Conversations extends Table {
   TextColumn get groupMemberItemsJson => text().nullable()();
 
   @override
-  Set<Column> get primaryKey => {chatId};
+  Set<Column> get primaryKey => {tenantId, userId, chatId};
 }

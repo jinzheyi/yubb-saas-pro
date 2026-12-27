@@ -113,17 +113,18 @@ class MessageDao extends DatabaseAccessor<ImDatabase> with _$MessageDaoMixin {
         .then((list) => list.length);
   }
 
-  /// 【新增】查询特定会话的消息列表（带用户隔离，按发送时间升序）
+  /// 【新增】查询特定会话最新 N 条消息（带用户隔离，返回结果按发送时间升序）
   Future<List<Message>> getMessagesByChatIdForUser({
     required String userId,
     required String chatId,
     int limit = 500,
-  }) {
-    return (select(messages)
+  }) async {
+    final rows = await (select(messages)
           ..where((m) => m.userId.equals(userId) & m.chatId.equals(chatId))
-          ..orderBy([(m) => OrderingTerm.asc(m.sentAt)])
+          ..orderBy([(m) => OrderingTerm.desc(m.sentAt)])
           ..limit(limit))
         .get();
+    return rows.reversed.toList();
   }
 
   /// 【新增】获取历史消息（在某个时间点之前，带用户隔离）

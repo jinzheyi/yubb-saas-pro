@@ -72,7 +72,8 @@ public class ImConversationServiceImpl implements ImConversationService {
         if (conversationType == null || targetId == null || targetId <= 0L) {
             return false;
         }
-        if (ImConversationTypeEnum.isGroup(conversationType)) {
+        if (ImConversationTypeEnum.isGroup(conversationType)
+                || ImConversationTypeEnum.isServiceAccount(conversationType)) {
             return true;
         }
         return targetName != null && !targetName.trim().isEmpty();
@@ -414,6 +415,10 @@ public class ImConversationServiceImpl implements ImConversationService {
                                 } else if (group != null) {
                                     fillSyncItemFromGroup(item, group, state, syncGroupMemberItemsMap);
                                 }
+                            } else if (ImConversationTypeEnum.isServiceAccount(chat.getChatType())) {
+                                item.setTargetId(com.shengyu.module.system.api.im.ImServiceAccountApi.OA_ASSISTANT_VIRTUAL_ID);
+                                item.setTargetName("办公助手");
+                                item.setTargetAvatar("");
                             } else {
                                 Long otherUserId = Objects.equals(chat.getSingleUser1(), userId) ? chat.getSingleUser2() : chat.getSingleUser1();
                                 item.setTargetId(otherUserId);
@@ -1140,6 +1145,10 @@ public class ImConversationServiceImpl implements ImConversationService {
                     // 正常在群：使用实时数据
                     fillConversationFromGroup(respVO, group, chatUser, groupMemberAvatarsMap, groupMemberItemsMap);
                 }
+            } else if (ImConversationTypeEnum.isServiceAccount(chat.getChatType())) {
+                respVO.setTargetId(com.shengyu.module.system.api.im.ImServiceAccountApi.OA_ASSISTANT_VIRTUAL_ID);
+                respVO.setTargetName("办公助手");
+                respVO.setTargetAvatar("");
             } else {
                 Long otherUserId = Objects.equals(chat.getSingleUser1(), userId) ? chat.getSingleUser2() : chat.getSingleUser1();
                 respVO.setTargetId(otherUserId);
@@ -1413,7 +1422,41 @@ public class ImConversationServiceImpl implements ImConversationService {
         if (ImMessageTypeEnum.isSticker(messageType)) {
             return "[动画表情]";
         }
+        if (Objects.equals(messageType, ImMessageTypeEnum.CUSTOM.getType())) {
+            String customPreview = extractBpmCardPreview(raw, extra);
+            if (customPreview != null) {
+                return customPreview;
+            }
+            return "[卡片消息]";
+        }
         return "[消息]";
+    }
+
+    private String extractBpmCardPreview(String raw, String extra) {
+        String candidate = (raw != null && raw.trim().startsWith("{")) ? raw
+                : (extra != null && extra.trim().startsWith("{") ? extra : null);
+        if (candidate == null) {
+            return null;
+        }
+        try {
+            JSONObject obj = JSONUtil.parseObj(candidate);
+            String type = obj.getStr("type", "");
+            if ("BPM_APPROVAL_CARD".equalsIgnoreCase(type)) {
+                String title = obj.getStr("title", obj.getStr("processName", "审批任务"));
+                return "[待审批] " + title;
+            }
+            if ("BPM_NOTICE_CARD".equalsIgnoreCase(type)) {
+                String title = obj.getStr("title", obj.getStr("processName", "审批通知"));
+                String stateText = obj.getStr("cardStateText", "审批通知");
+                return "[" + stateText + "] " + title;
+            }
+            if ("BPM_SHARE_CARD".equalsIgnoreCase(type)) {
+                String title = obj.getStr("title", obj.getStr("processName", "审批单"));
+                return "[审批单] " + title;
+            }
+        } catch (Exception ignore) {
+        }
+        return null;
     }
 
     /**

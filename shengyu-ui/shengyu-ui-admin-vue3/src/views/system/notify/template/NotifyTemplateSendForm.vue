@@ -74,7 +74,7 @@ const formData = ref({
   userId: undefined,
   userType: 1,
   templateCode: '',
-  templateParams: new Map()
+  templateParams: {} as Record<string, any>
 })
 const formRules = reactive({
   userId: [{ required: true, message: '用户编号不能为空', trigger: 'change' }],

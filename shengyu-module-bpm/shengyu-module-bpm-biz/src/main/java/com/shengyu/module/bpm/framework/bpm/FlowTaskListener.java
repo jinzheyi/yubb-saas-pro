@@ -5,10 +5,10 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.text.CharSequenceUtil;
 import cn.hutool.core.util.BooleanUtil;
 import com.shengyu.framework.bpm.common.enums.ActorType;
+import com.shengyu.framework.bpm.common.enums.ApprovalActionType;
 import com.shengyu.framework.bpm.common.enums.NodeSetType;
 import com.shengyu.framework.bpm.common.enums.PerformType;
 import com.shengyu.framework.bpm.common.enums.TaskEventType;
-import com.shengyu.framework.bpm.common.enums.TaskType;
 import com.shengyu.framework.bpm.common.util.BpmAssert;
 import com.shengyu.framework.bpm.core.BpmEngine;
 import com.shengyu.framework.bpm.core.core.BpmCreator;
@@ -57,6 +57,8 @@ public class FlowTaskListener implements TaskListener {
     private com.shengyu.framework.bpm.core.mapper.BpmExtInstanceMapper bpmExtInstanceMapper;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private BpmNodeHandlerExecutor bpmNodeHandlerExecutor;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImBpmNotifySender imBpmNotifySender;
 
     @Override
     public boolean notify(TaskEventType eventType, Supplier<BpmTask> supplier, List<BpmTaskActor> taskActors,
@@ -87,6 +89,7 @@ public class FlowTaskListener implements TaskListener {
 
         AtomicBoolean ccSystem = new AtomicBoolean(false);
         BpmProcessApproval approval = new BpmProcessApproval();
+        PerformType performType = null;
         if (bpmTask != null) {
             approval.setInstanceId(bpmTask.getInstanceId());
             approval.setTenantId(bpmTask.getTenantId());
@@ -96,10 +99,15 @@ public class FlowTaskListener implements TaskListener {
             } else {
                 approval.setTaskName(bpmTask.getTaskName());
             }
-            PerformType performType = PerformType.get(bpmTask.getPerformType());
+            performType = PerformType.get(bpmTask.getPerformType());
             if (performType == PerformType.start && eventType == TaskEventType.start) {
-                approval.setType(1);
+                approval.setType(ApprovalActionType.START.getCode());
             } else {
+                if (performType == PerformType.start
+                        && (eventType == TaskEventType.complete || eventType == TaskEventType.restart)) {
+                    // 发起人节点重新提交（驳回/撤回后再次提交）
+                    approval.setType(ApprovalActionType.RESUBMIT.getCode());
+                }
                 NodeModel currentNodeModel = getNodeModel(bpmTask, nodeModel);
                 boolean saveContent = false;
                 ApprovalContent content = new ApprovalContent();
@@ -140,6 +148,18 @@ public class FlowTaskListener implements TaskListener {
                         }
                         saveContent = true;
                     }
+                } else if (TaskEventType.removeTaskActor.eq(eventType)) {
+                    if (CollUtil.isNotEmpty(taskActors)) {
+                        List<NodeAssignee> removedList = taskActors.stream().map(NodeAssignee::of).collect(Collectors.toList());
+                        content.setNodeUserList(removedList);
+                        if (CharSequenceUtil.isBlank(content.getOpinion())) {
+                            String names = taskActors.stream()
+                                    .map(a -> CharSequenceUtil.isNotBlank(a.getActorName()) ? a.getActorName() : a.getActorId())
+                                    .collect(Collectors.joining("、"));
+                            content.setOpinion("减签移除审批人：" + names);
+                        }
+                    }
+                    saveContent = true;
                 }
                 String callProcess = currentNodeModel != null ? currentNodeModel.getCallProcess() : null;
                 if (StringUtils.hasLength(callProcess)) {
@@ -159,9 +179,13 @@ public class FlowTaskListener implements TaskListener {
             if (ccSystem.get()) {
                 eventType = TaskEventType.cc;
             }
-            approval.setType(getType(eventType));
+            approval.setType(ApprovalActionType.fromTaskEvent(eventType, performType).getCode());
         }
-        return bpmProcessApprovalService.save(approval);
+        boolean saved = bpmProcessApprovalService.save(approval);
+        if (imBpmNotifySender != null) {
+            imBpmNotifySender.onTaskLifecycleEvent(eventType, bpmTask, taskActors, taskCreator);
+        }
+        return saved;
     }
 
     private boolean handleCreateEvent(BpmTask bpmTask, List<BpmTaskActor> taskActors, NodeModel nodeModel,
@@ -201,63 +225,5 @@ public class FlowTaskListener implements TaskListener {
             return processModel.getNode(bpmTask.getTaskKey());
         }
         return nodeModel;
-    }
-
-    private int getType(TaskEventType eventType) {
-        int type = 3;
-        if (eventType == TaskEventType.start) {
-            type = 1;
-        } else if (eventType == TaskEventType.cc) {
-            type = 2;
-        } else if (eventType == TaskEventType.createCc) {
-            type = 501;
-        } else if (eventType == TaskEventType.reject) {
-            type = 4;
-        } else if (eventType == TaskEventType.claimRole) {
-            type = 5;
-        } else if (eventType == TaskEventType.claimDepartment) {
-            type = 502;
-        } else if (eventType == TaskEventType.jump) {
-            type = 8;
-        } else if (eventType == TaskEventType.routeJump) {
-            type = 503;
-        } else if (eventType == TaskEventType.rejectJump) {
-            type = 504;
-        } else if (eventType == TaskEventType.reApproveJump) {
-            type = 505;
-        } else if (eventType == TaskEventType.transfer) {
-            type = 6;
-        } else if (eventType == TaskEventType.delegate) {
-            type = 7;
-        } else if (eventType == TaskEventType.reclaim) {
-            type = 9;
-        } else if (eventType == TaskEventType.resume) {
-            type = 10;
-        } else if (eventType == TaskEventType.revoke) {
-            type = 15;
-        } else if (eventType == TaskEventType.withdraw) {
-            type = 506;
-        } else if (eventType == TaskEventType.terminate) {
-            type = 16;
-        } else if (eventType == TaskEventType.timeout) {
-            type = 17;
-        } else if (eventType == TaskEventType.delegateResolve) {
-            type = 18;
-        } else if (eventType == TaskEventType.autoJump) {
-            type = 19;
-        } else if (eventType == TaskEventType.autoComplete) {
-            type = 20;
-        } else if (eventType == TaskEventType.autoReject) {
-            type = 21;
-        } else if (eventType == TaskEventType.callProcess) {
-            type = 22;
-        } else if (eventType == TaskEventType.trigger) {
-            type = 23;
-        } else if (eventType == TaskEventType.circulate) {
-            type = TaskType.circulate.getValue();
-        } else if (eventType == TaskEventType.createCirculate) {
-            type = 507;
-        }
-        return type;
     }
 }

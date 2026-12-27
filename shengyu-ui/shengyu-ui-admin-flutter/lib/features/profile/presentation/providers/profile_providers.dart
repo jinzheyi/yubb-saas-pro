@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
+import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/features/profile/domain/entities/user_profile.dart';
 import 'package:shengyu_ui_admin_im/features/profile/domain/repositories/profile_repository.dart';
 import 'package:shengyu_ui_admin_im/features/profile/infrastructure/datasources/profile_remote_data_source.dart';
@@ -98,8 +99,11 @@ class AvatarUploadNotifier extends StateNotifier<AvatarUploadState> {
       // 6. 刷新会话列表
       _ref.invalidate(conversationListControllerProvider);
 
-      // 7. 刷新技术通讯录
+      // 7. 刷新通讯录与成员详情缓存
       _ref.invalidate(contactsPageControllerProvider);
+      _ref.invalidate(contactProfileProvider);
+      _ref.invalidate(departmentMembersProvider);
+      _ref.invalidate(groupMembersFutureProvider);
 
       state = const AvatarUploadState();
       return true;
@@ -131,6 +135,9 @@ class AvatarUploadNotifier extends StateNotifier<AvatarUploadState> {
       _ref.invalidate(currentUserProfileProvider);
       _ref.invalidate(conversationListControllerProvider);
       _ref.invalidate(contactsPageControllerProvider);
+      _ref.invalidate(contactProfileProvider);
+      _ref.invalidate(departmentMembersProvider);
+      _ref.invalidate(groupMembersFutureProvider);
 
       state = const AvatarUploadState();
       return true;

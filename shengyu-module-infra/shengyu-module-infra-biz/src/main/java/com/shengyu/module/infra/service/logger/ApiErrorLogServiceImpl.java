@@ -6,7 +6,7 @@ import com.shengyu.module.infra.api.logger.dto.ApiErrorLogCreateReqDTO;
 import com.shengyu.module.infra.controller.platform.logger.vo.apierrorlog.ApiErrorLogPageReqVO;
 import com.shengyu.module.infra.dal.dataobject.logger.ApiErrorLogDO;
 import com.shengyu.module.infra.dal.mysql.logger.ApiErrorLogMapper;
-import com.shengyu.module.infra.enums.logger.ApiErrorLogProcessStatusEnum;
+import com.shengyu.framework.common.enums.logger.ApiErrorLogProcessStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;

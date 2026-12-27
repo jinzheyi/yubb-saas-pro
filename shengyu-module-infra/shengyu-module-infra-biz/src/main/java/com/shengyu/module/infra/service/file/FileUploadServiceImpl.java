@@ -65,7 +65,7 @@ public class FileUploadServiceImpl implements FileUploadService {
     private FileMapper fileMapper;
 
     @Resource
-    private com.shengyu.module.infra.framework.file.config.FileUploadValidator fileUploadValidator;
+    private com.shengyu.framework.file.core.validate.FileUploadValidator fileUploadValidator;
 
     @Override
     @SneakyThrows

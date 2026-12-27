@@ -22,9 +22,15 @@ class WeakNetworkInterceptor extends Interceptor {
           error: '网络连接已断开，请检查网络设置',
         ));
       } else if (networkMonitor.isWeakNetwork) {
-        // 弱网：增加重试
+        // 弱网：仅对幂等请求（GET/HEAD/OPTIONS 或显式标记 idempotent）进行自动重试，防止 POST/PUT/DELETE 重复提交
+        final method = err.requestOptions.method.toUpperCase();
+        final isIdempotent =
+            method == 'GET' ||
+            method == 'HEAD' ||
+            method == 'OPTIONS' ||
+            err.requestOptions.extra['idempotent'] == true;
         final retryCount = err.requestOptions.extra['retryCount'] as int? ?? 0;
-        if (retryCount < 2) {
+        if (isIdempotent && retryCount < 2) {
           err.requestOptions.extra['retryCount'] = retryCount + 1;
           // 延迟后重试
           Future.delayed(const Duration(milliseconds: 500)).then((_) {
@@ -33,6 +39,8 @@ class WeakNetworkInterceptor extends Interceptor {
               onError: (e) => handler.reject(err),
             );
           });
+        } else if (!isIdempotent) {
+          handler.next(err);
         } else {
           handler.reject(DioException(
             requestOptions: err.requestOptions,

@@ -75,6 +75,14 @@ class SocketSessionCoordinator {
       return;
     }
 
+    if (previousSession.tenantId != next.tenantId ||
+        previousSession.userId != next.userId) {
+      await _socketClient.disconnect();
+      await _socketClient.connect();
+      await _socketClient.auth(next);
+      return;
+    }
+
     if (previousSession.accessToken != next.accessToken) {
       await _socketClient.reauth(next);
       return;

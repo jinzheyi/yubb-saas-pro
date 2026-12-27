@@ -13,7 +13,7 @@ import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/con
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/contacts_section_widgets.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
-import 'package:shengyu_ui_admin_im/shared/icons/shengyu_icon_font.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 
 class OrgBrowserPage extends ConsumerStatefulWidget {
@@ -75,100 +75,30 @@ class _OrgBrowserPageState extends ConsumerState<OrgBrowserPage> {
     }
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        leading: const ContactsBackButton(),
-        centerTitle: true,
-        title: Text(strings.contactsOrganization),
+      appBar: ImSubPageAppBar(
+        title: strings.contactsOrganization,
+        showBottomBorder: false,
       ),
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            // ===== Header + Search Bar (1:1 对齐会话列表页) =====
             Container(
               color: ThemeColors.surface(context),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Column(
-                children: [
-                  // 标题行
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          strings.contactsOrganization,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: ThemeColors.textPrimary(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  // 搜索框（1:1 对齐会话列表页）
-                  Container(
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: ThemeColors.searchBarBg(context),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        InkWell(
-                          onTap: _searchController.text.trim().isNotEmpty
-                              ? _handleSearch
-                              : null,
-                          child: Icon(
-                            ShengyuIconFont.chaxun,
-                            size: 16,
-                            color: _searchController.text.trim().isNotEmpty
-                                ? ThemeColors.searchIcon(context)
-                                : ThemeColors.searchHint(context),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            focusNode: _searchFocusNode,
-                            textInputAction: TextInputAction.search,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: ThemeColors.searchText(context),
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '搜索组织架构',
-                              border: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              isCollapsed: true,
-                              hintStyle: TextStyle(
-                                fontSize: 14,
-                                color: ThemeColors.searchHint(context),
-                              ),
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: (_) => setState(() {}),
-                            onSubmitted: (_) => _handleSearch(),
-                          ),
-                        ),
-                        if (_searchController.text.trim().isNotEmpty)
-                          InkWell(
-                            onTap: _handleSearch,
-                            child: Icon(
-                              ShengyuIconFont.fasong,
-                              size: 16,
-                              color: ThemeColors.searchIcon(context),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: SySearchBar(
+                controller: _searchController,
+                focusNode: _searchFocusNode,
+                hintText: '搜索组织架构',
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _handleSearch(),
+                onClear: _handleSearch,
               ),
+            ),
+            Divider(
+              height: 0.6,
+              thickness: 0.6,
+              color: ThemeColors.divider(context).withValues(alpha: 0.85),
             ),
             // ===== 内容区域 =====
             Expanded(
@@ -278,21 +208,25 @@ class _OrgBrowserPageState extends ConsumerState<OrgBrowserPage> {
     }
     final searchedMembersByDept = <String, List<ContactDirectoryItem>>{};
     final tree = _buildTree(departments);
-    // 只用根部门搜一次，后端会自动搜索该部门及其所有子部门
-    if (tree.isNotEmpty) {
-      final rootDeptId = tree.first.department.deptId;
-      final allMembers = await ref
-          .read(contactsRepositoryProvider)
-          .getContactsByDepartment(rootDeptId, keyword: keyword);
-      // 按部门分组
-      for (final member in allMembers) {
-        final deptId = member.departmentId;
-        if (deptId.isNotEmpty) {
-          searchedMembersByDept
-              .putIfAbsent(deptId, () => <ContactDirectoryItem>[])
-              .add(member);
+    try {
+      for (final root in tree) {
+        final allMembers = await ref
+            .read(contactsRepositoryProvider)
+            .getContactsByDepartment(root.department.deptId, keyword: keyword);
+        for (final member in allMembers) {
+          final deptId = member.departmentId;
+          if (deptId.isNotEmpty) {
+            searchedMembersByDept
+                .putIfAbsent(deptId, () => <ContactDirectoryItem>[])
+                .add(member);
+          }
         }
       }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _searching = false);
+      }
+      return;
     }
     if (!mounted || _searchController.text.trim() != keyword) {
       return;
@@ -447,10 +381,12 @@ class _OrgBrowserPageState extends ConsumerState<OrgBrowserPage> {
     final widgets = <Widget>[];
     final forceExpandForSearch = _searchController.text.trim().isNotEmpty;
     for (final node in nodes) {
+      final canExpand =
+          node.children.isNotEmpty || node.department.memberCount > 0;
       final expanded =
           forceExpandForSearch ||
           _expandedIds.contains(node.department.deptId) ||
-          depth == 0;
+          (depth == 0 && _expandedIds.isEmpty);
       final members =
           _searchedMembersByDept[node.department.deptId] ??
           _loadedMembersByDept[node.department.deptId] ??
@@ -464,8 +400,8 @@ class _OrgBrowserPageState extends ConsumerState<OrgBrowserPage> {
           selectionMode: widget.args.selectionMode,
           singleSelection: _isSingleSelection,
           selected: deptSelected,
-          hasChildren: node.children.isNotEmpty,
-          onToggleExpand: node.children.isEmpty
+          hasChildren: canExpand,
+          onToggleExpand: !canExpand
               ? null
               : () {
                   unawaited(_loadMembersForDept(node.department.deptId));
@@ -481,7 +417,7 @@ class _OrgBrowserPageState extends ConsumerState<OrgBrowserPage> {
             if (!widget.args.selectionMode) {
               unawaited(_loadMembersForDept(node.department.deptId));
               setState(() {
-                if (node.children.isNotEmpty) {
+                if (canExpand) {
                   if (expanded) {
                     _expandedIds.remove(node.department.deptId);
                   } else {
@@ -494,7 +430,7 @@ class _OrgBrowserPageState extends ConsumerState<OrgBrowserPage> {
             if (_isSingleSelection) {
               unawaited(_loadMembersForDept(node.department.deptId));
               setState(() {
-                if (node.children.isNotEmpty) {
+                if (canExpand) {
                   if (expanded) {
                     _expandedIds.remove(node.department.deptId);
                   } else {
@@ -716,7 +652,7 @@ class _OrgDeptTile extends StatelessWidget {
             if (selectionMode && !singleSelection)
               Padding(
                 padding: const EdgeInsets.only(right: 12),
-                child: Checkbox(value: selected, onChanged: (_) => onTap()),
+                child: SyCheckBox(checked: selected, onChanged: (_) => onTap()),
               ),
             SizedBox(
               width: 20,
@@ -793,7 +729,7 @@ class _OrgMemberTile extends StatelessWidget {
                             ? Theme.of(context).colorScheme.primary
                             : const Color(0xFF98A2B3),
                       )
-                    : Checkbox(value: selected, onChanged: (_) => onTap()),
+                    : SyCheckBox(checked: selected, onChanged: (_) => onTap()),
               ),
             ContactsInitialAvatar(
               name: member.name,

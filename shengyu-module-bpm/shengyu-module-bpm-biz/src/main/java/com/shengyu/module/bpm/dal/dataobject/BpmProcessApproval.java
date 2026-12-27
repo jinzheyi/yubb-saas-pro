@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.shengyu.framework.bpm.common.enums.ApprovalActionType;
 import com.shengyu.framework.bpm.core.entity.BpmBaseDO;
 import com.shengyu.framework.bpm.common.dto.FlowApprovalContent;
 
@@ -41,9 +43,7 @@ public class BpmProcessApproval extends BpmBaseDO {
      */
     private String taskKey;
 
-    @Schema(description = "审批类型 -1，待审 0，评论 1，发起 2，抄送 3，办理 4，驳回 5，认领 6，转办 7，委派 8，跳转 9，拿回 10，唤醒 " +
-            "11，前加签 12，并加签 13，后加签 14，减签 15，撤销 16，终止 17，超时 18，委派归还任务 19，自动跳转 20，自动完成 21，自动拒绝 " +
-            "22，调用外部流程任务【办理子流程】 23，触发器任务")
+    @Schema(description = "审批动作编码，权威枚举见 shengyu-core ApprovalActionType")
     private Integer type;
 
     /**
@@ -56,6 +56,30 @@ public class BpmProcessApproval extends BpmBaseDO {
      * 附件 json 内容
      */
     private String attachments;
+
+    /**
+     * 审批动作唯一英文标识（服务端自描述输出，多端无需硬编码枚举表）
+     */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public String getTypeKey() {
+        return ApprovalActionType.keyOf(this.type);
+    }
+
+    /**
+     * 审批动作标准中文名称（服务端自描述输出，多端直接渲染）
+     */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public String getTypeName() {
+        return ApprovalActionType.labelOf(this.type);
+    }
+
+    /**
+     * 审批动作语义色板（primary / success / danger / warning / info）
+     */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public String getTypeTone() {
+        return ApprovalActionType.toneOf(this.type);
+    }
 
 }
 

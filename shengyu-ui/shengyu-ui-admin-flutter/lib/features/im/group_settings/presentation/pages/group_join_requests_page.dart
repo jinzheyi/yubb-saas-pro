@@ -5,6 +5,7 @@ import 'package:shengyu_ui_admin_im/app/router/route_args/group_context_args.dar
 import 'package:shengyu_ui_admin_im/features/im/group_settings/domain/entities/group_join_request_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 
 enum _JoinRequestTab { pending, processed }
@@ -49,7 +50,7 @@ class _GroupJoinRequestsPageState extends ConsumerState<GroupJoinRequestsPage> {
     final strings = AppLocalizations.of(context);
     final pendingSelected = _activeTab == _JoinRequestTab.pending;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: ThemeColors.scaffoldBg(context),
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.chevron_left_rounded, size: 22),
@@ -61,7 +62,7 @@ class _GroupJoinRequestsPageState extends ConsumerState<GroupJoinRequestsPage> {
       body: Column(
         children: [
           Container(
-            color: Colors.white,
+            color: ThemeColors.surface(context),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             child: Row(
               children: [
@@ -161,7 +162,7 @@ class _GroupJoinRequestsPageState extends ConsumerState<GroupJoinRequestsPage> {
           margin: const EdgeInsets.symmetric(horizontal: 16),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ThemeColors.surface(context),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(

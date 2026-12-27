@@ -13,6 +13,8 @@ import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
 import 'package:shengyu_ui_admin_im/infrastructure/cache/im_cache_manager.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 
@@ -590,14 +592,12 @@ class _ForwardCombineDetailPageState
     final headerCount = hasHeader ? 1 : 0;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _title.isNotEmpty ? _title : strings.chatForwardCombineDetailTitle,
-        ),
-        elevation: 0,
-        scrolledUnderElevation: 0.5,
+      appBar: ImSubPageAppBar(
+        title: _title.isNotEmpty
+            ? _title
+            : strings.chatForwardCombineDetailTitle,
       ),
-      backgroundColor: Colors.white,
+      backgroundColor: ThemeColors.surface(context),
       body: _loading
           ? Center(
               child: Column(

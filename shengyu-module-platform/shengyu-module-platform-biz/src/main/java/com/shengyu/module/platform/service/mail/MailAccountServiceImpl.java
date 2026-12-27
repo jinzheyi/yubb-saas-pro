@@ -48,10 +48,16 @@ public class MailAccountServiceImpl implements MailAccountService {
     @CacheEvict(value = RedisKeyConstants.MAIL_ACCOUNT, key = "#updateReqVO.id")
     public void updateMailAccount(MailAccountSaveReqVO updateReqVO) {
         // 校验是否存在
-        validateMailAccountExists(updateReqVO.getId());
+        MailAccountDO existing = mailAccountMapper.selectById(updateReqVO.getId());
+        if (existing == null) {
+            throw exception(MAIL_ACCOUNT_NOT_EXISTS);
+        }
 
-        // 更新
+        // 更新（防止脱敏掩码回写覆盖原密码）
         MailAccountDO updateObj = BeanUtils.toBean(updateReqVO, MailAccountDO.class);
+        if ("******".equals(updateReqVO.getPassword())) {
+            updateObj.setPassword(existing.getPassword());
+        }
         mailAccountMapper.updateById(updateObj);
     }
 

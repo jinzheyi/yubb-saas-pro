@@ -10,26 +10,8 @@
       <el-form-item :label="$t('ui.templateContent')" prop="content">
         <Editor :model-value="formData.content" height="150px" readonly />
       </el-form-item>
-      <el-form-item :label="$t('v.k0378')" prop="toMails">
-        <el-input-tag
-          v-model="formData.toMails"
-          :placeholder="$t('v.k0658')"
-          class="!w-full"
-        />
-      </el-form-item>
-      <el-form-item :label="$t('v.k0339')" prop="ccMails">
-        <el-input-tag
-          v-model="formData.ccMails"
-          :placeholder="$t('v.k0654')"
-          class="!w-full"
-        />
-      </el-form-item>
-      <el-form-item :label="$t('v.k0257')" prop="bccMails">
-        <el-input-tag
-          v-model="formData.bccMails"
-          :placeholder="$t('v.k0643')"
-          class="!w-full"
-        />
+      <el-form-item :label="$t('v.k0378')" prop="mail">
+        <el-input v-model="formData.mail" :placeholder="$t('v.k0658')" />
       </el-form-item>
       <el-form-item
         v-for="param in formData.params"
@@ -61,13 +43,15 @@ const formLoading = ref(false) // 表单的加载中：1）修改时的数据加
 const formData = ref({
   content: '',
   params: {},
-  toMails: [],
-  ccMails: [],
-  bccMails: [],
+  mail: '',
   templateCode: '',
   templateParams: new Map()
 })
 const formRules = reactive({
+  mail: [
+    { required: true, message: '接收邮箱不能为空', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱格式', trigger: ['blur', 'change'] }
+  ],
   templateCode: [{ required: true, message: '模版编号不能为空', trigger: 'blur' }],
   templateParams: {}
 })
@@ -124,9 +108,7 @@ const resetForm = () => {
   formData.value = {
     content: '',
     params: {},
-    toMails: [],
-    ccMails: [],
-    bccMails: [],
+    mail: '',
     templateCode: '',
     templateParams: new Map()
   }

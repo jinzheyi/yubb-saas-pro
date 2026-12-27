@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_mode_controller.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class ThemeSettingsPage extends ConsumerStatefulWidget {
   const ThemeSettingsPage({super.key});
@@ -50,19 +51,15 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage> {
 
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.chevron_left_rounded, size: 22),
-          onPressed: () {
-            if (hasChanges) {
-              _showCancelConfirm(context);
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-        centerTitle: true,
-        title: Text(strings.settingsThemeMode),
+      appBar: ImSubPageAppBar(
+        title: strings.settingsThemeMode,
+        onBack: () {
+          if (hasChanges) {
+            _showCancelConfirm(context);
+          } else {
+            Navigator.of(context).maybePop();
+          }
+        },
         actions: [
           TextButton(
             onPressed: hasChanges
@@ -85,7 +82,11 @@ class _ThemeSettingsPageState extends ConsumerState<ThemeSettingsPage> {
           Container(
             decoration: BoxDecoration(
               color: ThemeColors.surface(context),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: ThemeColors.divider(context).withValues(alpha: 0.85),
+                width: 0.8,
+              ),
             ),
             child: Column(
               children: [

@@ -112,7 +112,8 @@ CREATE TABLE `im_call_participant` (
   UNIQUE KEY `uk_call_user_device` (`call_id`,`user_id`,`device_id`,`deleted`) USING BTREE,
   KEY `idx_call_id` (`call_id`) USING BTREE,
   KEY `idx_user_id` (`user_id`) USING BTREE,
-  KEY `idx_tenant` (`tenant_id`) USING BTREE
+  KEY `idx_tenant` (`tenant_id`) USING BTREE,
+  KEY `idx_im_chat_service_user` (`tenant_id`,`chat_type`,`service_code`,`single_user1`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='IM 通话参与者表（群组通话）';
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `im_call_record`;
@@ -174,6 +175,7 @@ CREATE TABLE `im_chat` (
   `single_user1` bigint DEFAULT NULL COMMENT '单聊用户1(较小ID)',
   `single_user2` bigint DEFAULT NULL COMMENT '单聊用户2(较大ID)',
   `group_id` bigint DEFAULT NULL COMMENT '群ID',
+  `service_code` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '服务号编码（chat_type=3 时使用，如 oa_assistant）',
   `last_sequence` bigint NOT NULL DEFAULT '0' COMMENT '会话内消息序列号水位（自增）',
   `status` tinyint NOT NULL DEFAULT '1' COMMENT '状态(1-正常 2-已解散)',
   `creator` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT '' COMMENT '创建者',
@@ -3745,5 +3747,38 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
+
+
+-- ----------------------------
+-- Table structure for system_notice_read & system_workbench_user_pref (Stage 1 IM Workbench)
+-- ----------------------------
+DROP TABLE IF EXISTS `system_notice_read`;
+CREATE TABLE `system_notice_read` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `tenant_id` bigint NOT NULL DEFAULT '0' COMMENT '租户ID',
+  `notice_id` bigint NOT NULL COMMENT '公告ID(system_notice.id)',
+  `user_id` bigint NOT NULL COMMENT '阅读人ID',
+  `read_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '首次阅读时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tenant_notice_user` (`tenant_id`,`notice_id`,`user_id`),
+  KEY `idx_tenant_user` (`tenant_id`,`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='企业公告已读回执';
+
+DROP TABLE IF EXISTS `system_workbench_user_pref`;
+CREATE TABLE `system_workbench_user_pref` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `tenant_id` bigint NOT NULL DEFAULT '0' COMMENT '租户ID',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `common_app_codes` text COLLATE utf8mb4_unicode_ci COMMENT '用户自定义常用应用编码有序JSON数组',
+  `layout_mode` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'GRID' COMMENT '视图模式(GRID/LIST)',
+  `collapsed_groups` text COLLATE utf8mb4_unicode_ci COMMENT '折叠的分组编码JSON数组',
+  `creator` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tenant_user` (`tenant_id`,`user_id`,`deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='员工工作台个性化配置';
 
 SET FOREIGN_KEY_CHECKS = 1;

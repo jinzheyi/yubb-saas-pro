@@ -46,6 +46,10 @@ import java.util.Map;
 import java.util.Set;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import com.shengyu.framework.tenant.core.datasource.TenantDataSourceRouter;
+import com.shengyu.module.platform.dal.dataobject.datasource.TenantDataSourceBindingDO;
+import com.shengyu.module.platform.dal.mysql.datasource.TenantDataSourceBindingMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -82,6 +86,10 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
 
     @Resource
     private PlatformOAuth2ClientService platformOAuth2ClientService;
+    @Resource
+    private ObjectProvider<TenantDataSourceBindingMapper> bindingMapperProvider;
+    @Resource
+    private ObjectProvider<TenantDataSourceRouter> tenantDataSourceRouterProvider;
 
     @Override
     public List<Long> getTenantIdList() {
@@ -261,6 +269,18 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
         tenantMapper.deleteById(id);
         // 联动清理租户级 OAuth2 客户端覆盖配置（删除后自然回退全局默认，保留会造成脏数据）
         platformOAuth2ClientService.deleteTenantOAuth2ClientsByTenantId(id);
+        // 联动清理租户数据源路由绑定并失效 L1 路由缓存
+        TenantDataSourceBindingMapper bindingMapper = bindingMapperProvider.getIfAvailable();
+        if (bindingMapper != null) {
+            TenantDataSourceBindingDO binding = bindingMapper.selectByTenantId(id);
+            if (binding != null) {
+                bindingMapper.deleteById(binding.getId());
+            }
+        }
+        TenantDataSourceRouter router = tenantDataSourceRouterProvider.getIfAvailable();
+        if (router != null) {
+            router.evictRoute(id);
+        }
     }
 
     private TenantDO validateUpdateTenant(Long id) {

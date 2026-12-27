@@ -10,7 +10,7 @@
       <el-form-item :label="$t('v.k0222')" prop="name">
         <el-input v-model="formData.name" :placeholder="$t('v.k0635')" />
       </el-form-item>
-      <el-form-item :label="$t('ui.menuPermission')">
+      <el-form-item :label="$t('ui.menuPermission')" prop="menuIds">
         <el-card class="cardHeight">
           <template #header>
             {{ $t('v.k0124') }}
@@ -127,16 +127,16 @@ const emit = defineEmits(['success']) // 定义 success 事件，用于操作成
 const submitForm = async () => {
   // 校验表单
   if (!formRef) return
+  formData.value.menuIds = [
+    ...(treeRef.value.getCheckedKeys(false) as unknown as Array<number>), // 获得当前选中节点
+    ...(treeRef.value.getHalfCheckedKeys() as unknown as Array<number>) // 获得半选中的父节点
+  ]
   const valid = await formRef.value.validate()
   if (!valid) return
   // 提交请求
   formLoading.value = true
   try {
     const data = formData.value as unknown as TenantPackageApi.TenantPackageVO
-    data.menuIds = [
-      ...(treeRef.value.getCheckedKeys(false) as unknown as Array<number>), // 获得当前选中节点
-      ...(treeRef.value.getHalfCheckedKeys() as unknown as Array<number>) // 获得半选中的父节点
-    ]
     if (formType.value === 'create') {
       await TenantPackageApi.createTenantPackage(data)
       message.success(t('common.createSuccess'))

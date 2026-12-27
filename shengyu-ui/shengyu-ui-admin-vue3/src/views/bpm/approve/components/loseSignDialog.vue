@@ -1,32 +1,88 @@
 <template>
   <!-- 减签审批弹窗 -->
-  <el-dialog v-model="reviewVisibleDialog" class="le-dialog" :title="$t('bpm.k0460')" width="700" destroy-on-close :close-on-click-modal="false">
-    <el-form ref="formRef" v-loading="uploadLoading" label-position="top" element-loading-text="图片上传中..." :model="form" label-width="80px">
-      <el-form-item :label="$t('bpm.k1062')" prop="review" :rules="[{ required: true, message: $t('bpm.k1256') }]">
-        <el-select v-model="form.deliverTo" :placeholder="$t('bpm.k1256')">
-          <el-option v-for="item in options" :key="item.value" :label="item.label" :value="item.value" />
+  <el-dialog
+    v-model="reviewVisibleDialog"
+    class="le-dialog"
+    :title="$t('bpm.k0460')"
+    width="640"
+    destroy-on-close
+    :close-on-click-modal="false"
+  >
+    <el-alert
+      v-if="!actorsLoading && actorList.length <= 1"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="mb-4"
+      title="当前任务仅剩 1 位审批人，至少需保留一位审批人，暂无法执行减签"
+    />
+    <el-form
+      ref="formRef"
+      v-loading="actorsLoading"
+      label-position="top"
+      :model="form"
+      label-width="80px"
+    >
+      <el-form-item
+        :label="$t('bpm.k1062')"
+        prop="actorIds"
+        :rules="[{ required: true, validator: validateActorIds, trigger: 'change' }]"
+      >
+        <el-select
+          v-model="form.actorIds"
+          multiple
+          filterable
+          clearable
+          style="width: 100%"
+          :disabled="actorList.length <= 1"
+          :placeholder="$t('bpm.k1256')"
+        >
+          <el-option
+            v-for="item in actorList"
+            :key="item.actorId"
+            :label="item.actorName || item.actorId"
+            :value="String(item.actorId)"
+          />
         </el-select>
+        <div v-if="actorList.length > 1" class="mt-1 text-xs text-slate-400">
+          当前共 {{ actorList.length }} 位审批人，最多可减签 {{ actorList.length - 1 }} 位（至少保留 1 位）
+        </div>
       </el-form-item>
-      <el-form-item :label="$t('ui.approvalComment')" prop="review">
-        <el-input v-model="form.review" type="textarea" :placeholder="$t('ui.enterContent')" maxlength="64" show-word-limit/>
+      <el-form-item :label="$t('ui.approvalComment')" prop="content">
+        <el-input
+          v-model="form.content"
+          type="textarea"
+          :rows="3"
+          :placeholder="$t('ui.enterContent')"
+          maxlength="200"
+          show-word-limit
+        />
       </el-form-item>
-      <el-form-item prop="attachment" :label="$t('ui.attachment')" class="example-img-box">
-        <!--'.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls', '.zip', '.csv', '.pdf', '.png', '.jpg'  因前端不支持图片以外格式,所以注释 -->
-        <FileUpload v-model="form.attachment" source="project" return="array" :limit="5" :file-size="10" :accept="['.png', '.jpg']" @success="clearValidate" />
+      <el-form-item prop="fileArgs" :label="$t('ui.attachment')">
+        <ApprovalFileUpload v-model="form.fileArgs" />
       </el-form-item>
     </el-form>
     <template #footer>
       <span class="dialog-footer">
         <el-button :loading="btnDisabled" class="dialog-btn" @click="closeDialog">{{ $t('bpm.k0290') }}</el-button>
-        <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">{{ $t('bpm.k0997') }}</el-button>
+        <el-button
+          type="primary"
+          :loading="btnDisabled"
+          :disabled="actorList.length <= 1"
+          class="dialog-btn"
+          @click="submitForm"
+        >
+          {{ $t('bpm.k0997') }}
+        </el-button>
       </span>
     </template>
   </el-dialog>
 </template>
 
 <script setup>
-  import { computed, reactive, ref } from 'vue';
-  import FileUpload from '@/components/flowComponents/FileUpload.vue';
+  import { computed, reactive, ref, watch } from 'vue';
+  import ApprovalFileUpload from '@/views/bpm/approve/components/ApprovalFileUpload.vue';
+  import { processTaskActorsApi, processRemoveActorApi } from '@/api/bpm/processTask';
   import { ElMessage } from 'element-plus';
   import { debounce } from 'lodash-es';
 
@@ -36,60 +92,98 @@
       default: false,
     },
     taskId: {
-      type: String,
+      type: [String, Number],
       default: undefined,
     },
   });
+
   const btnDisabled = ref(false);
-  const form = reactive({
-    deliverTo: '',
-    review: '',
-    attachment: [],
-  });
+  const actorsLoading = ref(false);
+  const actorList = ref([]);
   const formRef = ref(null);
-  const uploadLoading = ref(false);
-  const options = [
-    {
-      value: 'Option1',
-      label: 'Option1',
-    },
-    {
-      value: 'Option2',
-      label: 'Option2',
-    },
-    {
-      value: 'Option3',
-      label: 'Option3',
-    },
-    {
-      value: 'Option4',
-      label: 'Option4',
-    },
-    {
-      value: 'Option5',
-      label: 'Option5',
-    },
-  ];
+  const form = reactive({
+    actorIds: [],
+    content: '',
+    fileArgs: [],
+  });
 
   const $myEmit = defineEmits(['update:modelValue', 'successCb']);
 
-  const submitForm = debounce(() => {
-    btnDisabled.value = true;
-    const formData = { ...form };
-    formRef.value
-      .validate()
-      .then((valid) => {
-        if (valid) {
-          $myEmit('successCb', formData);
-          closeDialog();
-          btnDisabled.value = false;
-        }
-      })
-      .catch((err) => {
-        console.error('挂起订单表单拦截', err);
-        btnDisabled.value = false;
+  const validateActorIds = (_rule, value, callback) => {
+    if (!Array.isArray(value) || value.length === 0) {
+      callback(new Error('请选择需要减签的审批人'));
+      return;
+    }
+    if (actorList.value.length > 0 && value.length >= actorList.value.length) {
+      callback(new Error('至少需保留一位审批人，不允许减签全部参与者'));
+      return;
+    }
+    callback();
+  };
+
+  const loadTaskActors = async () => {
+    if (!props.taskId) {
+      actorList.value = [];
+      return;
+    }
+    actorsLoading.value = true;
+    try {
+      const res = await processTaskActorsApi(props.taskId);
+      const list = Array.isArray(res) ? res : [];
+      // 仅展示用户级参与者（actorType === 0），并按 actorId 去重
+      const seen = new Set();
+      actorList.value = list.filter((item) => {
+        if (!item || !item.actorId) return false;
+        const key = String(item.actorId);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
       });
-  });
+    } catch (e) {
+      actorList.value = [];
+    } finally {
+      actorsLoading.value = false;
+    }
+  };
+
+  watch(
+    () => [props.modelValue, props.taskId],
+    ([visible]) => {
+      if (visible) {
+        form.actorIds = [];
+        form.content = '';
+        form.fileArgs = [];
+        loadTaskActors();
+      }
+    },
+    { immediate: true }
+  );
+
+  const submitForm = debounce(async () => {
+    if (btnDisabled.value) return;
+    btnDisabled.value = true;
+    try {
+      const valid = await formRef.value?.validate();
+      if (!valid) return;
+      const ok = await processRemoveActorApi({
+        taskId: props.taskId,
+        actorIds: form.actorIds,
+        content: form.content,
+        fileArgs: form.fileArgs,
+      });
+      if (!ok) {
+        ElMessage.error('减签失败，请刷新后重试');
+        return;
+      }
+      ElMessage.success('减签成功');
+      $myEmit('successCb');
+      closeDialog();
+    } catch (err) {
+      // 校验或接口异常由拦截器提示
+    } finally {
+      btnDisabled.value = false;
+    }
+  }, 300);
 
   const closeDialog = () => {
     $myEmit('update:modelValue', false);
@@ -103,16 +197,4 @@
       $myEmit('update:modelValue', val);
     },
   });
-
-  const clearValidate = () => {};
 </script>
-
-<style scoped lang="scss">
-  .example-img-box {
-    width: 100% !important;
-  }
-
-  .example-img-box .el-form-item__content {
-    display: block;
-  }
-</style>

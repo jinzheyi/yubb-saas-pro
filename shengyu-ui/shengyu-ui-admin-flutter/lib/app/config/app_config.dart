@@ -34,10 +34,10 @@ abstract final class AppConfig {
     defaultValue: 'prod',
   );
 
-  /// 本地开发机主机名或局域网 IP（本地联调时建议通过 `--dart-define=LOCAL_HOST=192.168.x.x` 传入）。
+  /// 本地开发机主机名（默认 mDNS 固定域名 `MacBook-Pro-3.local`，切换局域网 IP 无需重编）。
   static const String localHost = String.fromEnvironment(
     'LOCAL_HOST',
-    defaultValue: '127.0.0.1',
+    defaultValue: 'MacBook-Pro-3.local',
   );
 
   static String? _resolvedLocalHost;
@@ -393,6 +393,7 @@ abstract final class AppConfig {
   static const String authorizationHeader = 'Authorization';
   static const String tenantIdHeader = 'tenant-id';
   static const String deviceIdHeader = 'device-id';
+  static const String deviceTypeHeader = 'device-type';
   static const String localeHeader = 'Accept-Language';
   static const String requestIdHeader = 'X-Request-Id';
 
@@ -410,6 +411,7 @@ abstract final class AppConfig {
     '/system/auth/refresh-token',
     '/system/tenant/get-id-by-name',
     '/system/register/',
+    '/system/app-release/check',
   ];
 
   /// 租户头白名单。
@@ -427,6 +429,7 @@ abstract final class AppConfig {
     '/system/auth/refresh-token',
     '/system/tenant/get-id-by-name',
     '/system/register/',
+    '/system/app-release/check',
   ];
 
   /// Bearer Token 统一拼接方式。

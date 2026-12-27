@@ -44,11 +44,11 @@
   </sql>
 
   <resultMap id="BpmInstanceVOMap" type="com.shengyu.module.bpm.controller.admin.vo.vo.BpmInstanceVO" autoMapping="true">
-      <result column="task_id" property="taskId" typeHandler="com.shengyu.module.bpm.framework.bpm.LongListTypeHandler"/>
+      <result column="task_id" property="taskId" typeHandler="com.shengyu.framework.mybatis.core.type.LongListTypeHandler"/>
   </resultMap>
 
   <resultMap id="ProcessTaskVOMap" type="com.shengyu.module.bpm.controller.admin.vo.vo.ProcessTaskVO" autoMapping="true">
-      <result column="task_id" property="taskId" typeHandler="com.shengyu.module.bpm.framework.bpm.LongListTypeHandler"/>
+      <result column="task_id" property="taskId" typeHandler="com.shengyu.framework.mybatis.core.type.LongListTypeHandler"/>
   </resultMap>
 
   <select id="selectMyInstancePage" resultMap="BpmInstanceVOMap">

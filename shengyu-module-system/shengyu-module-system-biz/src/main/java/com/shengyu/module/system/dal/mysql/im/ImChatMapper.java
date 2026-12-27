@@ -32,6 +32,35 @@ public interface ImChatMapper extends BaseMapperX<ImChatDO> {
                 .eq(ImChatDO::getDeleted, false));
     }
 
+    default ImChatDO selectServiceAccountChat(Long userId, String serviceCode) {
+        return selectOne(new LambdaQueryWrapperX<ImChatDO>()
+                .eq(ImChatDO::getChatType, ImConversationTypeEnum.SERVICE_ACCOUNT.getType())
+                .eq(ImChatDO::getServiceCode, serviceCode)
+                .eq(ImChatDO::getSingleUser1, userId)
+                .eq(ImChatDO::getDeleted, false));
+    }
+
+    default int insertServiceAccountChatIfAbsent(Long tenantId, Long chatId, Long userId, String serviceCode, Integer status) {
+        if (selectServiceAccountChat(userId, serviceCode) != null) {
+            return 0;
+        }
+        ImChatDO entity = new ImChatDO();
+        entity.setId(chatId);
+        entity.setTenantId(tenantId);
+        entity.setChatType(ImConversationTypeEnum.SERVICE_ACCOUNT.getType());
+        entity.setServiceCode(serviceCode);
+        entity.setSingleUser1(userId);
+        entity.setSingleUser2(100001L);
+        entity.setStatus(status);
+        entity.setLastSequence(0L);
+        entity.setDeleted(false);
+        try {
+            return insert(entity);
+        } catch (DataIntegrityViolationException ignore) {
+            return 0;
+        }
+    }
+
     default int insertGroupChatIfAbsent(Long tenantId, Long chatId, Integer chatType, Long groupId, Integer status) {
         if (selectGroupChat(groupId, chatType) != null) {
             return 0;

@@ -199,6 +199,18 @@ shengyu:
       - /platform-api/infra/file/** # 租户端也需要操作图片，不需要登录
       - /app-api/system/im/sticker/categories # 斗图分类列表
       - /app-api/system/im/sticker/search # 斗图搜索接口
+    transport:
+      enable: true
+      redis-key-prefix: "im:sec:"
+      exclude-urls:
+        - /app-api/system/security/**
+        - /admin-api/system/security/**
+        - /actuator/**
+        - /doc.html
+        - /v3/api-docs/**
+        - /swagger-ui/**
+        - /app-api/infra/file/**
+        - /admin-api/infra/file/**
   api-encrypt:
     enable: true # 是否开启 API 加密
     algorithm: AES # 加密算法，支持 AES、RSA 等
@@ -231,21 +243,7 @@ shengyu:
     # 心跳配置
     writer-idle-time: 0 # 写空闲时间（秒），0表示不检测
     all-idle-time: 0 # 读写空闲时间（秒），0表示不检测
-  
-  # WebSocket 旧版配置（兼容性保留）
-  websocket:
-    enable: true # websocket的开关
-    path: /infra/ws # 路径
-    sender-type: local # 消息发送的类型，可选值为 local、redis、rocketmq、kafka、rabbitmq
-    sender-rocketmq:
-      topic: ${spring.application.name}-websocket # 消息发送的 RocketMQ Topic
-      consumer-group: ${spring.application.name}-websocket-consumer # 消息发送的 RocketMQ Consumer Group
-    sender-rabbitmq:
-      exchange: ${spring.application.name}-websocket-exchange # 消息发送的 RabbitMQ Exchange
-      queue: ${spring.application.name}-websocket-queue # 消息发送的 RabbitMQ Queue
-    sender-kafka:
-      topic: ${spring.application.name}-websocket # 消息发送的 Kafka Topic
-      consumer-group: ${spring.application.name}-websocket-consumer # 消息发送的 Kafka Consumer Group
+
   swagger:
     title: 圣钰快速开发平台
     description: 提供管理后台、用户 App 的所有功能
@@ -340,6 +338,23 @@ shengyu:
       - tenant_oauth_client   # OAuth2 租户级覆盖配置，key=tenantId:clientId
     datasource: # 混合多租户动态多数据源与远端数据源治理配置
       enable: true
+      control-plane-tables:
+        - system_saas_user
+        - system_oauth2_access_token
+        - system_oauth2_refresh_token
+        - system_oauth2_approve
+        - system_oauth2_code
+        - system_tenant_invite
+        - system_tenant_join_apply
+        - plug_order
+        - plug_order_item
+        - plug_tenant
+        - im_meme
+      control-plane-prefixes:
+        - platform_
+        - tenant_
+        - infra_
+        - qrtz_
       default-ds-key: master
       route-cache-expire-seconds: 300
       idle-evict-minutes: 30 # 空闲独立/远端数据源连接池 LRU 自动驱逐时间（分钟）
@@ -360,7 +375,7 @@ shengyu:
     end-code: ${SHENGYU_SMS_END_CODE:999999}
   file:
     upload: # SEC-08 附件上传安全校验（服务端统一生效，前端限制不可绕过）
-      max-size: 52428800 # 单文件大小上限（字节），默认 50MB；<=0 表示不限制大小
+      max-size: 209715200 # 单文件大小上限（字节），200MB（与 spring.servlet.multipart.max-file-size 及 AppReleaseForm 对齐）
       denied-extensions: [exe, bat, cmd, com, msi, scr, pif, sh, bash, zsh, ps1, vbs, vbe, jar, war, jsp, jspx, php, phtml, asp, aspx, cer, hta, dll, reg, lnk] # 危险扩展名黑名单（小写，不含点）
       allowed-extensions: [] # 允许上传的扩展名白名单；为空表示仅走黑名单
       validate-download-path: true # 读取文件时校验路径已在 infra_file 登记，防止猜测路径读取任意文件

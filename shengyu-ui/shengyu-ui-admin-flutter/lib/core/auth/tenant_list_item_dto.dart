@@ -48,8 +48,8 @@ class TenantListItemDto {
     );
   }
 
-  /// 是否可切换（基于租户状态判断）
-  bool get isSwitchable => status == '正常' || status == '0';
+  /// 是否可切换（租户开启且成员未被停用）
+  bool get isSwitchable => (status == '正常' || status == '0') && userStatus != 1;
 
   String get userStatusText {
     if (waitingConfirm || userStatus == -1) {

@@ -38,6 +38,8 @@ public class PlatformTenantOAuth2ClientController {
 
     @Resource
     private PlatformOAuth2ClientService platformOAuth2ClientService;
+    @Resource
+    private com.shengyu.framework.web.core.demo.DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/save")
     @Operation(summary = "保存租户客户端覆盖配置（存在则更新）")
@@ -62,7 +64,9 @@ public class PlatformTenantOAuth2ClientController {
     public CommonResult<List<TenantOAuth2ClientRespVO>> getTenantOAuth2ClientListByTenantId(
         @RequestParam("tenantId") Long tenantId) {
         List<PlatformTenantOAuth2ClientDO> list = platformOAuth2ClientService.getTenantOAuth2ClientListByTenantId(tenantId);
-        return success(BeanUtils.toBean(list, TenantOAuth2ClientRespVO.class));
+        List<TenantOAuth2ClientRespVO> resp = BeanUtils.toBean(list, TenantOAuth2ClientRespVO.class);
+        demoSecretMasker.maskFields(resp, TenantOAuth2ClientRespVO::getSecret, TenantOAuth2ClientRespVO::setSecret);
+        return success(resp);
     }
 
 }

@@ -1,6 +1,7 @@
 abstract final class RouteNames {
   static const login = 'login';
   static const register = 'register';
+  static const forgotPassword = 'forgotPassword';
   static const conversations = 'conversations';
   static const contacts = 'contacts';
   static const workbench = 'workbench';
@@ -48,11 +49,18 @@ abstract final class RouteNames {
   static const groupMemberDetail = 'groupMemberDetail';
   static const call = 'call';
   static const groupCallMemberSelect = 'groupCallMemberSelect';
-  static const callHistory = 'callHistory';
   static const deviceList = 'deviceList';
   static const bpmCenter = 'bpmCenter';
   static const bpmStart = 'bpmStart';
   static const bpmStartForm = 'bpmStartForm';
   static const bpmDetail = 'bpmDetail';
   static const bpmDelegation = 'bpmDelegation';
+  static const workbenchEdit = 'workbenchEdit';
+  static const workbenchSearch = 'workbenchSearch';
+  static const workbenchWebApp = 'workbenchWebApp';
+  static const noticeList = 'noticeList';
+  static const noticeDetail = 'noticeDetail';
+  static const notifyCenter = 'notifyCenter';
+  static const enterpriseFiles = 'enterpriseFiles';
+  static const instantMeeting = 'instantMeeting';
 }

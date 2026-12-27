@@ -12,10 +12,8 @@
 
       <!-- 中间步骤线和点 -->
       <div class="step-indicator">
-        <div class="step-dot"></div>
-        <!-- :class="getStatusClass(step.status)" -->
+        <div class="step-dot" :class="step.typeTone ? `tone-${step.typeTone}` : 'tone-primary'"></div>
         <div class="step-line" v-if="index !== approvalSteps.length - 1"></div>
-        <!-- :class="getLineClass(step.status)" -->
       </div>
 
       <!-- 右侧内容 -->
@@ -98,24 +96,8 @@
   import { millisecondsToMinutesAndSeconds } from '@/utils';
   import { formatTimestamp } from '@/utils/datetime';
 import { bt } from '@/utils/bpmI18n'
-  const TypeMap = {
-    '-1': '审批中',
-    '0': '评论',
-    '1': '同意',
-    '2': '抄送',
-    '3': '驳回',
-    '4': '拒绝',
-    '5': '转交',
-    '6': '回退',
-    '7': '撤销',
-    '8': '收回',
-    '9': '前加签',
-    '10': '减签',
-    '11': '后加签',
-    '12': '发起',
-    '22': '子流程',
-    '501': '抄送',
-  };
+  // 审批动作文案与语义色板由后端 shengyu-core ApprovalActionType 唯一权威枚举通过 typeName / typeTone 自描述下发，
+  // 前端不再硬编码 30+ 条 TypeMap，彻底杜绝多端枚举错位。
   const router = useRouter();
 
   dayjs.extend(duration);
@@ -234,11 +216,13 @@ import { bt } from '@/utils/bpmI18n'
         endTime: typeof item.endTime === 'number' || /^\d{10,}$/.test(String(item.endTime || '')) ? formatTimestamp(Number(item.endTime)) : item.endTime,
         title: item.taskName,
         subtitle: item.type == '-1' ? item.content?.nodeUserList?.map(e => e.name) || '' : item.createBy || '',
-        desc: item.taskName == '发起人' ? '提交申请' : item.content?.opinion ? item.content.opinion : '',
+        desc: item.content?.opinion ? item.content.opinion : (item.taskName == '发起人' ? '提交申请' : ''),
         fileArgs: item.content?.fileArgs || [],
         subFormSnapshot: item.content?.subFormSnapshot || '',
         subFormName: parseSubFormName(item.content?.subFormSnapshot),
-        deleteReason: TypeMap[item.type],
+        deleteReason: item.typeName || '',
+        typeTone: item.typeTone || 'primary',
+        typeKey: item.typeKey || '',
         cc: cc,
         type: item.type,
       };
@@ -336,11 +320,30 @@ import { bt } from '@/utils/bpmI18n'
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    /* background-color: v-bind('colors.waiting'); */
     background-color: #4899d0;
     border: 2px solid #fff;
     box-sizing: border-box;
     z-index: 1;
+  }
+
+  .step-dot.tone-primary {
+    background-color: #409eff;
+  }
+
+  .step-dot.tone-success {
+    background-color: #67c23a;
+  }
+
+  .step-dot.tone-danger {
+    background-color: #f56c6c;
+  }
+
+  .step-dot.tone-warning {
+    background-color: #e6a23c;
+  }
+
+  .step-dot.tone-info {
+    background-color: #0ea5e9;
   }
 
   /* .active-dot {

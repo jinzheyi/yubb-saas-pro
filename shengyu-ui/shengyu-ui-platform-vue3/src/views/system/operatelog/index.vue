@@ -72,7 +72,7 @@
           plain
           @click="handleExport"
           :loading="exportLoading"
-          v-hasPermi="['infra:config:export']"
+          v-hasPermi="['system:operate-log:export']"
         >
           <Icon icon="ep:download" class="mr-5px" /> {{ $t('ui.export') }}
         </el-button>
@@ -115,7 +115,7 @@
             link
             type="primary"
             @click="openDetail(scope.row)"
-            v-hasPermi="['infra:config:query']"
+            v-hasPermi="['system:operate-log:query']"
           >
             {{ $t('ui.detail') }}
           </el-button>

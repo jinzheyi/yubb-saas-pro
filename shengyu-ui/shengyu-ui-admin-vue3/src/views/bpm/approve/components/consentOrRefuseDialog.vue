@@ -40,8 +40,8 @@
                   <el-tag v-if="item.setType === 2" type="primary">{{ item.examineLevel === 1 ? $t('bpm.k0987') : `发起人的第${item.examineLevel}级主管` }}</el-tag>
                 </div>
 
-                <!-- <template v-if="item.setType === 4">
-                  <div v-if="item.nodeCandidate.type === 1" class="mr-2">
+                <template v-if="item.setType === 4">
+                  <div v-if="(item.nodeCandidate?.type ?? 0) === 1" class="mr-2">
                     <el-tooltip content="添加角色" placement="bottom">
                       <el-button style="width: 32px" @click="selectHandler(item, 3)">
                         <svg-icon style="font-size: 18px" icon-class="flow-group-add" />
@@ -49,14 +49,14 @@
                     </el-tooltip>
                   </div>
 
-                  <div v-if="item.nodeCandidate.type === 0" class="mr-2">
+                  <div v-if="(item.nodeCandidate?.type ?? 0) === 0" class="mr-2">
                     <el-tooltip :content="$t('ui.addUser')" placement="bottom">
                       <el-button style="width: 32px" @click="selectHandler(item, 1)">
                         <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
                       </el-button>
                     </el-tooltip>
                   </div>
-                </template> -->
+                </template>
               </template>
 
               <template v-else>{{ item.nodeName }}</template>
@@ -249,9 +249,9 @@ import { bt } from '@/utils/bpmI18n'
   const assigneeMapRules = computed(() => {
     const _nodes = nodeModelsData.value || [];
     // 发起人自选(setType: 4) 才需要选择下一节点审批人
-    // if (_nodes.find((v) => v.setType === 4)) {
-    //   return [{ required: true, message: '请选择下一节点审批人' }];
-    // }
+    if (_nodes.find((v) => v.setType === 4)) {
+      return [{ required: true, message: '请选择下一节点审批人' }];
+    }
     return [];
   });
   const findNodeByKey = (nodeKey) => {

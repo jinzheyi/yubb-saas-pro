@@ -13,6 +13,7 @@ import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/group_avatar.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class ChatSettingsPage extends ConsumerStatefulWidget {
   const ChatSettingsPage({super.key, required this.args});
@@ -80,18 +81,7 @@ class _ChatSettingsPageState extends ConsumerState<ChatSettingsPage> {
 
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(
-            Icons.chevron_left_rounded,
-            size: 22,
-            color: ThemeColors.headerIcon(context),
-          ),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        centerTitle: true,
-        title: Text(strings.chatSettingsTitle),
-      ),
+      appBar: ImSubPageAppBar(title: strings.chatSettingsTitle),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [

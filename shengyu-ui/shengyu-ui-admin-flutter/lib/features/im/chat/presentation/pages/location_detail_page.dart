@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/l10n/app_strings.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/application/services/chat_location_opener_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/location_share_payload.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/map_view.dart';
@@ -63,7 +64,7 @@ class _LocationDetailPageState extends ConsumerState<LocationDetailPage> {
     final strings = ref.watch(appStringsProvider);
     
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: ThemeColors.scaffoldBg(context),
       appBar: AppBar(
         title: Text(strings.chatLocationDetailTitle),
         backgroundColor: Colors.white,

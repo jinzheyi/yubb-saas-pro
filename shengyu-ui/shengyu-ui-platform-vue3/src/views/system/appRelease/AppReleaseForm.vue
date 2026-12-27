@@ -254,7 +254,24 @@ const formRules = reactive({
   channel: [{ required: true, message: '渠道不能为空', trigger: 'blur' }],
   versionName: [{ required: true, message: '版本名不能为空', trigger: 'blur' }],
   versionCode: [{ required: true, message: '构建号不能为空', trigger: 'blur' }],
-  minSupportedVersionCode: [{ required: true, message: '最低可用构建号不能为空', trigger: 'blur' }],
+  minSupportedVersionCode: [
+    { required: true, message: '最低可用构建号不能为空', trigger: 'blur' },
+    {
+      validator: (_rule: any, value: any, callback: any) => {
+        if (
+          value !== undefined &&
+          value !== null &&
+          formData.value.versionCode !== undefined &&
+          Number(value) > Number(formData.value.versionCode)
+        ) {
+          callback(new Error('最低可用构建号不能大于当前构建号'))
+          return
+        }
+        callback()
+      },
+      trigger: 'change'
+    }
+  ],
   updateType: [{ required: true, message: '更新类型不能为空', trigger: 'change' }],
   title: [{ required: true, message: '更新标题不能为空', trigger: 'blur' }],
   changelog: [{ required: true, message: '更新日志不能为空', trigger: 'blur' }],

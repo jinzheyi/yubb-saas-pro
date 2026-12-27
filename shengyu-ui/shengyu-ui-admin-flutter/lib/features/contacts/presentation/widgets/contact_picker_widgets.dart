@@ -4,6 +4,7 @@ import 'package:shengyu_ui_admin_im/features/contacts/presentation/models/contac
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/contacts_section_widgets.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class ContactPickerSearchField extends StatelessWidget {
   const ContactPickerSearchField({
@@ -19,34 +20,11 @@ class ContactPickerSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return SySearchBar(
       controller: controller,
-      decoration: InputDecoration(
-        hintText: hintText,
-        prefixIcon: Icon(
-          Icons.search_rounded,
-          color: ThemeColors.searchIcon(context),
-        ),
-        suffixIcon: controller.text.trim().isEmpty
-            ? null
-            : IconButton(
-                onPressed: () {
-                  controller.clear();
-                  onChanged?.call('');
-                },
-                icon: Icon(
-                  Icons.close_rounded,
-                  color: ThemeColors.searchIcon(context),
-                ),
-              ),
-        filled: true,
-        fillColor: ThemeColors.searchBarBg(context),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide.none,
-        ),
-      ),
+      hintText: hintText,
       onChanged: onChanged,
+      onClear: () => onChanged?.call(''),
     );
   }
 }
@@ -92,16 +70,16 @@ class ContactPickerCategoryPanel extends StatelessWidget {
                   vertical: 4,
                 ),
                 leading: Container(
-                  width: 40,
-                  height: 40,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     color: items[index].color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   alignment: Alignment.center,
                   child: AppIcon(
                     items[index].icon,
-                    size: 22,
+                    size: 18,
                     color: items[index].color,
                   ),
                 ),
@@ -159,8 +137,8 @@ class ContactPickerSelectableTile extends StatelessWidget {
         color: getUserAvatarColor(item.userId),
         avatarUrl: item.avatarUrl,
         seed: item.userId,
-        size: 42,
-        borderRadius: 21,
+        size: 40,
+        borderRadius: 10,
       ),
       title: Text(
         item.name,
@@ -168,7 +146,7 @@ class ContactPickerSelectableTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 15,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: ThemeColors.textPrimary(context),
         ),
       ),
@@ -179,14 +157,14 @@ class ContactPickerSelectableTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12.5,
                 color: ThemeColors.textSecondary(context),
               ),
             ),
-      trailing: Checkbox(
-        value: selected,
+      trailing: SyCheckBox(
+        checked: selected,
+        circular: true,
         onChanged: (_) => onTap(),
-        shape: const CircleBorder(),
       ),
     );
   }

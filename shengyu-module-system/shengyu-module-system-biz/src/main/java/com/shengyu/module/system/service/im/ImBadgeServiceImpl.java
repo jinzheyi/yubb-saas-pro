@@ -1,15 +1,22 @@
 package com.shengyu.module.system.service.im;
 
+import com.shengyu.framework.common.enums.UserTypeEnum;
 import com.shengyu.framework.websocket.core.protocol.BadgeUpdateMessage;
 import com.shengyu.framework.websocket.core.protocol.ConversationBadge;
 import com.shengyu.framework.websocket.core.protocol.MenuBadge;
 import com.shengyu.framework.websocket.core.protocol.MessageType;
 import com.shengyu.framework.websocket.core.sender.NettyMessageSender;
 import com.shengyu.framework.websocket.core.session.NettySessionManager;
+import com.shengyu.module.system.api.workbench.WorkbenchBpmSummarySpi;
+import com.shengyu.module.system.api.workbench.dto.WorkbenchBpmSummaryDTO;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImBadgeRespVO;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImConversationBadgeRespVO;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImMenuBadgeRespVO;
+import com.shengyu.module.system.service.notify.NotifyMessageService;
+import com.shengyu.module.system.service.workbench.WorkbenchService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -37,6 +44,17 @@ public class ImBadgeServiceImpl implements ImBadgeService {
 
     @Resource
     private ImGroupService imGroupService;
+
+    @Autowired(required = false)
+    private WorkbenchBpmSummarySpi workbenchBpmSummarySpi;
+
+    @Autowired(required = false)
+    @Lazy
+    private WorkbenchService workbenchService;
+
+    @Autowired(required = false)
+    @Lazy
+    private NotifyMessageService notifyMessageService;
 
     @Override
     public BadgeUpdateMessage getBadgeData(Long userId) {
@@ -100,7 +118,61 @@ public class ImBadgeServiceImpl implements ImBadgeService {
                     .build());
         }
 
-        // 工作台等业务角标继续预留扩展位，当前不返回伪数据。
+        // 接入工作台待办 + 未读企业公告 + 未读站内信实时角标聚合
+        int pendingBpm = 0;
+        if (workbenchBpmSummarySpi != null && userId != null) {
+            try {
+                long pendingCount = workbenchBpmSummarySpi.countPendingApproval(userId);
+                pendingBpm = (int) Math.min(Math.max(pendingCount, 0L), Integer.MAX_VALUE);
+            } catch (Exception e) {
+                log.warn("[ImBadgeService] 查询工作台待办角标失败, userId={}", userId, e);
+            }
+        }
+        int unreadNotice = 0;
+        if (workbenchService != null && userId != null) {
+            try {
+                unreadNotice = (int) Math.min(Math.max(workbenchService.countUnreadNotices(userId), 0L), Integer.MAX_VALUE);
+            } catch (Exception e) {
+                log.warn("[ImBadgeService] 查询未读公告角标失败, userId={}", userId, e);
+            }
+        }
+        int unreadNotify = 0;
+        if (notifyMessageService != null && userId != null) {
+            try {
+                Long raw = notifyMessageService.getUnreadNotifyMessageCount(userId, UserTypeEnum.ADMIN.getValue());
+                if (raw != null) {
+                    unreadNotify = (int) Math.min(Math.max(raw, 0L), Integer.MAX_VALUE);
+                }
+            } catch (Exception e) {
+                log.warn("[ImBadgeService] 查询未读站内通知角标失败, userId={}", userId, e);
+            }
+        }
+        int totalWorkbenchTodo = pendingBpm + unreadNotice + unreadNotify;
+        if (totalWorkbenchTodo > 0) {
+            badges.add(MenuBadge.newBuilder()
+                    .setMenuId("workbenchTodo")
+                    .setBadgeCount(totalWorkbenchTodo)
+                    .build());
+        }
+        if (pendingBpm > 0) {
+            badges.add(MenuBadge.newBuilder()
+                    .setMenuId("workbenchBpmPending")
+                    .setBadgeCount(pendingBpm)
+                    .build());
+        }
+        if (unreadNotice > 0) {
+            badges.add(MenuBadge.newBuilder()
+                    .setMenuId("workbenchNoticeUnread")
+                    .setBadgeCount(unreadNotice)
+                    .build());
+        }
+        if (unreadNotify > 0) {
+            badges.add(MenuBadge.newBuilder()
+                    .setMenuId("workbenchNotifyUnread")
+                    .setBadgeCount(unreadNotify)
+                    .build());
+        }
+
         return badges;
     }
 

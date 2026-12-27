@@ -56,11 +56,6 @@
             <artifactId>shengyu-spring-boot-starter-web</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>io.github.jinzheyi</groupId>
-            <artifactId>shengyu-spring-boot-starter-websocket</artifactId>
-        </dependency>
-
         <!-- DB 相关 -->
         <dependency>
             <groupId>io.github.jinzheyi</groupId>

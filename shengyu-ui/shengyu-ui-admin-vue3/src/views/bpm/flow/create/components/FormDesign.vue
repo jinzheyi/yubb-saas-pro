@@ -147,6 +147,9 @@ import { bt } from '@/utils/bpmI18n'
     try {
       const cats = await formCategoryApi.formCategoryListAllApi?.({});
       categoryOptions.value = Array.isArray(cats) ? cats : cats?.records || [];
+      if (!saveTplForm.categoryId && categoryOptions.value.length > 0) {
+        saveTplForm.categoryId = categoryOptions.value[0].id;
+      }
     } catch {
       categoryOptions.value = [];
     }
@@ -157,12 +160,17 @@ import { bt } from '@/utils/bpmI18n'
       ElMessage.warning(bt('bpm.k1208'));
       return;
     }
+    if (!saveTplForm.categoryId) {
+      ElMessage.warning('请选择表单分类');
+      return;
+    }
     saveTplLoading.value = true;
     try {
       const formStructure = EReditorRef.value.getData();
       await formtemplate.formTemplateAddOrEditSaveApi({
         name: saveTplForm.name.trim(),
-        categoryId: saveTplForm.categoryId || undefined,
+        formCategoryId: saveTplForm.categoryId,
+        sort: 0,
         remark: saveTplForm.remark,
         type: 0,
         status: 1,

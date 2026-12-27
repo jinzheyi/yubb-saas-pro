@@ -1,10 +1,6 @@
 package com.shengyu.module.system.config;
 
-import com.shengyu.framework.tenant.core.context.TenantContextHolder;
-import com.shengyu.framework.tenant.core.util.TenantUtils;
-import org.springframework.context.annotation.Primary;
-import org.springframework.scheduling.TaskScheduler;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import com.shengyu.framework.tenant.core.async.TenantTaskDecorator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -76,7 +72,7 @@ public class AsyncConfiguration {
         executor.setAwaitTerminationSeconds(60);
 
         // 透传多租户上下文到异步线程，并在任务结束后自动清理避免线程复用污染
-        executor.setTaskDecorator(createTenantTaskDecorator());
+        executor.setTaskDecorator(new TenantTaskDecorator());
 
         // 初始化
         executor.initialize();
@@ -102,41 +98,14 @@ public class AsyncConfiguration {
         executor.setKeepAliveSeconds(60);
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(30);
-        executor.setTaskDecorator(createTenantTaskDecorator());
+        executor.setTaskDecorator(new TenantTaskDecorator());
         executor.initialize();
         log.info("[AsyncConfig] IM 离线推送执行器初始化完成, corePoolSize: {}, maxPoolSize: {}, queueCapacity: {}",
                 executor.getCorePoolSize(), executor.getMaxPoolSize(), executor.getQueueCapacity());
         return executor;
     }
 
-    /**
-     * 专用定时任务调度器（@Primary 防止 Spring @Scheduled 误绑 Netty 4.2 EventLoopGroup）
-     */
-    @Bean
-    @Primary
-    public TaskScheduler taskScheduler() {
-        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(8);
-        scheduler.setThreadNamePrefix("shengyu-sched-");
-        scheduler.setWaitForTasksToCompleteOnShutdown(true);
-        scheduler.setAwaitTerminationSeconds(30);
-        scheduler.initialize();
-        return scheduler;
-    }
-
     private org.springframework.core.task.TaskDecorator createTenantTaskDecorator() {
-        return runnable -> {
-            Long tenantId = TenantContextHolder.getTenantId();
-            boolean ignore = TenantContextHolder.isIgnore();
-            return () -> {
-                if (ignore) {
-                    TenantUtils.executeIgnore(runnable);
-                } else if (tenantId != null) {
-                    TenantUtils.execute(tenantId, runnable);
-                } else {
-                    runnable.run();
-                }
-            };
-        };
+        return new TenantTaskDecorator();
     }
 }

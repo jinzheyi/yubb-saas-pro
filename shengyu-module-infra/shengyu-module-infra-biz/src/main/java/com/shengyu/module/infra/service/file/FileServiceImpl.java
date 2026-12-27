@@ -62,10 +62,10 @@ public class FileServiceImpl implements FileService {
     private FileMapper fileMapper;
 
     @Resource
-    private com.shengyu.module.infra.framework.file.config.FileUploadValidator fileUploadValidator;
+    private com.shengyu.framework.file.core.validate.FileUploadValidator fileUploadValidator;
 
     @Resource
-    private com.shengyu.module.infra.framework.file.config.FileUploadProperties fileUploadProperties;
+    private com.shengyu.framework.file.core.validate.FileUploadProperties fileUploadProperties;
 
     @Override
     public PageResult<FileDO> getFilePage(FilePageReqVO pageReqVO) {

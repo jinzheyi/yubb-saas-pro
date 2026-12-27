@@ -203,12 +203,6 @@ shengyu:
     write-buffer-high-water-mark: 131072 # 写缓冲区高水位线（128KB）
     max-content-length: 131072 # HTTP 最大内容长度（128KB，支持大文件消息）
   
-  # WebSocket 消息总线配置（生产环境使用 Redis）
-  websocket:
-    sender-type: redis # 使用 Redis 作为消息总线
-    sender-redis:
-      channel: ${spring.application.name}-websocket-channel # Redis 频道名称
-  
   app-register:
     enabled: ${SHENGYU_APP_REGISTER_ENABLED:true}
     default-package-id: ${SHENGYU_APP_REGISTER_DEFAULT_PACKAGE_ID:1790399764110786000}

@@ -6,7 +6,9 @@ import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event_types.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/providers/workbench_providers.dart';
 
 // ============================================================
 // 全局角标 Socket 绑定 Provider
@@ -34,6 +36,12 @@ const int _badgeInitCooldownMs = 10000; // 10秒冷却期
 // 标记是否发生了重连：重连后首次 authSucceeded 应强制刷新角标
 bool _hasReconnected = false;
 
+/// 登出或租户切换时重置角标初始化冷却期，确保新会话首次认证立即拉取角标
+void resetGlobalBadgeCooldown() {
+  _lastBadgeInitAt = 0;
+  _hasReconnected = false;
+}
+
 void _handleGlobalBadgeEvent(Ref ref, ImSocketEvent event) {
   switch (event.type) {
     case SocketEventTypes.authSucceeded:
@@ -60,8 +68,10 @@ void _handleGlobalBadgeEvent(Ref ref, ImSocketEvent event) {
       // WebSocket badge 推送：区分增量/全量更新
       final payload = event.payload as Map<String, dynamic>?;
       if (payload != null) {
+        final prevWorkbenchBadge =
+            ref.read(badgeServiceProvider).workbenchTabBadge;
         final bool incremental = payload['incremental'] == true;
-        
+
         if (incremental) {
           // 增量更新: 合并变化的会话角标
           ref.read(badgeServiceProvider.notifier).applyIncrementalPayload(payload);
@@ -69,6 +79,27 @@ void _handleGlobalBadgeEvent(Ref ref, ImSocketEvent event) {
           // 全量更新: 覆盖所有角标数据
           ref.read(badgeServiceProvider.notifier).applyWebSocketPayload(payload);
         }
+        final nextWorkbenchBadge =
+            ref.read(badgeServiceProvider).workbenchTabBadge;
+        if (nextWorkbenchBadge != prevWorkbenchBadge) {
+          ref.invalidate(bpmPendingCountProvider);
+          unawaited(ref.read(workbenchHomeProvider.notifier).refresh());
+        }
+      }
+      break;
+    case SocketEventTypes.systemNotify:
+      final payload = event.payload as Map<String, dynamic>?;
+      final action = payload?['action']?.toString();
+      if (action == 'bpm_card_updated') {
+        ref.invalidate(bpmPendingCountProvider);
+        unawaited(ref.read(workbenchHomeProvider.notifier).refresh());
+        ref.read(badgeServiceProvider.notifier).forceRefresh();
+        unawaited(_initBadgeFromServer(ref));
+      } else if (action == 'workbench_notice_updated' ||
+          action == 'workbench_notify_updated') {
+        unawaited(ref.read(workbenchHomeProvider.notifier).refresh());
+        ref.read(badgeServiceProvider.notifier).forceRefresh();
+        unawaited(_initBadgeFromServer(ref));
       }
       break;
     default:

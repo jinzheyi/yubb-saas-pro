@@ -30,7 +30,7 @@ public class MailAccountController {
     @Resource
     private MailAccountService mailAccountService;
     @Resource
-    private com.shengyu.module.platform.framework.demo.DemoSecretMasker demoSecretMasker;
+    private com.shengyu.framework.web.core.demo.DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/create")
     @Operation(summary = "创建邮箱账号")
@@ -53,6 +53,17 @@ public class MailAccountController {
     @PreAuthorize("@ps.hasPermission('system:mail-account:delete')")
     public CommonResult<Boolean> deleteMailAccount(@RequestParam Long id) {
         mailAccountService.deleteMailAccount(id);
+        return success(true);
+    }
+
+    @DeleteMapping("/delete-list")
+    @Operation(summary = "批量删除邮箱账号")
+    @Parameter(name = "ids", description = "编号列表", required = true)
+    @PreAuthorize("@ps.hasPermission('system:mail-account:delete')")
+    public CommonResult<Boolean> deleteMailAccountList(@RequestParam("ids") List<Long> ids) {
+        if (ids != null) {
+            ids.forEach(mailAccountService::deleteMailAccount);
+        }
         return success(true);
     }
 

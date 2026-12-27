@@ -382,14 +382,37 @@ class _ChatMessageItem extends StatelessWidget {
     // 直接使用预计算的引用链，无需在 build 中遍历引用链
     final senderDisplayName = _senderDisplayName(message);
 
+    final isOaAssistantMsg = message.senderId.trim() == '0' ||
+        message.senderId.trim() == 'oa_assistant' ||
+        (message.type == MessageType.custom &&
+            message.content.contains('BPM_APPROVAL_CARD'));
+
     // 头像区域独立 RepaintBoundary，避免气泡变化触发头像重绘
     // 使用 senderId 作为 seed 确保头像颜色稳定，使用 senderDisplayName 作为 name 显示文字头像
     final avatar = RepaintBoundary(
-      child: ChatAvatar(
-        seed: message.senderId,
-        name: senderDisplayName,
-        imageUrl: message.senderAvatar,
-      ),
+      child: isOaAssistantMsg
+          ? Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF246BFD), Color(0xFF4F8BFF)],
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.notifications_active_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            )
+          : ChatAvatar(
+              seed: message.senderId,
+              name: senderDisplayName,
+              imageUrl: message.senderAvatar,
+            ),
     );
 
     // 气泡内容独立 RepaintBoundary
@@ -907,10 +930,13 @@ String _senderDisplayName(Message message) {
     return senderName;
   }
   final senderId = message.senderId.trim();
+  if (senderId == '0' || senderId == 'oa_assistant') {
+    return '办公助手';
+  }
   if (senderId.isNotEmpty && !RegExp(r'^\d+$').hasMatch(senderId)) {
     return senderId;
   }
-  return '?';
+  return '用户';
 }
 
 String _messageSelectionKey(Message message) {

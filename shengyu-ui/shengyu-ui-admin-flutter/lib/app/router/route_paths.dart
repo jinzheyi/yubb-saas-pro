@@ -1,6 +1,7 @@
 abstract final class RoutePaths {
   static const login = '/login';
   static const register = '/register';
+  static const forgotPassword = '/forgot-password';
   static const conversations = '/conversations';
   static const contacts = '/contacts';
   static const workbench = '/workbench';
@@ -54,4 +55,12 @@ abstract final class RoutePaths {
   static const bpmStartForm = '/bpm/start-form';
   static const bpmDetail = '/bpm/detail';
   static const bpmDelegation = '/bpm/delegation';
+  static const workbenchEdit = '/workbench/edit';
+  static const workbenchSearch = '/workbench/search';
+  static const workbenchWebApp = '/workbench/web-app';
+  static const noticeList = '/workbench/notices';
+  static const noticeDetail = '/workbench/notices/detail';
+  static const notifyCenter = '/workbench/notifications';
+  static const enterpriseFiles = '/workbench/files';
+  static const instantMeeting = '/workbench/meeting';
 }

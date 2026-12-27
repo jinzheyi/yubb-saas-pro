@@ -8,6 +8,7 @@ import 'package:shengyu_ui_admin_im/features/im/group_settings/domain/entities/g
 import 'package:shengyu_ui_admin_im/features/im/group_settings/domain/entities/group_member.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/group_avatar.dart';
 
 class GroupQrCodePage extends ConsumerStatefulWidget {
@@ -67,7 +68,7 @@ class _GroupQrCodePageState extends ConsumerState<GroupQrCodePage> {
     final qrCodeContent = _inviteInfo?.effectiveQrCodeContent ?? '';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: ThemeColors.scaffoldBg(context),
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.chevron_left_rounded, size: 22),
@@ -209,7 +210,7 @@ class _GroupQrCodePageState extends ConsumerState<GroupQrCodePage> {
 
   Widget _buildBlockedPage(BuildContext context, AppLocalizations strings) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: ThemeColors.scaffoldBg(context),
       body: SafeArea(
         child: Center(
           child: Padding(

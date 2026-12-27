@@ -12,7 +12,7 @@ import com.shengyu.module.system.controller.admin.oauth2.vo.open.OAuth2OpenAutho
 import com.shengyu.module.system.controller.admin.oauth2.vo.open.OAuth2OpenCheckTokenRespVO;
 import com.shengyu.module.system.dal.dataobject.oauth2.OAuth2AccessTokenDO;
 import com.shengyu.module.system.dal.dataobject.oauth2.OAuth2ApproveDO;
-import com.shengyu.module.system.util.oauth2.OAuth2Utils;
+import com.shengyu.framework.security.core.util.OAuth2Utils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

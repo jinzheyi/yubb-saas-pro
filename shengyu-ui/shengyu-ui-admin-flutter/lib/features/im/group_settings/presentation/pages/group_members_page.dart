@@ -14,7 +14,7 @@ import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/stat
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
-import 'package:shengyu_ui_admin_im/shared/icons/shengyu_icon_font.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 // 预编译正则表达式，避免循环内重复构造
 final _alphabetPattern = RegExp(r'[A-Z]');
@@ -138,69 +138,14 @@ class _GroupMembersPageState extends ConsumerState<GroupMembersPage> {
                     color: ThemeColors.textPrimary(context),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: ThemeColors.searchBarBg(context),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        ShengyuIconFont.chaxun,
-                        size: 16,
-                        color: ThemeColors.searchIcon(context),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          focusNode: _searchFocusNode,
-                          textInputAction: TextInputAction.search,
-                          enabled: !isReadOnly,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: ThemeColors.textPrimary(context),
-                          ),
-                          decoration: InputDecoration(
-                            hintText: strings.groupSettingsSearchMembers,
-                            border: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            isCollapsed: true,
-                            hintStyle: TextStyle(
-                              fontSize: 14,
-                              color: ThemeColors.searchHint(context),
-                            ),
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                          onChanged: isReadOnly ? null : controller.updateKeyword,
-                        ),
-                      ),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _searchController,
-                        builder: (context, value, _) {
-                          if (value.text.trim().isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          return InkWell(
-                            onTap: () {
-                              _searchController.clear();
-                              controller.updateKeyword('');
-                            },
-                            child: Icon(
-                              Icons.close,
-                              size: 16,
-                              color: ThemeColors.searchIcon(context),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 10),
+                SySearchBar(
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  hintText: strings.groupSettingsSearchMembers,
+                  readOnly: isReadOnly,
+                  onChanged: isReadOnly ? null : controller.updateKeyword,
+                  onClear: isReadOnly ? null : () => controller.updateKeyword(''),
                 ),
               ],
             ),

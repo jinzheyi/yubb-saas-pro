@@ -3166,4 +3166,158 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountKicked => '你的账号已被迫下线。';
+
+  @override
+  String get phoneNumberLabel => '手机号';
+
+  @override
+  String get smsCodeLabel => '短信验证码';
+
+  @override
+  String get getVerificationCode => '获取验证码';
+
+  @override
+  String get sendingCode => '发送中...';
+
+  @override
+  String get forgotPasswordAction => '忘记密码？';
+
+  @override
+  String get joinOrCreateOrgAction => '加入或创建企业';
+
+  @override
+  String loginCopyright(String appName) {
+    return 'Copyright © 2026 $appName';
+  }
+
+  @override
+  String get forgotPasswordTitle => '找回密码';
+
+  @override
+  String get verifyByEmailTab => '邮箱验证';
+
+  @override
+  String get verifyByMobileTab => '手机验证';
+
+  @override
+  String get registeredEmailLabel => '注册邮箱';
+
+  @override
+  String get boundMobileLabel => '绑定手机号';
+
+  @override
+  String get verificationCodeLabel => '验证码';
+
+  @override
+  String get newPasswordRangeLabel => '新密码（6-20位）';
+
+  @override
+  String get confirmNewPasswordLabel => '确认新密码';
+
+  @override
+  String get resetPasswordButton => '重置密码';
+
+  @override
+  String get invalidEmailError => '请输入正确的邮箱账号';
+
+  @override
+  String get invalidMobileError => '请输入正确的手机号';
+
+  @override
+  String get enterVerificationCodeError => '请输入验证码';
+
+  @override
+  String get passwordRange6To20Error => '密码长度需为 6-20 位';
+
+  @override
+  String get passwordMismatchError => '两次输入的密码不一致';
+
+  @override
+  String get resetEmailCodeSent => '重置验证码已发送，请查收邮箱';
+
+  @override
+  String get smsCodeSent => '短信验证码已发送';
+
+  @override
+  String get resetPasswordSuccess => '密码重置成功，请使用新密码登录';
+
+  @override
+  String get operationFailedRetry => '操作失败，请稍后重试';
+
+  @override
+  String get registerTitle => '加入或创建企业';
+
+  @override
+  String get joinOrgTab => '加入企业';
+
+  @override
+  String get createOrgTab => '创建企业';
+
+  @override
+  String get joinOrgHint => '使用企业邀请码加入；首次使用的邮箱将收到初始登录密码。';
+
+  @override
+  String get createOrgHint => '使用邮箱验证码创建新企业；首次使用的邮箱将收到初始登录密码。';
+
+  @override
+  String get emailAccountLabel => '邮箱账号';
+
+  @override
+  String get emailCodeLabel => '邮箱验证码';
+
+  @override
+  String get sendCodeAction => '发送验证码';
+
+  @override
+  String resendAfterSeconds(int seconds) {
+    return '${seconds}s 后重发';
+  }
+
+  @override
+  String get enterSixDigitEmailCodeError => '请输入 6 位邮箱验证码';
+
+  @override
+  String get inviteCodeLabel => '邀请码';
+
+  @override
+  String get enterInviteCodeError => '请输入企业邀请码';
+
+  @override
+  String get nicknameOptionalLabel => '姓名/昵称（选填）';
+
+  @override
+  String get nicknameLabel => '姓名/昵称';
+
+  @override
+  String get enterNicknameError => '请输入姓名或昵称';
+
+  @override
+  String get orgNameLabel => '企业名称';
+
+  @override
+  String get enterOrgNameError => '请输入企业名称';
+
+  @override
+  String get mobileOptionalLabel => '手机号（选填，预留）';
+
+  @override
+  String get verifyAndJoinOrgAction => '验证并加入企业';
+
+  @override
+  String get verifyAndCreateOrgAction => '验证并创建企业';
+
+  @override
+  String get alreadyHaveAccountBackToLogin => '我已有账号，返回登录';
+
+  @override
+  String get emailCodeSentCheckInbox => '验证码已发送，请查收邮箱';
+
+  @override
+  String get submitSuccessTitle => '提交成功';
+
+  @override
+  String get registerSuccessDefaultMsg => '操作成功，请使用邮箱账号登录。';
+
+  @override
+  String get goToLoginAction => '去登录';
 }

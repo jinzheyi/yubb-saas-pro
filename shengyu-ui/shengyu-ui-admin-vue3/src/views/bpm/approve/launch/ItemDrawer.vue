@@ -242,6 +242,17 @@
             return;
           }
         }
+        // 提交前校验发起人自选审批人（setType === 4）
+        const activeKeys = new Set(processTimelineList.value.map((n: any) => n.nodeKey));
+        for (const node of processTimelineList.value as any[]) {
+          if (+node.type === 1 && node.setType === 4 && activeKeys.has(node.nodeKey)) {
+            const picked = assigneeMap.value[node.nodeKey]?.assignees;
+            if (!Array.isArray(picked) || picked.length === 0) {
+              ElMessage.warning(`请选择「${node.nodeName || '审批节点'}」的审批人`);
+              return;
+            }
+          }
+        }
         await doSubmit(false);
       }
     });
@@ -260,6 +271,25 @@
       curData = curData.childNode;
     }
     return new_list.reduce((_list, config) => {
+      // 并行路由 / 包容路由：遍历所有激活分支的子节点
+      if (Array.isArray(config.parallelNodes) && config.parallelNodes.length) {
+        _list.push(config);
+        config.parallelNodes.forEach((branch: any) => {
+          if (branch.childNode) {
+            packageProcess(branch.childNode, _list);
+          }
+        });
+        return _list;
+      }
+      if (Array.isArray(config.inclusiveNodes) && config.inclusiveNodes.length) {
+        _list.push(config);
+        config.inclusiveNodes.forEach((branch: any) => {
+          if (branch.childNode) {
+            packageProcess(branch.childNode, _list);
+          }
+        });
+        return _list;
+      }
       // 条件分支
       if (Array.isArray(config.conditionNodes)) {
         _list.push(config);
@@ -428,6 +458,9 @@
               _field.options.hidden = true;
             } else {
               _field.opera = matchingFormItem.opera;
+              if (matchingFormItem.required === true && matchingFormItem.opera === '1') {
+                _field.options.required = true;
+              }
               // '0': 只读 '1': 编辑 '2': 隐藏
               _field.options.disabled = ['0', '1'].indexOf(matchingFormItem.opera) > -1 ? !Number(matchingFormItem.opera) : false;
             }

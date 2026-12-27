@@ -11,9 +11,9 @@ import 'package:shengyu_ui_admin_im/features/contacts/presentation/states/contac
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/contacts_section_widgets.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
-import 'package:shengyu_ui_admin_im/shared/icons/shengyu_icon_font.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class ContactsPage extends ConsumerStatefulWidget {
   const ContactsPage({super.key});
@@ -70,25 +70,27 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
           children: [
             Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                Container(
+                  color: ThemeColors.surface(context),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Column(
                     children: [
                       SizedBox(
-                        height: 44,
+                        height: 36,
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
                             strings.contactsTitle,
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 19,
                               fontWeight: FontWeight.w600,
                               color: ThemeColors.textPrimary(context),
                             ),
                           ),
                         ),
                       ),
-                      _ContactsSearchBar(
+                      const SizedBox(height: 10),
+                      SySearchBar(
                         controller: _searchController,
                         hintText: strings.searchHint,
                         onChanged: (value) => ref
@@ -97,11 +99,17 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
                         onClear: () => ref
                             .read(contactsPageControllerProvider.notifier)
                             .updateKeyword(''),
-                        onSearch: _openSearchResult,
+                        onSubmitted: (_) => _openSearchResult(),
                       ),
                     ],
                   ),
                 ),
+                Divider(
+                  height: 0.6,
+                  thickness: 0.6,
+                  color: ThemeColors.divider(context).withValues(alpha: 0.85),
+                ),
+                const SizedBox(height: 8),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: () => ref
@@ -380,90 +388,6 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
   }
 }
 
-class _ContactsSearchBar extends StatelessWidget {
-  const _ContactsSearchBar({
-    required this.controller,
-    required this.hintText,
-    required this.onChanged,
-    required this.onClear,
-    required this.onSearch,
-  });
-
-  final TextEditingController controller;
-  final String hintText;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClear;
-  final VoidCallback onSearch;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 36,
-      decoration: BoxDecoration(
-        color: ThemeColors.searchBarBg(context),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: onSearch,
-            child: Icon(
-              ShengyuIconFont.chaxun,
-              size: 16,
-              color: ThemeColors.searchIcon(context),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              onSubmitted: (_) => onSearch(),
-              decoration: InputDecoration(
-                hintText: hintText,
-                border: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                isCollapsed: true,
-                contentPadding: EdgeInsets.zero,
-                hintStyle: TextStyle(
-                  fontSize: 14,
-                  color: ThemeColors.searchHint(context),
-                ),
-              ),
-              style: TextStyle(
-                fontSize: 14,
-                color: ThemeColors.searchText(context),
-              ),
-            ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) {
-              if (value.text.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return GestureDetector(
-                onTap: onSearch,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Icon(
-                    ShengyuIconFont.fasong,
-                    size: 16,
-                    color: ThemeColors.searchIcon(context),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _CategoryGroup extends StatelessWidget {
   const _CategoryGroup({required this.items});
 
@@ -508,26 +432,29 @@ class _CategoryTile extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
-                    color: item.color,
+                    color: item.color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   alignment: Alignment.center,
-                  child: AppIcon(item.icon, size: 18, color: Colors.white),
+                  child: AppIcon(item.icon, size: 18, color: item.color),
                 ),
                 if (item.showDot)
                   Positioned(
                     top: -2,
                     right: -2,
                     child: Container(
-                      width: 10,
-                      height: 10,
+                      width: 9,
+                      height: 9,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF04438),
+                        color: const Color(0xFFE5484D),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: ThemeColors.surface(context), width: 1.5),
+                        border: Border.all(
+                          color: ThemeColors.surface(context),
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -538,10 +465,16 @@ class _CategoryTile extends StatelessWidget {
               child: Text(
                 item.title,
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
                   color: ThemeColors.textPrimary(context),
                 ),
               ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: ThemeColors.chevronColor(context),
             ),
           ],
         ),

@@ -44,7 +44,7 @@
       <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
-          value-format="yyyy-MM-dd HH:mm:ss"
+          value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
           :start-placeholder="$t('ui.startDate')"
           :end-placeholder="$t('ui.endDate')"
@@ -95,6 +95,7 @@
       <el-table-column :label="$t('ui.actions')" align="center">
         <template #default="scope">
           <el-button
+            v-if="scope.row.orderStatus === 0"
             link
             type="primary"
             @click="openAuditForm(scope.row.id)"

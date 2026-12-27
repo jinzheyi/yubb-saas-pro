@@ -266,7 +266,11 @@ class LiveKitCallController extends ChangeNotifier {
   Future<void> hangup() async {
     // 弱网超时等路径会先写入更精确的终态，不能被通用“本人挂断”覆盖。
     _endReason ??= _localEndReason;
-    await _finish(_connectedTerminationEndpoint);
+    final endpoint =
+        _serverPhase == _ServerCallPhase.outgoingRinging && !args.isGroupCall
+            ? '/system/im/call/cancel'
+            : _connectedTerminationEndpoint;
+    await _finish(endpoint);
   }
 
   String get _connectedTerminationEndpoint =>

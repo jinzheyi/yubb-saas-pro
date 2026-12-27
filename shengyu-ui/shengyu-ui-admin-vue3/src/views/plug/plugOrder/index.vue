@@ -35,7 +35,7 @@
       <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
-          value-format="yyyy-MM-dd HH:mm:ss"
+          value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
           :start-placeholder="$t('ui.startDate')"
           :end-placeholder="$t('ui.endDate')"

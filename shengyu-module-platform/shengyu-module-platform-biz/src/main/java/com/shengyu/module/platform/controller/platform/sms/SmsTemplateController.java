@@ -63,6 +63,17 @@ public class SmsTemplateController {
         return success(true);
     }
 
+    @DeleteMapping("/delete-list")
+    @Operation(summary = "批量删除短信模板")
+    @Parameter(name = "ids", description = "编号列表", required = true)
+    @PreAuthorize("@ps.hasPermission('system:sms-template:delete')")
+    public CommonResult<Boolean> deleteSmsTemplateList(@RequestParam("ids") List<Long> ids) {
+        if (ids != null) {
+            ids.forEach(smsTemplateService::deleteSmsTemplate);
+        }
+        return success(true);
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获得短信模板")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")

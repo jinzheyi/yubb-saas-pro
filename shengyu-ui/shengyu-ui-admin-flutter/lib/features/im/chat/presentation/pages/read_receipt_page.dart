@@ -7,6 +7,7 @@ import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/conta
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/read_receipt_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/states/read_receipt_state.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_error_view.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_loading_view.dart';
 
@@ -40,7 +41,7 @@ class _ReadReceiptPageState extends ConsumerState<ReadReceiptPage> {
       length: 2,
       initialIndex: state.selectedTab == 'unread' ? 1 : 0,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F7FB),
+        backgroundColor: ThemeColors.scaffoldBg(context),
         appBar: AppBar(
           title: Text(strings.chatReadReceiptTitle),
           bottom: TabBar(

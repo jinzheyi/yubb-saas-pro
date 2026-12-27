@@ -47,7 +47,7 @@ class _GroupFilesPageState extends ConsumerState<GroupFilesPage> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: ThemeColors.scaffoldBg(context),
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.chevron_left_rounded, size: 22),
@@ -115,7 +115,7 @@ class _GroupFilesPageState extends ConsumerState<GroupFilesPage> {
           else
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemeColors.surface(context),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -481,7 +481,7 @@ class _ErrorCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemeColors.surface(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -509,7 +509,7 @@ class _EmptyCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemeColors.surface(context),
         borderRadius: BorderRadius.circular(16),
       ),
       alignment: Alignment.center,

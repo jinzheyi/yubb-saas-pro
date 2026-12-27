@@ -19,7 +19,7 @@ public class SystemDeptDataPermissionProvider implements DeptDataPermissionProvi
 
     @Override
     public DeptDataPermissionRespDTO getDeptDataPermission(Long userId) {
-        com.shengyu.module.system.api.permission.dto.DeptDataPermissionRespDTO source =
+        com.shengyu.framework.common.pojo.DeptDataPermissionRespDTO source =
                 permissionApi.getDeptDataPermission(userId);
         DeptDataPermissionRespDTO target = new DeptDataPermissionRespDTO();
         BeanUtil.copyProperties(source, target);

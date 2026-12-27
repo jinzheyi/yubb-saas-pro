@@ -31,7 +31,7 @@ import com.shengyu.module.system.dal.redis.im.LargeGroupUnreadRedisDAO;
 import com.shengyu.module.system.enums.im.ImConversationTypeEnum;
 import com.shengyu.module.system.enums.im.ImGroupMemberRoleEnum;
 import com.shengyu.module.system.enums.im.ImMessageStatusEnum;
-import com.shengyu.module.system.service.im.ConversationSnapshotService;
+import com.shengyu.module.system.service.im.ConversationDirtySnapshotMerger;
 import com.shengyu.module.system.service.im.ImBadgeService;
 import com.shengyu.module.system.service.im.ImCursorVersionService;
 import com.shengyu.module.system.service.im.ImGroupService;
@@ -136,7 +136,7 @@ public class SystemMessageStorageServiceImpl implements MessageStorageService {
     private SqlSessionFactory sqlSessionFactory;
 
     @Resource
-    private ConversationSnapshotService conversationSnapshotService;
+    private ConversationDirtySnapshotMerger conversationSnapshotService;
 
     @Resource
     private ImNotificationEventPublisher imNotificationEventPublisher;

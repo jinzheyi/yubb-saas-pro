@@ -32,19 +32,8 @@
           :max="65535"
         />
       </el-form-item>
-      <el-form-item :label="$t('v.k0411')">
+      <el-form-item :label="$t('v.k0411')" prop="sslEnable">
         <el-radio-group v-model="formData.sslEnable">
-          <el-radio
-            v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
-            :key="dict.value"
-            :value="dict.value"
-          >
-            {{ dict.label }}
-          </el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item :label="$t('v.k0412')">
-        <el-radio-group v-model="formData.starttlsEnable">
           <el-radio
             v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
             :key="dict.value"
@@ -93,8 +82,7 @@ const formRules = reactive({
   password: [{ required: true, message: '密码不能为空', trigger: 'blur' }],
   host: [{ required: true, message: 'SMTP 服务器域名不能为空', trigger: 'blur' }],
   port: [{ required: true, message: 'SMTP 服务器端口不能为空', trigger: 'blur' }],
-  sslEnable: [{ required: true, message: '是否开启 SSL 不能为空', trigger: 'blur' }],
-  starttlsEnable: [{ required: true, message: '是否开启 STARTTLS 不能为空', trigger: 'blur' }]
+  sslEnable: [{ required: true, message: '是否开启 SSL 不能为空', trigger: 'blur' }]
 })
 const formRef = ref() // 表单 Ref
 
@@ -151,8 +139,7 @@ const resetForm = () => {
     password: '',
     host: '',
     port: 465,
-    sslEnable: true,
-    starttlsEnable: false
+    sslEnable: true
   }
   formRef.value?.resetFields()
 }

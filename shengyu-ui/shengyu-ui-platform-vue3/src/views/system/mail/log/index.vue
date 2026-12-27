@@ -127,30 +127,7 @@
           <div v-else>-</div>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('v.k0353')" align="center" width="300">
-        <template #default="scope">
-          <div class="text-left">
-            <div v-if="scope.row.toMails && scope.row.toMails.length > 0">
-              {{ $t('v.k0379') }}
-              <span v-for="(mail, index) in scope.row.toMails" :key="mail">
-                {{ mail }}<span v-if="index < scope.row.toMails.length - 1">、</span>
-              </span>
-            </div>
-            <div v-if="scope.row.ccMails && scope.row.ccMails.length > 0">
-              {{ $t('v.k0340') }}
-              <span v-for="(mail, index) in scope.row.ccMails" :key="mail">
-                {{ mail }}<span v-if="index < scope.row.ccMails.length - 1">、</span>
-              </span>
-            </div>
-            <div v-if="scope.row.bccMails && scope.row.bccMails.length > 0">
-              {{ $t('v.k0258') }}
-              <span v-for="(mail, index) in scope.row.bccMails" :key="mail">
-                {{ mail }}<span v-if="index < scope.row.bccMails.length - 1">、</span>
-              </span>
-            </div>
-          </div>
-        </template>
-      </el-table-column>
+      <el-table-column :label="$t('v.k0353')" align="center" prop="toMail" width="240" />
       <el-table-column :label="$t('v.k0777')" align="center" prop="templateTitle" width="200" />
       <el-table-column :label="$t('ui.sendStatus')" align="center" width="120">
         <template #default="scope">

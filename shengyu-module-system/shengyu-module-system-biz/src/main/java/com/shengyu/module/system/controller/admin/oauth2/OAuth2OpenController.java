@@ -22,7 +22,7 @@ import com.shengyu.framework.common.enums.oauth2.OAuth2GrantTypeEnum;
 import com.shengyu.module.system.service.oauth2.OAuth2ApproveService;
 import com.shengyu.module.system.service.oauth2.OAuth2GrantService;
 import com.shengyu.module.system.service.oauth2.OAuth2TokenService;
-import com.shengyu.module.system.util.oauth2.OAuth2Utils;
+import com.shengyu.framework.security.core.util.OAuth2Utils;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;

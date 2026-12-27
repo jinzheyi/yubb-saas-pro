@@ -27,16 +27,21 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
         server: {
             port: env.VITE_PORT, // 端口号
             host: "0.0.0.0",
+            allowedHosts: true,
             open: env.VITE_OPEN === 'true',
-            // 本地跨域代理. 目前注释的原因：暂时没有用途，server 端已经支持跨域
-            // proxy: {
-            //   ['/admin-api']: {
-            //     target: env.VITE_BASE_URL,
-            //     ws: false,
-            //     changeOrigin: true,
-            //     rewrite: (path) => path.replace(new RegExp(`^/admin-api`), ''),
-            //   },
-            // },
+            // 本地同域代理：所有 /platform-api 与 /admin-api 请求转发至本地后端
+            proxy: {
+              '/platform-api': {
+                target: 'http://MacBook-Pro-3.local:48080',
+                ws: true,
+                changeOrigin: true,
+              },
+              '/admin-api': {
+                target: 'http://MacBook-Pro-3.local:48080',
+                ws: true,
+                changeOrigin: true,
+              },
+            },
         },
         // 项目使用的vite插件。 单独提取到build/vite/plugin中管理
         plugins: createVitePlugins(),

@@ -52,6 +52,9 @@ class LoginUseCase {
     final token = await _remoteDataSource.smsLogin(
       mobile: mobile,
       code: code,
+      deviceType: deviceInfo.deviceType,
+      deviceId: deviceInfo.deviceId,
+      clientVersion: deviceInfo.clientVersion,
     );
     final permissionInfo = await _remoteDataSource.getPermissionInfoWithSession(
       accessToken: token.accessToken,

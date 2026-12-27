@@ -2,6 +2,7 @@ import { ref, getCurrentInstance, watch } from 'vue'
 import _ from 'lodash-es'
 import jss from 'jss'
 import preset from 'jss-preset-default'
+import utils from '@/components/flowComponents/packages/utils'
 jss.setup({
 	...preset(),
 	insertionPoint: document.getElementById('Everright-formEditor-point')
@@ -128,7 +129,7 @@ const renderTableBorder = style => {
 	return result
 }
 const renderStyleSheets = (node, uid, platform) => {
-	const style = _.cloneDeep(node.style)
+	const style = _.cloneDeep(node.style || {})
 	isShowKeys.forEach(key => {
 		if (key === 'border' && node.type === 'table') {
 			if (style[`isShow${_.upperFirst(key)}`]) {
@@ -144,9 +145,12 @@ const renderStyleSheets = (node, uid, platform) => {
 			}
 		}
 	})
-	if (_.isObject(node.style.width)) {
+	if (_.isObject(node.style?.width)) {
 		delete style.width
 		style.width = node.style.width[platform]
+	} else if (!style.width && utils.checkIslineChildren(node)) {
+		// 兼容未显式配置 style.width 的字段：InlineLayout 为 flex 行，缺少宽度会导致 el-select 等组件塌缩
+		style.width = '100%'
 	}
 	if (style.background && style.background.image) {
 		style.background.image = `url(${style.background.image})`
@@ -160,7 +164,7 @@ export const useCss = (node, platform) => {
 		watch(
 			node.style,
 			newValue => {
-				if (!_.isEmpty(newValue)) {
+				if (!_.isEmpty(newValue) || utils.checkIslineChildren(node)) {
 					id.value = renderStyleSheets(node, uid, platform)
 				}
 			},
@@ -168,6 +172,8 @@ export const useCss = (node, platform) => {
 				immediate: true
 			}
 		)
+	} else if (utils.checkIslineChildren(node)) {
+		id.value = renderStyleSheets(node, uid, platform)
 	}
 	return id
 }

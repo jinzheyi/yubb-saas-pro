@@ -9,7 +9,7 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
-  String get appName => '钰信';
+  String get appName => 'Yuxin';
 
   @override
   String get loginIntro => 'Enterprise IM and collaboration entry';
@@ -2952,7 +2952,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get joinedGroup => 'Joined the group';
 
   @override
-  String get submittingAction => 'Submitting...';
+  String get submittingAction => '送信中...';
 
   @override
   String get submitApplication => 'Submit Application';
@@ -3350,4 +3350,158 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get accountKicked => 'Your account has been signed out.';
+
+  @override
+  String get phoneNumberLabel => '携帯電話番号';
+
+  @override
+  String get smsCodeLabel => 'SMS認証コード';
+
+  @override
+  String get getVerificationCode => 'コード取得';
+
+  @override
+  String get sendingCode => '送信中...';
+
+  @override
+  String get forgotPasswordAction => 'パスワードをお忘れですか？';
+
+  @override
+  String get joinOrCreateOrgAction => '企業に参加または作成';
+
+  @override
+  String loginCopyright(String appName) {
+    return 'Copyright © 2026 $appName';
+  }
+
+  @override
+  String get forgotPasswordTitle => 'パスワード再設定';
+
+  @override
+  String get verifyByEmailTab => 'メール認証';
+
+  @override
+  String get verifyByMobileTab => '携帯認証';
+
+  @override
+  String get registeredEmailLabel => '登録メールアドレス';
+
+  @override
+  String get boundMobileLabel => '登録電話番号';
+
+  @override
+  String get verificationCodeLabel => '認証コード';
+
+  @override
+  String get newPasswordRangeLabel => '新しいパスワード（6～20文字）';
+
+  @override
+  String get confirmNewPasswordLabel => '新しいパスワード（確認）';
+
+  @override
+  String get resetPasswordButton => 'パスワードを再設定';
+
+  @override
+  String get invalidEmailError => '正しいメールアドレスを入力してください';
+
+  @override
+  String get invalidMobileError => '正しい電話番号を入力してください';
+
+  @override
+  String get enterVerificationCodeError => '認証コードを入力してください';
+
+  @override
+  String get passwordRange6To20Error => 'パスワードは6～20文字で入力してください';
+
+  @override
+  String get passwordMismatchError => 'パスワードが一致しません';
+
+  @override
+  String get resetEmailCodeSent => '再設定コードを送信しました。メールをご確認ください';
+
+  @override
+  String get smsCodeSent => 'SMS認証コードを送信しました';
+
+  @override
+  String get resetPasswordSuccess => 'パスワードを再設定しました。新しいパスワードでログインしてください';
+
+  @override
+  String get operationFailedRetry => '操作に失敗しました。しばらくしてから再試行してください';
+
+  @override
+  String get registerTitle => '企業に参加または作成';
+
+  @override
+  String get joinOrgTab => '企業に参加';
+
+  @override
+  String get createOrgTab => '企業を作成';
+
+  @override
+  String get joinOrgHint => '招待コードで参加します。初回利用のメールアドレスには初期パスワードが送信されます。';
+
+  @override
+  String get createOrgHint => 'メール認証で新しい企業を作成します。初回利用のメールアドレスには初期パスワードが送信されます。';
+
+  @override
+  String get emailAccountLabel => 'メールアドレス';
+
+  @override
+  String get emailCodeLabel => 'メール認証コード';
+
+  @override
+  String get sendCodeAction => 'コード送信';
+
+  @override
+  String resendAfterSeconds(int seconds) {
+    return '$seconds秒後に再送';
+  }
+
+  @override
+  String get enterSixDigitEmailCodeError => '6桁のメール認証コードを入力してください';
+
+  @override
+  String get inviteCodeLabel => '招待コード';
+
+  @override
+  String get enterInviteCodeError => '企業招待コードを入力してください';
+
+  @override
+  String get nicknameOptionalLabel => '氏名/ニックネーム（任意）';
+
+  @override
+  String get nicknameLabel => '氏名/ニックネーム';
+
+  @override
+  String get enterNicknameError => '氏名またはニックネームを入力してください';
+
+  @override
+  String get orgNameLabel => '企業名';
+
+  @override
+  String get enterOrgNameError => '企業名を入力してください';
+
+  @override
+  String get mobileOptionalLabel => '電話番号（任意）';
+
+  @override
+  String get verifyAndJoinOrgAction => '認証して企業に参加';
+
+  @override
+  String get verifyAndCreateOrgAction => '認証して企業を作成';
+
+  @override
+  String get alreadyHaveAccountBackToLogin => 'アカウントをお持ちの方はこちら';
+
+  @override
+  String get emailCodeSentCheckInbox => '認証コードを送信しました。メールをご確認ください';
+
+  @override
+  String get submitSuccessTitle => '送信完了';
+
+  @override
+  String get registerSuccessDefaultMsg => '完了しました。メールアドレスでログインしてください。';
+
+  @override
+  String get goToLoginAction => 'ログインへ';
 }

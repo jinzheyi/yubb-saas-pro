@@ -22,7 +22,7 @@
         <el-button type="primary" @click="loadList">
           <Icon icon="ep:search" class="mr-5px" />{{ $t('ui.query') }}
         </el-button>
-        <el-button type="success" plain @click="openForm()">
+        <el-button v-hasPermi="['platform:tenant-datasource:create']" type="success" plain @click="openForm()">
           <Icon icon="ep:plus" class="mr-5px" />{{ $t('ui.addDatasource') }}
         </el-button>
       </el-form-item>
@@ -76,14 +76,21 @@
           </el-tooltip>
         </template>
       </el-table-column>
+      <el-table-column :label="$t('ui.enabledStatus')" prop="status" width="90" align="center">
+        <template #default="{ row }">
+          <el-tag :type="row.status === 0 ? 'success' : 'info'">
+            {{ row.status === 0 ? '启用' : '停用' }}
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column :label="$t('ui.actions')" width="260" fixed="right" align="center">
         <template #default="{ row }">
-          <el-button link type="primary" @click="handleTestById(row.id!)">{{ $t('ui.probe') }}</el-button>
-          <el-button link type="primary" @click="openForm(row)">{{ $t('ui.edit') }}</el-button>
+          <el-button v-hasPermi="['platform:tenant-datasource:query']" link type="primary" @click="handleTestById(row.id!)">{{ $t('ui.probe') }}</el-button>
+          <el-button v-hasPermi="['platform:tenant-datasource:update']" link type="primary" @click="openForm(row)">{{ $t('ui.edit') }}</el-button>
           <el-tooltip :content="$t('v.k0286')" placement="top">
-            <el-button link type="warning" @click="handleEvict(row.dsKey)">{{ $t('ui.evictPool') }}</el-button>
+            <el-button v-hasPermi="['platform:tenant-datasource:update']" link type="warning" @click="handleEvict(row.dsKey)">{{ $t('ui.evictPool') }}</el-button>
           </el-tooltip>
-          <el-button link type="danger" @click="handleDelete(row.id!)">{{ $t('ui.delete') }}</el-button>
+          <el-button v-hasPermi="['platform:tenant-datasource:delete']" link type="danger" @click="handleDelete(row.id!)">{{ $t('ui.delete') }}</el-button>
         </template>
       </el-table-column>
     </el-table>

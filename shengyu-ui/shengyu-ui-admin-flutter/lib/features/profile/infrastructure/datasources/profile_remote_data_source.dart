@@ -19,7 +19,11 @@ class ProfileRemoteDataSource {
 
   /// 上传用户头像（支持 Web 和原生平台）
   /// 参考 uniappx: updateCurrentUserAvatar 调用 /system/user/avatar
-  Future<String> uploadAvatar({required String fileName, required List<int> bytes}) async {
+  Future<String> uploadAvatar({
+    required String fileName,
+    required List<int> bytes,
+    void Function(int sent, int total)? onSendProgress,
+  }) async {
     final multipart = MultipartFile.fromBytes(
       bytes,
       filename: fileName,
@@ -29,9 +33,10 @@ class ProfileRemoteDataSource {
     final response = await dio.post<Map<String, dynamic>>(
       '/system/user/avatar',
       data: formData,
+      onSendProgress: onSendProgress,
     );
     final result = ApiResult.fromJson<Object?>(
-      response.data as Map<String, dynamic>? ?? const {},
+      response.data ?? const {},
       dataParser: (raw) => raw,
     );
     final data = result.requireData();
@@ -48,5 +53,23 @@ class ProfileRemoteDataSource {
   /// 参考 uniappx: clearCurrentUserAvatar 调用 DELETE /system/user/avatar
   Future<void> deleteAvatar() async {
     await dio.delete('/system/user/avatar');
+  }
+
+  /// 更新当前用户个人资料（昵称、性别）
+  Future<void> updateProfile({
+    required String nickname,
+    int? sex,
+  }) async {
+    final response = await dio.put<Map<String, dynamic>>(
+      '/system/user/profile/update',
+      data: {
+        'nickname': nickname.trim(),
+        if (sex != null) 'sex': sex,
+      },
+    );
+    ApiResult.fromJson<bool>(
+      response.data ?? const {},
+      dataParser: (raw) => raw == true,
+    ).requireData();
   }
 }

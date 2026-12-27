@@ -3,6 +3,11 @@ package com.shengyu.module.infra.controller.platform.file;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.common.util.object.BeanUtils;
+import com.shengyu.framework.file.core.client.FileClientConfig;
+import com.shengyu.framework.file.core.client.ftp.FtpFileClientConfig;
+import com.shengyu.framework.file.core.client.s3.S3FileClientConfig;
+import com.shengyu.framework.file.core.client.sftp.SftpFileClientConfig;
+import com.shengyu.framework.web.core.demo.DemoSecretMasker;
 import com.shengyu.module.infra.controller.platform.file.vo.config.FileConfigPageReqVO;
 import com.shengyu.module.infra.controller.platform.file.vo.config.FileConfigRespVO;
 import com.shengyu.module.infra.controller.platform.file.vo.config.FileConfigSaveReqVO;
@@ -28,6 +33,8 @@ public class FileConfigController {
 
     @Resource
     private FileConfigService fileConfigService;
+    @Resource
+    private DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/create")
     @Operation(summary = "创建文件配置")
@@ -67,7 +74,7 @@ public class FileConfigController {
     @PreAuthorize("@ps.hasPermission('infra:file-config:query')")
     public CommonResult<FileConfigRespVO> getFileConfig(@RequestParam("id") Long id) {
         FileConfigDO config = fileConfigService.getFileConfig(id);
-        return success(BeanUtils.toBean(config, FileConfigRespVO.class));
+        return success(maskFileConfig(BeanUtils.toBean(config, FileConfigRespVO.class)));
     }
 
     @GetMapping("/page")
@@ -75,7 +82,28 @@ public class FileConfigController {
     @PreAuthorize("@ps.hasPermission('infra:file-config:query')")
     public CommonResult<PageResult<FileConfigRespVO>> getFileConfigPage(@Valid FileConfigPageReqVO pageVO) {
         PageResult<FileConfigDO> pageResult = fileConfigService.getFileConfigPage(pageVO);
-        return success(BeanUtils.toBean(pageResult, FileConfigRespVO.class));
+        PageResult<FileConfigRespVO> resp = BeanUtils.toBean(pageResult, FileConfigRespVO.class);
+        if (resp.getList() != null) {
+            resp.getList().forEach(this::maskFileConfig);
+        }
+        return success(resp);
+    }
+
+    private FileConfigRespVO maskFileConfig(FileConfigRespVO resp) {
+        if (resp == null || !demoSecretMasker.isDemoEnabled() || resp.getConfig() == null) {
+            return resp;
+        }
+        FileClientConfig cloned = BeanUtils.toBean(resp.getConfig(), resp.getConfig().getClass());
+        if (cloned instanceof S3FileClientConfig s3) {
+            s3.setAccessKey(demoSecretMasker.mask(s3.getAccessKey()));
+            s3.setAccessSecret(demoSecretMasker.mask(s3.getAccessSecret()));
+        } else if (cloned instanceof FtpFileClientConfig ftp) {
+            ftp.setPassword(demoSecretMasker.mask(ftp.getPassword()));
+        } else if (cloned instanceof SftpFileClientConfig sftp) {
+            sftp.setPassword(demoSecretMasker.mask(sftp.getPassword()));
+        }
+        resp.setConfig(cloned);
+        return resp;
     }
 
     @GetMapping("/test")

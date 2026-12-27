@@ -1,6 +1,6 @@
 package com.shengyu.module.system.api.permission;
 
-import com.shengyu.module.system.api.permission.dto.DeptDataPermissionRespDTO;
+import com.shengyu.framework.common.pojo.DeptDataPermissionRespDTO;
 
 import java.util.Collection;
 import java.util.Set;

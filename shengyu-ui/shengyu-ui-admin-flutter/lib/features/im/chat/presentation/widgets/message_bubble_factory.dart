@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/domain/entities/call_record_message.dart';
 import 'package:shengyu_ui_admin_im/features/im/call/presentation/widgets/call_record_message_bubble.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_card_payload.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_card_message_bubble.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/quote_preview_entry.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/contact_card_message_bubble.dart';
@@ -148,6 +150,22 @@ abstract final class MessageBubbleFactory {
           outgoingFooterLabel: outgoingFooterLabel,
         );
       case MessageType.custom:
+        final bpmCard = BpmCardPayload.tryParse(
+          message.content,
+          customType: message.extra.customType,
+        );
+        if (bpmCard != null) {
+          return BpmCardMessageBubble(
+            message: message,
+            card: bpmCard,
+            onRetryMessage: onRetryMessage,
+            onLongPressMessage: onLongPressMessage,
+            onOpenReadReceipt: onOpenReadReceipt,
+            enableReadReceiptEntry: enableReadReceiptEntry,
+            showOutgoingStatusFooter: showOutgoingStatusFooter,
+            outgoingFooterLabel: outgoingFooterLabel,
+          );
+        }
         if ((message.extra.customType?.trim().toUpperCase() ?? '') ==
             'CONTACT_CARD') {
           return ContactCardMessageBubble(

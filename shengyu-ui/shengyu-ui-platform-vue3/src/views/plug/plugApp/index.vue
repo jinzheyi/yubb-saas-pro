@@ -49,7 +49,7 @@
       <el-form-item :label="$t('ui.createTime')" prop="createTime">
         <el-date-picker
           v-model="queryParams.createTime"
-          value-format="yyyy-MM-dd HH:mm:ss"
+          value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
           :start-placeholder="$t('ui.startDate')"
           :end-placeholder="$t('ui.endDate')"
@@ -115,6 +115,7 @@
                   v-model="app.status"
                   :active-value="0"
                   :inactive-value="1"
+                  :disabled="!checkPermi(['plug:plug-app:update-status'])"
                   @change="handleStatusChange(app)"
                 />
               </div>
@@ -124,6 +125,7 @@
                   v-model="app.enable"
                   :active-value="0"
                   :inactive-value="1"
+                  :disabled="!checkPermi(['plug:plug-app:update-enable'])"
                   @change="handleEnableChange(app)"
                 />
               </div>
@@ -177,6 +179,7 @@ import { CommonStatusEnum } from '@/utils/constants'
 import * as PlugAppApi from '@/api/plug/plugApp'
 import PlugAppForm from './PlugAppForm.vue'
 import { formatDate } from '@/utils/formatTime'
+import { checkPermi } from '@/utils/permission'
 
 defineOptions({ name: 'PlugApp' })
 

@@ -547,13 +547,38 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         // 保存表单
         BpmInstance flwInstance = opt.orElseThrow(() -> new ApiException("流程启动失败"));
         BpmAssert.isTrue(!flwProcessFormService.saveForm(flwInstance.getId(), dto.getProcessForm()), "保存保单失败");
-        // 保存流程标题 / 紧急程度（草稿同样保存，便于草稿箱与列表展示）
-        bpmInstanceExtInfoService.saveInfo(flwInstance.getId(), dto.getTitle(), dto.getUrgent());
+        // 保存流程标题 / 紧急程度（未指定自定义业务名称时，默认按「流程模型名称-发起者-发起时间」生成）
+        String resolvedTitle = CharSequenceUtil.isNotBlank(dto.getTitle())
+                ? dto.getTitle().trim()
+                : buildDefaultProcessTitle(dto.getProcessId(), dto.getProcessName(), flowCreator);
+        bpmInstanceExtInfoService.saveInfo(flwInstance.getId(), resolvedTitle, dto.getUrgent());
         // 表单落库后再同步执行 onStart 生命周期钩子：保证钩子能读到表单字段，block 模式失败可回滚发起
         if (!dto.isSaveAsDraft() && bpmLifecycleHookDispatcher != null) {
             bpmLifecycleHookDispatcher.executeOnStart(flwInstance.getId());
         }
         return flwInstance.getId();
+    }
+
+    /**
+     * 默认流程业务名称格式：[流程模型名称]-发起者-发起时间
+     */
+    private String buildDefaultProcessTitle(Long processId, String dtoProcessName, BpmCreator flowCreator) {
+        String modelName = CharSequenceUtil.isNotBlank(dtoProcessName) ? dtoProcessName.trim() : null;
+        if (modelName == null && processId != null) {
+            BpmProcess proc = this.getById(processId);
+            if (proc != null && CharSequenceUtil.isNotBlank(proc.getProcessName())) {
+                modelName = proc.getProcessName().trim();
+            }
+        }
+        if (CharSequenceUtil.isBlank(modelName)) {
+            modelName = "审批流程";
+        }
+        String starter = (flowCreator != null && CharSequenceUtil.isNotBlank(flowCreator.getCreateBy()))
+                ? flowCreator.getCreateBy().trim()
+                : "发起人";
+        String timeStr = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        return modelName + "-" + starter + "-" + timeStr;
     }
 
     @Override
@@ -598,6 +623,11 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
                 ProcessInfoDTO processInfoDTO = new ProcessInfoDTO();
                 processInfoDTO.setInstanceId(instanceId);
                 final TaskApprovalVO taskApprovalVO = flwProcessTaskService.approvalInfo(processInfoDTO);
+                if (!monitor && Integer.valueOf(0).equals(fhi.getInstanceState())) {
+                    BpmAssert.isTrue(
+                            !Boolean.TRUE.equals(taskApprovalVO.getSponsor()) && !Boolean.TRUE.equals(taskApprovalVO.getAllowDelete()),
+                            "流程正在审批中，请先撤回至发起人节点后再删除");
+                }
                 //获取流程模型对应定义的配
                 BpmProcessSetting processSetting = CharSequenceUtil.isNotBlank(extInstance.getProcessSetting())?
                   BpmContext.fromJson(extInstance.getProcessSetting(), BpmProcessSetting.class) : null;
@@ -645,7 +675,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         if (StringUtils.isNoneBlank(dto.getOpinion())) {
             BpmProcessApproval fpa = new BpmProcessApproval();
             fpa.setInstanceId(dto.getInstanceId());
-            fpa.setType(16);
+            fpa.setType(com.shengyu.framework.bpm.common.enums.ApprovalActionType.TERMINATE.getCode());
             if (creator != null) {
                 fpa.setCreateId(creator.getCreateId());
                 fpa.setCreateBy(creator.getCreateBy());

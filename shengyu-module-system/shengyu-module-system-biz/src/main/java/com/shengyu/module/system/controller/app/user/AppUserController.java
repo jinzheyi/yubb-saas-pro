@@ -10,6 +10,7 @@ import com.shengyu.module.system.controller.admin.user.vo.user.MyTenantRespVO;
 import com.shengyu.module.system.controller.admin.user.vo.user.UserPageReqVO;
 import com.shengyu.module.system.controller.admin.user.vo.user.UserRespVO;
 import com.shengyu.module.system.controller.admin.user.vo.profile.UserProfileUpdatePasswordReqVO;
+import com.shengyu.module.system.controller.admin.user.vo.profile.UserProfileUpdateReqVO;
 import com.shengyu.module.system.controller.app.user.vo.AppUserDetailRespVO;
 import com.shengyu.module.system.controller.app.user.vo.AppUserListReqVO;
 import com.shengyu.module.system.controller.app.user.vo.AppUserSimpleRespVO;
@@ -125,6 +126,14 @@ public class AppUserController {
     @Operation(summary = "清除当前用户自定义头像")
     public CommonResult<Boolean> clearCurrentUserAvatar() {
         userService.clearUserAvatar(SecurityFrameworkUtils.getLoginUserId());
+        return success(true);
+    }
+
+    @PutMapping("/profile/update")
+    @Operation(summary = "修改当前用户个人信息")
+    public CommonResult<Boolean> updateCurrentUserProfile(
+            @Valid @RequestBody UserProfileUpdateReqVO reqVO) {
+        userService.updateUserProfile(SecurityFrameworkUtils.getLoginUserId(), reqVO);
         return success(true);
     }
 

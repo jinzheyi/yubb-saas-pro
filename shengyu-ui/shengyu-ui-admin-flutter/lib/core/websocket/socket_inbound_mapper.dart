@@ -35,6 +35,8 @@ class SocketInboundMapper {
         ];
       case SocketMessageType.callRecord:
         return _mapCallRecordMessage(envelope);
+      case SocketMessageType.quoteReply:
+        return _mapBusinessMessage(envelope);
       default:
         if (header.messageType >= 100 && header.messageType < 200) {
           return _mapBusinessMessage(envelope);
@@ -61,49 +63,14 @@ class SocketInboundMapper {
     final action = merged['action']?.toString() ?? '';
     final message = merged['message']?.toString() ?? '';
 
-    final events = <ImSocketEvent>[
+    // 仅发出 closeByServer，由 ImSocketClient.handleCloseMessage 统一派发
+    // sessionKicked/sessionLoggedOut/sessionRevoked/sessionReauthRequired，避免重复弹窗或重复登出。
+    return <ImSocketEvent>[
       ImSocketEvent(
         type: SocketEventTypes.closeByServer,
         payload: {'action': action, 'message': message, ...merged},
       ),
     ];
-    switch (action) {
-      case 'REAUTH_REQUIRED':
-        events.add(
-          ImSocketEvent(
-            type: SocketEventTypes.sessionReauthRequired,
-            payload: {'message': message, ...merged},
-          ),
-        );
-        break;
-      case 'KICKED':
-        events.add(
-          ImSocketEvent(
-            type: SocketEventTypes.sessionKicked,
-            payload: {'message': message, ...merged},
-          ),
-        );
-        break;
-      case 'LOGOUT':
-        events.add(
-          ImSocketEvent(
-            type: SocketEventTypes.sessionLoggedOut,
-            payload: {'message': message, ...merged},
-          ),
-        );
-        break;
-      case 'REVOKED':
-        events.add(
-          ImSocketEvent(
-            type: SocketEventTypes.sessionRevoked,
-            payload: {'message': message, ...merged},
-          ),
-        );
-        break;
-      default:
-        break;
-    }
-    return events;
   }
 
   List<ImSocketEvent> _mapSystemNotify(SocketEnvelope envelope) {

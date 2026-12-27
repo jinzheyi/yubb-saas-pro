@@ -94,8 +94,14 @@ public class SmsChannelServiceImpl implements SmsChannelService {
     public void updateSmsChannel(SmsChannelSaveReqVO updateReqVO) {
         // 校验存在
         SmsChannelDO channel = validateSmsChannelExists(updateReqVO.getId());
-        // 更新
+        // 更新（防止脱敏掩码回写覆盖原密钥）
         SmsChannelDO updateObj = BeanUtils.toBean(updateReqVO, SmsChannelDO.class);
+        if ("******".equals(updateReqVO.getApiKey())) {
+            updateObj.setApiKey(channel.getApiKey());
+        }
+        if ("******".equals(updateReqVO.getApiSecret())) {
+            updateObj.setApiSecret(channel.getApiSecret());
+        }
         smsChannelMapper.updateById(updateObj);
 
         // 清空缓存

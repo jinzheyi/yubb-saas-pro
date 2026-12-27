@@ -1,19 +1,25 @@
 package com.shengyu.module.system.controller.admin.notice;
 
-import cn.hutool.core.lang.Assert;
-import com.shengyu.framework.common.enums.UserTypeEnum;
+import cn.hutool.json.JSONUtil;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.common.pojo.PageResult;
 import com.shengyu.framework.common.util.object.BeanUtils;
-import com.shengyu.module.infra.api.websocket.WebSocketSenderApi;
+import com.shengyu.framework.tenant.core.context.TenantContextHolder;
+import com.shengyu.framework.websocket.core.protocol.MessageType;
+import com.shengyu.framework.websocket.core.protocol.TextMessage;
+import com.shengyu.framework.websocket.core.sender.NettyMessageSender;
+import com.shengyu.framework.websocket.core.session.NettySession;
+import com.shengyu.framework.websocket.core.session.NettySessionManager;
 import com.shengyu.module.system.controller.admin.notice.vo.NoticePageReqVO;
 import com.shengyu.module.system.controller.admin.notice.vo.NoticeRespVO;
 import com.shengyu.module.system.controller.admin.notice.vo.NoticeSaveReqVO;
 import com.shengyu.module.system.dal.dataobject.notice.NoticeDO;
+import com.shengyu.module.system.service.im.ImBadgeService;
 import com.shengyu.module.system.service.notice.NoticeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -32,14 +38,21 @@ public class NoticeController {
     @Resource
     private NoticeService noticeService;
 
-    @Resource
-    private WebSocketSenderApi webSocketSenderApi;
+    @Autowired(required = false)
+    private NettySessionManager sessionManager;
+
+    @Autowired(required = false)
+    private NettyMessageSender messageSender;
+
+    @Autowired(required = false)
+    private ImBadgeService imBadgeService;
 
     @PostMapping("/create")
     @Operation(summary = "创建通知公告")
     @PreAuthorize("@ss.hasPermission('system:notice:create')")
     public CommonResult<Long> createNotice(@Valid @RequestBody NoticeSaveReqVO createReqVO) {
         Long noticeId = noticeService.createNotice(createReqVO);
+        broadcastNoticeToImUsers(noticeId, createReqVO.getTitle());
         return success(noticeId);
     }
 
@@ -48,6 +61,7 @@ public class NoticeController {
     @PreAuthorize("@ss.hasPermission('system:notice:update')")
     public CommonResult<Boolean> updateNotice(@Valid @RequestBody NoticeSaveReqVO updateReqVO) {
         noticeService.updateNotice(updateReqVO);
+        broadcastNoticeToImUsers(updateReqVO.getId(), updateReqVO.getTitle());
         return success(true);
     }
 
@@ -57,6 +71,7 @@ public class NoticeController {
     @PreAuthorize("@ss.hasPermission('system:notice:delete')")
     public CommonResult<Boolean> deleteNotice(@RequestParam("id") Long id) {
         noticeService.deleteNotice(id);
+        broadcastNoticeToImUsers(id, null);
         return success(true);
     }
 
@@ -77,16 +92,52 @@ public class NoticeController {
         return success(BeanUtils.toBean(notice, NoticeRespVO.class));
     }
 
-    @PostMapping("/push")
-    @Operation(summary = "推送通知公告", description = "只发送给 websocket 连接在线的用户")
-    @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('system:notice:update')")
-    public CommonResult<Boolean> push(@RequestParam("id") Long id) {
-        NoticeDO notice = noticeService.getNotice(id);
-        Assert.notNull(notice, "公告不能为空");
-        // 通过 websocket 推送给在线的用户
-        webSocketSenderApi.sendObject(UserTypeEnum.ADMIN.getValue(), "notice-push", notice);
-        return success(true);
+    private void broadcastNoticeToImUsers(Long noticeId, String title) {
+        if (sessionManager == null) {
+            return;
+        }
+        Long tenantId = TenantContextHolder.getTenantId();
+        if (tenantId == null) {
+            return;
+        }
+        java.util.List<NettySession> sessions = sessionManager.getSessionsByTenantId(tenantId);
+        if (sessions == null || sessions.isEmpty()) {
+            return;
+        }
+        java.util.Set<Long> userIds = new java.util.LinkedHashSet<>();
+        for (NettySession s : sessions) {
+            if (s != null && s.getUserId() != null) {
+                userIds.add(s.getUserId());
+            }
+        }
+        String notifyJson = JSONUtil.createObj()
+                .set("action", "workbench_notice_updated")
+                .set("noticeId", noticeId != null ? String.valueOf(noticeId) : "")
+                .set("title", title != null ? title : "")
+                .toString();
+        TextMessage wsBody = TextMessage.newBuilder().setContent(notifyJson).build();
+        for (Long uid : userIds) {
+            if (imBadgeService != null) {
+                imBadgeService.pushBadgeUpdate(uid);
+            }
+            if (messageSender != null) {
+                messageSender.sendToUserWithExtra(
+                        uid,
+                        MessageType.SYSTEM_NOTIFY,
+                        wsBody,
+                        0L,
+                        uid,
+                        0L,
+                        tenantId,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        notifyJson
+                );
+            }
+        }
     }
 
 }

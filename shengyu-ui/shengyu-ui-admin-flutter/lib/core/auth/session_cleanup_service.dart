@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shengyu_ui_admin_im/app/shell/global_badge_socket_binding.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_remote_data_source.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
@@ -54,16 +55,17 @@ class SessionCleanupService {
   final Ref _ref;
 
   void _onSessionChanged(AuthSession? previous, AuthSession next) {
-    // 关键修复：使用 previous.userId 而非内部状态
+    // 关键修复：使用 previous.userId 与 previous.tenantId 联合判断，避免多租户切换或重新登录漏清理
     final previousUserId = previous?.userId ?? '';
     final currentUserId = next.userId;
+    final previousTenantId = previous?.tenantId ?? '';
+    final currentTenantId = next.tenantId;
 
-    // 用户未变化，无需清理
-    if (previousUserId == currentUserId) {
+    if (previousUserId == currentUserId &&
+        previousTenantId == currentTenantId) {
       return;
     }
 
-    // 只要 userId 发生变化（包括登出→登录、用户A→用户B），都执行清理
     _clearAllUserScopes(previousUserId);
   }
 
@@ -98,6 +100,7 @@ class SessionCleanupService {
       // 队列尚未初始化时无需处理。
     }
     _ref.read(activeConversationServiceProvider.notifier).deactivateChat();
+    resetGlobalBadgeCooldown();
     clearChatRealtimeEphemeralState();
     clearConversationRealtimeEphemeralState();
     ConversationPreviewCache.instance.evictAll();
@@ -161,7 +164,8 @@ class SessionCleanupService {
   Future<void> clearAndRedirectToLogin({
     required void Function() onCleared,
   }) async {
-    if (_ref.read(authSessionProvider).isAuthenticated) {
+    final wasAuthenticated = _ref.read(authSessionProvider).isAuthenticated;
+    if (wasAuthenticated) {
       try {
         await _ref.read(authRemoteDataSourceProvider).logout();
       } catch (_) {
@@ -170,8 +174,10 @@ class SessionCleanupService {
     }
 
     await _ref.read(authSessionProvider.notifier).clearSession();
-
-    _clearAllUserScopes();
+    // 若原先未认证，_onSessionChanged 不会触发，兜底清理一次
+    if (!wasAuthenticated) {
+      _clearAllUserScopes();
+    }
 
     onCleared();
   }

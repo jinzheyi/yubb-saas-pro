@@ -52,12 +52,14 @@ class CallRecords extends Table {
   /// 是否为主叫方
   BoolColumn get isCaller => boolean()();
 
-  /// 用户隔离字段
+  /// 租户与用户隔离字段
+  TextColumn get tenantId => text().withDefault(const Constant(''))();
+
   TextColumn get userId => text().withDefault(const Constant(''))();
 
   /// 缓存时间戳（毫秒级）
   IntColumn get cachedAt => integer()();
 
   @override
-  Set<Column> get primaryKey => {callId};
+  Set<Column> get primaryKey => {tenantId, userId, callId};
 }

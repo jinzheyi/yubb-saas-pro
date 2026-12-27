@@ -12,7 +12,7 @@ export interface SensitiveWordVO {
 
 export interface SensitiveWordTestReqVO {
   text: string
-  tag: string[]
+  tags: string[]
 }
 
 // 查询敏感词列表

@@ -20,7 +20,7 @@ class ImDatabase extends _$ImDatabase {
   ImDatabase(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration {
@@ -114,6 +114,25 @@ class ImDatabase extends _$ImDatabase {
             conversations.groupMemberAvatarsJson,
           );
           await m.addColumn(conversations, conversations.groupMemberItemsJson);
+        }
+
+        if (from < 6) {
+          // 版本 5 → 6：
+          // 1) 为 conversations/messages/call_records 增加 tenant_id 列并重建表，
+          //    将主键升级为 {tenantId, userId, id} 复合主键，防止多租户/多账号本地数据串号。
+          // 2) 将历史空串 client_message_id 归一化为 NULL，消除 UNIQUE 约束误删缓存消息。
+          await m.addColumn(conversations, conversations.tenantId);
+          await m.addColumn(messages, messages.tenantId);
+          await m.addColumn(callRecords, callRecords.tenantId);
+          // ignore: experimental_member_use
+          await m.alterTable(TableMigration(conversations));
+          // ignore: experimental_member_use
+          await m.alterTable(TableMigration(messages));
+          // ignore: experimental_member_use
+          await m.alterTable(TableMigration(callRecords));
+          await customStatement(
+            "UPDATE messages SET client_message_id = NULL WHERE client_message_id = ''",
+          );
         }
       },
     );

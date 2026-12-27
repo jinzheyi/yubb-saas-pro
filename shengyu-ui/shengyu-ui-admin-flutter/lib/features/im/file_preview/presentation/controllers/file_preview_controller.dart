@@ -74,6 +74,7 @@ class FilePreviewController extends StateNotifier<FilePreviewState> {
         capability: capability,
       );
 
+      if (!mounted) return;
       state = state.copyWith(
         descriptor: descriptor,
         capability: capability,
@@ -83,6 +84,7 @@ class FilePreviewController extends StateNotifier<FilePreviewState> {
             : FilePreviewStatus.rendering,
       );
     } catch (error, stackTrace) {
+      if (!mounted) return;
       state = state.copyWith(
         status: FilePreviewStatus.failed,
         error: AppErrorMapper.map(error, stackTrace),
@@ -98,6 +100,7 @@ class FilePreviewController extends StateNotifier<FilePreviewState> {
     _descriptorCache.remove(_cacheKey(args));
     state = state.copyWith(pendingAction: FilePreviewAction.retrying);
     await initialize(args);
+    if (!mounted) return;
     state = state.copyWith(pendingAction: FilePreviewAction.none);
   }
 

@@ -101,7 +101,7 @@ public class TenantDataSourceProvisionService {
         List<String> mismatchedTables = new ArrayList<>();
 
         try (Connection masterConn = masterDataSource.getConnection();
-             Connection targetConn = DriverManager.getConnection(targetUrl, ds.getUsername(), targetPassword)) {
+             Connection targetConn = openTargetConnection(ds, targetUrl, targetPassword)) {
 
             String masterCatalog = masterConn.getCatalog();
             String targetCatalog = targetConn.getCatalog();
@@ -219,7 +219,7 @@ public class TenantDataSourceProvisionService {
             List<String> mismatchedTables = new ArrayList<>();
 
             try (Connection masterConn = masterDataSource.getConnection();
-                 Connection sourceConn = DriverManager.getConnection(sourceUrl, sourceDs.getUsername(), sourcePassword)) {
+                 Connection sourceConn = openTargetConnection(sourceDs, sourceUrl, sourcePassword)) {
 
                 String masterCatalog = masterConn.getCatalog();
                 String sourceCatalog = sourceConn.getCatalog();
@@ -508,6 +508,33 @@ public class TenantDataSourceProvisionService {
             }
         }
         return copied;
+    }
+
+    private Connection openTargetConnection(TenantDataSourceDO ds, String targetUrl, String password) throws SQLException {
+        java.util.Properties props = new java.util.Properties();
+        if (StrUtil.isNotBlank(ds.getUsername())) {
+            props.setProperty("user", ds.getUsername());
+        }
+        if (password != null) {
+            props.setProperty("password", password);
+        }
+        if (TenantNetworkModeEnum.of(ds.getNetworkMode()) == TenantNetworkModeEnum.SSL
+                && StrUtil.isNotBlank(ds.getSslTrustStorePath())) {
+            String sslPwd = crypto.decrypt(ds.getSslTrustStorePwdCipher());
+            String trustPath = ds.getSslTrustStorePath().trim();
+            if (targetUrl != null && targetUrl.startsWith("jdbc:postgresql")) {
+                props.setProperty("ssl", "true");
+                props.setProperty("sslrootcert", trustPath);
+            } else {
+                props.setProperty("useSSL", "true");
+                props.setProperty("requireSSL", "true");
+                props.setProperty("trustCertificateKeyStoreUrl", trustPath.startsWith("file:") ? trustPath : "file:" + trustPath);
+                if (StrUtil.isNotBlank(sslPwd)) {
+                    props.setProperty("trustCertificateKeyStorePassword", sslPwd);
+                }
+            }
+        }
+        return DriverManager.getConnection(targetUrl, props);
     }
 
     private String resolveTargetJdbcUrl(TenantDataSourceDO ds) {

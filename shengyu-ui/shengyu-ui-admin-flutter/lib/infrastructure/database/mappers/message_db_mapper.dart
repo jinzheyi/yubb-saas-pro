@@ -18,9 +18,14 @@ class MessageDbMapper {
     domain.Message entity, {
     required String userId,
   }) {
+    final normalizedClientMsgId = entity.clientMessageId?.trim();
     return MessagesCompanion(
       messageId: Value(entity.messageId),
-      clientMessageId: Value(entity.clientMessageId),
+      clientMessageId: Value(
+        normalizedClientMsgId == null || normalizedClientMsgId.isEmpty
+            ? null
+            : normalizedClientMsgId,
+      ),
       chatId: Value(entity.chatId),
       type: Value(_toDbType(entity.type)),
       status: Value(_toDbStatus(entity.status)),

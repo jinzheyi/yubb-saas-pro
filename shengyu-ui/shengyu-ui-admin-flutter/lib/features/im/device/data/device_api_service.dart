@@ -35,15 +35,27 @@ class DeviceRemoteDataSource {
     );
   }
 
-  Future<bool> getOnlineStatus() async {
-    final response = await dio.get('/system/im/device/online-status');
-    final result = ApiResult.fromJson<bool>(
+  /// 批量查询用户在线状态（对齐后端 AppImDeviceController.getOnlineStatus）
+  Future<Map<String, bool>> getOnlineStatus(List<String> userIds) async {
+    if (userIds.isEmpty) return const {};
+    final response = await dio.get(
+      '/system/im/device/online-status',
+      queryParameters: {'userIds': userIds.join(',')},
+    );
+    final result = ApiResult.fromJson<Map<String, bool>>(
       response.data as Map<String, dynamic>,
       dataParser: (raw) {
-        if (raw is bool) return raw;
-        if (raw is num) return raw != 0;
-        if (raw is String) return raw.toLowerCase() == 'true' || raw == '1';
-        return false;
+        if (raw is! List) return const {};
+        final map = <String, bool>{};
+        for (final item in raw) {
+          if (item is Map) {
+            final uid = item['userId']?.toString() ?? '';
+            if (uid.isNotEmpty) {
+              map[uid] = item['online'] == true;
+            }
+          }
+        }
+        return map;
       },
     );
     return result.requireData();

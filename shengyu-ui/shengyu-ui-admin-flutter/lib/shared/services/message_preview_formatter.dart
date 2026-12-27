@@ -1,3 +1,4 @@
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_card_payload.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_type.dart';
@@ -126,6 +127,14 @@ String _formatMessagePreview({
       final normalizedCustomType = (customType ?? '').trim().toUpperCase();
       if (normalizedCustomType == 'CONTACT_CARD') {
         return _t(locale, '[Contact Card]', '[名片]');
+      }
+      final bpmCard = BpmCardPayload.tryParse(content, customType: customType);
+      if (bpmCard != null) {
+        return '[${bpmCard.cardStateText}] ${bpmCard.title}';
+      }
+      if (BpmCardPayload.isBpmCustomType(normalizedCustomType) ||
+          (content.trim().startsWith('[') && !content.trim().startsWith('[{"'))) {
+        return content.trim();
       }
       return _t(locale, '[Chat History]', '[聊天记录]');
     case MessageType.contactCard:
@@ -294,6 +303,14 @@ class MessagePreviewFormatterWithContext {
         final normalizedCustomType = (customType ?? '').trim().toUpperCase();
         if (normalizedCustomType == 'CONTACT_CARD') {
           return _l10n.messagePreviewContactCard;
+        }
+        final bpmCard = BpmCardPayload.tryParse(content, customType: customType);
+        if (bpmCard != null) {
+          return '[${bpmCard.cardStateText}] ${bpmCard.title}';
+        }
+        if (BpmCardPayload.isBpmCustomType(normalizedCustomType) ||
+            (content.trim().startsWith('[') && !content.trim().startsWith('[{"'))) {
+          return content.trim();
         }
         return _l10n.messagePreviewForward;
       case MessageType.contactCard:

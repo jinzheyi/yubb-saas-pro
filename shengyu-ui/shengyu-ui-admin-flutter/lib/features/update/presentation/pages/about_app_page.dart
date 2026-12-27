@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/features/update/domain/app_update_info.dart';
 import 'package:shengyu_ui_admin_im/features/update/presentation/providers/update_providers.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -18,14 +19,7 @@ class AboutAppPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        centerTitle: true,
-        title: const Text('关于钰信'),
-        leading: IconButton(
-          icon: const Icon(Icons.chevron_left_rounded, size: 22),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-      ),
+      appBar: const ImSubPageAppBar(title: '关于钰信'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 32),
         children: [
@@ -125,11 +119,18 @@ class _AppHeader extends StatelessWidget {
     return Column(
       children: [
         Container(
-          width: 72,
-          height: 72,
+          width: 68,
+          height: 68,
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
+                  .withValues(alpha: 0.2),
+              width: 0.8,
+            ),
           ),
           alignment: Alignment.center,
           child: Text(
@@ -227,8 +228,8 @@ class _UpdatePanel extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: info!.forceUpdate
-                        ? const Color(0xFFFFE9E8)
-                        : const Color(0xFFEAF2FF),
+                        ? ImBrandColors.danger.withValues(alpha: 0.12)
+                        : ThemeColors.noticeBg(context),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(

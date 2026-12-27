@@ -8,6 +8,8 @@ import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/location_sh
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/map_view.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class SelectLocationPage extends ConsumerStatefulWidget {
   const SelectLocationPage({super.key});
@@ -132,17 +134,17 @@ class _SelectLocationPageState extends ConsumerState<SelectLocationPage> {
     final strings = ref.watch(appStringsProvider);
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: AppBar(
-        title: Text(strings.chatSelectLocationTitle),
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      appBar: ImSubPageAppBar(
+        title: strings.chatSelectLocationTitle,
         actions: [
           IconButton(
             tooltip: strings.chatSelectLocationChoose,
             onPressed: _handleConfirm,
-            icon: const AppIcon(
-              AppIconKind.check,
+            icon: Icon(
+              Icons.check_rounded,
               size: 22,
-              color: Color(0xFF202531),
+              color: ThemeColors.textPrimary(context),
             ),
           ),
         ],
@@ -165,7 +167,7 @@ class _SelectLocationPageState extends ConsumerState<SelectLocationPage> {
                 ),
                 if (_locationLoading)
                   Container(
-                    color: Colors.white.withOpacity(0.7),
+                    color: ThemeColors.surface(context).withValues(alpha: 0.7),
                     child: const Center(
                       child: CircularProgressIndicator(),
                     ),
@@ -181,75 +183,59 @@ class _SelectLocationPageState extends ConsumerState<SelectLocationPage> {
             child: GestureDetector(
               onTap: _relocateToCurrentPosition,
               child: Container(
-                width: 36,
-                height: 36,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x1A000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
+                  color: ThemeColors.surface(context),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: ThemeColors.divider(context).withValues(alpha: 0.85),
+                    width: 0.8,
+                  ),
                 ),
                 alignment: Alignment.center,
                 child: _locationRelocating
                     ? const SizedBox(
-                        width: 18,
-                        height: 18,
+                        width: 16,
+                        height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF246BFD)),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            ImBrandColors.primary,
+                          ),
                         ),
                       )
                     : const AppIcon(
                         AppIconKind.myLocation,
-                        size: 20,
-                        color: Color(0xFF246BFD),
+                        size: 18,
+                        color: ImBrandColors.primary,
                       ),
               ),
             ),
           ),
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: TextField(
+            color: ThemeColors.surface(context),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: SySearchBar(
               controller: _controller,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: strings.chatSelectLocationSearchHint,
-                prefixIcon: const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: AppIcon(
-                    AppIconKind.search,
-                    size: 18,
-                    color: Color(0xFF98A1B2),
-                  ),
-                ),
-                suffixIcon: _keyword.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: _clearKeyword,
-                        icon: const AppIcon(
-                          AppIconKind.close,
-                          size: 18,
-                          color: Color(0xFF98A1B2),
-                        ),
-                      ),
-              ),
+              hintText: strings.chatSelectLocationSearchHint,
               onChanged: (value) {
                 setState(() {
                   _keyword = value.trim();
                 });
               },
+              onClear: _clearKeyword,
               onSubmitted: (_) => _handleSearch(),
             ),
           ),
+          Divider(
+            height: 0.6,
+            thickness: 0.6,
+            color: ThemeColors.divider(context).withValues(alpha: 0.85),
+          ),
           Container(
             width: double.infinity,
-            color: Colors.white,
+            color: ThemeColors.surface(context),
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),

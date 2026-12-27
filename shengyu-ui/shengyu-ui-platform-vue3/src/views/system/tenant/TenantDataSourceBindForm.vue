@@ -478,6 +478,9 @@
             <el-form-item :label="$t('v.k0036')"><el-input v-model="dsForm.sshPassword" type="password" show-password :placeholder="$t('v.k0504')" /></el-form-item>
           </el-col>
         </el-row>
+        <el-form-item :label="$t('v.k0185')">
+          <el-input v-model="dsForm.sshPrivateKey" type="textarea" :rows="2" :placeholder="$t('v.k0185')" />
+        </el-form-item>
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item :label="$t('v.k0760')"><el-input v-model="dsForm.remoteDbHost" /></el-form-item>
@@ -487,9 +490,14 @@
           </el-col>
         </el-row>
       </template>
-      <el-form-item v-if="dsForm.networkMode === 'SSL'" :label="$t('v.k0045')">
-        <el-input v-model="dsForm.sslTrustStorePath" :placeholder="$t('v.k0186')" />
-      </el-form-item>
+      <template v-if="dsForm.networkMode === 'SSL'">
+        <el-form-item :label="$t('v.k0045')">
+          <el-input v-model="dsForm.sslTrustStorePath" :placeholder="$t('v.k0186')" />
+        </el-form-item>
+        <el-form-item label="TrustStore 密码">
+          <el-input v-model="dsForm.sslTrustStorePassword" type="password" show-password placeholder="留空表示不修改或无密码" />
+        </el-form-item>
+      </template>
       <el-row :gutter="12">
         <el-col :span="12">
           <el-form-item :label="$t('v.k0430')"><el-input-number v-model="dsForm.maxPoolSize" :min="2" :max="100" class="!w-full" /></el-form-item>
@@ -498,6 +506,20 @@
           <el-form-item :label="$t('v.k0432')"><el-input-number v-model="dsForm.minIdle" :min="0" :max="50" class="!w-full" /></el-form-item>
         </el-col>
       </el-row>
+      <el-row :gutter="12">
+        <el-col :span="12">
+          <el-form-item label="连接超时(ms)"><el-input-number v-model="dsForm.connectionTimeoutMs" :min="1000" :max="60000" :step="1000" class="!w-full" /></el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="Socket超时(ms)"><el-input-number v-model="dsForm.socketTimeoutMs" :min="1000" :max="120000" :step="1000" class="!w-full" /></el-form-item>
+        </el-col>
+      </el-row>
+      <el-form-item :label="$t('ui.enabledStatus')">
+        <el-radio-group v-model="dsForm.status">
+          <el-radio :value="0">启用</el-radio>
+          <el-radio :value="1">停用</el-radio>
+        </el-radio-group>
+      </el-form-item>
       <el-form-item :label="$t('ui.remark')">
         <el-input v-model="dsForm.remark" :placeholder="$t('v.k0768')" />
       </el-form-item>
@@ -601,9 +623,11 @@ const dsForm = reactive<TenantDataSourceVO>({
   sshPort: 22,
   sshUsername: '',
   sshPassword: '',
+  sshPrivateKey: '',
   remoteDbHost: '',
   remoteDbPort: 3306,
   sslTrustStorePath: '',
+  sslTrustStorePassword: '',
   maxPoolSize: 10,
   minIdle: 2,
   connectionTimeoutMs: 5000,
@@ -730,9 +754,11 @@ const openDsDialog = (row?: TenantDataSourceVO) => {
     sshPort: row?.sshPort || 22,
     sshUsername: row?.sshUsername || '',
     sshPassword: '',
+    sshPrivateKey: '',
     remoteDbHost: row?.remoteDbHost || '',
     remoteDbPort: row?.remoteDbPort || 3306,
     sslTrustStorePath: row?.sslTrustStorePath || '',
+    sslTrustStorePassword: '',
     maxPoolSize: row?.maxPoolSize ?? 10,
     minIdle: row?.minIdle ?? 2,
     connectionTimeoutMs: row?.connectionTimeoutMs ?? 5000,

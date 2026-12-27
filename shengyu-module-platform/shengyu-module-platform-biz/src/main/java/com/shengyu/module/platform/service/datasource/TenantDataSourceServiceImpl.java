@@ -153,7 +153,14 @@ public class TenantDataSourceServiceImpl implements TenantDataSourceService {
         long boundCount = bindingMapper.selectCountByPrimaryDsKey(existing.getDsKey());
         if (boundCount > 0) {
             throw exception0(GlobalErrorCodeConstants.BAD_REQUEST.getCode(),
-                    "该数据源仍绑定了 " + boundCount + " 个租户，请先解绑或迁移后再删除");
+                    "该数据源仍绑定了 " + boundCount + " 个租户主库，请先解绑或迁移后再删除");
+        }
+        long readonlyBoundCount = bindingMapper.selectList().stream()
+                .filter(b -> b.getReadonlyDsKeys() != null && b.getReadonlyDsKeys().contains(existing.getDsKey()))
+                .count();
+        if (readonlyBoundCount > 0) {
+            throw exception0(GlobalErrorCodeConstants.BAD_REQUEST.getCode(),
+                    "该数据源仍被 " + readonlyBoundCount + " 个租户作为只读从库绑定，请先解绑后再删除");
         }
         dataSourceMapper.deleteById(id);
         evictDataSourcePool(existing.getDsKey());
@@ -218,24 +225,38 @@ public class TenantDataSourceServiceImpl implements TenantDataSourceService {
 
     @Override
     public TenantDataSourceTestResult testDataSourceConfig(TenantDataSourceSaveReqVO reqVO) {
+        TenantDataSourceDO existing = reqVO.getId() != null ? dataSourceMapper.selectById(reqVO.getId()) : null;
+        String password = StrUtil.isNotBlank(reqVO.getPassword())
+                ? reqVO.getPassword()
+                : (existing != null ? crypto.decrypt(existing.getPasswordCipher()) : null);
+        String sshPassword = StrUtil.isNotBlank(reqVO.getSshPassword())
+                ? reqVO.getSshPassword()
+                : (existing != null ? crypto.decrypt(existing.getSshPasswordCipher()) : null);
+        String sshPrivateKey = StrUtil.isNotBlank(reqVO.getSshPrivateKey())
+                ? reqVO.getSshPrivateKey()
+                : (existing != null ? crypto.decrypt(existing.getSshPrivateKeyCipher()) : null);
+        String sslTrustStorePassword = StrUtil.isNotBlank(reqVO.getSslTrustStorePassword())
+                ? reqVO.getSslTrustStorePassword()
+                : (existing != null ? crypto.decrypt(existing.getSslTrustStorePwdCipher()) : null);
+
         TenantDataSourceConfig config = TenantDataSourceConfig.builder()
                 .dsKey(StrUtil.blankToDefault(reqVO.getDsKey(), "temp-test"))
                 .dbType(TenantDbTypeEnum.of(reqVO.getDbType()))
                 .jdbcUrl(reqVO.getJdbcUrl())
                 .username(reqVO.getUsername())
-                .password(reqVO.getPassword())
+                .password(password)
                 .connectionTimeoutMs(reqVO.getConnectionTimeoutMs())
                 .socketTimeoutMs(reqVO.getSocketTimeoutMs())
                 .networkMode(TenantNetworkModeEnum.of(reqVO.getNetworkMode()))
                 .sshHost(reqVO.getSshHost())
                 .sshPort(reqVO.getSshPort())
                 .sshUsername(reqVO.getSshUsername())
-                .sshPassword(reqVO.getSshPassword())
-                .sshPrivateKey(reqVO.getSshPrivateKey())
+                .sshPassword(sshPassword)
+                .sshPrivateKey(sshPrivateKey)
                 .remoteDbHost(reqVO.getRemoteDbHost())
                 .remoteDbPort(reqVO.getRemoteDbPort())
                 .sslTrustStorePath(reqVO.getSslTrustStorePath())
-                .sslTrustStorePassword(reqVO.getSslTrustStorePassword())
+                .sslTrustStorePassword(sslTrustStorePassword)
                 .build();
         TenantDynamicDataSourceManager manager = dataSourceManagerProvider.getIfAvailable();
         if (manager == null) {

@@ -195,6 +195,13 @@ class _CameraCapturePageState extends State<CameraCapturePage>
     // 判断是否是URL（http:// 或 https://）
     final isUrl = rawValue.startsWith('http://') || rawValue.startsWith('https://');
 
+    // 兼容 Web 端 BPM 打印单据二维码：*/bpm/center?instanceId=xxx
+    final bpmInstanceId = (uri != null &&
+            uri.path.contains('/bpm/center') &&
+            (uri.queryParameters['instanceId']?.trim().isNotEmpty ?? false))
+        ? uri.queryParameters['instanceId']!.trim()
+        : null;
+
     if (qrId != null && qrId.isNotEmpty) {
       final confirmed = await context.pushNamed<bool>(
         RouteNames.qrLoginConfirm,
@@ -205,6 +212,11 @@ class _CameraCapturePageState extends State<CameraCapturePage>
         context.pop();
         return;
       }
+    } else if (bpmInstanceId != null) {
+      await context.pushNamed(
+        RouteNames.bpmDetail,
+        extra: (instanceId: bpmInstanceId, taskId: null),
+      );
     } else if (isUrl) {
       // 外部URL，跳转到浏览器页面
       await context.pushNamed(

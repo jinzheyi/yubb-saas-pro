@@ -59,6 +59,12 @@ public class PlugOrderDetailRespVO {
     private String note;
 
     /**
+     * 总金额，单位：分
+     */
+    @Schema(description = "总金额，单位：分")
+    private Long totalPrice;
+
+    /**
      * 创建时间
      */
     @Schema(description = "创建时间", required = true)

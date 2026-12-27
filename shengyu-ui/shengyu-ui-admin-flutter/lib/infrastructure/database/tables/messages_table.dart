@@ -62,7 +62,9 @@ class Messages extends Table {
   /// 本地创建时间戳
   DateTimeColumn get createdAt => dateTime()();
 
-  /// === 用户隔离 ===
+  /// === 用户与租户隔离 ===
+  TextColumn get tenantId => text().withDefault(const Constant(''))();
+
   TextColumn get userId => text().withDefault(const Constant(''))();
 
   /// === 缓存时间戳（毫秒级） ===
@@ -70,5 +72,5 @@ class Messages extends Table {
   IntColumn get cachedAt => integer()();
 
   @override
-  Set<Column> get primaryKey => {messageId};
+  Set<Column> get primaryKey => {tenantId, userId, messageId};
 }

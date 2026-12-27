@@ -22,7 +22,11 @@ class DioFileDownloadService implements FileDownloadService {
     void Function(int received, int total)? onProgress,
   }) async {
     final fileName = _resolveFileName(uri, suggestedFileName);
-    if (kIsWeb) {
+    final useBytesSave = kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (useBytesSave) {
+      // Web 与 Android/iOS (SAF) 均需传入 bytes 才能完成保存，不能仅传空壳 savePath
       final response = await _dio.getUri<List<int>>(
         uri,
         options: Options(responseType: ResponseType.bytes),

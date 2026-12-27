@@ -193,6 +193,88 @@ public class ImGroupFileServiceImpl implements ImGroupFileService {
                 .setSql("download_count = COALESCE(download_count, 0) + 1"));
     }
 
+    @Override
+    public PageResult<AppImGroupFileRespVO> getMyEnterpriseFiles(Long userId, Integer pageNo, Integer pageSize,
+                                                                 String fileName, String fileType) {
+        if (userId == null) {
+            return PageResult.empty();
+        }
+        List<ImGroupUserDO> memberships = groupUserMapper.selectList(
+                new LambdaQueryWrapper<ImGroupUserDO>()
+                        .eq(ImGroupUserDO::getUserId, userId)
+                        .eq(ImGroupUserDO::getDeleted, false)
+        );
+        if (memberships == null || memberships.isEmpty()) {
+            return PageResult.empty();
+        }
+        List<Long> groupIds = memberships.stream()
+                .map(ImGroupUserDO::getGroupId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (groupIds.isEmpty()) {
+            return PageResult.empty();
+        }
+
+        int currentPage = pageNo != null && pageNo > 0 ? pageNo : 1;
+        int currentSize = pageSize != null && pageSize > 0 ? pageSize : 20;
+        boolean hasNameFilter = fileName != null && !fileName.trim().isEmpty();
+        boolean hasTypeFilter = fileType != null && !fileType.trim().isEmpty();
+
+        LambdaQueryWrapper<ImGroupFileDO> wrapper = new LambdaQueryWrapper<ImGroupFileDO>()
+                .in(ImGroupFileDO::getGroupId, groupIds)
+                .orderByDesc(ImGroupFileDO::getCreateTime);
+
+        List<ImGroupFileDO> sourceRecords;
+        long total;
+        if (hasNameFilter || hasTypeFilter) {
+            sourceRecords = groupFileMapper.selectList(wrapper);
+            total = 0L;
+        } else {
+            Page<ImGroupFileDO> page = groupFileMapper.selectPage(
+                    new Page<>(currentPage, currentSize),
+                    wrapper
+            );
+            sourceRecords = page.getRecords();
+            total = page.getTotal();
+        }
+
+        List<Long> uploaderIds = sourceRecords.stream()
+                .map(ImGroupFileDO::getUploaderId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        java.util.Map<Long, AdminUserDO> uploaderMap = uploaderIds.isEmpty()
+                ? java.util.Collections.emptyMap()
+                : userMapper.selectBatchIds(uploaderIds).stream()
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toMap(AdminUserDO::getId, u -> u, (a, b) -> a));
+
+        List<AppImGroupFileRespVO> list = sourceRecords.stream()
+                .map(record -> convertToRespVO(record, uploaderMap))
+                .collect(Collectors.toList());
+
+        if (hasNameFilter) {
+            String keyword = fileName.trim().toLowerCase();
+            list = list.stream()
+                    .filter(vo -> vo.getFileName() != null && vo.getFileName().toLowerCase().contains(keyword))
+                    .collect(Collectors.toList());
+        }
+        if (hasTypeFilter) {
+            String targetType = fileType.trim();
+            list = list.stream()
+                    .filter(vo -> matchFileType(vo.getFileName(), targetType))
+                    .collect(Collectors.toList());
+        }
+        if (hasNameFilter || hasTypeFilter) {
+            total = list.size();
+            int fromIndex = Math.min((currentPage - 1) * currentSize, list.size());
+            int toIndex = Math.min(fromIndex + currentSize, list.size());
+            list = list.subList(fromIndex, toIndex);
+        }
+        return new PageResult<>(list, total);
+    }
+
     // ========== 私有方法 ==========
 
     /**

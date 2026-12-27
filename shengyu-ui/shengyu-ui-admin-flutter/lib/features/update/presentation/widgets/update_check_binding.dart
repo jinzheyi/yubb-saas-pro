@@ -16,6 +16,7 @@ class UpdateCheckBinding extends ConsumerStatefulWidget {
 class _UpdateCheckBindingState extends ConsumerState<UpdateCheckBinding> {
   bool _checked = false;
   bool _dialogShowing = false;
+  bool _downloading = false;
   double? _progress;
 
   @override
@@ -29,24 +30,33 @@ class _UpdateCheckBindingState extends ConsumerState<UpdateCheckBinding> {
     _checked = true;
     try {
       final info = await ref.read(updateControllerProvider.notifier).check();
-      if (!mounted || !info.hasUpdate || !info.forceUpdate) return;
-      await _showForceUpdateDialog(info);
+      if (!mounted || !info.hasUpdate) return;
+      if (info.forceUpdate) {
+        await _showUpdateDialog(info, force: true);
+      } else if (info.promptStrategy?.toUpperCase() == 'NORMAL') {
+        await _showUpdateDialog(info, force: false);
+      }
     } catch (_) {
       // 启动检查失败不阻塞用户进入 App，关于页仍可手动重试。
     }
   }
 
-  Future<void> _showForceUpdateDialog(AppUpdateInfo info) async {
+  Future<void> _showUpdateDialog(
+    AppUpdateInfo info, {
+    required bool force,
+  }) async {
     if (_dialogShowing) return;
     _dialogShowing = true;
+    _downloading = false;
+    _progress = null;
     await showDialog<void>(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: !force,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return PopScope(
-              canPop: false,
+              canPop: !force && !_downloading,
               child: AlertDialog(
                 title: Text(
                   info.title?.trim().isNotEmpty == true
@@ -58,7 +68,9 @@ class _UpdateCheckBindingState extends ConsumerState<UpdateCheckBinding> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '当前版本过低，请更新到 ${info.versionName ?? '最新版本'} 后继续使用。',
+                      force
+                          ? '当前版本过低，请更新到 ${info.versionName ?? '最新版本'} 后继续使用。'
+                          : '发现新版本 ${info.versionName ?? ''}，建议立即更新以获得最新功能与修复。',
                       style: TextStyle(color: ThemeColors.textPrimary(context)),
                     ),
                     if (info.changelog?.trim().isNotEmpty == true) ...[
@@ -78,28 +90,48 @@ class _UpdateCheckBindingState extends ConsumerState<UpdateCheckBinding> {
                   ],
                 ),
                 actions: [
+                  if (!force)
+                    TextButton(
+                      onPressed: _downloading
+                          ? null
+                          : () => Navigator.of(dialogContext).pop(),
+                      child: const Text('稍后更新'),
+                    ),
                   FilledButton(
-                    onPressed: () async {
-                      try {
-                        await ref
-                            .read(updateControllerProvider.notifier)
-                            .install(
-                              info,
-                              onProgress: (received, total) {
-                                if (total <= 0) return;
+                    onPressed: _downloading
+                        ? null
+                        : () async {
+                            setDialogState(() {
+                              _downloading = true;
+                              _progress = 0;
+                            });
+                            try {
+                              await ref
+                                  .read(updateControllerProvider.notifier)
+                                  .install(
+                                    info,
+                                    onProgress: (received, total) {
+                                      if (total <= 0) return;
+                                      setDialogState(() {
+                                        _progress = received / total;
+                                      });
+                                    },
+                                  );
+                            } catch (error) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(_errorText(error))),
+                              );
+                            } finally {
+                              if (context.mounted) {
                                 setDialogState(() {
-                                  _progress = received / total;
+                                  _downloading = false;
+                                  _progress = null;
                                 });
-                              },
-                            );
-                      } catch (error) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(_errorText(error))),
-                        );
-                      }
-                    },
-                    child: const Text('立即更新'),
+                              }
+                            }
+                          },
+                    child: Text(_downloading ? '正在下载...' : '立即更新'),
                   ),
                 ],
               ),
@@ -109,6 +141,8 @@ class _UpdateCheckBindingState extends ConsumerState<UpdateCheckBinding> {
       },
     );
     _dialogShowing = false;
+    _downloading = false;
+    _progress = null;
   }
 
   String _errorText(Object error) {

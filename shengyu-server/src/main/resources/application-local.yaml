@@ -4,8 +4,10 @@ server:
 --- #################### 数据库相关配置 ####################
 spring:
   config:
-    # 本地开发与 LiveKit Compose 共用同一份密钥配置；生产环境直接注入同名环境变量。
-    import: "optional:file:${IM_CALL_CONFIG_FILE:./deploy/livekit/.env}[.properties]"
+    # 本地开发与 LiveKit Compose 共用同一份密钥配置；application-my.yaml 已加入 .gitignore，不会提交到远端开源仓库。
+    import:
+      - "optional:file:${IM_CALL_CONFIG_FILE:./deploy/livekit/.env}[.properties]"
+      - "optional:classpath:application-my.yaml"
   autoconfigure:
     # noinspection SpringBootApplicationYaml
     exclude:
@@ -220,10 +222,6 @@ shengyu:
     use-epoll: false # 本地开发环境（Windows）不使用 Epoll
     worker-threads: 8 # Worker 线程数（本地环境减少线程数）
     reader-idle-time: 120 # 读空闲超时时间（秒，本地环境延长超时）
-  
-  # WebSocket 消息总线配置（本地环境使用 local）
-  websocket:
-    sender-type: local # 本地环境使用 local 模式，不依赖外部消息队列
   
   app-register:
     enabled: true

@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shengyu_ui_admin_im/app/l10n/app_strings.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_remote_data_source.dart';
 import 'package:shengyu_ui_admin_im/core/network/api_exception.dart';
+import 'package:shengyu_ui_admin_im/core/platform/device_info_service.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -41,154 +45,249 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = ref.watch(appStringsProvider);
     final joining = _mode == _Mode.join;
     return Scaffold(
-      appBar: AppBar(title: const Text('加入或创建企业')),
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      appBar: ImSubPageAppBar(title: strings.registerTitle),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
-            Text(
-              joining ? '加入已有企业' : '创建企业',
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              joining
-                  ? '优先使用邀请码加入。邮箱验证码确认账号归属；首次使用该邮箱时，初始登录密码将发送到邮箱。'
-                  : '使用邮箱验证码创建企业。已有账号不会被重置密码；首次使用该邮箱时，系统将发送初始登录密码。',
-            ),
-            const SizedBox(height: 20),
-            SegmentedButton<_Mode>(
-              segments: const [
-                ButtonSegment(
-                  value: _Mode.join,
-                  icon: Icon(Icons.group_add_outlined),
-                  label: Text('加入企业'),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: ThemeColors.surface(context),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: ThemeColors.divider(context).withValues(alpha: 0.85),
+                  width: 0.8,
                 ),
-                ButtonSegment(
-                  value: _Mode.create,
-                  icon: Icon(Icons.add_business_outlined),
-                  label: Text('创建企业'),
-                ),
-              ],
-              selected: {_mode},
-              onSelectionChanged: _busy
-                  ? null
-                  : (value) => setState(() {
-                      _mode = value.first;
-                      _error = null;
-                    }),
-            ),
-            const SizedBox(height: 20),
-            Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: '邮箱账号'),
-                    validator: _emailValidator,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _code,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          decoration: const InputDecoration(
-                            labelText: '邮箱验证码',
-                            counterText: '',
-                          ),
-                          validator: (v) => (v ?? '').trim().length == 6
-                              ? null
-                              : '请输入 6 位邮箱验证码',
+              ),
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      height: 36,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: ThemeColors.searchBarBg(context),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: ThemeColors.divider(context)
+                              .withValues(alpha: 0.8),
+                          width: 0.8,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        height: 56,
-                        child: OutlinedButton(
-                          onPressed: _sending || _seconds > 0
-                              ? null
-                              : _sendCode,
-                          child: Text(
-                            _seconds > 0 ? '${_seconds}s 后重发' : '发送验证码',
-                          ),
+                      child: Row(
+                        children: [
+                          for (final option in [
+                            (
+                              _Mode.join,
+                              Icons.group_add_outlined,
+                              strings.joinOrgTab,
+                            ),
+                            (
+                              _Mode.create,
+                              Icons.add_business_outlined,
+                              strings.createOrgTab,
+                            ),
+                          ])
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _busy
+                                    ? null
+                                    : () => setState(() {
+                                          _mode = option.$1;
+                                          _error = null;
+                                        }),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: _mode == option.$1
+                                        ? ThemeColors.surface(context)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        option.$2,
+                                        size: 16,
+                                        color: _mode == option.$1
+                                            ? ImBrandColors.primary
+                                            : ThemeColors.textSecondary(
+                                                context),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        option.$3,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: _mode == option.$1
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                          color: _mode == option.$1
+                                              ? ThemeColors.textPrimary(context)
+                                              : ThemeColors.textSecondary(
+                                                  context),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: ThemeColors.noticeBg(context),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        joining ? strings.joinOrgHint : strings.createOrgHint,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: ThemeColors.noticeText(context),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (joining) ...[
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: InputDecoration(
+                        labelText: strings.emailAccountLabel,
+                      ),
+                      validator: _emailValidator,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _code,
+                            keyboardType: TextInputType.number,
+                            maxLength: 6,
+                            decoration: InputDecoration(
+                              labelText: strings.emailCodeLabel,
+                              counterText: '',
+                            ),
+                            validator: (v) => (v ?? '').trim().length == 6
+                                ? null
+                                : strings.enterSixDigitEmailCodeError,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          height: 44,
+                          child: OutlinedButton(
+                            onPressed: _sending || _seconds > 0
+                                ? null
+                                : _sendCode,
+                            child: Text(
+                              _seconds > 0
+                                  ? strings.resendAfterSeconds(_seconds)
+                                  : (_sending
+                                      ? strings.sendingCode
+                                      : strings.sendCodeAction),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (joining) ...[
                     TextFormField(
                       controller: _invite,
                       textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(labelText: '邀请码'),
-                      validator: (v) => _required(v, '请输入企业邀请码'),
+                      decoration: InputDecoration(
+                        labelText: strings.inviteCodeLabel,
+                      ),
+                      validator: (v) =>
+                          _required(v, strings.enterInviteCodeError),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _name,
-                      decoration: const InputDecoration(labelText: '姓名/昵称（选填）'),
+                      decoration: InputDecoration(
+                        labelText: strings.nicknameOptionalLabel,
+                      ),
                     ),
                   ] else ...[
                     TextFormField(
                       controller: _name,
-                      decoration: const InputDecoration(labelText: '姓名/昵称'),
-                      validator: (v) => _required(v, '请输入姓名或昵称'),
+                      decoration: InputDecoration(
+                        labelText: strings.nicknameLabel,
+                      ),
+                      validator: (v) =>
+                          _required(v, strings.enterNicknameError),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _tenant,
-                      decoration: const InputDecoration(labelText: '企业名称'),
-                      validator: (v) => _required(v, '请输入企业名称'),
+                      decoration: InputDecoration(
+                        labelText: strings.orgNameLabel,
+                      ),
+                      validator: (v) =>
+                          _required(v, strings.enterOrgNameError),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _mobile,
                       keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: '手机号（选填，预留）',
+                      decoration: InputDecoration(
+                        labelText: strings.mobileOptionalLabel,
                       ),
                     ),
                   ],
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: ThemeColors.errorText(context),
+                          ),
                         ),
                       ),
-                    ),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: _busy ? null : _submit,
-                    child: Text(
-                      _busy
-                          ? '正在提交...'
-                          : joining
-                          ? '验证并加入企业'
-                          : '验证并创建企业',
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => context.goNamed(RouteNames.login),
-                    child: const Text('我已有账号，返回登录'),
-                  ),
-                ],
+                  ],
+                ),
               ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 44,
+              child: FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: Text(
+                  _busy
+                      ? strings.submittingAction
+                      : joining
+                      ? strings.verifyAndJoinOrgAction
+                      : strings.verifyAndCreateOrgAction,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => context.goNamed(RouteNames.login),
+              child: Text(strings.alreadyHaveAccountBackToLogin),
             ),
           ],
         ),
@@ -217,10 +316,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           setState(() => _seconds--);
         }
       });
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('验证码已发送，请查收邮箱')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ref.read(appStringsProvider).emailCodeSentCheckInbox),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) setState(() => _error = _message(e));
     } finally {
@@ -236,6 +338,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     });
     try {
       final api = ref.read(authRemoteDataSourceProvider);
+      final deviceInfo = await ref.read(deviceInfoServiceProvider).getOrCreate();
       final result = _mode == _Mode.join
           ? await api.joinTenantByInvite(
               email: _email.text.trim(),
@@ -249,20 +352,23 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               nickname: _name.text.trim(),
               tenantName: _tenant.text.trim(),
               mobile: _mobile.text.trim(),
-              deviceType: 3,
-              deviceId: 'register',
-              clientVersion: 'register',
+              deviceType: deviceInfo.deviceType,
+              deviceId: deviceInfo.deviceId,
+              clientVersion: deviceInfo.clientVersion,
             );
       if (!mounted) return;
+      final strings = ref.read(appStringsProvider);
       await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('提交成功'),
-          content: Text(result['message'] as String? ?? '操作成功，请使用邮箱账号登录。'),
+          title: Text(strings.submitSuccessTitle),
+          content: Text(
+            result['message'] as String? ?? strings.registerSuccessDefaultMsg,
+          ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('去登录'),
+              child: Text(strings.goToLoginAction),
             ),
           ],
         ),
@@ -275,11 +381,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     }
   }
 
-  String _message(Object e) => e is ApiException ? e.message : '操作失败，请稍后重试';
+  String _message(Object e) => e is ApiException
+      ? e.message
+      : ref.read(appStringsProvider).operationFailedRetry;
   String? _emailValidator(String? value) =>
       RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value?.trim() ?? '')
       ? null
-      : '请输入正确的邮箱账号';
+      : ref.read(appStringsProvider).invalidEmailError;
   String? _required(String? value, String message) =>
       (value ?? '').trim().isEmpty ? message : null;
 }

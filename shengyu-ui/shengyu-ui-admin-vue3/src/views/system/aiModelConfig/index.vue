@@ -8,7 +8,7 @@
             {{ $t('v.k0487') }}
           </div>
         </div>
-        <el-button type="primary" @click="openForm()">{{ $t('v.k0398') }}</el-button>
+        <el-button v-hasPermi="['system:ai-model-config:update']" type="primary" @click="openForm()">{{ $t('v.k0398') }}</el-button>
       </div>
     </el-card>
 
@@ -38,9 +38,10 @@
         </el-table-column>
         <el-table-column :label="$t('ui.actions')" width="290" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" :loading="testingId === row.id" @click="handleTest(row)">{{ $t('ui.testConnection') }}</el-button>
+            <el-button v-hasPermi="['system:ai-model-config:update']" link type="primary" :loading="testingId === row.id" @click="handleTest(row)">{{ $t('ui.testConnection') }}</el-button>
             <el-button
               v-if="!row.isMaster"
+              v-hasPermi="['system:ai-model-config:update']"
               link
               type="warning"
               :disabled="!row.enabled"
@@ -48,8 +49,8 @@
             >
               {{ $t('v.k0600') }}
             </el-button>
-            <el-button link type="primary" @click="openForm(row)">{{ $t('ui.edit') }}</el-button>
-            <el-button link type="danger" @click="handleDelete(row)">{{ $t('ui.delete') }}</el-button>
+            <el-button v-hasPermi="['system:ai-model-config:update']" link type="primary" @click="openForm(row)">{{ $t('ui.edit') }}</el-button>
+            <el-button v-hasPermi="['system:ai-model-config:update']" link type="danger" @click="handleDelete(row)">{{ $t('ui.delete') }}</el-button>
           </template>
         </el-table-column>
         <template #empty>

@@ -11,7 +11,7 @@ import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.common.enums.permission.DataScopeEnum;
 import com.shengyu.framework.common.util.collection.CollectionUtils;
 import com.shengyu.framework.datapermission.core.annotation.DataPermission;
-import com.shengyu.module.platform.api.permission.dto.DeptDataPermissionRespDTO;
+import com.shengyu.framework.common.pojo.DeptDataPermissionRespDTO;
 import com.shengyu.module.platform.dal.dataobject.permission.MenuDO;
 import com.shengyu.module.platform.dal.dataobject.permission.PlatformRoleDO;
 import com.shengyu.module.platform.dal.dataobject.permission.PlatformRoleMenuDO;

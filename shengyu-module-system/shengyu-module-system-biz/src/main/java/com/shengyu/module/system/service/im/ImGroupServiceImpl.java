@@ -1234,6 +1234,7 @@ public class ImGroupServiceImpl implements ImGroupService {
                 .set("action", "group_member_removed")
                 .set("groupId", String.valueOf(groupId))
                 .set("memberUserId", memberUserId != null ? String.valueOf(memberUserId) : "")
+                .set("userId", memberUserId != null ? String.valueOf(memberUserId) : "")
                 .set("operatorUserId", operatorUserId != null ? String.valueOf(operatorUserId) : "")
                 .set("tipContent", tipContent != null ? tipContent : "")
                 .toString();

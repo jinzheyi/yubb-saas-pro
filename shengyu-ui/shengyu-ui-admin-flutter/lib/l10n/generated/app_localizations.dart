@@ -105,7 +105,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
-  /// **'钰信'**
+  /// **'Yuxin'**
   String get appName;
 
   /// No description provided for @loginIntro.
@@ -5966,6 +5966,306 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your account has been signed out.'**
   String get accountKicked;
+
+  /// No description provided for @phoneNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get phoneNumberLabel;
+
+  /// No description provided for @smsCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS code'**
+  String get smsCodeLabel;
+
+  /// No description provided for @getVerificationCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Get code'**
+  String get getVerificationCode;
+
+  /// No description provided for @sendingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending...'**
+  String get sendingCode;
+
+  /// No description provided for @forgotPasswordAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPasswordAction;
+
+  /// No description provided for @joinOrCreateOrgAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Join or create organization'**
+  String get joinOrCreateOrgAction;
+
+  /// No description provided for @loginCopyright.
+  ///
+  /// In en, this message translates to:
+  /// **'Copyright © 2026 {appName}'**
+  String loginCopyright(String appName);
+
+  /// No description provided for @forgotPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Password'**
+  String get forgotPasswordTitle;
+
+  /// No description provided for @verifyByEmailTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get verifyByEmailTab;
+
+  /// No description provided for @verifyByMobileTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile'**
+  String get verifyByMobileTab;
+
+  /// No description provided for @registeredEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered email'**
+  String get registeredEmailLabel;
+
+  /// No description provided for @boundMobileLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bound mobile'**
+  String get boundMobileLabel;
+
+  /// No description provided for @verificationCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code'**
+  String get verificationCodeLabel;
+
+  /// No description provided for @newPasswordRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New password (6-20 chars)'**
+  String get newPasswordRangeLabel;
+
+  /// No description provided for @confirmNewPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new password'**
+  String get confirmNewPasswordLabel;
+
+  /// No description provided for @resetPasswordButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Password'**
+  String get resetPasswordButton;
+
+  /// No description provided for @invalidEmailError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid email address'**
+  String get invalidEmailError;
+
+  /// No description provided for @invalidMobileError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid mobile number'**
+  String get invalidMobileError;
+
+  /// No description provided for @enterVerificationCodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter verification code'**
+  String get enterVerificationCodeError;
+
+  /// No description provided for @passwordRange6To20Error.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be 6-20 characters'**
+  String get passwordRange6To20Error;
+
+  /// No description provided for @passwordMismatchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get passwordMismatchError;
+
+  /// No description provided for @resetEmailCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset code sent, please check your email'**
+  String get resetEmailCodeSent;
+
+  /// No description provided for @smsCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS verification code sent'**
+  String get smsCodeSent;
+
+  /// No description provided for @resetPasswordSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Password reset successful. Please sign in with your new password'**
+  String get resetPasswordSuccess;
+
+  /// No description provided for @operationFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation failed, please try again later'**
+  String get operationFailedRetry;
+
+  /// No description provided for @registerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Join or Create Organization'**
+  String get registerTitle;
+
+  /// No description provided for @joinOrgTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Join Org'**
+  String get joinOrgTab;
+
+  /// No description provided for @createOrgTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Org'**
+  String get createOrgTab;
+
+  /// No description provided for @joinOrgHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Join with an organization invite code; first-time emails will receive an initial login password.'**
+  String get joinOrgHint;
+
+  /// No description provided for @createOrgHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new organization with email verification; first-time emails will receive an initial login password.'**
+  String get createOrgHint;
+
+  /// No description provided for @emailAccountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get emailAccountLabel;
+
+  /// No description provided for @emailCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verification code'**
+  String get emailCodeLabel;
+
+  /// No description provided for @sendCodeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get sendCodeAction;
+
+  /// No description provided for @resendAfterSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend in {seconds}s'**
+  String resendAfterSeconds(int seconds);
+
+  /// No description provided for @enterSixDigitEmailCodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the 6-digit email code'**
+  String get enterSixDigitEmailCodeError;
+
+  /// No description provided for @inviteCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code'**
+  String get inviteCodeLabel;
+
+  /// No description provided for @enterInviteCodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the organization invite code'**
+  String get enterInviteCodeError;
+
+  /// No description provided for @nicknameOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name / Nickname (optional)'**
+  String get nicknameOptionalLabel;
+
+  /// No description provided for @nicknameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name / Nickname'**
+  String get nicknameLabel;
+
+  /// No description provided for @enterNicknameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your name or nickname'**
+  String get enterNicknameError;
+
+  /// No description provided for @orgNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Organization name'**
+  String get orgNameLabel;
+
+  /// No description provided for @enterOrgNameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the organization name'**
+  String get enterOrgNameError;
+
+  /// No description provided for @mobileOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile (optional)'**
+  String get mobileOptionalLabel;
+
+  /// No description provided for @verifyAndJoinOrgAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & Join Organization'**
+  String get verifyAndJoinOrgAction;
+
+  /// No description provided for @verifyAndCreateOrgAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & Create Organization'**
+  String get verifyAndCreateOrgAction;
+
+  /// No description provided for @alreadyHaveAccountBackToLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account? Sign in'**
+  String get alreadyHaveAccountBackToLogin;
+
+  /// No description provided for @emailCodeSentCheckInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code sent, please check your email'**
+  String get emailCodeSentCheckInbox;
+
+  /// No description provided for @submitSuccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted'**
+  String get submitSuccessTitle;
+
+  /// No description provided for @registerSuccessDefaultMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Success. Please sign in with your email account.'**
+  String get registerSuccessDefaultMsg;
+
+  /// No description provided for @goToLoginAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Sign In'**
+  String get goToLoginAction;
 }
 
 class _AppLocalizationsDelegate

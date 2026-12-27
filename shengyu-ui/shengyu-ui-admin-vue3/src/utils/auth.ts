@@ -26,7 +26,9 @@ export const setToken = (token: TokenType) => {
   wsCache.set(RefreshTokenKey, token.refreshToken)
   wsCache.set(AccessTokenKey, token.accessToken)
   setTenantId(token.tenantId)
-  setDeptId(token.deptId)
+  if (token.deptId !== undefined && token.deptId !== null) {
+    setDeptId(token.deptId)
+  }
 }
 
 // 删除token

@@ -9,7 +9,8 @@ import 'package:shengyu_ui_admin_im/features/im/search/domain/entities/message_s
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/emoji/chat_emoji_text.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
-import 'package:shengyu_ui_admin_im/shared/icons/shengyu_icon_font.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class SearchChatHistoryPage extends ConsumerStatefulWidget {
   const SearchChatHistoryPage({super.key, this.initialKeyword = ''});
@@ -64,77 +65,21 @@ class _SearchChatHistoryPageState extends ConsumerState<SearchChatHistoryPage> {
       body: Column(
         children: [
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F8),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        InkWell(
-                          onTap: () => _search(reset: true),
-                          child: const Icon(
-                            ShengyuIconFont.chaxun,
-                            size: 16,
-                            color: Color(0xFF98A1B2),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            focusNode: _searchFocusNode,
-                            autofocus: widget.initialKeyword.trim().isEmpty,
-                            textInputAction: TextInputAction.search,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF202531),
-                            ),
-                            decoration: InputDecoration(
-                              hintText: strings.globalChatSearchPlaceholder,
-                              border: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              isCollapsed: true,
-                              hintStyle: const TextStyle(
-                                fontSize: 14,
-                                color: Color(0xFF98A1B2),
-                              ),
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onSubmitted: (_) => _search(reset: true),
-                          ),
-                        ),
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _searchController,
-                          builder: (context, value, _) {
-                            if (value.text.trim().isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            return InkWell(
-                              onTap: () => _search(reset: true),
-                              child: const Icon(
-                                ShengyuIconFont.fasong,
-                                size: 16,
-                                color: Color(0xFF98A1B2),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            color: ThemeColors.surface(context),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+            child: SySearchBar(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              hintText: strings.globalChatSearchPlaceholder,
+              autofocus: widget.initialKeyword.trim().isEmpty,
+              onSubmitted: (_) => _search(reset: true),
+              onClear: () => _search(reset: true),
             ),
+          ),
+          Divider(
+            height: 0.6,
+            thickness: 0.6,
+            color: ThemeColors.divider(context).withValues(alpha: 0.85),
           ),
           Expanded(
             child: _items.isEmpty && !_loading

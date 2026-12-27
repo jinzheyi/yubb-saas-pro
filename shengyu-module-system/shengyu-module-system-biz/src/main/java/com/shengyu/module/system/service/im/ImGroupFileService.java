@@ -44,4 +44,10 @@ public interface ImGroupFileService {
      */
     void incrementDownloadCount(Long id);
 
+    /**
+     * 聚合查询当前用户所在有效群的企业文件分页（工作台「企业文件」视图）
+     */
+    PageResult<AppImGroupFileRespVO> getMyEnterpriseFiles(Long userId, Integer pageNo, Integer pageSize,
+                                                          String fileName, String fileType);
+
 }

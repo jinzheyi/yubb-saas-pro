@@ -49,9 +49,9 @@ class ContactsSectionCard extends StatelessWidget {
                 child: Text(
                   title!,
                   style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: ThemeColors.textPrimary(context),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: ThemeColors.textSecondary(context),
                   ),
                 ),
               ),
@@ -96,8 +96,8 @@ class ContactsChevronTile extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
                       color: ThemeColors.textPrimary(context),
                     ),
                   ),

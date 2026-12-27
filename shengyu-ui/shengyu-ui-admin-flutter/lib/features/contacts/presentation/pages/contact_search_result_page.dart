@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/domain/entities/contact_search_result.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/contacts_section_widgets.dart';
@@ -25,11 +26,7 @@ class ContactSearchResultPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        leading: const ContactsBackButton(),
-        centerTitle: true,
-        title: Text(strings.contactsSearchResultTitle),
-      ),
+      appBar: ImSubPageAppBar(title: strings.contactsSearchResultTitle),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [

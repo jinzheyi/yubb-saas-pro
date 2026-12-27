@@ -57,6 +57,10 @@ sealed class ImNotificationEvent {
       isMention:
           payload['isMention'] == true ||
           payload['isMention']?.toString() == 'true',
+      bpmInstanceId: payload['bpmInstanceId']?.toString() ??
+          payload['instanceId']?.toString(),
+      bpmTaskId: payload['bpmTaskId']?.toString() ??
+          payload['taskId']?.toString(),
     );
   }
 }
@@ -70,11 +74,15 @@ final class ImMessageNotificationEvent extends ImNotificationEvent {
     required this.messageId,
     this.recipientUserId,
     this.isMention = false,
+    this.bpmInstanceId,
+    this.bpmTaskId,
   });
   final String chatId;
   final String messageId;
   final String? recipientUserId;
   final bool isMention;
+  final String? bpmInstanceId;
+  final String? bpmTaskId;
 }
 
 final class ImCallNotificationEvent extends ImNotificationEvent {

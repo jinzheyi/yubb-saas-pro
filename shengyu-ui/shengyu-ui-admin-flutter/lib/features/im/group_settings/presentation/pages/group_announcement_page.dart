@@ -5,6 +5,7 @@ import 'package:shengyu_ui_admin_im/app/router/route_args/group_context_args.dar
 import 'package:shengyu_ui_admin_im/app/router/route_args/group_setting_detail_args.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 
 class GroupAnnouncementPage extends ConsumerStatefulWidget {
   const GroupAnnouncementPage({super.key, required this.args});
@@ -67,7 +68,7 @@ class _GroupAnnouncementPageState extends ConsumerState<GroupAnnouncementPage> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F7FB),
+        backgroundColor: ThemeColors.scaffoldBg(context),
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.chevron_left_rounded, size: 22),
@@ -351,7 +352,7 @@ class _ViewCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemeColors.surface(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: notice.trim().isEmpty
@@ -467,7 +468,7 @@ class _EditCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemeColors.surface(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

@@ -75,11 +75,6 @@
           <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="scope.row.sslEnable" />
         </template>
       </el-table-column>
-      <el-table-column :label="$t('v.k0412')" align="center" prop="starttlsEnable">
-        <template #default="scope">
-          <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="scope.row.starttlsEnable" />
-        </template>
-      </el-table-column>
       <el-table-column
         :label="$t('ui.createTime')"
         align="center"

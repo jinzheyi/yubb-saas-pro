@@ -15,6 +15,8 @@ const api = {
   refuseTask: '/bpm/process-task/refuse', // 审批拒绝 
   reviewTask: '/bpm/process-task/comment', // 评论审批
   appendNode: '/bpm/process-task/append-node', // 加签审批
+  taskActors: '/bpm/process-task/actors', // 当前任务审批人列表（减签）
+  removeActor: '/bpm/process-task/remove-actor', // 减签审批
   transfer: '/bpm/process-task/transfer', // 转交任务
   claimProcess: '/bpm/process-task/claim', // 认领任务
   revokeProcess: '/bpm/process-task/revoke', // 撤回任务
@@ -143,6 +145,28 @@ export function processAppendNodeApi(data: any) {
   });
 }
 
+// 查询当前任务审批人列表（用于减签）
+export function processTaskActorsApi(taskId: string | number) {
+  return defHttp.request({
+    url: `${api.taskActors}/${taskId}`,
+    method: 'get',
+  });
+}
+
+// 减签审批
+export function processRemoveActorApi(data: {
+  taskId: string | number;
+  actorIds: string[];
+  content?: string;
+  fileArgs?: any[];
+}) {
+  return defHttp.request({
+    url: api.removeActor,
+    method: 'post',
+    data,
+  });
+}
+
 // 转交审批
 export function processTransferApi(data: any) {
   return defHttp.request({
@@ -259,6 +283,8 @@ export default {
   processReviewTaskApi,
   processTaskApprovalInfo,
   processAppendNodeApi,
+  processTaskActorsApi,
+  processRemoveActorApi,
   processTransferApi,
   processClaimTaskApi,
   processRevokeTaskApi,

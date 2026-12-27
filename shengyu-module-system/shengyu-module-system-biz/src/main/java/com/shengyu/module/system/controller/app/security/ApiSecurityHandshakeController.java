@@ -2,7 +2,7 @@ package com.shengyu.module.system.controller.app.security;
 
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.framework.tenant.core.aop.TenantIgnore;
-import com.shengyu.module.system.framework.security.transport.ApiSecurityKeyService;
+import com.shengyu.framework.security.transport.ApiSecurityKeyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;

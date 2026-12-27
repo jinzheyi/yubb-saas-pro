@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/features/im/device/domain/device_info.dart';
 import 'package:shengyu_ui_admin_im/features/im/device/presentation/providers/device_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
@@ -31,14 +32,7 @@ class _DeviceListPageState extends ConsumerState<DeviceListPage> {
 
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(Icons.chevron_left_rounded, size: 22, color: ThemeColors.headerIcon(context)),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        centerTitle: true,
-        title: Text(strings.deviceListTitle),
-      ),
+      appBar: ImSubPageAppBar(title: strings.deviceListTitle),
       body: RefreshIndicator(
         onRefresh: () async {
           await ref.read(deviceListProvider.notifier).refresh();
@@ -60,65 +54,39 @@ class _DeviceListPageState extends ConsumerState<DeviceListPage> {
     WidgetRef ref,
     AppLocalizations strings,
   ) {
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: state.devices.length,
-      separatorBuilder: (context, index) => Divider(
-        height: 1,
-        indent: 16,
-        endIndent: 16,
-        color: ThemeColors.divider(context),
-      ),
-      itemBuilder: (context, index) {
-        final device = state.devices[index];
-        return _DeviceListTile(
-          device: device,
-          isKicking: state.kickingDeviceType == device.deviceType.value,
-          onKick: () => _showKickConfirmDialog(context, ref, device),
-        );
-      },
+    return ListView(
+      padding: const EdgeInsets.only(top: 10, bottom: 24),
+      children: [
+        ImGroupedSection(
+          dividerIndent: 16,
+          children: [
+            for (final device in state.devices)
+              _DeviceListTile(
+                device: device,
+                isKicking: state.kickingDeviceType == device.deviceType.value,
+                onKick: () => _showKickConfirmDialog(context, ref, device),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
   Widget _buildErrorView(BuildContext context, DeviceListState state, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.error_outline, size: 48, color: ThemeColors.textSecondary(context)),
-          const SizedBox(height: 12),
-          Text(
-            state.error ?? strings.operationFailed(''),
-            style: TextStyle(color: ThemeColors.textSecondary(context)),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () {
-              ref.read(deviceListProvider.notifier).refresh();
-            },
-            child: Text(strings.refreshAction),
-          ),
-        ],
-      ),
+    return ImPageStateView(
+      icon: Icons.cloud_off_rounded,
+      message: state.error ?? strings.operationFailed(''),
+      actionLabel: strings.refreshAction,
+      onAction: () => ref.read(deviceListProvider.notifier).refresh(),
     );
   }
 
   Widget _buildEmptyView(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.devices_other_outlined, size: 48, color: ThemeColors.emptyText(context)),
-          const SizedBox(height: 12),
-          Text(
-            strings.deviceListEmpty,
-            style: TextStyle(fontSize: 14, color: ThemeColors.emptyText(context)),
-          ),
-        ],
-      ),
+    return ImPageStateView.empty(
+      icon: Icons.devices_other_outlined,
+      message: strings.deviceListEmpty,
     );
   }
 
@@ -154,19 +122,30 @@ class _DeviceListPageState extends ConsumerState<DeviceListPage> {
     );
     if (confirmed != true || !context.mounted) return;
 
-    await ref.read(deviceListProvider.notifier).kickDevice(
+    final ok = await ref.read(deviceListProvider.notifier).kickDevice(
       device.deviceType.value,
       deviceId: device.deviceId,
     );
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(strings.deviceKickedSuccess(device.deviceName)),
-        backgroundColor: const Color(0xFF07C160),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(strings.deviceKickedSuccess(device.deviceName)),
+          backgroundColor: const Color(0xFF07C160),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } else {
+      final err = ref.read(deviceListProvider).error;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err ?? strings.operationFailed('')),
+          backgroundColor: ThemeColors.errorText(context),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 }
 

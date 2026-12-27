@@ -3,6 +3,12 @@ import { formatDate } from '@/utils/formatTime'
 import * as NotifyMessageApi from '@/api/system/notify/message'
 import { useUserStoreWithOut } from '@/store/modules/user'
 import { propTypes } from '@/utils/propTypes'
+import {
+  NettyMessageType,
+  connectNettySocket,
+  disconnectNettySocket,
+  subscribeNettySocket
+} from '@/utils/nettySocket'
 
 defineOptions({ name: 'Message' })
 
@@ -26,9 +32,12 @@ const getList = async () => {
 
 // 获得未读消息数
 const getUnreadCount = async () => {
-  NotifyMessageApi.getUnreadNotifyMessageCount().then((data) => {
-    unreadCount.value = data
-  })
+  if (!userStore.getIsSetUser) {
+    unreadCount.value = 0
+    return
+  }
+  const data = await NotifyMessageApi.getUnreadNotifyMessageCount()
+  unreadCount.value = data
 }
 
 // 跳转我的站内信
@@ -38,21 +47,67 @@ const goMyList = () => {
   })
 }
 
+let unsubscribeNetty: (() => void) | null = null
+let refreshDebounceTimer: ReturnType<typeof setTimeout> | null = null
+
+const scheduleUnreadRefresh = () => {
+  if (refreshDebounceTimer) {
+    clearTimeout(refreshDebounceTimer)
+  }
+  refreshDebounceTimer = setTimeout(() => {
+    refreshDebounceTimer = null
+    getUnreadCount()
+  }, 300)
+}
+
 // ========== 初始化 =========
 onMounted(() => {
   // 首次加载小红点
   getUnreadCount()
-  // 轮询刷新小红点
-  setInterval(
-    () => {
-      if (userStore.getIsSetUser) {
-        getUnreadCount()
-      } else {
-        unreadCount.value = 0
-      }
-    },
-    1000 * 60 * 2
-  )
+
+  // 订阅 Netty 实时推送，替代低效的 2 分钟 HTTP 轮询
+  unsubscribeNetty = subscribeNettySocket((event) => {
+    if (event.type === 'connected') {
+      getUnreadCount()
+      return
+    }
+    if (
+      event.type === 'message' &&
+      (event.messageType === NettyMessageType.SYSTEM_NOTIFY ||
+        event.messageType === NettyMessageType.BADGE_UPDATE)
+    ) {
+      scheduleUnreadRefresh()
+    }
+  })
+
+  if (userStore.getIsSetUser) {
+    connectNettySocket()
+  }
+})
+
+watch(
+  () => userStore.getIsSetUser,
+  (loggedIn) => {
+    if (loggedIn) {
+      getUnreadCount()
+      connectNettySocket()
+    } else {
+      unreadCount.value = 0
+      disconnectNettySocket()
+    }
+  }
+)
+
+onBeforeUnmount(() => {
+  if (refreshDebounceTimer) {
+    clearTimeout(refreshDebounceTimer)
+    refreshDebounceTimer = null
+  }
+  if (unsubscribeNetty) {
+    unsubscribeNetty()
+    unsubscribeNetty = null
+  }
+  disconnectNettySocket()
 })
 </script>
 <template>

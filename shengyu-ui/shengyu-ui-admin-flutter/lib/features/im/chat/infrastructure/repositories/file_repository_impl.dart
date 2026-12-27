@@ -59,24 +59,27 @@ class FileRepositoryImpl implements FileRepository {
   Future<FilePreviewDescriptor> getFilePreviewDescriptor(
     FilePreviewArgs args,
   ) async {
-    if (args.fileId.trim().isEmpty) {
-      final directUrl = args.fileUrl?.trim() ?? '';
-      if (directUrl.isEmpty) {
+    final trimmedFileId = args.fileId.trim();
+    final isNumericFileId = RegExp(r'^\d+$').hasMatch(trimmedFileId);
+    if (!isNumericFileId) {
+      final rawUrl = args.fileUrl?.trim() ?? '';
+      if (rawUrl.isEmpty) {
         throw StateError('Missing fileId and fileUrl for file preview');
       }
+      final directUrl = _normalizeLocalUrl(rawUrl);
       return FilePreviewDescriptor(
         fileId: '',
         fileName: args.fileName,
         mimeType: args.mimeType,
         extension: _extensionOf(args.fileName, directUrl),
         fileSize: args.fileSize,
-        renderStrategy: _resolveDirectStrategy(args),
+        renderStrategy: _resolveDirectStrategy(args, directUrl),
         previewUrl: directUrl,
         downloadUrl: directUrl,
         viewerUrl: directUrl,
       );
     }
-    final dto = await _httpDataSource.getFileOpenStrategy(fileId: args.fileId);
+    final dto = await _httpDataSource.getFileOpenStrategy(fileId: trimmedFileId);
     return FileOpenStrategyResponseDtoMapper.toEntity(args: args, dto: dto);
   }
 
@@ -91,25 +94,50 @@ class FileRepositoryImpl implements FileRepository {
     );
   }
 
-  FileRenderStrategy _resolveDirectStrategy(FilePreviewArgs args) {
+  String _normalizeLocalUrl(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || !uri.hasScheme) return rawUrl;
+    if (uri.host == '127.0.0.1' || uri.host == 'localhost') {
+      final apiUri = Uri.tryParse(AppConfig.apiBaseUrl);
+      if (apiUri != null &&
+          apiUri.host.isNotEmpty &&
+          apiUri.host != '127.0.0.1' &&
+          apiUri.host != 'localhost') {
+        return uri.replace(host: apiUri.host).toString();
+      }
+    }
+    return rawUrl;
+  }
+
+  FileRenderStrategy _resolveDirectStrategy(
+    FilePreviewArgs args,
+    String directUrl,
+  ) {
     final mime = args.mimeType.trim().toLowerCase();
-    final extension = _extensionOf(args.fileName, args.fileUrl ?? '');
+    final extension = _extensionOf(args.fileName, directUrl);
     if (mime.contains('pdf') || extension == 'pdf') {
       return FileRenderStrategy.nativePdf;
     }
-    if (mime.startsWith('image/')) {
+    if (mime.startsWith('image/') ||
+        const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic'}
+            .contains(extension)) {
       return FileRenderStrategy.nativeImage;
     }
-    if (mime.startsWith('video/')) {
+    if (mime.startsWith('video/') ||
+        const {'mp4', 'mov', 'mkv', 'webm', 'm4v'}.contains(extension)) {
       return FileRenderStrategy.nativeVideo;
     }
-    if (mime.startsWith('audio/')) {
+    if (mime.startsWith('audio/') ||
+        const {'mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'}
+            .contains(extension)) {
       return FileRenderStrategy.nativeAudio;
     }
     if (extension == 'md' || extension == 'markdown') {
       return FileRenderStrategy.nativeMarkdown;
     }
-    if (mime.startsWith('text/')) {
+    if (mime.startsWith('text/') ||
+        const {'txt', 'json', 'log', 'csv', 'xml', 'yaml', 'yml'}
+            .contains(extension)) {
       return FileRenderStrategy.nativeText;
     }
     return FileRenderStrategy.downloadOnly;

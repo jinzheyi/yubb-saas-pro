@@ -23,6 +23,7 @@ import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class InitiateGroupPage extends ConsumerStatefulWidget {
   const InitiateGroupPage({
@@ -62,52 +63,27 @@ class _InitiateGroupPageState extends ConsumerState<InitiateGroupPage> {
     final selectionState = ref.watch(contactSelectionControllerProvider);
     final filtered = _filteredContacts();
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: AppBar(
-        title: Text(
-          widget.args.isAddMode
-              ? strings.addMemberAction
-              : strings.createGroupAction,
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.chevron_left_rounded, size: 22),
-          onPressed: _handleBack,
-        ),
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      appBar: ImSubPageAppBar(
+        title: widget.args.isAddMode
+            ? strings.addMemberAction
+            : strings.createGroupAction,
+        onBack: _handleBack,
+        showBottomBorder: false,
       ),
       body: Column(
         children: [
           Container(
-            color: Colors.white,
+            color: ThemeColors.surface(context),
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: TextField(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                  child: SySearchBar(
                     controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: strings.searchMemberHint,
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      suffixIcon: _searchController.text.trim().isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {});
-                              },
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                      filled: true,
-                      fillColor: ThemeColors.searchBarBg(context),
-                      hintStyle: TextStyle(
-                        fontSize: 14,
-                        color: ThemeColors.searchHint(context),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
+                    hintText: strings.searchMemberHint,
                     onChanged: (_) => setState(() {}),
+                    onClear: () => setState(() {}),
                   ),
                 ),
                 ContactPickerCategoryPanel(
@@ -166,28 +142,34 @@ class _InitiateGroupPageState extends ConsumerState<InitiateGroupPage> {
               ],
             ),
           ),
+          Divider(
+            height: 0.6,
+            thickness: 0.6,
+            color: ThemeColors.divider(context).withValues(alpha: 0.85),
+          ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : filtered.isEmpty
-                ? const Center(
-                    child: Text(
-                      '暂无可选联系人',
-                      style: TextStyle(fontSize: 14, color: Color(0xFF697386)),
-                    ),
+                ? ImPageStateView.empty(
+                    icon: Icons.person_outline_rounded,
+                    message: '暂无可选联系人',
                   )
                 : ListView.separated(
+                    padding: const EdgeInsets.only(top: 8, bottom: 16),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const Divider(
-                      height: 1,
+                    separatorBuilder: (_, _) => Divider(
+                      height: 0.6,
+                      thickness: 0.6,
                       indent: 72,
-                      endIndent: 16,
-                      color: Color(0xFFF0F2F6),
+                      endIndent: 0,
+                      color: ThemeColors.divider(context).withValues(alpha: 0.7),
                     ),
                     itemBuilder: (context, index) {
                       final item = filtered[index];
+                      final isChecked = selectionState.isSelected(item.userId);
                       return Material(
-                        color: Colors.white,
+                        color: ThemeColors.surface(context),
                         child: ListTile(
                           onTap: () => _toggleSelection(item),
                           leading: ContactsInitialAvatar(
@@ -200,14 +182,23 @@ class _InitiateGroupPageState extends ConsumerState<InitiateGroupPage> {
                             item.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: ThemeColors.textPrimary(context),
+                            ),
                           ),
                           subtitle: Text(
                             item.roleLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: ThemeColors.textSecondary(context),
+                            ),
                           ),
-                          trailing: Checkbox(
-                            value: selectionState.isSelected(item.userId),
+                          trailing: SyCheckBox(
+                            checked: isChecked,
                             onChanged: (_) => _toggleSelection(item),
                           ),
                         ),
@@ -215,26 +206,25 @@ class _InitiateGroupPageState extends ConsumerState<InitiateGroupPage> {
                     },
                   ),
           ),
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          ImBottomActionBar(
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     '已选择 ${selectionState.count} 人',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      color: Color(0xFF202531),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: ThemeColors.textPrimary(context),
                     ),
                   ),
                 ),
-                FilledButton(
-                  onPressed: _submitting ? null : _handleConfirm,
-                  child: Text(
-                    _submitting
-                        ? (widget.args.isAddMode ? '添加中...' : '创建中...')
-                        : '确定',
+                SizedBox(
+                  width: 108,
+                  child: ImPrimaryButton(
+                    label: widget.args.isAddMode ? '确定添加' : '确定创建',
+                    loading: _submitting,
+                    onPressed: _submitting ? null : _handleConfirm,
                   ),
                 ),
               ],

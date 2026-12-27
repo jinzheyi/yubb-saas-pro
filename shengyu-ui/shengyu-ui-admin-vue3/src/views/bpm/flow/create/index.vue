@@ -169,10 +169,11 @@ import { bt } from '@/utils/bpmI18n'
           return Promise.resolve();
         };
       await _validate().catch((e) => {
-        activeTab.value = componentsArr.value[i].label;
-        if (activeTab.value === '表单设计') {
+        const tabValue = componentsArr.value[i].value;
+        activeTab.value = tabValue;
+        if (tabValue === '表单设计') {
           ElMessage.error(bt('bpm.k1187'));
-        } else if (activeTab.value === '流程设计') {
+        } else if (tabValue === '流程设计') {
           const list = Array.isArray(e) ? e : [];
           const msg = list.length
             ? `流程设计校验未通过：${list.slice(0, 3).join('；')}${list.length > 3 ? ` 等共 ${list.length} 项` : ''}`

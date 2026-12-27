@@ -8,7 +8,9 @@ import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event_types.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_outbound_sender.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_card_payload.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/application/commands/open_chat_command.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/providers/workbench_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/infrastructure/dtos/message_dto.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/infrastructure/mappers/message_dto_mapper.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/message.dart';
@@ -113,28 +115,32 @@ void _handleChatSocketEvent(Ref ref, String chatId, ImSocketEvent event) {
     case SocketEventTypes.readReceiptChanged:
       final messageId =
           event.messageId ?? event.payload['messageId']?.toString();
-      if (messageId == null || messageId.isEmpty) {
+      final messageIds = _resolveReadReceiptMessageIds(
+        event.payload,
+        messageId ?? '',
+      );
+      if (messageIds.isEmpty) {
         return;
       }
-      ref
-          .read(chatTimelineControllerProvider(chatId).notifier)
-          .applyReadReceipt(messageId: messageId);
-      ref
-          .read(conversationListControllerProvider.notifier)
-          .patchLastMessageStatus(
-            chatId: chatId,
-            messageId: messageId,
-            status: MessageStatus.read,
-          );
+      final timelineNotifier = ref.read(
+        chatTimelineControllerProvider(chatId).notifier,
+      );
+      final convNotifier = ref.read(
+        conversationListControllerProvider.notifier,
+      );
+      for (final item in messageIds) {
+        timelineNotifier.applyReadReceipt(messageId: item);
+        convNotifier.patchLastMessageStatus(
+          chatId: chatId,
+          messageId: item,
+          status: MessageStatus.read,
+        );
+      }
       final summaryStore = ref.read(readReceiptSummaryStoreProvider.notifier);
       final hydrated = _hydrateReadReceiptSummaryFromPayload(event.payload);
       if (hydrated != null) {
         summaryStore.hydrate(hydrated);
       } else {
-        final messageIds = _resolveReadReceiptMessageIds(
-          event.payload,
-          messageId,
-        );
         for (final item in messageIds) {
           summaryStore.invalidate(item);
           unawaited(summaryStore.ensureSummary(item));
@@ -388,8 +394,55 @@ bool _belongsToCurrentConversation(
   return incomingTargetId == currentTargetId;
 }
 
+void _handleBpmCardUpdatedNotify(
+  Ref ref,
+  String chatId,
+  Map<String, Object?> payload,
+) {
+  final timelineController = ref.read(
+    chatTimelineControllerProvider(chatId).notifier,
+  );
+  final messageId = payload['messageId']?.toString().trim() ?? '';
+  final taskId = payload['taskId']?.toString().trim() ?? '';
+  Message? target =
+      messageId.isNotEmpty ? timelineController.findByAnyMessageId(messageId) : null;
+  if (target == null && taskId.isNotEmpty) {
+    final currentMessages = ref.read(chatTimelineControllerProvider(chatId)).messages;
+    for (final m in currentMessages) {
+      final parsed = BpmCardPayload.tryParse(
+        m.content,
+        customType: m.extra.customType,
+      );
+      if (parsed != null && parsed.taskId == taskId) {
+        target = m;
+        break;
+      }
+    }
+  }
+  if (target != null) {
+    final parsed = BpmCardPayload.tryParse(
+      target.content,
+      customType: target.extra.customType,
+    );
+    if (parsed != null) {
+      final updatedCard = parsed.applyStateUpdate(payload);
+      if (updatedCard.rev > parsed.rev ||
+          updatedCard.cardState != parsed.cardState) {
+        timelineController.appendMessagesBatch([
+          target.copyWith(content: updatedCard.toJsonString()),
+        ]);
+      }
+    }
+  }
+  unawaited(ref.read(workbenchHomeProvider.notifier).refresh());
+}
+
 void _handleSystemNotify(Ref ref, String chatId, Map<String, Object?> payload) {
   final action = payload['action']?.toString() ?? '';
+  if (action == 'bpm_card_updated') {
+    _handleBpmCardUpdatedNotify(ref, chatId, payload);
+    return;
+  }
   if (action == 'reedit_after_recall') {
     _handleReeditAfterRecallNotify(ref, chatId, payload);
     return;

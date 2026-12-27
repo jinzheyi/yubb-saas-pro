@@ -21,26 +21,7 @@
         <span v-else>{{ $t('v.k0402') }}</span>
       </el-descriptions-item>
       <el-descriptions-item :label="$t('v.k0353')">
-        <div>
-          <div v-if="detailData.toMails && detailData.toMails.length > 0">
-            {{ $t('v.k0379') }}
-            <span v-for="(mail, index) in detailData.toMails" :key="mail">
-              {{ mail }}<span v-if="index < detailData.toMails.length - 1">、</span>
-            </span>
-          </div>
-          <div v-if="detailData.ccMails && detailData.ccMails.length > 0">
-            {{ $t('v.k0340') }}
-            <span v-for="(mail, index) in detailData.ccMails" :key="mail">
-              {{ mail }}<span v-if="index < detailData.ccMails.length - 1">、</span>
-            </span>
-          </div>
-          <div v-if="detailData.bccMails && detailData.bccMails.length > 0">
-            {{ $t('v.k0258') }}
-            <span v-for="(mail, index) in detailData.bccMails" :key="mail">
-              {{ mail }}<span v-if="index < detailData.bccMails.length - 1">、</span>
-            </span>
-          </div>
-        </div>
+        {{ detailData.toMail }}
       </el-descriptions-item>
       <el-descriptions-item :label="$t('v.k0777')">
         {{ detailData.templateTitle }}

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +11,9 @@ import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/emoji/chat_emoji_text.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/shared/icons/shengyu_icon_font.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 
@@ -103,60 +104,31 @@ class _CommonGlobalSearchPageState
         _normalizedKeyword().length >= _minSearchKeywordLength;
     final showTipPanel = _normalizedKeyword().isNotEmpty && !showResultPanel;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: ThemeColors.scaffoldBg(context),
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             Container(
-              color: Colors.white,
+              color: ThemeColors.surface(context),
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Row(
                 children: [
                   Expanded(
-                    child: Container(
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3F4F8),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            ShengyuIconFont.chaxun,
-                            size: 16,
-                            color: Color(0xFF98A1B2),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchController,
-                              focusNode: _searchFocusNode,
-                              autofocus: true,
-                              textInputAction: TextInputAction.search,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: Color(0xFF202531),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: strings.searchHint,
-                                border: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                disabledBorder: InputBorder.none,
-                                isCollapsed: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (_) {
-                                setState(() {});
-                                _handleSearchInput();
-                              },
-                              onSubmitted: (_) => _handleSearchConfirm(),
-                            ),
-                          ),
-                        ],
-                      ),
+                    child: SySearchBar(
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      hintText: strings.searchHint,
+                      autofocus: true,
+                      onChanged: (_) {
+                        setState(() {});
+                        _handleSearchInput();
+                      },
+                      onClear: () {
+                        setState(() {});
+                        _handleSearchInput();
+                      },
+                      onSubmitted: (_) => _handleSearchConfirm(),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -164,9 +136,9 @@ class _CommonGlobalSearchPageState
                     onTap: () => context.pop(),
                     child: Text(
                       strings.cancelAction,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Color(0xFF246BFD),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: ImBrandColors.primary,
                         fontWeight: FontWeight.w500,
                       ),
                     ),

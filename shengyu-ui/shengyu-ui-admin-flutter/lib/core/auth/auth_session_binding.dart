@@ -65,16 +65,18 @@ void _handleSessionEvent(Ref ref, ImSocketEvent event) {
             .forceEndOnSessionTerminated(),
       );
       unawaited(ref.read(imSocketClientProvider).disconnect());
-      unawaited(ref.read(authSessionProvider.notifier).clearSession());
-      ref.read(sessionCleanupServiceProvider).forceClearAllUserScopes();
+      unawaited(_clearSessionOnce(ref));
       break;
     case SocketEventTypes.sessionKicked:
-      // 无论当前处于全屏通话、应用内小窗还是桌面 PiP，立即强制结束通话并关闭小窗
+      // 无论当前处于全屏通话、应用内小窗还是桌面 PiP，立即强制结束通话、断开长连并清空本地令牌，
+      // 防止弹窗期间后台定时器/请求继续携带已吊销 Token 触发 401 循环。
       unawaited(
         ref
             .read(liveKitCallSessionCoordinatorProvider)
             .forceEndOnSessionTerminated(),
       );
+      unawaited(ref.read(imSocketClientProvider).disconnect());
+      unawaited(_clearSessionOnce(ref));
       _showGlobalKickedDialog(ref, event.payload);
       break;
     case SocketEventTypes.tokenRenewSuggested:
@@ -117,6 +119,14 @@ void _showGlobalKickedDialog(Ref ref, Map<String, Object?> payload) {
   });
 }
 
+Future<void> _clearSessionOnce(Ref ref) async {
+  final wasAuthenticated = ref.read(authSessionProvider).isAuthenticated;
+  await ref.read(authSessionProvider.notifier).clearSession();
+  if (!wasAuthenticated) {
+    ref.read(sessionCleanupServiceProvider).forceClearAllUserScopes();
+  }
+}
+
 Future<void> _refreshSession(Ref ref) async {
   try {
     await ref
@@ -129,7 +139,6 @@ Future<void> _refreshSession(Ref ref) async {
         .read(liveKitCallSessionCoordinatorProvider)
         .forceEndOnSessionTerminated();
     await ref.read(imSocketClientProvider).disconnect();
-    await ref.read(authSessionProvider.notifier).clearSession();
-    ref.read(sessionCleanupServiceProvider).forceClearAllUserScopes();
+    await _clearSessionOnce(ref);
   }
 }

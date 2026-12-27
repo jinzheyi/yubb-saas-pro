@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/contact_picker_args.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/controllers/contact_selection_controller.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/models/contact_directory_item.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/models/contact_selection_entry.dart';
@@ -44,29 +45,23 @@ class _MyFollowingPageState extends ConsumerState<MyFollowingPage> {
 
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(title: const Text('我的关注')),
+      appBar: const ImSubPageAppBar(title: '我的关注', showBottomBorder: false),
       body: Column(
         children: [
           Container(
             color: ThemeColors.surface(context),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: SySearchBar(
               controller: _searchController,
-              decoration: InputDecoration(
-                hintText: '搜索关注联系人',
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  color: ThemeColors.searchIcon(context),
-                ),
-                filled: true,
-                fillColor: ThemeColors.searchBarBg(context),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              hintText: '搜索关注联系人',
               onChanged: (_) => setState(() {}),
+              onClear: () => setState(() {}),
             ),
+          ),
+          Divider(
+            height: 0.6,
+            thickness: 0.6,
+            color: ThemeColors.divider(context).withValues(alpha: 0.85),
           ),
           Expanded(
             child: contactsAsync.when(
@@ -119,8 +114,8 @@ class _MyFollowingPageState extends ConsumerState<MyFollowingPage> {
                                         ? Theme.of(context).colorScheme.primary
                                         : const Color(0xFF98A2B3),
                                   )
-                                : Checkbox(
-                                    value: selected,
+                                : SyCheckBox(
+                                    checked: selected,
                                     onChanged: (_) =>
                                         _handleTap(selectionController, item),
                                   )
@@ -132,7 +127,10 @@ class _MyFollowingPageState extends ConsumerState<MyFollowingPage> {
                   },
                 );
               },
-              error: (error, _) => Center(child: Text(error.toString())),
+              error: (error, _) => ImPageStateView.error(
+                error: error,
+                onRetry: () => ref.invalidate(starContactsProvider),
+              ),
               loading: () => const Center(child: CircularProgressIndicator()),
             ),
           ),

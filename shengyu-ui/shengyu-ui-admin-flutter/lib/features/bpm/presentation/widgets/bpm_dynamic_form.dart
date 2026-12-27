@@ -1,61 +1,181 @@
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_args/file_preview_route_args.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_paths.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_api_client.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_form_engine.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_org_picker_helper.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_signature_pad_dialog.dart';
+import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
 
-/// Flutter dynamic form renderer compatible with `erFormEditor` JSON schema.
+/// 移动端动态表单引擎 V2（100% 兼容 Web 端 `erFormEditor` Schema）
 ///
-/// Supports both editable mode (for process launch) and read-only mode
-/// (for approval detail inspection).
-class BpmDynamicForm extends StatelessWidget {
+/// 支持：基础控件 / 组织选人(`selectUser`) / 选部门(`selectDepart`) / 字典(`selectDict`) /
+/// 省市区(`region`) / 附件上传(`uploadfile`) / 手写签名(`signature`) /
+/// 公式计算(`formula`) / 金额大写(`moneyCapital`) / 流水号(`serialNo`) / 系统字段(`systemField`) /
+/// 关联审批单(`relateProcess`) / 明细表移动端卡片化与列汇总(`subform`) /
+/// 动态数据源(`dsCode`) / 节点字段级权限(`editable/readonly/hidden/masked`)。
+class BpmDynamicForm extends ConsumerStatefulWidget {
   const BpmDynamicForm({
     super.key,
     required this.formConfigJson,
     required this.formData,
     this.readOnly = false,
+    this.fieldPermissions,
+    this.processInstanceId,
     this.onChanged,
   });
 
   final String? formConfigJson;
   final Map<String, dynamic> formData;
   final bool readOnly;
+  final dynamic fieldPermissions;
+  final String? processInstanceId;
   final void Function(String key, dynamic value)? onChanged;
 
+  @override
+  ConsumerState<BpmDynamicForm> createState() => _BpmDynamicFormState();
+}
+
+class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
+  final Map<String, List<Map<String, String>>> _remoteOptionsCache = {};
+  final Set<String> _loadingOptionKeys = {};
+  final Map<String, String> _deptNameCache = {};
+  bool _deptLoading = false;
+  bool _deptLoaded = false;
+  final Map<String, String> _areaNameCache = {};
+  bool _areaLoading = false;
+  bool _areaLoaded = false;
+
   List<Map<String, dynamic>> _extractFields() {
-    if (formConfigJson == null || formConfigJson!.trim().isEmpty) {
+    if (widget.formConfigJson == null || widget.formConfigJson!.trim().isEmpty) {
       return const [];
     }
     try {
-      final decoded = jsonDecode(formConfigJson!);
+      dynamic decoded = jsonDecode(widget.formConfigJson!);
+      // Web 端 main 流程的 processForm 外层包装了 {"formStructure": {...}, "formData": {...}}
+      if (decoded is Map && decoded['formStructure'] != null) {
+        decoded = decoded['formStructure'];
+      }
+      if (decoded is String && decoded.trim().isNotEmpty) {
+        decoded = jsonDecode(decoded);
+      }
+
+      // 收集 fields 字典用于解析 layout.mobile / layout.pc 中的字符串 ID 引用
+      final fieldsById = <String, Map<String, dynamic>>{};
+      final subformChildIds = <String>{};
+      if (decoded is Map && decoded['fields'] is List) {
+        for (final item in decoded['fields'] as List) {
+          if (item is Map) {
+            final fMap = Map<String, dynamic>.from(item);
+            final fId = (fMap['id'] ?? fMap['key'] ?? fMap['model'] ?? '')
+                .toString();
+            if (fId.isNotEmpty) fieldsById[fId] = fMap;
+            final fKey = (fMap['key'] ?? fMap['model'] ?? '').toString();
+            if (fKey.isNotEmpty) fieldsById.putIfAbsent(fKey, () => fMap);
+            if ((fMap['type'] ?? '').toString().toLowerCase() == 'subform') {
+              _collectSubformChildIds(fMap, subformChildIds);
+            }
+          }
+        }
+      }
+
       final result = <Map<String, dynamic>>[];
-      void walk(dynamic node) {
+      final seenKeys = <String>{};
+
+      void walk(dynamic node, {bool insideSubform = false}) {
+        if (node is String) {
+          final resolved = fieldsById[node];
+          if (resolved != null) {
+            walk(resolved, insideSubform: insideSubform);
+          }
+          return;
+        }
         if (node is List) {
           for (final item in node) {
-            walk(item);
+            walk(item, insideSubform: insideSubform);
           }
           return;
         }
         if (node is! Map) return;
         final map = Map<String, dynamic>.from(node);
-        final type = (map['type'] ?? '').toString().toLowerCase();
-        // Container/layout nodes
+        final type = (map['type'] ?? '').toString();
+        final lower = type.toLowerCase();
+
+        // 明细表 subform 作为完整节点保留，不拍平其内部列
+        if (lower == 'subform') {
+          final key = (map['id'] ?? map['key'] ?? map['model'] ?? '').toString();
+          if (key.isEmpty || seenKeys.add('subform:$key')) {
+            result.add(map);
+          }
+          return;
+        }
         if (map['columns'] is List) {
-          walk(map['columns']);
+          walk(map['columns'], insideSubform: insideSubform);
           return;
         }
         if (map['rows'] is List) {
-          walk(map['rows']);
+          walk(map['rows'], insideSubform: insideSubform);
           return;
         }
-        if (map['list'] is List && (type.isEmpty || type == 'grid' || type == 'tabs' || type == 'collapse')) {
-          walk(map['list']);
+        if (map['tds'] is List) {
+          walk(map['tds'], insideSubform: insideSubform);
           return;
         }
-        if (map['fields'] is List && type.isEmpty) {
-          walk(map['fields']);
+        if (map['list'] is List &&
+            (lower.isEmpty ||
+                lower == 'grid' ||
+                lower == 'tabs' ||
+                lower == 'collapse' ||
+                lower == 'table' ||
+                lower == 'col' ||
+                lower == 'tr' ||
+                lower == 'td')) {
+          walk(map['list'], insideSubform: insideSubform);
           return;
         }
-        if (map['key'] != null || map['model'] != null || map['id'] != null || type == 'divider') {
-          result.add(map);
+        if (map['fields'] is List && lower.isEmpty) {
+          walk(map['fields'], insideSubform: insideSubform);
+          return;
+        }
+        if (map['key'] != null ||
+            map['model'] != null ||
+            map['id'] != null ||
+            lower == 'divider') {
+          final idStr = (map['id'] ?? '').toString();
+          final keyStr = (map['key'] ?? map['model'] ?? idStr).toString();
+          if (!insideSubform &&
+              (subformChildIds.contains(idStr) ||
+                  subformChildIds.contains(keyStr))) {
+            return;
+          }
+          if (lower == 'divider' || keyStr.isEmpty || seenKeys.add(keyStr)) {
+            result.add(map);
+          }
+        }
+      }
+
+      if (decoded is Map) {
+        final layout = decoded['layout'];
+        if (layout is Map &&
+            (layout['mobile'] is List || layout['pc'] is List)) {
+          final mobileList = layout['mobile'];
+          final pcList = layout['pc'];
+          final chosen = (mobileList is List && mobileList.isNotEmpty)
+              ? mobileList
+              : pcList;
+          walk(chosen);
+          // 兜底：如果 layout 解析为空则回退到 fields
+          if (result.isEmpty && decoded['fields'] is List) {
+            walk(decoded['fields']);
+          }
+          return result;
         }
       }
 
@@ -66,11 +186,182 @@ class BpmDynamicForm extends StatelessWidget {
     }
   }
 
+  void _collectSubformChildIds(Map<String, dynamic> subform, Set<String> out) {
+    for (final listKey in const ['columns', 'list', 'fields']) {
+      final raw = subform[listKey];
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is String && item.isNotEmpty) {
+            out.add(item);
+          } else if (item is Map) {
+            final id = (item['id'] ?? '').toString();
+            final key = (item['key'] ?? item['model'] ?? '').toString();
+            if (id.isNotEmpty) out.add(id);
+            if (key.isNotEmpty) out.add(key);
+          }
+        }
+      }
+    }
+  }
+
+  BpmFieldAccess _resolveAccess(
+    String key,
+    Map<String, BpmFieldAccess> permMap, {
+    String? fieldId,
+  }) {
+    if (permMap.containsKey(key)) {
+      final perm = permMap[key]!;
+      if (widget.readOnly && perm == BpmFieldAccess.editable) {
+        return BpmFieldAccess.readonly;
+      }
+      return perm;
+    }
+    if (fieldId != null && fieldId.isNotEmpty && permMap.containsKey(fieldId)) {
+      final perm = permMap[fieldId]!;
+      if (widget.readOnly && perm == BpmFieldAccess.editable) {
+        return BpmFieldAccess.readonly;
+      }
+      return perm;
+    }
+    return widget.readOnly ? BpmFieldAccess.readonly : BpmFieldAccess.editable;
+  }
+
+  Future<void> _ensureDeptNameMap() async {
+    if (_deptLoaded || _deptLoading) return;
+    _deptLoading = true;
+    try {
+      final tree = await ref.read(bpmApiClientProvider).fetchDeptTree();
+      final map = <String, String>{};
+      void walk(List<Map<String, dynamic>> nodes) {
+        for (final n in nodes) {
+          final id = (n['id'] ?? n['value'] ?? '').toString().trim();
+          final name = (n['name'] ?? n['label'] ?? n['title'] ?? '')
+              .toString()
+              .trim();
+          if (id.isNotEmpty && name.isNotEmpty) {
+            map[id] = name;
+          }
+          if (n['children'] is List) {
+            walk(
+              (n['children'] as List)
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList(),
+            );
+          }
+        }
+      }
+      walk(tree);
+      if (mounted) {
+        setState(() {
+          _deptNameCache.addAll(map);
+          _deptLoaded = true;
+        });
+      }
+    } catch (_) {
+    } finally {
+      _deptLoading = false;
+    }
+  }
+
+  Future<void> _ensureAreaNameMap() async {
+    if (_areaLoaded || _areaLoading) return;
+    _areaLoading = true;
+    try {
+      final tree = await ref.read(bpmApiClientProvider).fetchAreaTree();
+      final map = <String, String>{};
+      void walk(List<Map<String, dynamic>> nodes) {
+        for (final n in nodes) {
+          final id = (n['id'] ?? n['code'] ?? n['value'] ?? '')
+              .toString()
+              .trim();
+          final name = (n['name'] ?? n['label'] ?? '').toString().trim();
+          if (id.isNotEmpty && name.isNotEmpty) {
+            map[id] = name;
+          }
+          if (n['children'] is List) {
+            walk(
+              (n['children'] as List)
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList(),
+            );
+          }
+        }
+      }
+      walk(tree);
+      if (mounted) {
+        setState(() {
+          _areaNameCache.addAll(map);
+          _areaLoaded = true;
+        });
+      }
+    } catch (_) {
+    } finally {
+      _areaLoading = false;
+    }
+  }
+
+  Future<void> _ensureDictOptions(String cacheKey, String dictType) async {
+    if (_remoteOptionsCache.containsKey(cacheKey) ||
+        _loadingOptionKeys.contains(cacheKey) ||
+        dictType.isEmpty) {
+      return;
+    }
+    _loadingOptionKeys.add(cacheKey);
+    try {
+      final opts =
+          await ref.read(bpmApiClientProvider).fetchDictOptions(dictType);
+      if (mounted) {
+        setState(() => _remoteOptionsCache[cacheKey] = opts);
+      }
+    } catch (_) {
+    } finally {
+      _loadingOptionKeys.remove(cacheKey);
+    }
+  }
+
+  Future<void> _ensureDataSourceOptions(String cacheKey, String dsCode) async {
+    if (_remoteOptionsCache.containsKey(cacheKey) ||
+        _loadingOptionKeys.contains(cacheKey) ||
+        dsCode.isEmpty) {
+      return;
+    }
+    _loadingOptionKeys.add(cacheKey);
+    try {
+      final raw = await ref.read(bpmApiClientProvider).executeDataSource(
+            dsCode: dsCode,
+            processInstanceId: widget.processInstanceId,
+          );
+      final opts = <Map<String, String>>[];
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is Map) {
+            final label = (item['label'] ?? item['name'] ?? item['value'] ?? '')
+                .toString();
+            final value = (item['value'] ?? item['id'] ?? label).toString();
+            opts.add({'label': label, 'value': value});
+          } else {
+            opts.add({'label': '$item', 'value': '$item'});
+          }
+        }
+      }
+      if (mounted) {
+        setState(() => _remoteOptionsCache[cacheKey] = opts);
+      }
+    } catch (_) {
+    } finally {
+      _loadingOptionKeys.remove(cacheKey);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final fields = _extractFields();
+    final permMap = BpmFieldPermissionResolver.parse(widget.fieldPermissions);
+
     if (fields.isEmpty) {
-      if (formData.isEmpty) {
+      if (widget.formData.isEmpty) {
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
           child: Text('暂无表单数据', style: TextStyle(color: Colors.grey)),
@@ -78,84 +369,321 @@ class BpmDynamicForm extends StatelessWidget {
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: formData.entries.map((entry) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 110,
-                  child: Text(
-                    entry.key,
-                    style: const TextStyle(color: Colors.black54, fontSize: 13),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    '${entry.value ?? '-'}',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ],
-            ),
-          );
+        children: widget.formData.entries.map((entry) {
+          final access = _resolveAccess(entry.key, permMap);
+          if (access == BpmFieldAccess.hidden) return const SizedBox.shrink();
+          final rawText = _formatReadOnlyValue(entry.value);
+          final displayText = access == BpmFieldAccess.masked
+              ? BpmFieldPermissionResolver.maskValue(rawText)
+              : rawText;
+          return _ReadOnlyFieldRow(label: entry.key, value: displayText);
         }).toList(),
       );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: fields.map((field) => _buildField(context, field)).toList(),
+      children: fields
+          .map((field) => _buildField(context, field, permMap))
+          .toList(),
     );
   }
 
-  Widget _buildField(BuildContext context, Map<String, dynamic> field) {
-    final type = (field['type'] ?? 'input').toString().toLowerCase();
-    if (type == 'divider') {
+  Widget _buildField(
+    BuildContext context,
+    Map<String, dynamic> field,
+    Map<String, BpmFieldAccess> permMap,
+  ) {
+    final type = (field['type'] ?? 'input').toString();
+    final lowerType = type.toLowerCase();
+    if (lowerType == 'divider') {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
         child: Divider(height: 1),
       );
     }
-
-    final key = (field['key'] ?? field['model'] ?? field['id'] ?? '').toString();
-    final label = (field['label'] ?? field['name'] ?? key).toString();
-    final optionsMap = field['options'] is Map
-        ? Map<String, dynamic>.from(field['options'] as Map)
-        : const <String, dynamic>{};
-    final requiredField = optionsMap['required'] == true || field['required'] == true;
-    final placeholder = (optionsMap['placeholder'] ?? '请输入$label').toString();
-    final rawValue = formData[key] ?? optionsMap['defaultValue'];
-
-    if (readOnly) {
+    if (lowerType == 'html') {
+      final options = _asMap(field['options']);
+      final text = (options['defaultValue'] ?? field['label'] ?? '')
+          .toString()
+          .replaceAll(RegExp(r'<[^>]+>'), '')
+          .trim();
+      if (text.isEmpty) return const SizedBox.shrink();
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 108,
-              child: Text(
-                label,
-                style: const TextStyle(color: Colors.black54, fontSize: 13),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                _formatReadOnlyValue(rawValue),
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-              ),
-            ),
-          ],
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(
+          text,
+          style: TextStyle(color: ThemeColors.textSecondary(context)),
         ),
       );
     }
 
-    final labelText = requiredField ? '$label *' : label;
-    final choiceItems = _extractOptions(optionsMap['options'] ?? field['data']);
+    final key = (field['key'] ?? field['model'] ?? field['id'] ?? '').toString();
+    final fieldId = field['id']?.toString();
+    final access = _resolveAccess(key, permMap, fieldId: fieldId);
+    if (access == BpmFieldAccess.hidden) {
+      return const SizedBox.shrink();
+    }
 
-    switch (type) {
+    final label = (field['label'] ?? field['name'] ?? key).toString();
+    final optionsMap = _asMap(field['options']);
+    final requiredField =
+        optionsMap['required'] == true || field['required'] == true;
+    final placeholder = (optionsMap['placeholder'] ?? '请输入$label').toString();
+    final rawValue = widget.formData[key] ?? optionsMap['defaultValue'];
+    final isFieldReadOnly = access != BpmFieldAccess.editable;
+
+    // 1. 明细表 subform（移动端卡片化 + 列汇总）
+    if (lowerType == 'subform') {
+      return _buildSubformField(
+        context,
+        key: key,
+        label: label,
+        field: field,
+        readOnly: isFieldReadOnly,
+      );
+    }
+
+    // 2. 公式计算（自动实时计算）
+    if (lowerType == 'formula') {
+      final expr = (optionsMap['formula'] ?? optionsMap['expression'] ?? '')
+          .toString();
+      final calc = BpmFormulaEvaluator.evaluate(expr, widget.formData);
+      final display = calc != null
+          ? calc.toString()
+          : _formatReadOnlyValue(rawValue);
+      return _ReadOnlyFieldRow(label: label, value: display);
+    }
+
+    // 3. 金额大写（自动联动指定数字字段）
+    if (lowerType == 'moneycapital') {
+      final targetKey =
+          (optionsMap['targetField'] ?? optionsMap['bindField'] ?? '')
+              .toString();
+      final sourceVal = targetKey.isNotEmpty
+          ? widget.formData[targetKey]
+          : rawValue;
+      final formatted = BpmMoneyCapitalFormatter.format(sourceVal);
+      return _ReadOnlyFieldRow(
+        label: label,
+        value: formatted.isNotEmpty ? formatted : '-',
+      );
+    }
+
+    // 4. 系统字段（发起人 / 部门 / 当前日期）& 自动流水号
+    if (lowerType == 'systemfield' || lowerType == 'serialno') {
+      final profile = ref.watch(currentUserProfileProvider).valueOrNull;
+      String valueStr = _formatReadOnlyValue(rawValue);
+      if (valueStr == '-' && lowerType == 'systemfield') {
+        final sysKind =
+            (optionsMap['systemType'] ?? optionsMap['fieldType'] ?? '')
+                .toString()
+                .toLowerCase();
+        if (sysKind.contains('dept')) {
+          valueStr = profile?.departmentName ?? '-';
+        } else if (sysKind.contains('date') || sysKind.contains('time')) {
+          final now = DateTime.now();
+          valueStr =
+              '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+        } else {
+          valueStr = profile?.nickname ?? '-';
+        }
+      } else if (valueStr == '-' && lowerType == 'serialno') {
+        valueStr = '提交后自动生成';
+      }
+      return _ReadOnlyFieldRow(label: label, value: valueStr);
+    }
+
+    // 5. 文件上传 / 手写签名（只读态亦可点击预览）
+    if (lowerType == 'uploadfile') {
+      return _buildUploadField(
+        context,
+        key: key,
+        label: label,
+        rawValue: rawValue,
+        readOnly: isFieldReadOnly,
+        requiredField: requiredField,
+      );
+    }
+    if (lowerType == 'signature') {
+      return _buildSignatureField(
+        context,
+        key: key,
+        label: label,
+        rawValue: rawValue,
+        readOnly: isFieldReadOnly,
+        requiredField: requiredField,
+      );
+    }
+
+    // 预加载只读/编辑共用选项与名称映射（部门 / 省市区 / 字典 / 动态数据源）
+    final dsCode = (optionsMap['dsCode'] ?? optionsMap['dataSourceCode'] ?? '')
+        .toString()
+        .trim();
+    final dictCode = (optionsMap['dictCode'] ?? optionsMap['dictType'] ?? '')
+        .toString()
+        .trim();
+    List<Map<String, String>> choiceItems;
+    if (lowerType == 'selectdict' && dictCode.isNotEmpty) {
+      final cacheKey = 'dict:$dictCode';
+      _ensureDictOptions(cacheKey, dictCode);
+      choiceItems = _remoteOptionsCache[cacheKey] ?? const [];
+    } else if (dsCode.isNotEmpty) {
+      final cacheKey = 'ds:$dsCode';
+      _ensureDataSourceOptions(cacheKey, dsCode);
+      choiceItems = _remoteOptionsCache[cacheKey] ?? const [];
+    } else {
+      choiceItems = _extractOptions(
+        optionsMap['options'] ?? optionsMap['data'] ?? field['data'],
+      );
+    }
+    if (lowerType == 'selectdepart') {
+      _ensureDeptNameMap();
+    } else if (lowerType == 'region') {
+      _ensureAreaNameMap();
+    }
+
+    // 6. 通用只读 / 脱敏展示（优先命中归档快照 __labelSnapshots）
+    if (isFieldReadOnly) {
+      final snapshots = _asMap(widget.formData['__labelSnapshots']);
+      final snapVal = snapshots[key]?.toString().trim();
+      final formatted = _formatFieldDisplayValue(
+        lowerType,
+        rawValue,
+        optionsMap: optionsMap,
+        choiceItems: choiceItems,
+      );
+      final resolvedDisplay = (snapVal != null &&
+              snapVal.isNotEmpty &&
+              (formatted == '-' ||
+                  formatted == '加载中...' ||
+                  formatted == rawValue?.toString().trim()))
+          ? snapVal
+          : formatted;
+      final display = access == BpmFieldAccess.masked
+          ? BpmFieldPermissionResolver.maskValue(resolvedDisplay)
+          : resolvedDisplay;
+      return _ReadOnlyFieldRow(label: label, value: display);
+    }
+
+    final labelText = requiredField ? '$label *' : label;
+
+    // 7. 组织选人 selectUser
+    if (lowerType == 'selectuser') {
+      final display = _formatReadOnlyValue(rawValue);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: InkWell(
+          onTap: () async {
+            final multiple = optionsMap['multiple'] == true;
+            final picked = await pickOrgContacts(
+              context,
+              ref,
+              maxCount: multiple ? null : 1,
+            );
+            if (picked.isEmpty) return;
+            if (multiple) {
+              widget.onChanged?.call(
+                key,
+                picked.map((u) => {'id': u.id, 'name': u.name}).toList(),
+              );
+            } else {
+              widget.onChanged?.call(key, {
+                'id': picked.first.id,
+                'name': picked.first.name,
+              });
+            }
+          },
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: labelText,
+              border: const OutlineInputBorder(),
+              suffixIcon: const Icon(Icons.person_search_outlined, size: 20),
+            ),
+            child: Text(
+              display != '-' ? display : '点击选择人员',
+              style: TextStyle(
+                color: display != '-' ? null : Colors.grey,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 8. 选部门 selectDepart
+    if (lowerType == 'selectdepart') {
+      final display = _formatFieldDisplayValue(
+        lowerType,
+        rawValue,
+        optionsMap: optionsMap,
+      );
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: InkWell(
+          onTap: () => _openDeptPicker(context, key, label),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: labelText,
+              border: const OutlineInputBorder(),
+              suffixIcon: const Icon(Icons.account_tree_outlined, size: 20),
+            ),
+            child: Text(
+              display != '-' ? display : '点击选择部门',
+              style: TextStyle(color: display != '-' ? null : Colors.grey),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 9. 省市区 region
+    if (lowerType == 'region') {
+      final display = _formatReadOnlyValue(rawValue);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: InkWell(
+          onTap: () => _openRegionPicker(context, key, label),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: labelText,
+              border: const OutlineInputBorder(),
+              suffixIcon: const Icon(Icons.location_on_outlined, size: 20),
+            ),
+            child: Text(
+              display != '-' ? display : '请选择省市区',
+              style: TextStyle(color: display != '-' ? null : Colors.grey),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 9.5 关联审批单 relateProcess
+    if (lowerType == 'relateprocess') {
+      final display = _formatReadOnlyValue(rawValue);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: InkWell(
+          onTap: () => _openRelateProcessPicker(context, key, label),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: labelText,
+              border: const OutlineInputBorder(),
+              suffixIcon: const Icon(Icons.link_rounded, size: 20),
+            ),
+            child: Text(
+              display != '-' ? display : '点击关联审批单',
+              style: TextStyle(color: display != '-' ? null : Colors.grey),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 10. 字典 selectDict 或绑定动态数据源 dsCode 的下拉（choiceItems 已在上方预加载）
+
+    switch (lowerType) {
       case 'textarea':
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
@@ -170,47 +698,110 @@ class BpmDynamicForm extends StatelessWidget {
             validator: requiredField
                 ? (v) => (v == null || v.trim().isEmpty) ? '请填写$label' : null
                 : null,
-            onChanged: (v) => onChanged?.call(key, v),
+            onChanged: (v) => widget.onChanged?.call(key, v),
           ),
         );
 
       case 'number':
+        final unit = optionsMap['unit']?.toString() ?? '';
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: TextFormField(
             initialValue: rawValue?.toString() ?? '',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType:
+                const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: labelText,
               hintText: placeholder,
+              suffixText: unit.isNotEmpty ? unit : null,
               border: const OutlineInputBorder(),
             ),
             validator: requiredField
                 ? (v) => (v == null || v.trim().isEmpty) ? '请填写$label' : null
                 : null,
-            onChanged: (v) => onChanged?.call(key, num.tryParse(v) ?? v),
+            onChanged: (v) => widget.onChanged?.call(key, num.tryParse(v) ?? v),
           ),
         );
 
       case 'switch':
-        final checked = rawValue == true || rawValue == 1 || rawValue == 'true';
+        final checked =
+            rawValue == true || rawValue == 1 || rawValue == 'true';
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(labelText),
             value: checked,
-            onChanged: (v) => onChanged?.call(key, v),
+            onChanged: (v) => widget.onChanged?.call(key, v),
+          ),
+        );
+
+      case 'rate':
+        final current = (rawValue is num ? rawValue.toInt() : 0).clamp(0, 5);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(labelText, style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 4),
+              Row(
+                children: List.generate(5, (idx) {
+                  final star = idx + 1;
+                  return IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 34),
+                    icon: Icon(
+                      star <= current
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      color: const Color(0xFFF59E0B),
+                    ),
+                    onPressed: () => widget.onChanged?.call(key, star),
+                  );
+                }),
+              ),
+            ],
+          ),
+        );
+
+      case 'slider':
+        final min = (optionsMap['min'] as num?)?.toDouble() ?? 0;
+        final max = (optionsMap['max'] as num?)?.toDouble() ?? 100;
+        final val = (rawValue is num ? rawValue.toDouble() : min).clamp(min, max);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(labelText, style: const TextStyle(fontSize: 13)),
+                  const Spacer(),
+                  Text(val.toStringAsFixed(0)),
+                ],
+              ),
+              Slider(
+                min: min,
+                max: max,
+                value: val,
+                onChanged: (v) => widget.onChanged?.call(key, v.round()),
+              ),
+            ],
           ),
         );
 
       case 'select':
+      case 'selectdict':
       case 'radio':
         final currentVal = rawValue?.toString();
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: DropdownButtonFormField<String>(
-            initialValue: choiceItems.any((e) => e['value'] == currentVal) ? currentVal : null,
+            initialValue: choiceItems.any((e) => e['value'] == currentVal)
+                ? currentVal
+                : null,
+            isExpanded: true,
             decoration: InputDecoration(
               labelText: labelText,
               border: const OutlineInputBorder(),
@@ -219,14 +810,32 @@ class BpmDynamicForm extends StatelessWidget {
                 .map(
                   (opt) => DropdownMenuItem<String>(
                     value: opt['value'],
-                    child: Text(opt['label'] ?? ''),
+                    child: Text(
+                      opt['label'] ?? '',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 )
                 .toList(),
             validator: requiredField
                 ? (v) => (v == null || v.isEmpty) ? '请选择$label' : null
                 : null,
-            onChanged: (v) => onChanged?.call(key, v),
+            onChanged: (v) {
+              widget.onChanged?.call(key, v);
+              if (v != null && v.isNotEmpty) {
+                final matched = choiceItems
+                    .where((opt) => opt['value'] == v)
+                    .firstOrNull;
+                final lbl = matched?['label'];
+                if (lbl != null && lbl.isNotEmpty) {
+                  final snaps = Map<String, dynamic>.from(
+                    _asMap(widget.formData['__labelSnapshots']),
+                  );
+                  snaps[key] = lbl;
+                  widget.onChanged?.call('__labelSnapshots', snaps);
+                }
+              }
+            },
           ),
         );
 
@@ -239,7 +848,7 @@ class BpmDynamicForm extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(labelText, style: const TextStyle(fontSize: 13, color: Colors.black87)),
+              Text(labelText, style: const TextStyle(fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -256,7 +865,7 @@ class BpmDynamicForm extends StatelessWidget {
                       } else {
                         next.remove(val);
                       }
-                      onChanged?.call(key, next.toList());
+                      widget.onChanged?.call(key, next.toList());
                     },
                   );
                 }).toList(),
@@ -267,19 +876,33 @@ class BpmDynamicForm extends StatelessWidget {
 
       case 'date':
       case 'time':
+        final dateSubType = (optionsMap['type'] ?? '').toString().toLowerCase();
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: InkWell(
             onTap: () async {
-              if (type == 'time') {
+              if (lowerType == 'time') {
                 final picked = await showTimePicker(
                   context: context,
                   initialTime: TimeOfDay.now(),
                 );
                 if (picked != null && context.mounted) {
-                  final formatted =
-                      '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-                  onChanged?.call(key, formatted);
+                  widget.onChanged?.call(
+                    key,
+                    '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
+                  );
+                }
+              } else if (dateSubType.contains('range')) {
+                final range = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                );
+                if (range != null) {
+                  widget.onChanged?.call(key, [
+                    _fmtDate(range.start),
+                    _fmtDate(range.end),
+                  ]);
                 }
               } else {
                 final picked = await showDatePicker(
@@ -289,9 +912,20 @@ class BpmDynamicForm extends StatelessWidget {
                   lastDate: DateTime(2100),
                 );
                 if (picked != null) {
-                  final formatted =
-                      '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-                  onChanged?.call(key, formatted);
+                  if (dateSubType.contains('datetime') && context.mounted) {
+                    final time = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay.now(),
+                    );
+                    if (time != null) {
+                      widget.onChanged?.call(
+                        key,
+                        '${_fmtDate(picked)} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:00',
+                      );
+                      return;
+                    }
+                  }
+                  widget.onChanged?.call(key, _fmtDate(picked));
                 }
               }
             },
@@ -299,12 +933,21 @@ class BpmDynamicForm extends StatelessWidget {
               decoration: InputDecoration(
                 labelText: labelText,
                 border: const OutlineInputBorder(),
-                suffixIcon: Icon(type == 'time' ? Icons.access_time : Icons.calendar_today, size: 18),
+                suffixIcon: Icon(
+                  lowerType == 'time'
+                      ? Icons.access_time
+                      : Icons.calendar_today,
+                  size: 18,
+                ),
               ),
               child: Text(
-                rawValue?.toString().isNotEmpty == true ? rawValue.toString() : '请选择$label',
+                _formatReadOnlyValue(rawValue) != '-'
+                    ? _formatReadOnlyValue(rawValue)
+                    : '请选择$label',
                 style: TextStyle(
-                  color: rawValue?.toString().isNotEmpty == true ? Colors.black87 : Colors.grey,
+                  color: _formatReadOnlyValue(rawValue) != '-'
+                      ? null
+                      : Colors.grey,
                 ),
               ),
             ),
@@ -324,17 +967,747 @@ class BpmDynamicForm extends StatelessWidget {
             validator: requiredField
                 ? (v) => (v == null || v.trim().isEmpty) ? '请填写$label' : null
                 : null,
-            onChanged: (v) => onChanged?.call(key, v),
+            onChanged: (v) => widget.onChanged?.call(key, v),
           ),
         );
     }
+  }
+
+  /// 明细表移动端卡片化渲染 + 自动数值列汇总统计
+  Widget _buildSubformField(
+    BuildContext context, {
+    required String key,
+    required String label,
+    required Map<String, dynamic> field,
+    required bool readOnly,
+  }) {
+    final rawCols = field['list'] ?? field['columns'] ?? const [];
+    final cols = rawCols is List
+        ? rawCols
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : const <Map<String, dynamic>>[];
+
+    final rawRows = widget.formData[key];
+    final rows = rawRows is List
+        ? rawRows
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : <Map<String, dynamic>>[];
+
+    // 计算数值列合计
+    final numericSums = <String, double>{};
+    for (final col in cols) {
+      final colType = (col['type'] ?? '').toString().toLowerCase();
+      final colKey = (col['key'] ?? col['model'] ?? '').toString();
+      final colLabel = (col['label'] ?? colKey).toString();
+      if (colType == 'number' && colKey.isNotEmpty) {
+        var sum = 0.0;
+        for (final row in rows) {
+          final v = row[colKey];
+          final n = v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+          if (n != null) sum += n;
+        }
+        numericSums[colLabel] = sum;
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                '$label（${rows.length} 条明细）',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const Spacer(),
+              if (!readOnly)
+                TextButton.icon(
+                  onPressed: () {
+                    final next = [...rows, <String, dynamic>{}];
+                    widget.onChanged?.call(key, next);
+                  },
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('添加明细'),
+                ),
+            ],
+          ),
+          if (rows.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.4),
+                ),
+              ),
+              child: const Text(
+                '暂无明细记录',
+                style: TextStyle(color: Colors.grey, fontSize: 13),
+              ),
+            )
+          else
+            for (var i = 0; i < rows.length; i++)
+              Container(
+                key: ValueKey('${key}_row_${i}_${rows.length}'),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          '明细 ${i + 1}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (!readOnly)
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: Colors.redAccent,
+                            ),
+                            onPressed: () {
+                              final next = List<Map<String, dynamic>>.from(rows)
+                                ..removeAt(i);
+                              widget.onChanged?.call(key, next);
+                            },
+                          ),
+                      ],
+                    ),
+                    const Divider(height: 12),
+                    for (final col in cols)
+                      _buildSubformCell(
+                        col: col,
+                        row: rows[i],
+                        readOnly: readOnly,
+                        onCellChanged: (colKey, val) {
+                          final next = List<Map<String, dynamic>>.from(rows);
+                          final updatedRow = Map<String, dynamic>.from(next[i]);
+                          updatedRow[colKey] = val;
+                          next[i] = updatedRow;
+                          widget.onChanged?.call(key, next);
+                        },
+                      ),
+                  ],
+                ),
+              ),
+          if (numericSums.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                children: numericSums.entries
+                    .map(
+                      (e) => Text(
+                        '${e.key}合计：${e.value.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubformCell({
+    required Map<String, dynamic> col,
+    required Map<String, dynamic> row,
+    required bool readOnly,
+    required void Function(String colKey, dynamic value) onCellChanged,
+  }) {
+    final colKey = (col['key'] ?? col['model'] ?? '').toString();
+    final colLabel = (col['label'] ?? colKey).toString();
+    final colType = (col['type'] ?? 'input').toString().toLowerCase();
+    final colOptions = _asMap(col['options']);
+    final val = row[colKey];
+    if (readOnly) {
+      final colDict = (colOptions['dictCode'] ?? colOptions['dictType'] ?? '')
+          .toString()
+          .trim();
+      final colDs = (colOptions['dsCode'] ?? colOptions['dataSourceCode'] ?? '')
+          .toString()
+          .trim();
+      List<Map<String, String>> colChoices;
+      if (colType == 'selectdict' && colDict.isNotEmpty) {
+        final cacheKey = 'dict:$colDict';
+        _ensureDictOptions(cacheKey, colDict);
+        colChoices = _remoteOptionsCache[cacheKey] ?? const [];
+      } else if (colDs.isNotEmpty) {
+        final cacheKey = 'ds:$colDs';
+        _ensureDataSourceOptions(cacheKey, colDs);
+        colChoices = _remoteOptionsCache[cacheKey] ?? const [];
+      } else {
+        colChoices = _extractOptions(
+          colOptions['options'] ?? colOptions['data'] ?? col['data'],
+        );
+      }
+      if (colType == 'selectdepart') _ensureDeptNameMap();
+      if (colType == 'region') _ensureAreaNameMap();
+      return _ReadOnlyFieldRow(
+        label: colLabel,
+        value: _formatFieldDisplayValue(
+          colType,
+          val,
+          optionsMap: colOptions,
+          choiceItems: colChoices,
+        ),
+      );
+    }
+    if (colType == 'switch' || colType == 'checkbox') {
+      final boolVal = val == true || val?.toString() == 'true' || val == 1;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: Text(colLabel, style: const TextStyle(fontSize: 13)),
+          value: boolVal,
+          onChanged: (v) => onCellChanged(colKey, v),
+        ),
+      );
+    }
+    if (colType == 'select' ||
+        colType == 'radio' ||
+        colType == 'selectdict') {
+      final colDict = (colOptions['dictCode'] ?? colOptions['dictType'] ?? '')
+          .toString()
+          .trim();
+      List<Map<String, String>> choices;
+      if (colType == 'selectdict' && colDict.isNotEmpty) {
+        final cacheKey = 'dict:$colDict';
+        _ensureDictOptions(cacheKey, colDict);
+        choices = _remoteOptionsCache[cacheKey] ?? const [];
+      } else {
+        choices = _extractOptions(
+          colOptions['options'] ?? colOptions['data'] ?? col['data'],
+        );
+      }
+      if (choices.isNotEmpty) {
+        final currentVal = val?.toString();
+        final matched = choices.any((c) => c['value'] == currentVal)
+            ? currentVal
+            : null;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: DropdownButtonFormField<String>(
+            initialValue: matched,
+            decoration: InputDecoration(
+              labelText: colLabel,
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+            items: choices
+                .map(
+                  (c) => DropdownMenuItem<String>(
+                    value: c['value'] ?? '',
+                    child: Text(c['label'] ?? c['value'] ?? ''),
+                  ),
+                )
+                .toList(),
+            onChanged: (v) => onCellChanged(colKey, v),
+          ),
+        );
+      }
+    }
+    if (colType == 'date' || colType == 'datetime') {
+      final displayText = val?.toString() ?? '';
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: InkWell(
+          onTap: () async {
+            final now = DateTime.now();
+            final pickedDate = await showDatePicker(
+              context: context,
+              initialDate: DateTime.tryParse(displayText) ?? now,
+              firstDate: DateTime(1970),
+              lastDate: DateTime(2100),
+            );
+            if (pickedDate == null) return;
+            final formatted =
+                '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+            onCellChanged(colKey, formatted);
+          },
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: colLabel,
+              isDense: true,
+              border: const OutlineInputBorder(),
+              suffixIcon: const Icon(Icons.calendar_today_outlined, size: 16),
+            ),
+            child: Text(
+              displayText.isEmpty ? '请选择$colLabel' : displayText,
+              style: TextStyle(
+                fontSize: 13,
+                color: displayText.isEmpty ? Colors.grey : null,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextFormField(
+        initialValue: val?.toString() ?? '',
+        keyboardType: colType == 'number'
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : TextInputType.text,
+        decoration: InputDecoration(
+          labelText: colLabel,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: (v) =>
+            onCellChanged(colKey, colType == 'number' ? (num.tryParse(v) ?? v) : v),
+      ),
+    );
+  }
+
+  Widget _buildUploadField(
+    BuildContext context, {
+    required String key,
+    required String label,
+    required dynamic rawValue,
+    required bool readOnly,
+    required bool requiredField,
+  }) {
+    final files = _normalizeFileList(rawValue);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                requiredField && !readOnly ? '$label *' : label,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+              ),
+              const Spacer(),
+              if (!readOnly)
+                TextButton.icon(
+                  onPressed: () async {
+                    final picked = await FilePicker.platform.pickFiles(
+                      withData: true,
+                    );
+                    final file = picked?.files.firstOrNull;
+                    if (file == null || file.bytes == null) return;
+                    try {
+                      final url = await ref
+                          .read(bpmApiClientProvider)
+                          .uploadFileBytes(
+                            bytes: file.bytes!,
+                            fileName: file.name,
+                          );
+                      final next = [
+                        ...files,
+                        {'name': file.name, 'url': url, 'size': file.size},
+                      ];
+                      widget.onChanged?.call(key, next);
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('上传失败：$e')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  label: const Text('上传附件'),
+                ),
+            ],
+          ),
+          if (files.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: Text('暂无附件', style: TextStyle(color: Colors.grey, fontSize: 12)),
+            )
+          else
+            ...files.asMap().entries.map((entry) {
+              final f = entry.value;
+              final name = (f['name'] ?? '附件').toString();
+              final url = (f['url'] ?? '').toString();
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.attach_file, size: 18),
+                title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (url.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.visibility_outlined, size: 18),
+                        onPressed: () => context.push(
+                          RoutePaths.filePreview,
+                          extra: FilePreviewRouteArgs(
+                            fileId: (f['id'] ?? f['fileId'] ?? '').toString(),
+                            fileName: name,
+                            mimeType: (f['mimeType'] ?? f['type'] ?? '').toString(),
+                            fileSize: (f['size'] as num?)?.toInt() ?? 0,
+                            fileUrl: url,
+                          ),
+                        ),
+                      ),
+                    if (!readOnly)
+                      IconButton(
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: Colors.redAccent,
+                        ),
+                        onPressed: () {
+                          final next = List<Map<String, dynamic>>.from(files)
+                            ..removeAt(entry.key);
+                          widget.onChanged?.call(key, next);
+                        },
+                      ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSignatureField(
+    BuildContext context, {
+    required String key,
+    required String label,
+    required dynamic rawValue,
+    required bool readOnly,
+    required bool requiredField,
+  }) {
+    final url = rawValue?.toString().trim() ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                requiredField && !readOnly ? '$label *' : label,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+              ),
+              const Spacer(),
+              if (!readOnly)
+                TextButton.icon(
+                  onPressed: () async {
+                    final pngBytes = await BpmSignaturePadDialog.show(context);
+                    if (pngBytes == null) return;
+                    try {
+                      final uploadedUrl = await ref
+                          .read(bpmApiClientProvider)
+                          .uploadFileBytes(
+                            bytes: pngBytes,
+                            fileName:
+                                'signature_${DateTime.now().millisecondsSinceEpoch}.png',
+                          );
+                      widget.onChanged?.call(key, uploadedUrl);
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('签名上传失败：$e')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.draw_outlined, size: 16),
+                  label: Text(url.isEmpty ? '点击签名' : '重签'),
+                ),
+            ],
+          ),
+          if (url.startsWith('http'))
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                url,
+                height: 88,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Text('签名图片加载失败'),
+              ),
+            )
+          else
+            const Text('暂未签名', style: TextStyle(color: Colors.grey, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openDeptPicker(
+    BuildContext context,
+    String key,
+    String label,
+  ) async {
+    try {
+      final tree = await ref.read(bpmApiClientProvider).fetchDeptTree();
+      final flat = <Map<String, String>>[];
+      void walk(List<Map<String, dynamic>> nodes, String prefix) {
+        for (final n in nodes) {
+          final id = (n['id'] ?? '').toString();
+          final name = (n['name'] ?? '').toString();
+          flat.add({'id': id, 'name': prefix.isEmpty ? name : '$prefix / $name'});
+          if (n['children'] is List) {
+            walk(
+              (n['children'] as List)
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList(),
+              prefix.isEmpty ? name : '$prefix / $name',
+            );
+          }
+        }
+      }
+      walk(tree, '');
+      if (!context.mounted) return;
+      final picked = await showModalBottomSheet<Map<String, String>>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  '选择$label',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              ...flat.map(
+                (d) => ListTile(
+                  title: Text(d['name'] ?? ''),
+                  onTap: () => Navigator.of(ctx).pop(d),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (picked != null) {
+        widget.onChanged?.call(key, picked);
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('加载部门失败：$e')),
+      );
+    }
+  }
+
+  Future<void> _openRelateProcessPicker(
+    BuildContext context,
+    String key,
+    String label,
+  ) async {
+    try {
+      final page = await ref.read(bpmApiClientProvider).fetchTaskPage(
+            BpmTabKind.myApplication,
+            pageNum: 1,
+            pageSize: 30,
+          );
+      if (!context.mounted) return;
+      final picked = await showModalBottomSheet<BpmTaskItem>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: page.records.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: Text('暂无可关联的审批单')),
+                )
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        '选择$label',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    ...page.records.map(
+                      (item) => ListTile(
+                        title: Text(item.displayTitle),
+                        subtitle: Text(
+                          item.createTime ?? item.instanceId,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        onTap: () => Navigator.of(ctx).pop(item),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      );
+      if (picked != null) {
+        widget.onChanged?.call(key, {
+          'instanceId': picked.instanceId,
+          'title': picked.displayTitle,
+          'name': picked.displayTitle,
+        });
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('加载审批单失败：$e')),
+      );
+    }
+  }
+
+  Future<void> _openRegionPicker(
+    BuildContext context,
+    String key,
+    String label,
+  ) async {
+    try {
+      final tree = await ref.read(bpmApiClientProvider).fetchAreaTree();
+      if (!context.mounted) return;
+      final selectedNames = <String>[];
+      var currentLevel = tree;
+      while (currentLevel.isNotEmpty && context.mounted) {
+        final chosen = await showModalBottomSheet<Map<String, dynamic>>(
+          context: context,
+          builder: (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          selectedNames.isEmpty
+                              ? '选择$label'
+                              : selectedNames.join(' / '),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (selectedNames.isNotEmpty)
+                        TextButton(
+                          onPressed: () =>
+                              Navigator.of(ctx).pop(const {'__done__': true}),
+                          child: const Text('确定当前'),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: currentLevel.map((area) {
+                      final hasChildren = area['children'] is List &&
+                          (area['children'] as List).isNotEmpty;
+                      return ListTile(
+                        title: Text((area['name'] ?? '').toString()),
+                        trailing: hasChildren
+                            ? const Icon(Icons.chevron_right_rounded, size: 18)
+                            : null,
+                        onTap: () => Navigator.of(ctx).pop(area),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (chosen == null) {
+          return;
+        }
+        if (chosen['__done__'] == true) {
+          break;
+        }
+        final name = (chosen['name'] ?? '').toString().trim();
+        if (name.isNotEmpty) {
+          selectedNames.add(name);
+        }
+        final nextRaw = chosen['children'];
+        if (nextRaw is List && nextRaw.isNotEmpty) {
+          currentLevel = nextRaw
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        } else {
+          break;
+        }
+      }
+      if (selectedNames.isNotEmpty) {
+        widget.onChanged?.call(key, selectedNames.join(' / '));
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('加载省市区失败：$e')),
+      );
+    }
+  }
+
+  Map<String, dynamic> _asMap(dynamic raw) =>
+      raw is Map ? Map<String, dynamic>.from(raw) : const <String, dynamic>{};
+
+  List<Map<String, dynamic>> _normalizeFileList(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .map((e) {
+            if (e is Map) return Map<String, dynamic>.from(e);
+            if (e is String && e.isNotEmpty) {
+              return <String, dynamic>{'name': e.split('/').last, 'url': e};
+            }
+            return <String, dynamic>{};
+          })
+          .where((m) => m.isNotEmpty)
+          .toList();
+    }
+    if (raw is String && raw.startsWith('http')) {
+      return [
+        {'name': raw.split('/').last, 'url': raw},
+      ];
+    }
+    return const [];
   }
 
   List<Map<String, String>> _extractOptions(dynamic raw) {
     if (raw is! List) return const [];
     return raw.map((item) {
       if (item is Map) {
-        final label = (item['label'] ?? item['name'] ?? item['value'] ?? '').toString();
+        final label =
+            (item['label'] ?? item['name'] ?? item['value'] ?? '').toString();
         final value = (item['value'] ?? item['id'] ?? label).toString();
         return {'label': label, 'value': value};
       }
@@ -342,11 +1715,199 @@ class BpmDynamicForm extends StatelessWidget {
     }).toList();
   }
 
+  String _fmtDate(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  String _formatFieldDisplayValue(
+    String lowerType,
+    dynamic value, {
+    Map<String, dynamic> optionsMap = const {},
+    List<Map<String, String>> choiceItems = const [],
+  }) {
+    if (value == null) return '-';
+
+    // 1. 部门 selectDepart：解析单个 ID、cascader 路径数组 ["100","101"]、或对象列表
+    if (lowerType == 'selectdepart') {
+      return _resolveMappedIds(
+        value,
+        _deptNameCache,
+        isLoading: _deptLoading && !_deptLoaded,
+        pathSeparator: ' / ',
+      );
+    }
+
+    // 2. 省市区 region：解析地区编码数组或编码
+    if (lowerType == 'region') {
+      return _resolveMappedIds(
+        value,
+        _areaNameCache,
+        isLoading: _areaLoading && !_areaLoaded,
+        pathSeparator: ' / ',
+      );
+    }
+
+    // 3. 字典 / 下拉 / 单选 / 多选 / 动态数据源：将 value 映射为 label
+    if (choiceItems.isNotEmpty &&
+        (lowerType == 'selectdict' ||
+            lowerType == 'select' ||
+            lowerType == 'radio' ||
+            lowerType == 'checkbox' ||
+            lowerType == 'cascader')) {
+      final labelByValue = <String, String>{
+        for (final opt in choiceItems)
+          if ((opt['value'] ?? '').isNotEmpty)
+            opt['value']!: opt['label'] ?? opt['value']!,
+      };
+      if (value is List) {
+        final mapped = value
+            .map((e) {
+              if (e is Map) {
+                return (e['label'] ?? e['name'] ?? e['value'] ?? '-')
+                    .toString();
+              }
+              final key = e.toString();
+              return labelByValue[key] ?? key;
+            })
+            .where((e) => e.isNotEmpty && e != '-')
+            .toList();
+        return mapped.isEmpty ? '-' : mapped.join('、');
+      }
+      if (value is! Map) {
+        final rawStr = value.toString().trim();
+        if (rawStr.isEmpty) return '-';
+        if (labelByValue.containsKey(rawStr)) {
+          return labelByValue[rawStr]!;
+        }
+        if (rawStr.contains(',')) {
+          final parts = rawStr
+              .split(',')
+              .map((p) => p.trim())
+              .where((p) => p.isNotEmpty)
+              .map((p) => labelByValue[p] ?? p)
+              .toList();
+          if (parts.isNotEmpty) return parts.join('、');
+        }
+      }
+    }
+
+    // 4. 开关 / 评分 / 数值单位
+    if (lowerType == 'switch') {
+      final onText = (optionsMap['activeText'] ?? '是').toString();
+      final offText = (optionsMap['inactiveText'] ?? '否').toString();
+      if (value is bool) return value ? onText : offText;
+      if (value == 1 || value == '1' || value == 'true') return onText;
+      if (value == 0 || value == '0' || value == 'false') return offText;
+    }
+    if (lowerType == 'rate' && value is num) {
+      return '$value 分';
+    }
+    if ((lowerType == 'number' || lowerType == 'slider') &&
+        optionsMap['unit'] != null &&
+        optionsMap['unit'].toString().isNotEmpty) {
+      final s = _formatReadOnlyValue(value);
+      return s == '-' ? '-' : '$s ${optionsMap['unit']}';
+    }
+
+    return _formatReadOnlyValue(value);
+  }
+
+  String _resolveMappedIds(
+    dynamic value,
+    Map<String, String> nameCache, {
+    required bool isLoading,
+    String pathSeparator = ' / ',
+  }) {
+    if (value is Map) {
+      final direct = value['name'] ?? value['label'] ?? value['title'];
+      if (direct != null && direct.toString().trim().isNotEmpty) {
+        return direct.toString().trim();
+      }
+      final id = (value['id'] ?? value['value'] ?? '').toString().trim();
+      if (id.isNotEmpty) {
+        return nameCache[id] ?? (isLoading ? '加载中...' : id);
+      }
+      return '-';
+    }
+    if (value is List) {
+      if (value.isEmpty) return '-';
+      // 若元素是 Map（多选对象），用顿号连接；若是标量 ID 列表（Cascader 路径），用 pathSeparator 连接
+      final hasMap = value.any((e) => e is Map);
+      final parts = value
+          .map((e) => _resolveMappedIds(
+                e,
+                nameCache,
+                isLoading: isLoading,
+                pathSeparator: pathSeparator,
+              ))
+          .where((s) => s.isNotEmpty && s != '-')
+          .toList();
+      if (parts.isEmpty) return '-';
+      return parts.join(hasMap ? '、' : pathSeparator);
+    }
+    final raw = value.toString().trim();
+    if (raw.isEmpty) return '-';
+    if (nameCache.containsKey(raw)) return nameCache[raw]!;
+    if (raw.contains(',')) {
+      final parts = raw
+          .split(',')
+          .map((p) => p.trim())
+          .where((p) => p.isNotEmpty)
+          .map((p) => nameCache[p] ?? (isLoading ? '加载中...' : p))
+          .toList();
+      if (parts.isNotEmpty) return parts.join('、');
+    }
+    return isLoading ? '加载中...' : raw;
+  }
+
   String _formatReadOnlyValue(dynamic value) {
     if (value == null) return '-';
-    if (value is List) return value.join('、');
+    if (value is Map) {
+      return (value['name'] ?? value['label'] ?? value['value'] ?? '-').toString();
+    }
+    if (value is List) {
+      return value.map(_formatReadOnlyValue).where((e) => e != '-').join('、');
+    }
     if (value is bool) return value ? '是' : '否';
     final str = value.toString().trim();
     return str.isEmpty ? '-' : str;
+  }
+}
+
+class _ReadOnlyFieldRow extends StatelessWidget {
+  const _ReadOnlyFieldRow({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 108,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

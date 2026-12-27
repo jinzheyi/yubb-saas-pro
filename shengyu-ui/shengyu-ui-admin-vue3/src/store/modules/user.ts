@@ -100,6 +100,7 @@ export const useUserStore = defineStore('admin-user', {
     async loginToTenantOut() {
       removeToken()
       deleteUserCache() // 删除用户缓存
+      useCache(CACHE_KEY.DICT_CACHE).wsCache.delete(CACHE_KEY.DICT_CACHE)
       resetRouter()
       usePermissionStoreWithOut().resetState()
       useTagsViewStoreWithOut().delAllViews()

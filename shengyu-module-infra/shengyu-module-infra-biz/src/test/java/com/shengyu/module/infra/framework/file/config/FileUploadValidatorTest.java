@@ -1,9 +1,10 @@
 package com.shengyu.module.infra.framework.file.config;
 
 import com.shengyu.framework.common.exception.ServiceException;
+import com.shengyu.framework.file.core.validate.FileUploadProperties;
+import com.shengyu.framework.file.core.validate.FileUploadValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -21,8 +22,7 @@ class FileUploadValidatorTest {
     @BeforeEach
     void setUp() {
         properties = new FileUploadProperties();
-        validator = new FileUploadValidator();
-        ReflectionTestUtils.setField(validator, "properties", properties);
+        validator = new FileUploadValidator(properties);
     }
 
     @Test

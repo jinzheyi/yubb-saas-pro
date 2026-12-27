@@ -385,7 +385,28 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
         // 当前选中的值，如果是人员就获取人员的api，部门就获取部门的api
         if (useDsOptions) {
           // 动态数据源模式：选项由 ensureDynamicOptions 异步加载（响应式，加载完成后自动刷新）
-          result.options = dynOptions.list;
+          // 兼容归档快照：若原数据已被删除/修改或类型(string/number)不一致，用快照兜底显示历史名称
+          const defVal = options.defaultValue;
+          const snapshots = options.__optionSnapshots || {};
+          const rawList = Array.isArray(dynOptions.list) ? dynOptions.list : [];
+          const normalizedList = rawList.map((item) => {
+            if (defVal !== undefined && defVal !== null && defVal !== '' && !Array.isArray(defVal) && String(item.value) === String(defVal)) {
+              return { ...item, value: defVal };
+            }
+            return item;
+          });
+          if (defVal !== undefined && defVal !== null && defVal !== '') {
+            const vals = Array.isArray(defVal) ? defVal : [defVal];
+            vals.forEach((v) => {
+              if (!normalizedList.some((item) => String(item.value) === String(v))) {
+                const snapLabel = snapshots[String(v)];
+                if (snapLabel) {
+                  normalizedList.push({ label: snapLabel, value: v, disabled: false });
+                }
+              }
+            });
+          }
+          result.options = normalizedList;
         } else if ([2, 3].indexOf(renderType) > -1) {
           result.options = options?.options;
         } /*else if (renderType === 4) {

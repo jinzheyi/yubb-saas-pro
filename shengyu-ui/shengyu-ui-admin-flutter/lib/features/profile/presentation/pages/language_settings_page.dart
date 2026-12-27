@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/l10n/app_locale_controller.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class LanguageSettingsPage extends ConsumerStatefulWidget {
   const LanguageSettingsPage({super.key});
@@ -40,25 +41,31 @@ class _LanguageSettingsPageState
         title: strings.languageModeEnTitle,
         description: strings.languageModeEnDescription,
       ),
+      (
+        mode: AppLanguageMode.ja,
+        title: '日本語',
+        description: 'アプリのインターフェース言語を日本語に切り替えます',
+      ),
+      (
+        mode: AppLanguageMode.ko,
+        title: '한국어',
+        description: '앱 인터페이스 언어를 한국어로 전환합니다',
+      ),
     ];
 
     final hasChanges = _pendingMode != null && _pendingMode != state.languageMode;
 
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.chevron_left_rounded, size: 22),
-          onPressed: () {
-            if (hasChanges) {
-              _showCancelConfirm(context);
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-        centerTitle: true,
-        title: Text(strings.settingsLanguage),
+      appBar: ImSubPageAppBar(
+        title: strings.settingsLanguage,
+        onBack: () {
+          if (hasChanges) {
+            _showCancelConfirm(context);
+          } else {
+            Navigator.of(context).maybePop();
+          }
+        },
         actions: [
           TextButton(
             onPressed: hasChanges
@@ -81,7 +88,11 @@ class _LanguageSettingsPageState
           Container(
             decoration: BoxDecoration(
               color: ThemeColors.surface(context),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: ThemeColors.divider(context).withValues(alpha: 0.85),
+                width: 0.8,
+              ),
             ),
             child: Column(
               children: [
@@ -111,7 +122,11 @@ class _LanguageSettingsPageState
           Container(
             decoration: BoxDecoration(
               color: ThemeColors.surface(context),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: ThemeColors.divider(context).withValues(alpha: 0.85),
+                width: 0.8,
+              ),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(

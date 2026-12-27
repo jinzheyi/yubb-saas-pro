@@ -42,12 +42,18 @@ abstract final class UploadDioClientFactory {
     // 非 Web 使用 IOHttpClientAdapter + 连接池优化
     configureDioAdapter(dio);
 
+    final authInterceptor = AuthInterceptor(
+      ref,
+      ref.read(refreshTokenCoordinatorProvider),
+      dio: dio,
+    );
     dio.interceptors.addAll([
       if (AppConfig.isLocalEnv) LocalHostInterceptor(dio),
-      AuthInterceptor(ref, ref.read(refreshTokenCoordinatorProvider)),
+      authInterceptor,
       TenantInterceptor(ref),
       LocaleInterceptor(ref),
       RequestIdInterceptor(),
+      authInterceptor.createResponseInterceptor(),
     ]);
     return dio;
   }

@@ -10,7 +10,7 @@ import com.shengyu.module.system.controller.admin.sensitiveword.vo.SensitiveWord
 import com.shengyu.module.system.dal.dataobject.sensitiveword.SensitiveWordDO;
 import com.shengyu.module.system.dal.mysql.sensitiveword.SensitiveWordMapper;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
-import com.shengyu.module.system.util.collection.SimpleTrie;
+import com.shengyu.framework.common.util.collection.SimpleTrie;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import lombok.Getter;

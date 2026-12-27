@@ -6,6 +6,8 @@ import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/con
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/contacts_section_widgets.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class ContactGroupMembersPage extends ConsumerWidget {
   const ContactGroupMembersPage({super.key, required this.args});
@@ -22,8 +24,8 @@ class ContactGroupMembersPage extends ConsumerWidget {
       contactSelectionControllerProvider.notifier,
     );
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: AppBar(title: Text(args.groupName)),
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      appBar: ImSubPageAppBar(title: args.groupName),
       body: membersAsync.when(
         data: (members) => ListView.builder(
           itemCount: members.length,
@@ -71,8 +73,8 @@ class ContactGroupMembersPage extends ConsumerWidget {
                           ? Theme.of(context).colorScheme.primary
                           : const Color(0xFF98A2B3),
                     )
-                  : Checkbox(
-                      value: selected,
+                  : SyCheckBox(
+                      checked: selected,
                       onChanged: (_) {
                         selectionController.toggle(
                           ContactSelectionEntry(
@@ -80,14 +82,17 @@ class ContactGroupMembersPage extends ConsumerWidget {
                             name: displayName,
                             role: role,
                             avatarUrl: member.avatarUrl?.trim() ?? '',
-                      ),
-            );
-          },
+                          ),
+                        );
+                      },
                     ),
             );
           },
         ),
-        error: (error, _) => Center(child: Text(error.toString())),
+        error: (error, _) => ImPageStateView.error(
+          error: error,
+          onRetry: () => ref.invalidate(groupMembersFutureProvider(args.groupId)),
+        ),
         loading: () => const Center(child: CircularProgressIndicator()),
       ),
       bottomNavigationBar: _isSingleSelection

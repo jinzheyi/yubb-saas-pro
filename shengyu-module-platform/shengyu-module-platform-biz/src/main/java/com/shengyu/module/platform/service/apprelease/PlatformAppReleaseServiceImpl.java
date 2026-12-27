@@ -18,6 +18,8 @@ import org.springframework.validation.annotation.Validated;
 import jakarta.annotation.Resource;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception0;
+import com.shengyu.framework.common.exception.enums.GlobalErrorCodeConstants;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.APP_RELEASE_NOT_EXISTS;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.APP_RELEASE_PACKAGE_URL_REQUIRED;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.APP_RELEASE_PUBLISHED_CAN_NOT_DELETE;
@@ -40,7 +42,8 @@ public class PlatformAppReleaseServiceImpl implements PlatformAppReleaseService 
     @Override
     public Long createAppRelease(PlatformAppReleaseCreateReqVO reqVO) {
         normalize(reqVO);
-        validatePackageUrl(reqVO.getUpdateType(), reqVO.getPackageUrl());
+        validateReleaseRule(reqVO.getUpdateType(), reqVO.getPackageUrl(),
+                reqVO.getVersionCode(), reqVO.getMinSupportedVersionCode());
         validateVersionDuplicate(null, reqVO.getAppKey(), reqVO.getPlatform(), reqVO.getChannel(), reqVO.getVersionCode());
         PlatformAppReleaseDO release = BeanUtils.toBean(reqVO, PlatformAppReleaseDO.class);
         release.setStatus(STATUS_DRAFT);
@@ -51,8 +54,12 @@ public class PlatformAppReleaseServiceImpl implements PlatformAppReleaseService 
     @Override
     public void updateAppRelease(PlatformAppReleaseUpdateReqVO reqVO) {
         normalize(reqVO);
-        validateAppReleaseExists(reqVO.getId());
-        validatePackageUrl(reqVO.getUpdateType(), reqVO.getPackageUrl());
+        PlatformAppReleaseDO existing = validateAppReleaseExists(reqVO.getId());
+        if (STATUS_PUBLISHED.equals(existing.getStatus())) {
+            throw exception0(GlobalErrorCodeConstants.BAD_REQUEST.getCode(), "已发布版本禁止直接修改，请先暂停或新建版本");
+        }
+        validateReleaseRule(reqVO.getUpdateType(), reqVO.getPackageUrl(),
+                reqVO.getVersionCode(), reqVO.getMinSupportedVersionCode());
         validateVersionDuplicate(reqVO.getId(), reqVO.getAppKey(), reqVO.getPlatform(), reqVO.getChannel(), reqVO.getVersionCode());
         PlatformAppReleaseDO updateObj = BeanUtils.toBean(reqVO, PlatformAppReleaseDO.class);
         appReleaseMapper.updateById(updateObj);
@@ -70,7 +77,11 @@ public class PlatformAppReleaseServiceImpl implements PlatformAppReleaseService 
     @Override
     public void publishAppRelease(Long id) {
         PlatformAppReleaseDO release = validateAppReleaseExists(id);
-        validatePackageUrl(release.getUpdateType(), release.getPackageUrl());
+        if (STATUS_PUBLISHED.equals(release.getStatus())) {
+            throw exception0(GlobalErrorCodeConstants.BAD_REQUEST.getCode(), "该版本已处于发布状态");
+        }
+        validateReleaseRule(release.getUpdateType(), release.getPackageUrl(),
+                release.getVersionCode(), release.getMinSupportedVersionCode());
         PlatformAppReleaseDO updateObj = new PlatformAppReleaseDO();
         updateObj.setId(id);
         updateObj.setStatus(STATUS_PUBLISHED);
@@ -79,7 +90,10 @@ public class PlatformAppReleaseServiceImpl implements PlatformAppReleaseService 
 
     @Override
     public void pauseAppRelease(Long id) {
-        validateAppReleaseExists(id);
+        PlatformAppReleaseDO release = validateAppReleaseExists(id);
+        if (!STATUS_PUBLISHED.equals(release.getStatus())) {
+            throw exception0(GlobalErrorCodeConstants.BAD_REQUEST.getCode(), "仅已发布状态的版本允许暂停");
+        }
         PlatformAppReleaseDO updateObj = new PlatformAppReleaseDO();
         updateObj.setId(id);
         updateObj.setStatus(STATUS_PAUSED);
@@ -93,6 +107,15 @@ public class PlatformAppReleaseServiceImpl implements PlatformAppReleaseService 
 
     @Override
     public PageResult<PlatformAppReleaseDO> getAppReleasePage(PlatformAppReleasePageReqVO reqVO) {
+        if (StrUtil.isNotBlank(reqVO.getAppKey())) {
+            reqVO.setAppKey(normalizeLower(reqVO.getAppKey()));
+        }
+        if (StrUtil.isNotBlank(reqVO.getPlatform())) {
+            reqVO.setPlatform(normalizeLower(reqVO.getPlatform()));
+        }
+        if (StrUtil.isNotBlank(reqVO.getChannel())) {
+            reqVO.setChannel(normalizeLower(reqVO.getChannel()));
+        }
         return appReleaseMapper.selectPage(reqVO);
     }
 
@@ -107,7 +130,8 @@ public class PlatformAppReleaseServiceImpl implements PlatformAppReleaseService 
         AppReleaseCheckRespVO respVO = BeanUtils.toBean(latest, AppReleaseCheckRespVO.class);
         respVO.setHasUpdate(true);
         respVO.setForceUpdate(Boolean.TRUE.equals(latest.getForceUpdate())
-                || reqVO.getVersionCode() < latest.getMinSupportedVersionCode());
+                || (latest.getMinSupportedVersionCode() != null
+                        && reqVO.getVersionCode() < latest.getMinSupportedVersionCode()));
         respVO.setPromptStrategy(respVO.getForceUpdate() ? "FORCE" : "NORMAL");
         return respVO;
     }
@@ -128,9 +152,17 @@ public class PlatformAppReleaseServiceImpl implements PlatformAppReleaseService 
         }
     }
 
-    private void validatePackageUrl(String updateType, String packageUrl) {
-        if (UPDATE_TYPE_FULL.equals(updateType) && StrUtil.isBlank(packageUrl)) {
+    private void validateReleaseRule(String updateType, String packageUrl,
+                                     Integer versionCode, Integer minSupportedVersionCode) {
+        if (!UPDATE_TYPE_FULL.equals(updateType)) {
+            throw exception0(GlobalErrorCodeConstants.BAD_REQUEST.getCode(), "当前仅支持整包更新（FULL）策略");
+        }
+        if (StrUtil.isBlank(packageUrl)) {
             throw exception(APP_RELEASE_PACKAGE_URL_REQUIRED);
+        }
+        if (minSupportedVersionCode != null && versionCode != null && minSupportedVersionCode > versionCode) {
+            throw exception0(GlobalErrorCodeConstants.BAD_REQUEST.getCode(),
+                    "最低兼容版本号（minSupportedVersionCode）不能大于当前版本号（versionCode）");
         }
     }
 

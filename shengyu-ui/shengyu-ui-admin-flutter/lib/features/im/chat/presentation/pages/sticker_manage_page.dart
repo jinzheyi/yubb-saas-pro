@@ -4,6 +4,7 @@ import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_empty_view.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_error_view.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_loading_view.dart';
@@ -415,19 +416,14 @@ class _StickerTile extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          color: ThemeColors.surface(context),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? const Color(0xFF246BFD) : const Color(0xFFE6EBF2),
-            width: selected ? 2 : 1,
+            color: selected
+                ? const Color(0xFF246BFD)
+                : ThemeColors.divider(context).withValues(alpha: 0.85),
+            width: selected ? 1.5 : 0.8,
           ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A162033),
-              blurRadius: 16,
-              offset: Offset(0, 6),
-            ),
-          ],
         ),
         child: Column(
           children: [

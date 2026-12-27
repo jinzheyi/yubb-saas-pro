@@ -77,18 +77,57 @@ import 'package:shengyu_ui_admin_im/features/profile/presentation/pages/change_p
 import 'package:shengyu_ui_admin_im/features/profile/presentation/pages/profile_page.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/pages/settings_page.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/pages/theme_settings_page.dart';
+import 'package:shengyu_ui_admin_im/features/login/presentation/pages/forgot_password_page.dart';
 import 'package:shengyu_ui_admin_im/features/register/presentation/pages/register_page.dart';
 import 'package:shengyu_ui_admin_im/features/update/presentation/pages/about_app_page.dart';
+import 'package:shengyu_ui_admin_im/features/notice/presentation/pages/notice_detail_page.dart';
+import 'package:shengyu_ui_admin_im/features/notice/presentation/pages/notice_list_page.dart';
+import 'package:shengyu_ui_admin_im/features/notice/presentation/pages/notify_center_page.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/domain/entities/workbench_entities.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/pages/enterprise_files_page.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/pages/instant_meeting_page.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/pages/workbench_edit_page.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/presentation/pages/workbench_page.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/pages/workbench_search_page.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/pages/workbench_web_app_skeleton.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 
+/// 仅在认证状态（登录/登出）切换时通知 GoRouter 重新执行 redirect，
+/// 避免 Token 静默刷新、语言切换或租户元数据更新重建整个 GoRouter 导致页面栈丢失。
+class _AuthRouterRefreshNotifier extends ChangeNotifier {
+  _AuthRouterRefreshNotifier(Ref ref) {
+    _sub = ref.listen(
+      authSessionProvider.select((s) => s.isAuthenticated),
+      (previous, next) {
+        if (previous != next) {
+          notifyListeners();
+        }
+      },
+    );
+  }
+
+  late final ProviderSubscription<bool> _sub;
+
+  @override
+  void dispose() {
+    _sub.close();
+    super.dispose();
+  }
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
-  ref.watch(authSessionProvider);
+  final refreshNotifier = _AuthRouterRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
   return GoRouter(
     initialLocation: RoutePaths.conversations,
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final session = ref.read(authSessionProvider);
-      final publicRoutes = {RoutePaths.login, RoutePaths.register};
+      final publicRoutes = {
+        RoutePaths.login,
+        RoutePaths.register,
+        RoutePaths.forgotPassword,
+      };
       final isPublicRoute = publicRoutes.contains(state.matchedLocation);
       if (!session.isAuthenticated && !isPublicRoute) {
         return RoutePaths.login;
@@ -111,6 +150,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: RouteNames.register,
         pageBuilder: (context, state) =>
             _buildRoutePage(state: state, child: const RegisterPage()),
+      ),
+      GoRoute(
+        path: RoutePaths.forgotPassword,
+        name: RouteNames.forgotPassword,
+        pageBuilder: (context, state) =>
+            _buildRoutePage(state: state, child: const ForgotPasswordPage()),
       ),
       GoRoute(
         path: RoutePaths.browser,
@@ -325,6 +370,85 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _buildRoutePage(
           state: state,
           child: const BpmDelegationPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.workbenchEdit,
+        name: RouteNames.workbenchEdit,
+        pageBuilder: (context, state) => _buildRoutePage(
+          state: state,
+          child: const WorkbenchEditPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.workbenchSearch,
+        name: RouteNames.workbenchSearch,
+        pageBuilder: (context, state) => _buildRoutePage(
+          state: state,
+          child: const WorkbenchSearchPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.workbenchWebApp,
+        name: RouteNames.workbenchWebApp,
+        pageBuilder: (context, state) {
+          final app = state.extra is WorkbenchAppItem
+              ? state.extra! as WorkbenchAppItem
+              : const WorkbenchAppItem(
+                  appCode: '',
+                  groupCode: '',
+                  name: '微应用',
+                  appType: 'H5_INTERNAL',
+                  sourceType: 'TENANT_CUSTOM',
+                  targetUri: '',
+                );
+          return _buildRoutePage(
+            state: state,
+            child: WorkbenchWebAppSkeletonPage(app: app),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.noticeList,
+        name: RouteNames.noticeList,
+        pageBuilder: (context, state) => _buildRoutePage(
+          state: state,
+          child: const NoticeListPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.noticeDetail,
+        name: RouteNames.noticeDetail,
+        pageBuilder: (context, state) {
+          final id = state.extra is String ? state.extra! as String : '';
+          return _buildRoutePage(
+            state: state,
+            child: NoticeDetailPage(noticeId: id),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.notifyCenter,
+        name: RouteNames.notifyCenter,
+        pageBuilder: (context, state) => _buildRoutePage(
+          state: state,
+          child: const NotifyCenterPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.enterpriseFiles,
+        name: RouteNames.enterpriseFiles,
+        pageBuilder: (context, state) => _buildRoutePage(
+          state: state,
+          child: const EnterpriseFilesPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.instantMeeting,
+        name: RouteNames.instantMeeting,
+        pageBuilder: (context, state) => _buildRoutePage(
+          state: state,
+          child: const InstantMeetingPage(),
         ),
       ),
       GoRoute(

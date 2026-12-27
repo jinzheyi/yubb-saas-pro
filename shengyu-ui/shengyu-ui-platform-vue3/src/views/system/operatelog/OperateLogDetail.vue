@@ -51,7 +51,7 @@
       <el-descriptions-item v-if="detailData.resultCode === 0" :label="$t('ui.operateResult')">
         {{ detailData.resultData }}
       </el-descriptions-item>
-      <el-descriptions-item v-if="detailData.resultCode > 0" :label="$t('v.k0221')">
+      <el-descriptions-item v-if="detailData.resultCode !== 0" :label="$t('v.k0221')">
         {{ detailData.resultMsg }}
       </el-descriptions-item>
     </el-descriptions>

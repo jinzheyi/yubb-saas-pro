@@ -70,4 +70,15 @@ public class AppImGroupFileController {
         return success(true);
     }
 
+    @GetMapping("/my-enterprise-files")
+    @Operation(summary = "获取我的企业文件聚合分页（工作台企业文件视图）")
+    public CommonResult<PageResult<AppImGroupFileRespVO>> getMyEnterpriseFiles(
+            @RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo,
+            @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+            @RequestParam(value = "fileName", required = false) String fileName,
+            @RequestParam(value = "fileType", required = false) String fileType) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        return success(groupFileService.getMyEnterpriseFiles(userId, pageNo, pageSize, fileName, fileType));
+    }
+
 }

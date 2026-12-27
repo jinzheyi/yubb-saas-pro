@@ -8,6 +8,7 @@ import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/domain/entities/group_history_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_type.dart';
 
@@ -39,7 +40,7 @@ class _GroupChatHistoryPageState extends ConsumerState<GroupChatHistoryPage> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: ThemeColors.scaffoldBg(context),
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.chevron_left_rounded, size: 22),
@@ -59,7 +60,7 @@ class _GroupChatHistoryPageState extends ConsumerState<GroupChatHistoryPage> {
         children: [
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: ThemeColors.surface(context),
               borderRadius: BorderRadius.circular(10),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -126,7 +127,7 @@ class _GroupChatHistoryPageState extends ConsumerState<GroupChatHistoryPage> {
           else
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemeColors.surface(context),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -343,7 +344,7 @@ class _HistoryErrorCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemeColors.surface(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -369,7 +370,7 @@ class _HistoryEmptyCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemeColors.surface(context),
         borderRadius: BorderRadius.circular(16),
       ),
       alignment: Alignment.center,

@@ -11,6 +11,16 @@ final bpmLaunchCategoriesProvider =
   return ref.watch(bpmApiClientProvider).fetchCategoryLaunchList();
 });
 
+final bpmLaunchOverviewProvider =
+    FutureProvider.autoDispose<BpmLaunchOverview>((ref) async {
+  return ref.watch(bpmApiClientProvider).fetchLaunchOverview();
+});
+
+final bpmLaunchDetailProvider = FutureProvider.autoDispose
+    .family<BpmProcessItem, String>((ref, processId) async {
+  return ref.watch(bpmApiClientProvider).fetchLaunchDetail(processId);
+});
+
 final bpmTaskListProvider = FutureProvider.autoDispose
     .family<BpmPageResult<BpmTaskItem>, BpmTabKind>((ref, tab) async {
   return ref.watch(bpmApiClientProvider).fetchTaskPage(tab);

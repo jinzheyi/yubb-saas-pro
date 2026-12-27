@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => '钰信';
+  String get appName => 'Yuxin';
 
   @override
   String get loginIntro => 'Enterprise IM and collaboration entry';
@@ -3350,4 +3350,166 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountKicked => 'Your account has been signed out.';
+
+  @override
+  String get phoneNumberLabel => 'Mobile number';
+
+  @override
+  String get smsCodeLabel => 'SMS code';
+
+  @override
+  String get getVerificationCode => 'Get code';
+
+  @override
+  String get sendingCode => 'Sending...';
+
+  @override
+  String get forgotPasswordAction => 'Forgot password?';
+
+  @override
+  String get joinOrCreateOrgAction => 'Join or create organization';
+
+  @override
+  String loginCopyright(String appName) {
+    return 'Copyright © 2026 $appName';
+  }
+
+  @override
+  String get forgotPasswordTitle => 'Forgot Password';
+
+  @override
+  String get verifyByEmailTab => 'Email';
+
+  @override
+  String get verifyByMobileTab => 'Mobile';
+
+  @override
+  String get registeredEmailLabel => 'Registered email';
+
+  @override
+  String get boundMobileLabel => 'Bound mobile';
+
+  @override
+  String get verificationCodeLabel => 'Verification code';
+
+  @override
+  String get newPasswordRangeLabel => 'New password (6-20 chars)';
+
+  @override
+  String get confirmNewPasswordLabel => 'Confirm new password';
+
+  @override
+  String get resetPasswordButton => 'Reset Password';
+
+  @override
+  String get invalidEmailError => 'Please enter a valid email address';
+
+  @override
+  String get invalidMobileError => 'Please enter a valid mobile number';
+
+  @override
+  String get enterVerificationCodeError => 'Please enter verification code';
+
+  @override
+  String get passwordRange6To20Error => 'Password must be 6-20 characters';
+
+  @override
+  String get passwordMismatchError => 'Passwords do not match';
+
+  @override
+  String get resetEmailCodeSent => 'Reset code sent, please check your email';
+
+  @override
+  String get smsCodeSent => 'SMS verification code sent';
+
+  @override
+  String get resetPasswordSuccess =>
+      'Password reset successful. Please sign in with your new password';
+
+  @override
+  String get operationFailedRetry => 'Operation failed, please try again later';
+
+  @override
+  String get registerTitle => 'Join or Create Organization';
+
+  @override
+  String get joinOrgTab => 'Join Org';
+
+  @override
+  String get createOrgTab => 'Create Org';
+
+  @override
+  String get joinOrgHint =>
+      'Join with an organization invite code; first-time emails will receive an initial login password.';
+
+  @override
+  String get createOrgHint =>
+      'Create a new organization with email verification; first-time emails will receive an initial login password.';
+
+  @override
+  String get emailAccountLabel => 'Email address';
+
+  @override
+  String get emailCodeLabel => 'Email verification code';
+
+  @override
+  String get sendCodeAction => 'Send code';
+
+  @override
+  String resendAfterSeconds(int seconds) {
+    return 'Resend in ${seconds}s';
+  }
+
+  @override
+  String get enterSixDigitEmailCodeError =>
+      'Please enter the 6-digit email code';
+
+  @override
+  String get inviteCodeLabel => 'Invite code';
+
+  @override
+  String get enterInviteCodeError =>
+      'Please enter the organization invite code';
+
+  @override
+  String get nicknameOptionalLabel => 'Name / Nickname (optional)';
+
+  @override
+  String get nicknameLabel => 'Name / Nickname';
+
+  @override
+  String get enterNicknameError => 'Please enter your name or nickname';
+
+  @override
+  String get orgNameLabel => 'Organization name';
+
+  @override
+  String get enterOrgNameError => 'Please enter the organization name';
+
+  @override
+  String get mobileOptionalLabel => 'Mobile (optional)';
+
+  @override
+  String get verifyAndJoinOrgAction => 'Verify & Join Organization';
+
+  @override
+  String get verifyAndCreateOrgAction => 'Verify & Create Organization';
+
+  @override
+  String get alreadyHaveAccountBackToLogin =>
+      'Already have an account? Sign in';
+
+  @override
+  String get emailCodeSentCheckInbox =>
+      'Verification code sent, please check your email';
+
+  @override
+  String get submitSuccessTitle => 'Submitted';
+
+  @override
+  String get registerSuccessDefaultMsg =>
+      'Success. Please sign in with your email account.';
+
+  @override
+  String get goToLoginAction => 'Go to Sign In';
 }

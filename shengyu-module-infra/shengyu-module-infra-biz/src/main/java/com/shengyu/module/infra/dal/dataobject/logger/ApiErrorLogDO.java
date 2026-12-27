@@ -2,7 +2,7 @@ package com.shengyu.module.infra.dal.dataobject.logger;
 
 import com.shengyu.framework.common.enums.UserTypeEnum;
 import com.shengyu.framework.mybatis.core.dataobject.BaseDO;
-import com.shengyu.module.infra.enums.logger.ApiErrorLogProcessStatusEnum;
+import com.shengyu.framework.common.enums.logger.ApiErrorLogProcessStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;

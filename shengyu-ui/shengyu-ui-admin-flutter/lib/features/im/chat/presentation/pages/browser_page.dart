@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/browser_page_args.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/widgets/browser_content_view.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class BrowserPage extends StatefulWidget {
   const BrowserPage({super.key, required this.args});
@@ -110,12 +112,13 @@ class _BrowserPageState extends State<BrowserPage> {
         ? widget.args.title!.trim()
         : strings.browserTitle;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      appBar: ImSubPageAppBar(title: title),
       body: Column(
         children: [
           Container(
             width: double.infinity,
-            color: Colors.white,
+            color: ThemeColors.surface(context),
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

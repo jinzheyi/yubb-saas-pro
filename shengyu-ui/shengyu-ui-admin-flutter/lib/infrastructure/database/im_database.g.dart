@@ -168,6 +168,18 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _tenantIdMeta = const VerificationMeta(
+    'tenantId',
+  );
+  @override
+  late final GeneratedColumn<String> tenantId = GeneratedColumn<String>(
+    'tenant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
   @override
   late final GeneratedColumn<String> userId = GeneratedColumn<String>(
@@ -206,6 +218,7 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     extraJson,
     quoteInfoJson,
     createdAt,
+    tenantId,
     userId,
     cachedAt,
   ];
@@ -324,6 +337,12 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('tenant_id')) {
+      context.handle(
+        _tenantIdMeta,
+        tenantId.isAcceptableOrUnknown(data['tenant_id']!, _tenantIdMeta),
+      );
+    }
     if (data.containsKey('user_id')) {
       context.handle(
         _userIdMeta,
@@ -342,7 +361,7 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {messageId};
+  Set<GeneratedColumn> get $primaryKey => {tenantId, userId, messageId};
   @override
   Message map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -410,6 +429,10 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
+      )!,
+      tenantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tenant_id'],
       )!,
       userId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -479,7 +502,8 @@ class Message extends DataClass implements Insertable<Message> {
   /// 本地创建时间戳
   final DateTime createdAt;
 
-  /// === 用户隔离 ===
+  /// === 用户与租户隔离 ===
+  final String tenantId;
   final String userId;
 
   /// === 缓存时间戳（毫秒级） ===
@@ -501,6 +525,7 @@ class Message extends DataClass implements Insertable<Message> {
     this.extraJson,
     this.quoteInfoJson,
     required this.createdAt,
+    required this.tenantId,
     required this.userId,
     required this.cachedAt,
   });
@@ -538,6 +563,7 @@ class Message extends DataClass implements Insertable<Message> {
       map['quote_info_json'] = Variable<String>(quoteInfoJson);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['tenant_id'] = Variable<String>(tenantId);
     map['user_id'] = Variable<String>(userId);
     map['cached_at'] = Variable<int>(cachedAt);
     return map;
@@ -570,6 +596,7 @@ class Message extends DataClass implements Insertable<Message> {
           ? const Value.absent()
           : Value(quoteInfoJson),
       createdAt: Value(createdAt),
+      tenantId: Value(tenantId),
       userId: Value(userId),
       cachedAt: Value(cachedAt),
     );
@@ -600,6 +627,7 @@ class Message extends DataClass implements Insertable<Message> {
       extraJson: serializer.fromJson<String?>(json['extraJson']),
       quoteInfoJson: serializer.fromJson<String?>(json['quoteInfoJson']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      tenantId: serializer.fromJson<String>(json['tenantId']),
       userId: serializer.fromJson<String>(json['userId']),
       cachedAt: serializer.fromJson<int>(json['cachedAt']),
     );
@@ -627,6 +655,7 @@ class Message extends DataClass implements Insertable<Message> {
       'extraJson': serializer.toJson<String?>(extraJson),
       'quoteInfoJson': serializer.toJson<String?>(quoteInfoJson),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'tenantId': serializer.toJson<String>(tenantId),
       'userId': serializer.toJson<String>(userId),
       'cachedAt': serializer.toJson<int>(cachedAt),
     };
@@ -648,6 +677,7 @@ class Message extends DataClass implements Insertable<Message> {
     Value<String?> extraJson = const Value.absent(),
     Value<String?> quoteInfoJson = const Value.absent(),
     DateTime? createdAt,
+    String? tenantId,
     String? userId,
     int? cachedAt,
   }) => Message(
@@ -670,6 +700,7 @@ class Message extends DataClass implements Insertable<Message> {
         ? quoteInfoJson.value
         : this.quoteInfoJson,
     createdAt: createdAt ?? this.createdAt,
+    tenantId: tenantId ?? this.tenantId,
     userId: userId ?? this.userId,
     cachedAt: cachedAt ?? this.cachedAt,
   );
@@ -700,6 +731,7 @@ class Message extends DataClass implements Insertable<Message> {
           ? data.quoteInfoJson.value
           : this.quoteInfoJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      tenantId: data.tenantId.present ? data.tenantId.value : this.tenantId,
       userId: data.userId.present ? data.userId.value : this.userId,
       cachedAt: data.cachedAt.present ? data.cachedAt.value : this.cachedAt,
     );
@@ -723,6 +755,7 @@ class Message extends DataClass implements Insertable<Message> {
           ..write('extraJson: $extraJson, ')
           ..write('quoteInfoJson: $quoteInfoJson, ')
           ..write('createdAt: $createdAt, ')
+          ..write('tenantId: $tenantId, ')
           ..write('userId: $userId, ')
           ..write('cachedAt: $cachedAt')
           ..write(')'))
@@ -746,6 +779,7 @@ class Message extends DataClass implements Insertable<Message> {
     extraJson,
     quoteInfoJson,
     createdAt,
+    tenantId,
     userId,
     cachedAt,
   );
@@ -768,6 +802,7 @@ class Message extends DataClass implements Insertable<Message> {
           other.extraJson == this.extraJson &&
           other.quoteInfoJson == this.quoteInfoJson &&
           other.createdAt == this.createdAt &&
+          other.tenantId == this.tenantId &&
           other.userId == this.userId &&
           other.cachedAt == this.cachedAt);
 }
@@ -788,6 +823,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
   final Value<String?> extraJson;
   final Value<String?> quoteInfoJson;
   final Value<DateTime> createdAt;
+  final Value<String> tenantId;
   final Value<String> userId;
   final Value<int> cachedAt;
   final Value<int> rowid;
@@ -807,6 +843,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.extraJson = const Value.absent(),
     this.quoteInfoJson = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.tenantId = const Value.absent(),
     this.userId = const Value.absent(),
     this.cachedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -827,6 +864,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.extraJson = const Value.absent(),
     this.quoteInfoJson = const Value.absent(),
     required DateTime createdAt,
+    this.tenantId = const Value.absent(),
     this.userId = const Value.absent(),
     required int cachedAt,
     this.rowid = const Value.absent(),
@@ -857,6 +895,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Expression<String>? extraJson,
     Expression<String>? quoteInfoJson,
     Expression<DateTime>? createdAt,
+    Expression<String>? tenantId,
     Expression<String>? userId,
     Expression<int>? cachedAt,
     Expression<int>? rowid,
@@ -877,6 +916,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       if (extraJson != null) 'extra_json': extraJson,
       if (quoteInfoJson != null) 'quote_info_json': quoteInfoJson,
       if (createdAt != null) 'created_at': createdAt,
+      if (tenantId != null) 'tenant_id': tenantId,
       if (userId != null) 'user_id': userId,
       if (cachedAt != null) 'cached_at': cachedAt,
       if (rowid != null) 'rowid': rowid,
@@ -899,6 +939,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Value<String?>? extraJson,
     Value<String?>? quoteInfoJson,
     Value<DateTime>? createdAt,
+    Value<String>? tenantId,
     Value<String>? userId,
     Value<int>? cachedAt,
     Value<int>? rowid,
@@ -919,6 +960,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       extraJson: extraJson ?? this.extraJson,
       quoteInfoJson: quoteInfoJson ?? this.quoteInfoJson,
       createdAt: createdAt ?? this.createdAt,
+      tenantId: tenantId ?? this.tenantId,
       userId: userId ?? this.userId,
       cachedAt: cachedAt ?? this.cachedAt,
       rowid: rowid ?? this.rowid,
@@ -977,6 +1019,9 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (tenantId.present) {
+      map['tenant_id'] = Variable<String>(tenantId.value);
+    }
     if (userId.present) {
       map['user_id'] = Variable<String>(userId.value);
     }
@@ -1007,6 +1052,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
           ..write('extraJson: $extraJson, ')
           ..write('quoteInfoJson: $quoteInfoJson, ')
           ..write('createdAt: $createdAt, ')
+          ..write('tenantId: $tenantId, ')
           ..write('userId: $userId, ')
           ..write('cachedAt: $cachedAt, ')
           ..write('rowid: $rowid')
@@ -1245,6 +1291,18 @@ class $ConversationsTable extends Conversations
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _tenantIdMeta = const VerificationMeta(
+    'tenantId',
+  );
+  @override
+  late final GeneratedColumn<String> tenantId = GeneratedColumn<String>(
+    'tenant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
   @override
   late final GeneratedColumn<String> userId = GeneratedColumn<String>(
@@ -1332,6 +1390,7 @@ class $ConversationsTable extends Conversations
     isPinned,
     isMuted,
     updatedAt,
+    tenantId,
     userId,
     cachedAt,
     groupMemberCount,
@@ -1507,6 +1566,12 @@ class $ConversationsTable extends Conversations
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('tenant_id')) {
+      context.handle(
+        _tenantIdMeta,
+        tenantId.isAcceptableOrUnknown(data['tenant_id']!, _tenantIdMeta),
+      );
+    }
     if (data.containsKey('user_id')) {
       context.handle(
         _userIdMeta,
@@ -1561,7 +1626,7 @@ class $ConversationsTable extends Conversations
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {chatId};
+  Set<GeneratedColumn> get $primaryKey => {tenantId, userId, chatId};
   @override
   Conversation map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -1643,6 +1708,10 @@ class $ConversationsTable extends Conversations
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
+      )!,
+      tenantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tenant_id'],
       )!,
       userId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -1738,7 +1807,8 @@ class Conversation extends DataClass implements Insertable<Conversation> {
   /// 更新时间
   final DateTime updatedAt;
 
-  /// === 用户隔离 ===
+  /// === 用户与租户隔离 ===
+  final String tenantId;
   final String userId;
 
   /// === 缓存时间戳（毫秒级） ===
@@ -1779,6 +1849,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
     required this.isPinned,
     required this.isMuted,
     required this.updatedAt,
+    required this.tenantId,
     required this.userId,
     required this.cachedAt,
     required this.groupMemberCount,
@@ -1824,6 +1895,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
     map['is_pinned'] = Variable<bool>(isPinned);
     map['is_muted'] = Variable<bool>(isMuted);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['tenant_id'] = Variable<String>(tenantId);
     map['user_id'] = Variable<String>(userId);
     map['cached_at'] = Variable<int>(cachedAt);
     map['group_member_count'] = Variable<int>(groupMemberCount);
@@ -1874,6 +1946,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
       isPinned: Value(isPinned),
       isMuted: Value(isMuted),
       updatedAt: Value(updatedAt),
+      tenantId: Value(tenantId),
       userId: Value(userId),
       cachedAt: Value(cachedAt),
       groupMemberCount: Value(groupMemberCount),
@@ -1922,6 +1995,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
       isPinned: serializer.fromJson<bool>(json['isPinned']),
       isMuted: serializer.fromJson<bool>(json['isMuted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      tenantId: serializer.fromJson<String>(json['tenantId']),
       userId: serializer.fromJson<String>(json['userId']),
       cachedAt: serializer.fromJson<int>(json['cachedAt']),
       groupMemberCount: serializer.fromJson<int>(json['groupMemberCount']),
@@ -1961,6 +2035,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
       'isPinned': serializer.toJson<bool>(isPinned),
       'isMuted': serializer.toJson<bool>(isMuted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'tenantId': serializer.toJson<String>(tenantId),
       'userId': serializer.toJson<String>(userId),
       'cachedAt': serializer.toJson<int>(cachedAt),
       'groupMemberCount': serializer.toJson<int>(groupMemberCount),
@@ -1992,6 +2067,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
     bool? isPinned,
     bool? isMuted,
     DateTime? updatedAt,
+    String? tenantId,
     String? userId,
     int? cachedAt,
     int? groupMemberCount,
@@ -2026,6 +2102,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
     isPinned: isPinned ?? this.isPinned,
     isMuted: isMuted ?? this.isMuted,
     updatedAt: updatedAt ?? this.updatedAt,
+    tenantId: tenantId ?? this.tenantId,
     userId: userId ?? this.userId,
     cachedAt: cachedAt ?? this.cachedAt,
     groupMemberCount: groupMemberCount ?? this.groupMemberCount,
@@ -2086,6 +2163,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
       isPinned: data.isPinned.present ? data.isPinned.value : this.isPinned,
       isMuted: data.isMuted.present ? data.isMuted.value : this.isMuted,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      tenantId: data.tenantId.present ? data.tenantId.value : this.tenantId,
       userId: data.userId.present ? data.userId.value : this.userId,
       cachedAt: data.cachedAt.present ? data.cachedAt.value : this.cachedAt,
       groupMemberCount: data.groupMemberCount.present
@@ -2125,6 +2203,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
           ..write('isPinned: $isPinned, ')
           ..write('isMuted: $isMuted, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('tenantId: $tenantId, ')
           ..write('userId: $userId, ')
           ..write('cachedAt: $cachedAt, ')
           ..write('groupMemberCount: $groupMemberCount, ')
@@ -2156,6 +2235,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
     isPinned,
     isMuted,
     updatedAt,
+    tenantId,
     userId,
     cachedAt,
     groupMemberCount,
@@ -2186,6 +2266,7 @@ class Conversation extends DataClass implements Insertable<Conversation> {
           other.isPinned == this.isPinned &&
           other.isMuted == this.isMuted &&
           other.updatedAt == this.updatedAt &&
+          other.tenantId == this.tenantId &&
           other.userId == this.userId &&
           other.cachedAt == this.cachedAt &&
           other.groupMemberCount == this.groupMemberCount &&
@@ -2214,6 +2295,7 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
   final Value<bool> isPinned;
   final Value<bool> isMuted;
   final Value<DateTime> updatedAt;
+  final Value<String> tenantId;
   final Value<String> userId;
   final Value<int> cachedAt;
   final Value<int> groupMemberCount;
@@ -2241,6 +2323,7 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
     this.isPinned = const Value.absent(),
     this.isMuted = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.tenantId = const Value.absent(),
     this.userId = const Value.absent(),
     this.cachedAt = const Value.absent(),
     this.groupMemberCount = const Value.absent(),
@@ -2269,6 +2352,7 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
     this.isPinned = const Value.absent(),
     this.isMuted = const Value.absent(),
     required DateTime updatedAt,
+    this.tenantId = const Value.absent(),
     this.userId = const Value.absent(),
     required int cachedAt,
     this.groupMemberCount = const Value.absent(),
@@ -2304,6 +2388,7 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
     Expression<bool>? isPinned,
     Expression<bool>? isMuted,
     Expression<DateTime>? updatedAt,
+    Expression<String>? tenantId,
     Expression<String>? userId,
     Expression<int>? cachedAt,
     Expression<int>? groupMemberCount,
@@ -2336,6 +2421,7 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
       if (isPinned != null) 'is_pinned': isPinned,
       if (isMuted != null) 'is_muted': isMuted,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (tenantId != null) 'tenant_id': tenantId,
       if (userId != null) 'user_id': userId,
       if (cachedAt != null) 'cached_at': cachedAt,
       if (groupMemberCount != null) 'group_member_count': groupMemberCount,
@@ -2368,6 +2454,7 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
     Value<bool>? isPinned,
     Value<bool>? isMuted,
     Value<DateTime>? updatedAt,
+    Value<String>? tenantId,
     Value<String>? userId,
     Value<int>? cachedAt,
     Value<int>? groupMemberCount,
@@ -2397,6 +2484,7 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
       isPinned: isPinned ?? this.isPinned,
       isMuted: isMuted ?? this.isMuted,
       updatedAt: updatedAt ?? this.updatedAt,
+      tenantId: tenantId ?? this.tenantId,
       userId: userId ?? this.userId,
       cachedAt: cachedAt ?? this.cachedAt,
       groupMemberCount: groupMemberCount ?? this.groupMemberCount,
@@ -2474,6 +2562,9 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (tenantId.present) {
+      map['tenant_id'] = Variable<String>(tenantId.value);
+    }
     if (userId.present) {
       map['user_id'] = Variable<String>(userId.value);
     }
@@ -2524,6 +2615,7 @@ class ConversationsCompanion extends UpdateCompanion<Conversation> {
           ..write('isPinned: $isPinned, ')
           ..write('isMuted: $isMuted, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('tenantId: $tenantId, ')
           ..write('userId: $userId, ')
           ..write('cachedAt: $cachedAt, ')
           ..write('groupMemberCount: $groupMemberCount, ')
@@ -2694,6 +2786,18 @@ class $CallRecordsTable extends CallRecords
       'CHECK ("is_caller" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _tenantIdMeta = const VerificationMeta(
+    'tenantId',
+  );
+  @override
+  late final GeneratedColumn<String> tenantId = GeneratedColumn<String>(
+    'tenant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
   @override
   late final GeneratedColumn<String> userId = GeneratedColumn<String>(
@@ -2731,6 +2835,7 @@ class $CallRecordsTable extends CallRecords
     startTime,
     endTime,
     isCaller,
+    tenantId,
     userId,
     cachedAt,
   ];
@@ -2852,6 +2957,12 @@ class $CallRecordsTable extends CallRecords
     } else if (isInserting) {
       context.missing(_isCallerMeta);
     }
+    if (data.containsKey('tenant_id')) {
+      context.handle(
+        _tenantIdMeta,
+        tenantId.isAcceptableOrUnknown(data['tenant_id']!, _tenantIdMeta),
+      );
+    }
     if (data.containsKey('user_id')) {
       context.handle(
         _userIdMeta,
@@ -2870,7 +2981,7 @@ class $CallRecordsTable extends CallRecords
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {callId};
+  Set<GeneratedColumn> get $primaryKey => {tenantId, userId, callId};
   @override
   CallRecordData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -2930,6 +3041,10 @@ class $CallRecordsTable extends CallRecords
       isCaller: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_caller'],
+      )!,
+      tenantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tenant_id'],
       )!,
       userId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -2991,7 +3106,8 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
   /// 是否为主叫方
   final bool isCaller;
 
-  /// 用户隔离字段
+  /// 租户与用户隔离字段
+  final String tenantId;
   final String userId;
 
   /// 缓存时间戳（毫秒级）
@@ -3011,6 +3127,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
     required this.startTime,
     this.endTime,
     required this.isCaller,
+    required this.tenantId,
     required this.userId,
     required this.cachedAt,
   });
@@ -3041,6 +3158,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
       map['end_time'] = Variable<DateTime>(endTime);
     }
     map['is_caller'] = Variable<bool>(isCaller);
+    map['tenant_id'] = Variable<String>(tenantId);
     map['user_id'] = Variable<String>(userId);
     map['cached_at'] = Variable<int>(cachedAt);
     return map;
@@ -3072,6 +3190,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
           ? const Value.absent()
           : Value(endTime),
       isCaller: Value(isCaller),
+      tenantId: Value(tenantId),
       userId: Value(userId),
       cachedAt: Value(cachedAt),
     );
@@ -3097,6 +3216,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
       startTime: serializer.fromJson<DateTime>(json['startTime']),
       endTime: serializer.fromJson<DateTime?>(json['endTime']),
       isCaller: serializer.fromJson<bool>(json['isCaller']),
+      tenantId: serializer.fromJson<String>(json['tenantId']),
       userId: serializer.fromJson<String>(json['userId']),
       cachedAt: serializer.fromJson<int>(json['cachedAt']),
     );
@@ -3119,6 +3239,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
       'startTime': serializer.toJson<DateTime>(startTime),
       'endTime': serializer.toJson<DateTime?>(endTime),
       'isCaller': serializer.toJson<bool>(isCaller),
+      'tenantId': serializer.toJson<String>(tenantId),
       'userId': serializer.toJson<String>(userId),
       'cachedAt': serializer.toJson<int>(cachedAt),
     };
@@ -3139,6 +3260,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
     DateTime? startTime,
     Value<DateTime?> endTime = const Value.absent(),
     bool? isCaller,
+    String? tenantId,
     String? userId,
     int? cachedAt,
   }) => CallRecordData(
@@ -3156,6 +3278,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
     startTime: startTime ?? this.startTime,
     endTime: endTime.present ? endTime.value : this.endTime,
     isCaller: isCaller ?? this.isCaller,
+    tenantId: tenantId ?? this.tenantId,
     userId: userId ?? this.userId,
     cachedAt: cachedAt ?? this.cachedAt,
   );
@@ -3183,6 +3306,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
       startTime: data.startTime.present ? data.startTime.value : this.startTime,
       endTime: data.endTime.present ? data.endTime.value : this.endTime,
       isCaller: data.isCaller.present ? data.isCaller.value : this.isCaller,
+      tenantId: data.tenantId.present ? data.tenantId.value : this.tenantId,
       userId: data.userId.present ? data.userId.value : this.userId,
       cachedAt: data.cachedAt.present ? data.cachedAt.value : this.cachedAt,
     );
@@ -3205,6 +3329,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('isCaller: $isCaller, ')
+          ..write('tenantId: $tenantId, ')
           ..write('userId: $userId, ')
           ..write('cachedAt: $cachedAt')
           ..write(')'))
@@ -3227,6 +3352,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
     startTime,
     endTime,
     isCaller,
+    tenantId,
     userId,
     cachedAt,
   );
@@ -3248,6 +3374,7 @@ class CallRecordData extends DataClass implements Insertable<CallRecordData> {
           other.startTime == this.startTime &&
           other.endTime == this.endTime &&
           other.isCaller == this.isCaller &&
+          other.tenantId == this.tenantId &&
           other.userId == this.userId &&
           other.cachedAt == this.cachedAt);
 }
@@ -3267,6 +3394,7 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
   final Value<DateTime> startTime;
   final Value<DateTime?> endTime;
   final Value<bool> isCaller;
+  final Value<String> tenantId;
   final Value<String> userId;
   final Value<int> cachedAt;
   final Value<int> rowid;
@@ -3285,6 +3413,7 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
     this.startTime = const Value.absent(),
     this.endTime = const Value.absent(),
     this.isCaller = const Value.absent(),
+    this.tenantId = const Value.absent(),
     this.userId = const Value.absent(),
     this.cachedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3304,6 +3433,7 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
     required DateTime startTime,
     this.endTime = const Value.absent(),
     required bool isCaller,
+    this.tenantId = const Value.absent(),
     this.userId = const Value.absent(),
     required int cachedAt,
     this.rowid = const Value.absent(),
@@ -3331,6 +3461,7 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
     Expression<DateTime>? startTime,
     Expression<DateTime>? endTime,
     Expression<bool>? isCaller,
+    Expression<String>? tenantId,
     Expression<String>? userId,
     Expression<int>? cachedAt,
     Expression<int>? rowid,
@@ -3350,6 +3481,7 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
       if (startTime != null) 'start_time': startTime,
       if (endTime != null) 'end_time': endTime,
       if (isCaller != null) 'is_caller': isCaller,
+      if (tenantId != null) 'tenant_id': tenantId,
       if (userId != null) 'user_id': userId,
       if (cachedAt != null) 'cached_at': cachedAt,
       if (rowid != null) 'rowid': rowid,
@@ -3371,6 +3503,7 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
     Value<DateTime>? startTime,
     Value<DateTime?>? endTime,
     Value<bool>? isCaller,
+    Value<String>? tenantId,
     Value<String>? userId,
     Value<int>? cachedAt,
     Value<int>? rowid,
@@ -3390,6 +3523,7 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       isCaller: isCaller ?? this.isCaller,
+      tenantId: tenantId ?? this.tenantId,
       userId: userId ?? this.userId,
       cachedAt: cachedAt ?? this.cachedAt,
       rowid: rowid ?? this.rowid,
@@ -3441,6 +3575,9 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
     if (isCaller.present) {
       map['is_caller'] = Variable<bool>(isCaller.value);
     }
+    if (tenantId.present) {
+      map['tenant_id'] = Variable<String>(tenantId.value);
+    }
     if (userId.present) {
       map['user_id'] = Variable<String>(userId.value);
     }
@@ -3470,6 +3607,7 @@ class CallRecordsCompanion extends UpdateCompanion<CallRecordData> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('isCaller: $isCaller, ')
+          ..write('tenantId: $tenantId, ')
           ..write('userId: $userId, ')
           ..write('cachedAt: $cachedAt, ')
           ..write('rowid: $rowid')
@@ -3557,6 +3695,7 @@ typedef $$MessagesTableCreateCompanionBuilder =
       Value<String?> extraJson,
       Value<String?> quoteInfoJson,
       required DateTime createdAt,
+      Value<String> tenantId,
       Value<String> userId,
       required int cachedAt,
       Value<int> rowid,
@@ -3578,6 +3717,7 @@ typedef $$MessagesTableUpdateCompanionBuilder =
       Value<String?> extraJson,
       Value<String?> quoteInfoJson,
       Value<DateTime> createdAt,
+      Value<String> tenantId,
       Value<String> userId,
       Value<int> cachedAt,
       Value<int> rowid,
@@ -3666,6 +3806,11 @@ class $$MessagesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tenantId => $composableBuilder(
+    column: $table.tenantId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3764,6 +3909,11 @@ class $$MessagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get tenantId => $composableBuilder(
+    column: $table.tenantId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get userId => $composableBuilder(
     column: $table.userId,
     builder: (column) => ColumnOrderings(column),
@@ -3839,6 +3989,9 @@ class $$MessagesTableAnnotationComposer
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
+  GeneratedColumn<String> get tenantId =>
+      $composableBuilder(column: $table.tenantId, builder: (column) => column);
+
   GeneratedColumn<String> get userId =>
       $composableBuilder(column: $table.userId, builder: (column) => column);
 
@@ -3889,6 +4042,7 @@ class $$MessagesTableTableManager
                 Value<String?> extraJson = const Value.absent(),
                 Value<String?> quoteInfoJson = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String> tenantId = const Value.absent(),
                 Value<String> userId = const Value.absent(),
                 Value<int> cachedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -3908,6 +4062,7 @@ class $$MessagesTableTableManager
                 extraJson: extraJson,
                 quoteInfoJson: quoteInfoJson,
                 createdAt: createdAt,
+                tenantId: tenantId,
                 userId: userId,
                 cachedAt: cachedAt,
                 rowid: rowid,
@@ -3929,6 +4084,7 @@ class $$MessagesTableTableManager
                 Value<String?> extraJson = const Value.absent(),
                 Value<String?> quoteInfoJson = const Value.absent(),
                 required DateTime createdAt,
+                Value<String> tenantId = const Value.absent(),
                 Value<String> userId = const Value.absent(),
                 required int cachedAt,
                 Value<int> rowid = const Value.absent(),
@@ -3948,6 +4104,7 @@ class $$MessagesTableTableManager
                 extraJson: extraJson,
                 quoteInfoJson: quoteInfoJson,
                 createdAt: createdAt,
+                tenantId: tenantId,
                 userId: userId,
                 cachedAt: cachedAt,
                 rowid: rowid,
@@ -3995,6 +4152,7 @@ typedef $$ConversationsTableCreateCompanionBuilder =
       Value<bool> isPinned,
       Value<bool> isMuted,
       required DateTime updatedAt,
+      Value<String> tenantId,
       Value<String> userId,
       required int cachedAt,
       Value<int> groupMemberCount,
@@ -4024,6 +4182,7 @@ typedef $$ConversationsTableUpdateCompanionBuilder =
       Value<bool> isPinned,
       Value<bool> isMuted,
       Value<DateTime> updatedAt,
+      Value<String> tenantId,
       Value<String> userId,
       Value<int> cachedAt,
       Value<int> groupMemberCount,
@@ -4135,6 +4294,11 @@ class $$ConversationsTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tenantId => $composableBuilder(
+    column: $table.tenantId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4273,6 +4437,11 @@ class $$ConversationsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get tenantId => $composableBuilder(
+    column: $table.tenantId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get userId => $composableBuilder(
     column: $table.userId,
     builder: (column) => ColumnOrderings(column),
@@ -4396,6 +4565,9 @@ class $$ConversationsTableAnnotationComposer
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
+  GeneratedColumn<String> get tenantId =>
+      $composableBuilder(column: $table.tenantId, builder: (column) => column);
+
   GeneratedColumn<String> get userId =>
       $composableBuilder(column: $table.userId, builder: (column) => column);
 
@@ -4473,6 +4645,7 @@ class $$ConversationsTableTableManager
                 Value<bool> isPinned = const Value.absent(),
                 Value<bool> isMuted = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> tenantId = const Value.absent(),
                 Value<String> userId = const Value.absent(),
                 Value<int> cachedAt = const Value.absent(),
                 Value<int> groupMemberCount = const Value.absent(),
@@ -4500,6 +4673,7 @@ class $$ConversationsTableTableManager
                 isPinned: isPinned,
                 isMuted: isMuted,
                 updatedAt: updatedAt,
+                tenantId: tenantId,
                 userId: userId,
                 cachedAt: cachedAt,
                 groupMemberCount: groupMemberCount,
@@ -4529,6 +4703,7 @@ class $$ConversationsTableTableManager
                 Value<bool> isPinned = const Value.absent(),
                 Value<bool> isMuted = const Value.absent(),
                 required DateTime updatedAt,
+                Value<String> tenantId = const Value.absent(),
                 Value<String> userId = const Value.absent(),
                 required int cachedAt,
                 Value<int> groupMemberCount = const Value.absent(),
@@ -4556,6 +4731,7 @@ class $$ConversationsTableTableManager
                 isPinned: isPinned,
                 isMuted: isMuted,
                 updatedAt: updatedAt,
+                tenantId: tenantId,
                 userId: userId,
                 cachedAt: cachedAt,
                 groupMemberCount: groupMemberCount,
@@ -4605,6 +4781,7 @@ typedef $$CallRecordsTableCreateCompanionBuilder =
       required DateTime startTime,
       Value<DateTime?> endTime,
       required bool isCaller,
+      Value<String> tenantId,
       Value<String> userId,
       required int cachedAt,
       Value<int> rowid,
@@ -4625,6 +4802,7 @@ typedef $$CallRecordsTableUpdateCompanionBuilder =
       Value<DateTime> startTime,
       Value<DateTime?> endTime,
       Value<bool> isCaller,
+      Value<String> tenantId,
       Value<String> userId,
       Value<int> cachedAt,
       Value<int> rowid,
@@ -4706,6 +4884,11 @@ class $$CallRecordsTableFilterComposer
 
   ColumnFilters<bool> get isCaller => $composableBuilder(
     column: $table.isCaller,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tenantId => $composableBuilder(
+    column: $table.tenantId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4799,6 +4982,11 @@ class $$CallRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get tenantId => $composableBuilder(
+    column: $table.tenantId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get userId => $composableBuilder(
     column: $table.userId,
     builder: (column) => ColumnOrderings(column),
@@ -4869,6 +5057,9 @@ class $$CallRecordsTableAnnotationComposer
   GeneratedColumn<bool> get isCaller =>
       $composableBuilder(column: $table.isCaller, builder: (column) => column);
 
+  GeneratedColumn<String> get tenantId =>
+      $composableBuilder(column: $table.tenantId, builder: (column) => column);
+
   GeneratedColumn<String> get userId =>
       $composableBuilder(column: $table.userId, builder: (column) => column);
 
@@ -4921,6 +5112,7 @@ class $$CallRecordsTableTableManager
                 Value<DateTime> startTime = const Value.absent(),
                 Value<DateTime?> endTime = const Value.absent(),
                 Value<bool> isCaller = const Value.absent(),
+                Value<String> tenantId = const Value.absent(),
                 Value<String> userId = const Value.absent(),
                 Value<int> cachedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -4939,6 +5131,7 @@ class $$CallRecordsTableTableManager
                 startTime: startTime,
                 endTime: endTime,
                 isCaller: isCaller,
+                tenantId: tenantId,
                 userId: userId,
                 cachedAt: cachedAt,
                 rowid: rowid,
@@ -4959,6 +5152,7 @@ class $$CallRecordsTableTableManager
                 required DateTime startTime,
                 Value<DateTime?> endTime = const Value.absent(),
                 required bool isCaller,
+                Value<String> tenantId = const Value.absent(),
                 Value<String> userId = const Value.absent(),
                 required int cachedAt,
                 Value<int> rowid = const Value.absent(),
@@ -4977,6 +5171,7 @@ class $$CallRecordsTableTableManager
                 startTime: startTime,
                 endTime: endTime,
                 isCaller: isCaller,
+                tenantId: tenantId,
                 userId: userId,
                 cachedAt: cachedAt,
                 rowid: rowid,

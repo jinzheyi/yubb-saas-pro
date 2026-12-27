@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/router/app_router.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/chat_entry_args.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
+import 'package:shengyu_ui_admin_im/app/router/route_paths.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/lifecycle/app_lifecycle_manager.dart';
 import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
@@ -78,7 +79,9 @@ final globalImNotificationBindingProvider =
           );
         }
         if (next.isAuthenticated &&
-            (previous == null || previous.userId != next.userId)) {
+            (previous == null ||
+                previous.userId != next.userId ||
+                previous.tenantId != next.tenantId)) {
           unawaited(
             ref
                 .read(pushDeviceRegistrationServiceProvider)
@@ -141,6 +144,11 @@ Future<void> _handle(Ref ref, ImSocketEvent socketEvent) async {
   }
   final session = ref.read(authSessionProvider);
   if (!session.isAuthenticated) {
+    return;
+  }
+  // 跳过本人在其他设备发送的消息回显，避免自己给自己弹通知
+  final rawSenderId = socketEvent.payload['senderId']?.toString();
+  if (rawSenderId != null && rawSenderId == session.userId) {
     return;
   }
   final payload = <String, Object?>{
@@ -233,6 +241,19 @@ Future<void> _routeClick(Ref ref, ImNotificationClick click) async {
   if (session.tenantId != click.event.tenantId ||
       (click.event.recipientUserId != null &&
           click.event.recipientUserId != session.userId)) {
+    return;
+  }
+  // 离线推送携带 BPM 实例 ID 时直接深链至审批详情页
+  final bpmInstanceId = click.event.bpmInstanceId?.trim() ?? '';
+  if (bpmInstanceId.isNotEmpty) {
+    final bpmTaskId = click.event.bpmTaskId?.trim();
+    ref.read(appRouterProvider).push(
+      RoutePaths.bpmDetail,
+      extra: (
+        instanceId: bpmInstanceId,
+        taskId: (bpmTaskId != null && bpmTaskId.isNotEmpty) ? bpmTaskId : null,
+      ),
+    );
     return;
   }
   final router = ImNotificationRouter(

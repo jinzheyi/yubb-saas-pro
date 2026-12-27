@@ -2,7 +2,7 @@ package com.shengyu.module.platform.service.permission;
 
 import static java.util.Collections.singleton;
 
-import com.shengyu.module.platform.api.permission.dto.DeptDataPermissionRespDTO;
+import com.shengyu.framework.common.pojo.DeptDataPermissionRespDTO;
 import java.util.Collection;
 import java.util.Set;
 

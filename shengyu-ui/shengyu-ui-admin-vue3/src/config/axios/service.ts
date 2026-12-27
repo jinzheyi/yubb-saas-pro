@@ -28,8 +28,8 @@ const ignoreMsgs = [
 // 是否显示重新登录
 export const isRelogin = { show: false }
 // Axios 无感知刷新令牌，参考 https://www.dashingdog.cn/article/11 与 https://segmentfault.com/a/1190000020210980 实现
-// 请求队列
-let requestList: any[] = []
+// 请求队列（存储 resolve/reject 以便刷新失败时统一拒绝对列请求，防止用旧令牌重放死循环）
+let requestList: Array<{ resolve: (val?: any) => void; reject: (err: any) => void }> = []
 // 是否正在刷新中
 let isRefreshToken = false
 // 请求白名单，无须 token 的接口
@@ -49,11 +49,16 @@ const service: AxiosInstance = axios.create({
 // request拦截器
 service.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    // 是否需要设置 token
+    // 当 URL 显式以平台接口前缀（如 /platform-api）开头时，置空 baseURL 避免拼出 /admin-api/platform-api/...
+    const platformPrefix = import.meta.env.VITE_PLATFORM_API_URL || '/platform-api'
+    if (config.url && config.url.startsWith(platformPrefix)) {
+      config.baseURL = ''
+    }
+    // 是否需要设置 token（isToken === true 表示跳过携带 Authorization）
     let isToken = (config!.headers || {}).isToken === false
     whiteList.some((v) => {
       if (config.url && config.url.indexOf(v) > -1) {
-        return (isToken = false)
+        return (isToken = true)
       }
     })
     if (getAccessToken() && !isToken) {
@@ -150,29 +155,32 @@ service.interceptors.response.use(
     } else if (code === 401) {
       // 如果未认证，并且未进行刷新令牌，说明可能是访问令牌过期了
       if (!isRefreshToken) {
-        isRefreshToken = true
-        // 1. 如果获取不到刷新令牌，则只能执行登出操作
+        // 1. 如果获取不到刷新令牌，则直接执行登出操作，避免锁死 isRefreshToken
         if (!getRefreshToken()) {
           return handleAuthorized()
         }
+        isRefreshToken = true
         // 2. 进行刷新访问令牌
         try {
           const refreshTokenRes = await refreshToken()
+          const refreshBody = refreshTokenRes.data
+          if (!refreshBody || refreshBody.code !== 200 || !refreshBody.data?.accessToken) {
+            throw new Error(refreshBody?.msg || '刷新令牌已过期')
+          }
           // 2.1 刷新成功，则回放队列的请求 + 当前请求
-          setToken(refreshTokenRes.data.data)
+          setToken(refreshBody.data)
           config.headers!.Authorization = 'Bearer ' + getAccessToken()
-          requestList.forEach((cb: any) => {
-            cb()
+          requestList.forEach(({ resolve }) => {
+            resolve()
           })
           requestList = []
           return service(config)
         } catch (e) {
-          // 为什么需要 catch 异常呢？刷新失败时，请求因为 Promise.reject 触发异常。
-          // 2.2 刷新失败，只回放队列的请求
-          requestList.forEach((cb: any) => {
-            cb()
+          // 2.2 刷新失败，拒绝队列中等待的请求，防止携带旧令牌重放形成 401 循环
+          requestList.forEach(({ reject }) => {
+            reject(e)
           })
-          // 提示是否要登出。即不回放当前请求！不然会形成递归
+          requestList = []
           return handleAuthorized()
         } finally {
           requestList = []
@@ -180,10 +188,13 @@ service.interceptors.response.use(
         }
       } else {
         // 添加到队列，等待刷新获取到新的令牌
-        return new Promise((resolve) => {
-          requestList.push(() => {
-            config.headers!.Authorization = 'Bearer ' + getAccessToken() // 让每个请求携带自定义token 请根据实际情况自行修改
-            resolve(service(config))
+        return new Promise((resolve, reject) => {
+          requestList.push({
+            resolve: () => {
+              config.headers!.Authorization = 'Bearer ' + getAccessToken()
+              resolve(service(config))
+            },
+            reject
           })
         })
       }
@@ -238,9 +249,9 @@ const refreshToken = async () => {
 const handleAuthorized = () => {
   const { t } = useI18n()
   if (!isRelogin.show) {
-    // 如果已经到登录页面则不进行弹窗提示
+    // 如果已经到登录页面则不进行弹窗提示，仍拒绝 Promise 防止调用方解构 undefined 报错
     if (window.location.href.includes('login')) {
-      return
+      return Promise.reject(t('sys.api.timeoutMessage'))
     }
     isRelogin.show = true
     ElMessageBox.confirm(t('sys.api.timeoutMessage'), t('common.confirmTitle'), {

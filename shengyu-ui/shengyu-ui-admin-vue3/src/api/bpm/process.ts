@@ -11,8 +11,6 @@ const api = {
   detailProcess: '/bpm/process/get', // 流程详情
   launchDetailProcess: '/bpm/process/launch-detail', // 发起审批流程详情（普通员工可读）
   launchProcessList: '/bpm/process/list-launch', // 发起审批流程列表
-  releaseProcess: '/bpm/process/release', // 发布流程
-  processListNodeMap: '/bpm/process/list-node-map', // 根据 id 获取节点 map 列表
   processNodeModel: '/bpm/process/node-model', // 根据 id 获取模型
   processLaunch: '/bpm/process/launch', // 发起流程
   childProcessTop10: '/bpm/process/list-child-top10', // 查询满足条件的前10条子流程列表
@@ -54,19 +52,6 @@ function launchProcessListApi(data?: any) {
   });
 }
 
-function releaseProcessApi(data: any) {
-  return defHttp.request({
-    url: `${api.releaseProcess}?id=${data.id}`,
-    method: 'post',
-  });
-}
-
-function processListNodeMapApi(id: string) {
-  return defHttp.request({
-    url: `${api.processListNodeMap}?id=${id}`,
-    method: 'post',
-  });
-}
 // 有问题 不再使用
 function processNodeModelApi(id: string) {
   return defHttp.request({
@@ -180,7 +165,6 @@ export default {
   progressCreateApi,
   progressDeleteApi,
   progressListCategoryApi,
-  processListNodeMapApi,
   processNodeModelApi,
   processLaunchApi,
   progressCloneApi,
@@ -188,7 +172,6 @@ export default {
   processDetailApi,
   processLaunchDetailApi,
   launchProcessListApi,
-  releaseProcessApi,
   childProcessTop10Api,
   pageHistoryListApi,
   checkoutHistoryApi,

@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
+import 'package:shengyu_ui_admin_im/core/auth/auth_remote_data_source.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/auth/tenant_list_item_dto.dart';
 import 'package:shengyu_ui_admin_im/features/profile/domain/services/tenant_switch_service.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class TenantSwitchPage extends ConsumerStatefulWidget {
   const TenantSwitchPage({super.key});
@@ -47,7 +50,14 @@ class TenantSwitchPage extends ConsumerStatefulWidget {
 }
 
 class _TenantSwitchPageState extends ConsumerState<TenantSwitchPage> {
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -69,7 +79,7 @@ class _TenantSwitchPageState extends ConsumerState<TenantSwitchPage> {
     final strings = AppLocalizations.of(context);
 
     return Material(
-      color: Colors.white,
+      color: ThemeColors.surface(context),
       child: SafeArea(
         child: Column(
           children: [
@@ -91,20 +101,34 @@ class _TenantSwitchPageState extends ConsumerState<TenantSwitchPage> {
 
   Widget _buildHeader(BuildContext context, AppLocalizations strings) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E5E5))),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: ThemeColors.divider(context).withValues(alpha: 0.8),
+            width: 0.6,
+          ),
+        ),
       ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               strings.tenantSwitchTitle,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: ThemeColors.textPrimary(context),
+              ),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close, size: 24),
+            tooltip: '关闭',
+            icon: Icon(
+              Icons.close_rounded,
+              size: 22,
+              color: ThemeColors.textSecondary(context),
+            ),
             onPressed: () => Navigator.pop(context),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -115,23 +139,19 @@ class _TenantSwitchPageState extends ConsumerState<TenantSwitchPage> {
   }
 
   Widget _buildSearchBar(AppLocalizations strings) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: strings.tenantSearchHint,
-          prefixIcon: const Icon(Icons.search, size: 20),
-          filled: true,
-          fillColor: const Color(0xFFF5F5F5),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide.none,
-          ),
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: SySearchBar(
+        controller: _searchController,
+        hintText: strings.tenantSearchHint,
         onChanged: (value) {
           setState(() {
             _searchQuery = value.trim().toLowerCase();
+          });
+        },
+        onClear: () {
+          setState(() {
+            _searchQuery = '';
           });
         },
       ),
@@ -199,32 +219,126 @@ class _TenantSwitchPageState extends ConsumerState<TenantSwitchPage> {
   Widget _buildFooter(BuildContext context, AppLocalizations strings) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xFFE5E5E5))),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: ThemeColors.divider(context), width: 0.6),
+        ),
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          width: double.infinity,
-          height: 44,
-          child: OutlinedButton.icon(
-            onPressed: () {
-              Navigator.pop(context);
-              context.pushNamed(RouteNames.register);
-            },
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(strings.tenantCreateOrJoin),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Color(0xFF1677FF)),
-              foregroundColor: const Color(0xFF1677FF),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                onPressed: () => _showJoinByInviteDialog(context),
+                icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                label: const Text('输入邀请码加入企业'),
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  context.pushNamed(RouteNames.register);
+                },
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(strings.tenantCreateOrJoin),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: ImBrandColors.primary),
+                  foregroundColor: ImBrandColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Future<void> _showJoinByInviteDialog(BuildContext context) async {
+    final codeController = TextEditingController();
+    var submitting = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('输入邀请码加入企业'),
+          content: TextField(
+            controller: codeController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: '企业邀请码',
+              hintText: '请输入管理员提供的邀请码',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      final code = codeController.text.trim();
+                      if (code.isEmpty) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(content: Text('请输入邀请码')),
+                        );
+                        return;
+                      }
+                      setDialogState(() => submitting = true);
+                      try {
+                        final res = await ref
+                            .read(authRemoteDataSourceProvider)
+                            .joinByInviteCode(code);
+                        await ref
+                            .read(tenantSwitchServiceProvider.notifier)
+                            .loadTenantList();
+                        if (ctx.mounted) {
+                          Navigator.of(ctx).pop();
+                        }
+                        if (context.mounted) {
+                          final msg = res['message']?.toString().trim();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                msg?.isNotEmpty == true ? msg! : '加入企业申请已提交',
+                              ),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setDialogState(() => submitting = false);
+                        if (ctx.mounted) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(content: Text('加入失败：$e')),
+                          );
+                        }
+                      }
+                    },
+              child: Text(submitting ? '提交中...' : '确认加入'),
+            ),
+          ],
+        ),
+      ),
+    );
+    codeController.dispose();
   }
 
   Future<void> _handleTenantSwitch(
@@ -309,9 +423,9 @@ class _TenantListTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: isCurrent ? const Color(0xFFF0F7FF) : Colors.transparent,
+          color: isCurrent ? ThemeColors.activeBg(context) : Colors.transparent,
           border: Border(
-            bottom: BorderSide(color: const Color(0xFFE5E5E5), width: 0.5),
+            bottom: BorderSide(color: ThemeColors.divider(context), width: 0.5),
           ),
         ),
         child: Row(

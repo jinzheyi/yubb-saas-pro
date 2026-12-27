@@ -32,7 +32,8 @@ defineOptions({ name: 'UserSocial' })
 defineProps<{
   activeName: string
 }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { locale } = useI18n() as any
 const getSocialTitle = (row: any) => {
   if (locale.value === 'en') {
     if (row.source === 'dingtalk') return 'DingTalk'

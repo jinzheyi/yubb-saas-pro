@@ -12,7 +12,7 @@ import com.shengyu.module.platform.controller.platform.oauth2.vo.open.OAuth2Open
 import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformOAuth2AccessTokenDO;
 import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformOAuth2ApproveDO;
 import com.shengyu.module.platform.dal.dataobject.oauth2.PlatformOAuth2ClientDO;
-import com.shengyu.module.platform.util.oauth2.OAuth2Utils;
+import com.shengyu.framework.security.core.util.OAuth2Utils;
 import org.mapstruct.Mapper;
 import org.mapstruct.factory.Mappers;
 

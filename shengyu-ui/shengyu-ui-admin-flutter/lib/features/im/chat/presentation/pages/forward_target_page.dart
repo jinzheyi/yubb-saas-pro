@@ -14,7 +14,8 @@ import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
-import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/group_avatar.dart';
 
 class ForwardTargetPage extends ConsumerStatefulWidget {
@@ -93,27 +94,11 @@ class _ForwardTargetPageState extends ConsumerState<ForwardTargetPage> {
     return Stack(
       children: [
         Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const AppIcon(
-                AppIconKind.chevronLeft,
-                size: 20,
-                color: Color(0xFF202531),
-              ),
-              onPressed: _submitting
-                  ? null
-                  : () => Navigator.of(context).maybePop(),
-            ),
-            titleSpacing: 0,
-            centerTitle: true,
-            title: Text(
-              strings.chatForwardTargetTitle,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF202531),
-              ),
-            ),
+          backgroundColor: ThemeColors.scaffoldBg(context),
+          appBar: ImSubPageAppBar(
+            title: strings.chatForwardTargetTitle,
+            showBottomBorder: false,
+            onBack: _submitting ? null : () => Navigator.of(context).maybePop(),
             actions: [
               if (!isSendMode)
                 TextButton(
@@ -130,7 +115,7 @@ class _ForwardTargetPageState extends ConsumerState<ForwardTargetPage> {
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF246BFD),
+                      color: ImBrandColors.primary,
                     ),
                   ),
                 ),
@@ -139,55 +124,33 @@ class _ForwardTargetPageState extends ConsumerState<ForwardTargetPage> {
           body: Column(
             children: [
               Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                child: Container(
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F5F9),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    children: [
-                      const AppIcon(
-                        AppIconKind.search,
-                        size: 16,
-                        color: Color(0xFF98A1B2),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: TextField(
-                          controller: _keywordController,
-                          onChanged: (value) {
-                            setState(() {
-                              _keyword = value.trim();
-                            });
-                          },
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            isCollapsed: true,
-                            hintText: strings.searchHint,
-                            hintStyle: const TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF98A1B2),
-                            ),
-                          ),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: Color(0xFF202531),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                color: ThemeColors.surface(context),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: SySearchBar(
+                  controller: _keywordController,
+                  hintText: strings.searchHint,
+                  onChanged: (value) {
+                    setState(() {
+                      _keyword = value.trim();
+                    });
+                  },
+                  onClear: () {
+                    setState(() {
+                      _keyword = '';
+                    });
+                  },
                 ),
+              ),
+              Divider(
+                height: 0.6,
+                thickness: 0.6,
+                color: ThemeColors.divider(context).withValues(alpha: 0.85),
               ),
               if (messageCount > 0)
                 Container(
                   width: double.infinity,
-                  color: Colors.white,
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  color: ThemeColors.surface(context),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Text(
                     '${isSendMode ? strings.chatForwardTargetSummarySend : strings.chatForwardTargetSummaryForward} '
                     '${strings.chatForwardTargetMessageCount(messageCount)} '

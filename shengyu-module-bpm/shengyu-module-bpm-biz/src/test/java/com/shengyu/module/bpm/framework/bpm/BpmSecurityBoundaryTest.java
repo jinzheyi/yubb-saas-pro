@@ -9,7 +9,7 @@ import com.shengyu.framework.bpm.core.datasource.BpmDataSourceExecutor;
 import com.shengyu.framework.bpm.core.datasource.BpmDataSourceSecurityParam;
 import com.shengyu.framework.bpm.core.datasource.BpmHttpSecurityGuard;
 import com.shengyu.framework.bpm.core.hook.BpmAction;
-import com.shengyu.module.bpm.framework.bpm.trigger.SpringBeanTriggerAction;
+import com.shengyu.framework.bpm.core.hook.trigger.SpringBeanTriggerAction;
 import com.shengyu.module.bpm.service.impl.BpmDataSourceServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

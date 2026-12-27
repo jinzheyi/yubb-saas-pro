@@ -29,7 +29,7 @@ public class SocialClientController {
     @Resource
     private SocialClientService socialClientService;
     @Resource
-    private com.shengyu.module.platform.framework.demo.DemoSecretMasker demoSecretMasker;
+    private com.shengyu.framework.web.core.demo.DemoSecretMasker demoSecretMasker;
 
     @PostMapping("/create")
     @Operation(summary = "创建社交客户端")

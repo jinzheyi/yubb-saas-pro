@@ -121,7 +121,7 @@ public class AppAuthController {
         // 1.1 获得用户信息
         UserRespVO user = adminUserService.getUser(getLoginUserId());
         if (user == null) {
-            return null;
+            return CommonResult.error(com.shengyu.module.system.enums.ErrorCodeConstants.USER_NOT_EXISTS);
         }
         
         List<RoleDO> roles = Collections.emptyList();

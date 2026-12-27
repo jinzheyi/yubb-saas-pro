@@ -7,6 +7,7 @@ import com.shengyu.framework.bpm.core.ai.BpmAiReviewRequest;
 import com.shengyu.framework.bpm.core.ai.BpmAiReviewResult;
 import com.shengyu.framework.bpm.core.ai.BpmAiReviewService;
 import com.shengyu.framework.bpm.common.dto.FlowApprovalContent;
+import com.shengyu.framework.bpm.common.enums.ApprovalActionType;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmAiReviewReqVO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ProcessInfoDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.TaskApprovalVO;
@@ -84,7 +85,7 @@ public class BpmAiServiceImpl implements IBpmAiService {
         }
         List<BpmAiReviewHistoryItem> history = new ArrayList<>();
         for (BpmProcessApproval approval : approvals) {
-            if (approval == null || (approval.getType() != null && approval.getType() == -1)) {
+            if (approval == null || ApprovalActionType.PENDING.eq(approval.getType())) {
                 continue;
             }
             FlowApprovalContent content = approval.getContent();
@@ -94,7 +95,7 @@ public class BpmAiServiceImpl implements IBpmAiService {
             history.add(BpmAiReviewHistoryItem.builder()
                     .nodeName(approval.getTaskName())
                     .actorName(actorName)
-                    .action(actionText(approval.getType()))
+                    .action(ApprovalActionType.labelOfOrDefault(approval.getType(), "办理"))
                     .comment(opinion)
                     .time(approval.getCreateTime() != null ? approval.getCreateTime().format(TIME_FORMATTER) : null)
                     .build());
@@ -105,51 +106,11 @@ public class BpmAiServiceImpl implements IBpmAiService {
     private String resolveCurrentNodeName(List<BpmProcessApproval> approvals) {
         if (CollUtil.isNotEmpty(approvals)) {
             for (BpmProcessApproval approval : approvals) {
-                if (approval != null && approval.getType() != null && approval.getType() == -1) {
+                if (approval != null && ApprovalActionType.PENDING.eq(approval.getType())) {
                     return approval.getTaskName();
                 }
             }
         }
         return null;
-    }
-
-    private String actionText(Integer type) {
-        if (type == null) {
-            return "处理";
-        }
-        switch (type) {
-            case 1:
-                return "发起";
-            case 2:
-                return "抄送";
-            case 3:
-                return "办理";
-            case 4:
-                return "驳回";
-            case 5:
-                return "认领";
-            case 6:
-                return "转办";
-            case 7:
-                return "委派";
-            case 8:
-                return "跳转";
-            case 9:
-                return "拿回";
-            case 16:
-                return "撤销";
-            case 17:
-                return "终止";
-            case 20:
-                return "自动通过";
-            case 21:
-                return "自动拒绝";
-            case 22:
-                return "自动驳回";
-            case 0:
-                return "评论";
-            default:
-                return "同意";
-        }
     }
 }

@@ -7,6 +7,7 @@ class UserProfile {
     required this.avatarUrl,
     required this.departmentName,
     required this.postName,
+    this.sex,
   });
 
   const UserProfile.empty()
@@ -16,7 +17,8 @@ class UserProfile {
         email = '',
         avatarUrl = '',
         departmentName = '',
-        postName = '';
+        postName = '',
+        sex = null;
 
   final String userId;
   final String nickname;
@@ -25,4 +27,5 @@ class UserProfile {
   final String avatarUrl;
   final String departmentName;
   final String postName;
+  final int? sex;
 }

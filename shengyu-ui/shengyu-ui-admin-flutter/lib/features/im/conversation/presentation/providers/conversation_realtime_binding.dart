@@ -17,6 +17,8 @@ import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/prof
 import 'package:shengyu_ui_admin_im/infrastructure/cache/im_cache_manager.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 
+bool _pendingSyncAfterReconnect = false;
+
 final groupMemberRemovedSignalProvider =
     StateProvider<GroupMemberRemovedSignal?>((ref) => null);
 
@@ -237,18 +239,16 @@ void _handleConversationSocketEvent(Ref ref, ImSocketEvent event) {
       _triggerConversationSyncWithTrailing(ref);
       break;
     case SocketEventTypes.reconnecting:
-      // 优化：重连事件不触发 sync，等待 authSucceeded 后再处理
-      // 避免在重连期间发送多余的请求
-      debugPrint('[ConversationRealtime] Skipping sync on reconnecting event');
+      // 标记断线重连，等待 authSucceeded 后立即触发一次增量会话同步，补齐断网期间漏推的消息
+      _pendingSyncAfterReconnect = true;
+      debugPrint('[ConversationRealtime] Reconnecting, will sync on authSucceeded');
       break;
     case SocketEventTypes.authSucceeded:
-      // 认证成功：仅初始化角标，不触发会话列表同步
-      // 原因：
-      // 1. 发送消息 → 本地已通过 upsertLocalMessage 更新会话列表
-      // 2. 接收消息 → WebSocket 的 conversationHint/Updated 事件已处理 sync
-      // 3. 首次进入应用 → 初始化时已经 load 过完整列表
-      // 4. 避免每次 authSucceeded 都触发不必要的 sync 请求风暴
       _initBadgeFromServer(ref);
+      if (_pendingSyncAfterReconnect) {
+        _pendingSyncAfterReconnect = false;
+        _triggerConversationSyncWithTrailing(ref);
+      }
       break;
     case SocketEventTypes.badgeUpdated:
       _handleBadgeUpdated(ref, event);
@@ -512,6 +512,7 @@ void _handleGroupLifecycleAction(
 
   if (action == 'group_member_removed') {
     final removedUserId =
+        payload['memberUserId']?.toString() ??
         payload['userId']?.toString() ??
         payload['memberId']?.toString() ??
         payload['removedUserId']?.toString() ??

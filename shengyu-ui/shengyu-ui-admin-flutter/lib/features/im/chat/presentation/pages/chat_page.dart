@@ -14,6 +14,8 @@ import 'package:shengyu_ui_admin_im/core/network/api_exception.dart';
 import 'package:shengyu_ui_admin_im/core/platform/local_file_size_loader.dart';
 import 'package:shengyu_ui_admin_im/core/platform/local_uri_bytes_loader.dart';
 import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_card_payload.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/pages/chat_settings_page.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/pages/group_settings_page.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/domain/entities/sticker_payload.dart';
@@ -1116,6 +1118,70 @@ class _ChatPageState extends ConsumerState<ChatPage>
                       onFavorite: () => _favoriteSelectedMessages(context),
                       onDelete: () => _deleteSelectedMessages(context),
                     )
+                  else if (BpmCardPayload.isOaAssistant(
+                    targetId: widget.args.targetId,
+                    title: widget.args.title,
+                  ))
+                    SafeArea(
+                      top: false,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surface,
+                          border: Border(
+                            top: BorderSide(
+                              color: Theme.of(context)
+                                  .dividerColor
+                                  .withValues(alpha: 0.4),
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextButton.icon(
+                                onPressed: () => context.push(
+                                  RoutePaths.bpmCenter,
+                                  extra: BpmTabKind.pending,
+                                ),
+                                icon: const Icon(
+                                  Icons.pending_actions_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('待我审批'),
+                              ),
+                            ),
+                            Expanded(
+                              child: TextButton.icon(
+                                onPressed: () =>
+                                    context.push(RoutePaths.bpmStart),
+                                icon: const Icon(
+                                  Icons.add_circle_outline,
+                                  size: 18,
+                                ),
+                                label: const Text('发起审批'),
+                              ),
+                            ),
+                            Expanded(
+                              child: TextButton.icon(
+                                onPressed: () => context.push(
+                                  RoutePaths.bpmCenter,
+                                  extra: BpmTabKind.myApplication,
+                                ),
+                                icon: const Icon(
+                                  Icons.dashboard_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('审批中心'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
                   else if (isReadOnly || groupRestrictionHint != null)
                     ChatReadonlyFooter(
                       hintText: isReadOnly
@@ -1735,6 +1801,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
     BuildContext context, {
     required Conversation? conversation,
   }) {
+    if (BpmCardPayload.isOaAssistant(
+      targetId: widget.args.targetId,
+      title: widget.args.title,
+    )) {
+      return '官方服务号';
+    }
     final typingText = _resolveTypingText(context, isGroupChat: false);
     if (typingText != null) {
       return typingText;

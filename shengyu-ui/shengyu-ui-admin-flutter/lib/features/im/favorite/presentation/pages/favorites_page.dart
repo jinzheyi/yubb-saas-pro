@@ -23,7 +23,7 @@ import 'package:shengyu_ui_admin_im/shared/emoji/chat_emoji_catalog.dart';
 import 'package:shengyu_ui_admin_im/shared/emoji/chat_emoji_text.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_status.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/message_type.dart';
-import 'package:shengyu_ui_admin_im/shared/icons/shengyu_icon_font.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
 
@@ -87,17 +87,9 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     final strings = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: AppBar(
-        leading: IconButton(
-          icon: AppIcon(
-            AppIconKind.chevronLeft,
-            size: 22,
-            color: ThemeColors.headerIcon(context),
-          ),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        centerTitle: true,
-        title: Text(strings.favoritePageTitle),
+      appBar: ImSubPageAppBar(
+        title: strings.favoritePageTitle,
+        showBottomBorder: false,
       ),
       body: Column(
         children: [
@@ -114,67 +106,15 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     final strings = AppLocalizations.of(context);
     return Container(
       color: ThemeColors.surface(context),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
         children: [
           Expanded(
-            child: Container(
-              height: 36,
-              decoration: BoxDecoration(
-                color: ThemeColors.searchBarBg(context),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    ShengyuIconFont.chaxun,
-                    size: 16,
-                    color: ThemeColors.searchIcon(context),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: ThemeColors.searchText(context),
-                      ),
-                      onSubmitted: (_) => _search(reset: true),
-                      decoration: InputDecoration(
-                        hintText: strings.favoriteSearchPlaceholder,
-                        border: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        isCollapsed: true,
-                        hintStyle: TextStyle(
-                          fontSize: 14,
-                          color: ThemeColors.searchHint(context),
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _searchController,
-                    builder: (context, value, _) {
-                      if (value.text.trim().isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      return InkWell(
-                        onTap: () => _search(reset: true),
-                        child: Icon(
-                          ShengyuIconFont.fasong,
-                          size: 16,
-                          color: ThemeColors.searchIcon(context),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+            child: SySearchBar(
+              controller: _searchController,
+              hintText: strings.favoriteSearchPlaceholder,
+              onSubmitted: (_) => _search(reset: true),
+              onClear: () => _search(reset: true),
             ),
           ),
         ],
@@ -183,62 +123,85 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
   }
 
   Widget _buildFilterBar() {
+    final strings = AppLocalizations.of(context);
     return Container(
-      color: ThemeColors.scaffoldBg(context),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final filter in _FavoriteFilter.values)
-            _FilterChip(
-              label: filter.label(AppLocalizations.of(context)),
+      color: ThemeColors.surface(context),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SizedBox(
+        height: 30,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          scrollDirection: Axis.horizontal,
+          itemCount: _FavoriteFilter.values.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, index) {
+            final filter = _FavoriteFilter.values[index];
+            return _FilterChip(
+              label: filter.label(strings),
               selected: _filter == filter,
               onTap: () => _changeFilter(filter),
-            ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
 
   Widget _buildDateFilter() {
     final strings = AppLocalizations.of(context);
-    return Container(
-      color: ThemeColors.surface(context),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: _DateFilterButton(
-              label: strings.chatHistoryStartTime,
-              value: _formatFilterDate(_startTime),
-              onTap: () => _pickDate(isStart: true),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _DateFilterButton(
-              label: strings.chatHistoryEndTime,
-              value: _formatFilterDate(_endTime),
-              onTap: () => _pickDate(isStart: false),
-            ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            onPressed: _resetFilters,
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              side: BorderSide.none,
-              backgroundColor: ThemeColors.surfaceDim(context),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          color: ThemeColors.surface(context),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: _DateFilterButton(
+                  label: strings.chatHistoryStartTime,
+                  value: _formatFilterDate(_startTime),
+                  onTap: () => _pickDate(isStart: true),
+                ),
               ),
-              foregroundColor: ThemeColors.textPrimary(context),
-            ),
-            child: Text(strings.resetAction),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DateFilterButton(
+                  label: strings.chatHistoryEndTime,
+                  value: _formatFilterDate(_endTime),
+                  onTap: () => _pickDate(isStart: false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: _resetFilters,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  backgroundColor: ThemeColors.surface(context),
+                  foregroundColor: ThemeColors.textSecondary(context),
+                  side: BorderSide(
+                    color: ThemeColors.divider(context).withValues(alpha: 0.9),
+                    width: 0.8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: Text(
+                  strings.resetAction,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        Divider(
+          height: 0.6,
+          thickness: 0.6,
+          color: ThemeColors.divider(context).withValues(alpha: 0.85),
+        ),
+      ],
     );
   }
 
@@ -281,12 +244,16 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
         return RepaintBoundary(
           key: ValueKey('fav_${item.favoriteId}_${item.messageId}'),
           child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: ThemeColors.surface(context),
-            borderRadius: BorderRadius.circular(12),
-          ),
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: ThemeColors.surface(context),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: ThemeColors.divider(context).withValues(alpha: 0.75),
+                width: 0.8,
+              ),
+            ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1657,27 +1624,33 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(8),
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: selected
-                ? ThemeColors.activeBg(context)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
+                ? ImBrandColors.primary.withValues(alpha: 0.12)
+                : ThemeColors.surfaceDim(context),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected
+                  ? ImBrandColors.primary.withValues(alpha: 0.25)
+                  : ThemeColors.divider(context).withValues(alpha: 0.65),
+              width: 0.6,
+            ),
           ),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               color: selected
-                  ? ThemeColors.categoryActiveText(context)
-                  : ThemeColors.categoryInactiveText(context),
+                  ? ImBrandColors.textColor(context, ImBrandColors.primary)
+                  : ThemeColors.textSecondary(context),
             ),
           ),
         ),

@@ -177,7 +177,7 @@ const iconAvatar = useIcon({ icon: 'ep:avatar' })
 const iconLock = useIcon({ icon: 'ep:lock' })
 const formLogin = ref<any>()
 const { validForm } = useFormValid(formLogin)
-const { getLoginState } = useLoginState()
+const { getLoginState, setLoginState } = useLoginState()
 const { loginConfig } = useLoginConfig()
 const { push } = useRouter()
 const permissionStore = usePermissionStore()
@@ -308,7 +308,7 @@ const handleLogin = async (params) => {
     }
     // 判断是否为SSO登录
     if (redirect.indexOf('sso') !== -1) {
-      window.location.href = window.location.href.replace('/login?redirect=', '')
+      window.location.href = decodeURIComponent(redirect)
     } else {
       push({ path: redirect || permissionStore.addRouters[0].path })
     }
@@ -319,6 +319,7 @@ const handleLogin = async (params) => {
 }
 
 onMounted(() => {
+  setLoginState(LoginStateEnum.LOGIN)
   getCookie()
   tryLogin()
 })

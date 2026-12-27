@@ -18,7 +18,9 @@ import com.shengyu.module.bpm.controller.admin.vo.dto.TaskCirculateViewDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskJumpDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskReclaimDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskRefuseDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.TaskRemoveActorDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferDTO;
+import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BatchExecuteResultVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.PendingApprovalTaskVO;
@@ -28,6 +30,7 @@ import com.shengyu.module.bpm.controller.admin.vo.vo.TaskApprovalVO;
 import com.shengyu.module.bpm.service.IBpmProcessTaskService;
 import com.shengyu.framework.bpm.core.core.ApiController;
 import com.shengyu.framework.bpm.core.core.PageParam;
+import com.shengyu.framework.bpm.common.enums.ApprovalActionType;
 import com.shengyu.framework.bpm.common.enums.TaskType;
 import com.shengyu.module.bpm.dal.dataobject.BpmProcessApproval;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,6 +40,7 @@ import java.util.Map;
 import lombok.AllArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -115,6 +119,11 @@ public class ProcessTaskController extends ApiController {
     @PostMapping("/process/approvals")
     public CommonResult<List<BpmProcessApproval>> processApprovals(@Validated @RequestBody ProcessInfoDTO dto) {
         return CommonResult.success(processTaskService.processApprovals(dto));
+    }
+    @Operation(summary ="审批动作类型字典元数据（全链路权威枚举）")
+    @GetMapping("/approval-action-types")
+    public CommonResult<List<ApprovalActionType.Meta>> approvalActionTypes() {
+        return CommonResult.success(ApprovalActionType.toMetaList());
     }
     @Operation(summary ="以前的节点名称列表")
     //@RequiresPermissions("flw:processTask:previousNodes")
@@ -223,6 +232,16 @@ public class ProcessTaskController extends ApiController {
     @PostMapping("/append-node")
     public CommonResult<Boolean> appendNode(@Validated @RequestBody TaskAppendNodeDTO dto) {
         return CommonResult.success(processTaskService.appendNode(dto, false));
+    }
+    @Operation(summary ="查询当前任务可减签审批人列表")
+    @GetMapping("/actors/{taskId}")
+    public CommonResult<List<BpmTaskActor>> listTaskActors(@PathVariable("taskId") Long taskId) {
+        return CommonResult.success(processTaskService.listTaskActors(taskId));
+    }
+    @Operation(summary ="审批减签（移除部分审批人，至少保留一位）")
+    @PostMapping("/remove-actor")
+    public CommonResult<Boolean> removeTaskActor(@Validated @RequestBody TaskRemoveActorDTO dto) {
+        return CommonResult.success(processTaskService.removeTaskActor(dto, false));
     }
     @Operation(summary ="跳到指定节点任务")
     //@RequiresPermissions("flw:processTask:jump")

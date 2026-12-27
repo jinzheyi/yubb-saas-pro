@@ -22,6 +22,13 @@ class TenantInterceptor extends Interceptor {
       AppConfig.deviceIdHeader,
       session.deviceId,
     );
+    if (session.deviceType > 0) {
+      AppConfig.putHeader(
+        options.headers,
+        AppConfig.deviceTypeHeader,
+        session.deviceType.toString(),
+      );
+    }
     handler.next(options);
   }
 }

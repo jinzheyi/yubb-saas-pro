@@ -20,7 +20,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item :label="$t('ui.enabledStatus')">
+      <el-form-item :label="$t('ui.enabledStatus')" prop="status">
         <el-radio-group v-model="formData.status">
           <el-radio
             v-for="dict in getIntDictOptions(DICT_TYPE.COMMON_STATUS)"
@@ -38,7 +38,7 @@
         <el-input v-model="formData.apiKey" :placeholder="$t('v.k0680')" />
       </el-form-item>
       <el-form-item :label="$t('v.k0515')" prop="apiSecret">
-        <el-input v-model="formData.apiSecret" :placeholder="$t('v.k0678')" />
+        <el-input v-model="formData.apiSecret" type="password" show-password :placeholder="$t('v.k0678')" />
       </el-form-item>
       <el-form-item :label="$t('v.k0520')" prop="callbackUrl">
         <el-input v-model="formData.callbackUrl" :placeholder="$t('v.k0681')" />

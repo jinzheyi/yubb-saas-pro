@@ -15,7 +15,7 @@ import com.shengyu.framework.datapermission.core.annotation.DataPermission;
 import com.shengyu.module.platform.api.tenant.TenantMenuApi;
 import com.shengyu.module.platform.api.tenant.dto.menu.TenantMenuListReqDTO;
 import com.shengyu.module.platform.api.tenant.dto.menu.TenantMenuRespDTO;
-import com.shengyu.module.system.api.permission.dto.DeptDataPermissionRespDTO;
+import com.shengyu.framework.common.pojo.DeptDataPermissionRespDTO;
 import com.shengyu.module.system.dal.dataobject.permission.RoleDO;
 import com.shengyu.module.system.dal.dataobject.permission.RoleMenuDO;
 import com.shengyu.module.system.dal.dataobject.permission.UserRoleDO;

@@ -813,6 +813,7 @@ class ImSocketClient {
   void _failAllPendingAcks(Object error) {
     final pending = Map<String, Completer<Map<String, dynamic>>>.from(_pendingAcks);
     _pendingAcks.clear();
+    _pendingAckMessageIds.clear();
     for (final completer in pending.values) {
       if (!completer.isCompleted) {
         completer.completeError(error);

@@ -117,18 +117,16 @@ class _ContactProfilePageState extends ConsumerState<ContactProfilePage> {
                           ),
                         ),
                       Container(
-                        margin: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-                        padding: const EdgeInsets.all(24),
+                        margin: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
                           color: ThemeColors.surface(context),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x14000000),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: ThemeColors.divider(context)
+                                .withValues(alpha: 0.85),
+                            width: 0.8,
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -136,11 +134,11 @@ class _ContactProfilePageState extends ConsumerState<ContactProfilePage> {
                               name: displayName,
                               avatarUrl: _profile?.avatarUrl,
                               seed: widget.userId,
-                              size: 64,
-                              borderRadius: 16,
-                              fontSize: 24,
+                              size: 56,
+                              borderRadius: 10,
+                              fontSize: 22,
                             ),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,22 +149,24 @@ class _ContactProfilePageState extends ConsumerState<ContactProfilePage> {
                                         child: Text(
                                           displayName,
                                           style: TextStyle(
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.w700,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w600,
                                             color: ThemeColors.textPrimary(
                                               context,
                                             ),
                                           ),
                                         ),
                                       ),
-                                      if (_profile?.sex != null) ...[
+                                      // 后端 SexEnum: 1=男, 2=女, 3=未知
+                                      if (_profile?.sex == 1 ||
+                                          _profile?.sex == 2) ...[
                                         const SizedBox(width: 8),
                                         Icon(
-                                          _profile!.sex == 0
+                                          _profile!.sex == 1
                                               ? Icons.male
                                               : Icons.female,
                                           size: 18,
-                                          color: _profile!.sex == 0
+                                          color: _profile!.sex == 1
                                               ? const Color(0xFF0EA5E9)
                                               : const Color(0xFFEC4899),
                                         ),

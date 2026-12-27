@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_card_payload.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/domain/entities/conversation.dart';
 import 'package:shengyu_ui_admin_im/infrastructure/cache/conversation_preview_cache.dart';
@@ -50,6 +51,10 @@ class ConversationTile extends ConsumerWidget {
     final conversation = this.conversation;
     final displayTitle = _displayTitle(conversation);
     final previewTokens = _buildPreviewTokens(strings, conversation);
+    final isOaAssistant = BpmCardPayload.isOaAssistant(
+      targetId: conversation.targetId,
+      title: conversation.title,
+    );
     final showGroupCount =
         conversation.conversationType == ConversationType.group &&
         conversation.groupMemberCount > 0;
@@ -125,6 +130,28 @@ class ConversationTile extends ConsumerWidget {
                                           ),
                                     ),
                                   ),
+                                  if (isOaAssistant) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF246BFD)
+                                            .withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Text(
+                                        '服务号',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF246BFD),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                   if (showGroupCount) ...[
                                     const SizedBox(width: 4),
                                     Text(

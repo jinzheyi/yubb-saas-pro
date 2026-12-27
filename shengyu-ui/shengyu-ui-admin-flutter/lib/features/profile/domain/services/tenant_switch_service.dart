@@ -3,20 +3,28 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shengyu_ui_admin_im/app/shell/global_badge_socket_binding.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_remote_data_source.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/auth/tenant_list_item_dto.dart';
 import 'package:shengyu_ui_admin_im/core/storage/storage_key_registry.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
+import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/active_conversation_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
+import 'package:shengyu_ui_admin_im/features/im/call/presentation/providers/livekit_call_session_coordinator.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
+import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/message_cache_queue_binding.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
-import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_realtime_binding.dart';
+import 'package:shengyu_ui_admin_im/features/im/device/presentation/providers/device_providers.dart';
+import 'package:shengyu_ui_admin_im/features/im/favorite/presentation/providers/favorite_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/providers/workbench_providers.dart';
+import 'package:shengyu_ui_admin_im/infrastructure/cache/conversation_preview_cache.dart';
 import 'package:shengyu_ui_admin_im/infrastructure/database/im_database.dart';
 
 /// 租户切换状态
@@ -157,8 +165,24 @@ class TenantSwitchService extends StateNotifier<TenantSwitchState> {
         tenantId: targetTenantId,
       );
 
-      // [2] 构造新的 AuthSession（使用 copyWith 保留设备信息）
+      // [1.5] 解析目标租户下真实的 userId（多租户下每个租户拥有独立 system_users.id）
+      String resolvedUserId = tokenDto.userId.trim();
+      if (resolvedUserId.isEmpty) {
+        try {
+          final permissionInfo = await remoteDataSource
+              .getPermissionInfoWithSession(
+                accessToken: tokenDto.accessToken,
+                tenantId: targetTenantId,
+              );
+          resolvedUserId = permissionInfo.userId.trim();
+        } catch (e) {
+          debugPrint('[TenantSwitchService] 获取新租户用户信息失败，回退旧 userId: $e');
+        }
+      }
+
+      // [2] 构造新的 AuthSession（更新 userId/token/tenantId，保留设备信息）
       final newSession = oldSession.copyWith(
+        userId: resolvedUserId.isNotEmpty ? resolvedUserId : oldSession.userId,
         accessToken: tokenDto.accessToken,
         refreshToken: tokenDto.refreshToken,
         tenantId: targetTenantId,
@@ -197,7 +221,19 @@ class TenantSwitchService extends StateNotifier<TenantSwitchState> {
 
   /// 清理租户作用域数据
   Future<void> _clearTenantScopedData(AuthSession oldSession) async {
-    // [0] 全量清理旧租户本地缓存（Drift SQLite + L1 内存缓存 + 预览缓存 + CursorVersionStore 游标/纪元）
+    // [0] 优先强制结束任何活跃的音视频通话、清空离线消息队列与会话预览缓存
+    try {
+      await ref
+          .read(liveKitCallSessionCoordinatorProvider)
+          .forceEndOnSessionTerminated();
+    } catch (_) {}
+    try {
+      ref.read(messageCacheQueueProvider).dispose();
+    } catch (_) {}
+    ConversationPreviewCache.instance.evictAll();
+    resetGlobalBadgeCooldown();
+
+    // [1] 全量清理旧租户本地缓存（Drift SQLite + L1 内存缓存 + 预览缓存 + CursorVersionStore 游标/纪元）
     try {
       final cacheManager = ref.read(unifiedCacheManagerProvider);
       await cacheManager.clearAllForUser(oldSession.userId);
@@ -285,14 +321,27 @@ class TenantSwitchService extends StateNotifier<TenantSwitchState> {
 
     // ========== 通讯录相关 ==========
     ref.invalidate(contactsPageControllerProvider);
+    ref.invalidate(contactsRemoteDataSourceProvider);
+    ref.invalidate(contactsRepositoryProvider);
+    ref.invalidate(contactProfileProvider);
     ref.invalidate(myDepartmentTreeProvider);
     ref.invalidate(organizationTreeProvider);
+    ref.invalidate(departmentMembersProvider);
     ref.invalidate(starContactsProvider);
     ref.invalidate(myGroupsProvider);
+    ref.invalidate(contactSearchProvider);
+    ref.invalidate(directConversationProvider);
 
-    // ========== 群组设置相关 ==========
+    // ========== 群组设置 / 收藏 / 设备 / 工作台 / BPM ==========
     ref.invalidate(groupSettingsRepositoryProvider);
+    ref.invalidate(groupSettingsControllerProvider);
+    ref.invalidate(groupMembersControllerProvider);
+    ref.invalidate(groupMembersFutureProvider);
     ref.invalidate(groupMemberRemovedSignalProvider);
+    ref.invalidate(favoritesControllerProvider);
+    ref.invalidate(deviceListProvider);
+    ref.invalidate(workbenchHomeProvider);
+    ref.invalidate(bpmPendingCountProvider);
 
     // ========== 角标相关 ==========
     ref.invalidate(badgeServiceProvider);

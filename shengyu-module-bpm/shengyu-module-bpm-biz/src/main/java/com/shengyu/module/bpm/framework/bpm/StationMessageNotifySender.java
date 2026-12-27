@@ -2,18 +2,22 @@ package com.shengyu.module.bpm.framework.bpm;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.text.CharSequenceUtil;
+import com.shengyu.framework.bpm.core.BpmEngine;
 import com.shengyu.framework.bpm.core.entity.BpmExtInstance;
+import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
 import com.shengyu.framework.bpm.core.mapper.BpmExtInstanceMapper;
 import com.shengyu.framework.bpm.core.notify.BpmNotifyMessage;
 import com.shengyu.framework.bpm.core.notify.BpmNotifySender;
 import com.shengyu.module.system.api.notify.NotifyMessageSendApi;
 import com.shengyu.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
 import java.util.HashSet;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -34,6 +38,10 @@ public class StationMessageNotifySender implements BpmNotifySender {
     private NotifyMessageSendApi notifyMessageSendApi;
     @Resource
     private BpmExtInstanceMapper bpmExtInstanceMapper;
+    @Autowired(required = false)
+    private BpmEngine bpmEngine;
+    @Autowired(required = false)
+    private BpmSystemUserHelper bpmSystemUserHelper;
 
     @Override
     public void send(BpmNotifyMessage message) {
@@ -43,12 +51,8 @@ public class StationMessageNotifySender implements BpmNotifySender {
         String processName = resolveProcessName(message.getInstanceId());
         String startUserName = CharSequenceUtil.isNotBlank(message.getStartUserName())
                 ? message.getStartUserName() : "未知用户";
-        Set<Long> sentUserIds = new HashSet<>();
-        for (String actorId : message.getAssigneeIds()) {
-            Long targetUserId = parseUserId(actorId);
-            if (targetUserId == null || !sentUserIds.add(targetUserId)) {
-                continue;
-            }
+        Set<Long> targetUserIds = resolveTargetUserIds(message);
+        for (Long targetUserId : targetUserIds) {
             try {
                 NotifySendSingleToUserReqDTO reqDTO = new NotifySendSingleToUserReqDTO();
                 reqDTO.setUserId(targetUserId);
@@ -63,6 +67,29 @@ public class StationMessageNotifySender implements BpmNotifySender {
                 log.warn("[send] 发送待办站内信失败, instanceId={}, userId={}", message.getInstanceId(), targetUserId, e);
             }
         }
+    }
+
+    private Set<Long> resolveTargetUserIds(BpmNotifyMessage message) {
+        if (message.getTaskId() != null && bpmEngine != null && bpmSystemUserHelper != null) {
+            try {
+                List<BpmTaskActor> actors = bpmEngine.queryService().getTaskActorsByTaskId(message.getTaskId());
+                if (CollUtil.isNotEmpty(actors)) {
+                    Set<Long> resolved = bpmSystemUserHelper.resolveTaskActorUserIds(actors);
+                    if (CollUtil.isNotEmpty(resolved)) {
+                        return resolved;
+                    }
+                }
+            } catch (Exception ignore) {
+            }
+        }
+        Set<Long> result = new HashSet<>();
+        for (String actorId : message.getAssigneeIds()) {
+            Long uid = parseUserId(actorId);
+            if (uid != null && uid > 0) {
+                result.add(uid);
+            }
+        }
+        return result;
     }
 
     private String resolveProcessName(Long instanceId) {

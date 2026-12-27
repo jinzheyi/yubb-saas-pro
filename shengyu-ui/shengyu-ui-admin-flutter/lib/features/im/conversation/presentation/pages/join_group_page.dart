@@ -9,6 +9,8 @@ import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/domain/entities/group_invite_verification_result.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
+import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 
@@ -61,16 +63,20 @@ class _JoinGroupPageState extends ConsumerState<JoinGroupPage> {
     final theme = Theme.of(context);
     final verified = _verified;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: AppBar(title: Text(strings.joinGroupAction)),
+      backgroundColor: ThemeColors.scaffoldBg(context),
+      appBar: ImSubPageAppBar(title: strings.joinGroupAction),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
+              color: ThemeColors.surface(context),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: ThemeColors.divider(context).withValues(alpha: 0.85),
+                width: 0.8,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,9 +84,9 @@ class _JoinGroupPageState extends ConsumerState<JoinGroupPage> {
                 Text(
                   strings.manualEntryTitle,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF202531),
+                    color: ThemeColors.textPrimary(context),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -88,12 +94,6 @@ class _JoinGroupPageState extends ConsumerState<JoinGroupPage> {
                   controller: _inputController,
                   decoration: InputDecoration(
                     hintText: strings.inputInviteCodeHint,
-                    filled: true,
-                    fillColor: const Color(0xFFF3F4F8),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
-                    ),
                   ),
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _handleManualVerify(),

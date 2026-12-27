@@ -21,7 +21,7 @@ import com.shengyu.module.platform.service.oauth2.PlatformOAuth2ApproveService;
 import com.shengyu.module.platform.service.oauth2.PlatformOAuth2ClientService;
 import com.shengyu.module.platform.service.oauth2.PlatformOAuth2GrantService;
 import com.shengyu.module.platform.service.oauth2.PlatformOAuth2TokenService;
-import com.shengyu.module.platform.util.oauth2.OAuth2Utils;
+import com.shengyu.framework.security.core.util.OAuth2Utils;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;

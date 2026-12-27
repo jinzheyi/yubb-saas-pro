@@ -83,8 +83,15 @@ class BpmAiServiceTest {
         assertEquals("重点关注金额", request.getCustomPrompt());
         assertEquals(1, request.getApprovalHistory().size());
         assertEquals("张三", request.getApprovalHistory().get(0).getActorName());
-        assertEquals("发起", request.getApprovalHistory().get(0).getAction());
+        assertEquals("发起申请", request.getApprovalHistory().get(0).getAction());
         assertEquals("请审批", request.getApprovalHistory().get(0).getComment());
+        // 验证 BpmProcessApproval 自描述字段与 ApprovalActionType 严格一致
+        assertEquals("START", history.getTypeKey());
+        assertEquals("发起申请", history.getTypeName());
+        assertEquals("success", history.getTypeTone());
+        assertEquals("PENDING", pending.getTypeKey());
+        assertEquals("审批中", pending.getTypeName());
+        assertEquals("primary", pending.getTypeTone());
     }
 
     @Test

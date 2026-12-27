@@ -14,6 +14,7 @@
 import { propTypes } from '@/utils/propTypes'
 import { uploadAvatar } from '@/api/system/user/profile'
 import { CropperAvatar } from '@/components/Cropper'
+import { useUserStore } from '@/store/modules/user'
 
 defineOptions({ name: 'UserAvatar' })
 
@@ -21,9 +22,13 @@ defineProps({
   img: propTypes.string.def('')
 })
 
+const userStore = useUserStore()
 const cropperRef = ref()
 const handelUpload = async ({ data }) => {
-  await uploadAvatar({ avatarFile: data })
+  const avatarUrl = await uploadAvatar({ avatarFile: data })
+  if (avatarUrl) {
+    await userStore.setUserAvatarAction(avatarUrl)
+  }
   cropperRef.value.close()
 }
 </script>
