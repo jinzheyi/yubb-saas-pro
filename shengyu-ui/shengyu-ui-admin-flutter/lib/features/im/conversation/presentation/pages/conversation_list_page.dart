@@ -163,11 +163,12 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
   Future<void> _handleResumeFromBackground() async {
     if (!mounted) return;
 
-    // 1. 检查 WebSocket 连接状态，如果断连则触发重连
+    // 1. 检查 WebSocket 连接状态，若正在连接/认证中则等待其完成，避免与 AppLifecycleManager 竞态重连
     final socketClient = ref.read(imSocketClientProvider);
-    if (socketClient.state != ImSocketConnectionState.connected) {
+    if (socketClient.state == ImSocketConnectionState.disconnected ||
+        socketClient.state == ImSocketConnectionState.invalidated) {
       debugPrint(
-        '[ConversationListPage] WebSocket not connected on resume, triggering reconnect',
+        '[ConversationListPage] WebSocket disconnected on resume, triggering reconnect',
       );
       unawaited(socketClient.reconnect());
     }

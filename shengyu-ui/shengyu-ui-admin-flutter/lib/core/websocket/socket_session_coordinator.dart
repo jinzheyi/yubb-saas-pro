@@ -77,21 +77,22 @@ class SocketSessionCoordinator {
 
     if (previousSession.tenantId != next.tenantId ||
         previousSession.userId != next.userId) {
-      await _socketClient.disconnect();
-      await _socketClient.connect();
-      await _socketClient.auth(next);
+      await _socketClient.reconnect(force: true, sessionOverride: next);
       return;
     }
 
     if (previousSession.accessToken != next.accessToken) {
-      await _socketClient.reauth(next);
+      if (_socketClient.state == ImSocketConnectionState.connected) {
+        await _socketClient.reauth(next);
+      } else {
+        await _socketClient.reconnect(force: true, sessionOverride: next);
+      }
       return;
     }
 
     if (_socketClient.state == ImSocketConnectionState.disconnected ||
         _socketClient.state == ImSocketConnectionState.invalidated) {
-      await _socketClient.connect();
-      await _socketClient.auth(next);
+      await _socketClient.reconnect(force: true, sessionOverride: next);
     }
   }
 
@@ -100,10 +101,9 @@ class SocketSessionCoordinator {
   /// 通知 App 进入后台
   void notifyAppBackgrounded() {
     debugPrint(
-      '[SocketSessionCoordinator] app backgrounded, marking connection stale',
+      '[SocketSessionCoordinator] app backgrounded, pausing heartbeat & marking stale',
     );
-    // 标记连接为 stale，但不立即断开
-    // 这样回到前台时可以快速检测是否需要重连
+    _socketClient.pauseHeartbeat();
     _isStale = true;
   }
 
@@ -116,13 +116,15 @@ class SocketSessionCoordinator {
   /// 检查连接是否 stale 并决定是否重连
   void checkAndReconnectIfStale() {
     debugPrint('[SocketSessionCoordinator] checking connection staleness');
-    if (_isStale) {
+    if (_isStale ||
+        _socketClient.state != ImSocketConnectionState.connected) {
       _isStale = false;
       forceReconnect();
     } else {
       debugPrint(
-        '[SocketSessionCoordinator] connection is fresh, no reconnect needed',
+        '[SocketSessionCoordinator] connection is fresh, resuming heartbeat probe',
       );
+      _socketClient.resumeHeartbeat();
     }
   }
 
@@ -136,14 +138,9 @@ class SocketSessionCoordinator {
         }
         return;
       }
-      // 如果当前已连接，先断开
-      if (_socketClient.state != ImSocketConnectionState.disconnected) {
-        await _socketClient.disconnect();
-      }
-      // transport 重连后必须重新 AUTH。仅 connect 会产生一条未认证连接，
-      // 服务端不会把它加入 userId -> session 路由，所有实时业务消息都会丢失。
-      await _socketClient.connect();
-      await _socketClient.auth(session);
+      // 无缝强制重连：不经过 disconnect()（避免触发 _manualDisconnect 及底部/顶部红条闪烁），
+      // 若本次重连遇瞬时抖动失败，ImSocketClient 会自动按指数退避继续重试。
+      await _socketClient.reconnect(force: true, sessionOverride: session);
       debugPrint(
         '[SocketSessionCoordinator] authenticated reconnect completed',
       );

@@ -142,7 +142,7 @@ class _ConnectionStatusNoticeBarState
           return const SizedBox.shrink();
         }
         return GestureDetector(
-          onTap: () => ref.read(imSocketClientProvider).reconnect(),
+          onTap: () => ref.read(imSocketClientProvider).reconnect(force: true),
           child: _buildNoticeBar(
             color: const Color(0xFFFFEBEE),
             textColor: const Color(0xFFC62828),

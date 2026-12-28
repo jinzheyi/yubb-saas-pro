@@ -13,6 +13,7 @@ import 'package:shengyu_ui_admin_im/core/websocket/socket_auth_payload_builder.d
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event_types.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_inbound_mapper.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_message_dispatcher.dart';
+import 'package:shengyu_ui_admin_im/core/websocket/socket_message_type.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_state.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -105,6 +106,9 @@ class ImSocketClient {
   Timer? _reconnectTimer;
   Completer<void>? _reconnectDelayCompleter;
   Future<void>? _reconnectFuture;
+  Future<void>? _connectFuture;
+  Future<void>? _authFuture;
+  Completer<void>? _probeCompleter;
   Completer<void>? _authCompleter;
   AuthSession? _activeSession;
 
@@ -113,6 +117,7 @@ class ImSocketClient {
   bool _allowReconnect = true;
   bool _disposed = false;
   int _reconnectAttempts = 0;
+  int _connectionEpoch = 0;
 
   // ACK tracking: pending requests keyed by clientMessageId
   final Map<String, Completer<Map<String, dynamic>>> _pendingAcks =
@@ -139,52 +144,89 @@ class ImSocketClient {
     if (_disposed) {
       return;
     }
-    if (_state == ImSocketConnectionState.connected ||
-        _state == ImSocketConnectionState.connecting ||
-        _state == ImSocketConnectionState.authenticating ||
-        _state == ImSocketConnectionState.reauthenticating) {
+    final inflight = _connectFuture;
+    if (inflight != null) {
+      return inflight;
+    }
+    if (_channel != null &&
+        (_state == ImSocketConnectionState.connected ||
+            _state == ImSocketConnectionState.connecting ||
+            _state == ImSocketConnectionState.authenticating ||
+            _state == ImSocketConnectionState.reauthenticating)) {
       return;
     }
 
-    _manualDisconnect = false;
-    _allowReconnect = true;
-    await _closeChannel();
-    if (AppConfig.isLocalEnv) {
-      await AppConfig.refreshLocalHost();
-    }
-    final resolvedSocketUrl = _socketUrlResolver?.call() ?? _socketUrl;
-    _setState(ImSocketConnectionState.connecting);
-    _dispatcher.dispatch(
-      ImSocketEvent(
-        type: SocketEventTypes.connectRequested,
-        payload: {'socketUrl': resolvedSocketUrl},
-      ),
-    );
-    final channel = _channelFactory(Uri.parse(resolvedSocketUrl));
-    _channel = channel;
-
-    // ===== 企业级：等待 WebSocket ready，并加超时保护防止断网恢复期间底层 Socket 无限挂起 =====
+    final completer = Completer<void>();
+    _connectFuture = completer.future;
     try {
-      await channel.ready.timeout(const Duration(seconds: 8));
-    } catch (error) {
-      if (identical(_channel, channel)) {
-        _channel = null;
+      _manualDisconnect = false;
+      _allowReconnect = true;
+      await _closeChannel();
+      if (AppConfig.isLocalEnv) {
+        await AppConfig.refreshLocalHost();
       }
-      unawaited(channel.sink.close().catchError((_) {}));
-      rethrow;
-    }
+      final resolvedSocketUrl = _socketUrlResolver?.call() ?? _socketUrl;
+      final epoch = ++_connectionEpoch;
+      _setState(ImSocketConnectionState.connecting);
+      _dispatcher.dispatch(
+        ImSocketEvent(
+          type: SocketEventTypes.connectRequested,
+          payload: {'socketUrl': resolvedSocketUrl},
+        ),
+      );
+      final channel = _channelFactory(Uri.parse(resolvedSocketUrl));
+      _channel = channel;
 
-    _channelSubscription = channel.stream.listen(
-      _handleInboundFrame,
-      onError: _handleTransportError,
-      onDone: _handleTransportClosed,
-      cancelOnError: true,
-    );
-    _setState(ImSocketConnectionState.connected);
-    _dispatcher.dispatch(const ImSocketEvent(type: SocketEventTypes.connected));
+      // ===== 企业级：等待 WebSocket ready，并加超时保护防止断网恢复期间底层 Socket 无限挂起 =====
+      try {
+        await channel.ready.timeout(const Duration(seconds: 8));
+      } catch (error) {
+        if (identical(_channel, channel)) {
+          _channel = null;
+        }
+        unawaited(channel.sink.close().catchError((_) {}));
+        rethrow;
+      }
+
+      if (_disposed || _manualDisconnect || epoch != _connectionEpoch) {
+        if (identical(_channel, channel)) {
+          _channel = null;
+        }
+        unawaited(channel.sink.close().catchError((_) {}));
+        return;
+      }
+
+      _channelSubscription = channel.stream.listen(
+        (data) {
+          if (epoch == _connectionEpoch) {
+            _handleInboundFrame(data);
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (epoch == _connectionEpoch) {
+            _handleTransportError(error, stackTrace);
+          }
+        },
+        onDone: () {
+          if (epoch == _connectionEpoch) {
+            _handleTransportClosed();
+          }
+        },
+        cancelOnError: true,
+      );
+      _dispatcher.dispatch(
+        const ImSocketEvent(type: SocketEventTypes.connected),
+      );
+    } finally {
+      _connectFuture = null;
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    }
   }
 
   Future<void> disconnect() async {
+    _connectionEpoch++;
     _manualDisconnect = true;
     _allowReconnect = false;
     _activeSession = null;
@@ -202,26 +244,46 @@ class ImSocketClient {
   }
 
   Future<void> auth(AuthSession session) async {
-    if (session.accessToken.isEmpty) {
+    if (session.accessToken.isEmpty || _disposed) {
       return;
     }
-    _activeSession = session;
-    if (_channel == null) {
-      await connect();
+    final inflight = _authFuture;
+    if (inflight != null) {
+      return inflight;
     }
-    _setState(ImSocketConnectionState.authenticating);
-    _authCompleter = Completer<void>();
-    _sendEnvelope(_authPayloadBuilder.buildProbeEnvelope(session));
-    _dispatcher.dispatch(
-      ImSocketEvent(
-        type: SocketEventTypes.authRequested,
-        payload: _authPayloadBuilder.buildAuthEnvelope(session),
-      ),
-    );
-    _sendEnvelope(_authPayloadBuilder.buildAuthEnvelope(session));
-    final success = await _awaitAuthResult();
-    if (!success) {
-      throw TimeoutException('Socket auth timeout', AppConfig.socketAuthTimeout);
+
+    final completer = Completer<void>();
+    _authFuture = completer.future;
+    try {
+      _activeSession = session;
+      if (_channel == null) {
+        await connect();
+      }
+      if (_channel == null || _disposed || _manualDisconnect) {
+        return;
+      }
+      _setState(ImSocketConnectionState.probing);
+      _probeCompleter = Completer<void>();
+      _sendEnvelope(_authPayloadBuilder.buildProbeEnvelope(session));
+      await _awaitProbeResult();
+      if (_channel == null || _disposed || _manualDisconnect) {
+        return;
+      }
+      _setState(ImSocketConnectionState.authenticating);
+      _authCompleter = Completer<void>();
+      _dispatcher.dispatch(
+        ImSocketEvent(
+          type: SocketEventTypes.authRequested,
+          payload: _authPayloadBuilder.buildAuthEnvelope(session),
+        ),
+      );
+      _sendEnvelope(_authPayloadBuilder.buildAuthEnvelope(session));
+      await _awaitAuthResult();
+    } finally {
+      _authFuture = null;
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
     }
   }
 
@@ -326,7 +388,11 @@ class ImSocketClient {
         _setState(ImSocketConnectionState.invalidated);
         break;
       default:
-        _setState(ImSocketConnectionState.disconnected);
+        _setState(
+          _allowReconnect
+              ? ImSocketConnectionState.reconnectWaiting
+              : ImSocketConnectionState.disconnected,
+        );
         break;
     }
   }
@@ -380,6 +446,14 @@ class ImSocketClient {
 
   void handleInboundJson(Map<String, dynamic> json) {
     _clearHeartbeatTimeout();
+    final header = json['header'];
+    if (header is Map<String, dynamic>) {
+      final mt = (header['messageType'] as num?)?.toInt();
+      if (mt == SocketMessageType.probeResp) {
+        _completeProbeSuccessfully();
+        return;
+      }
+    }
     // 尝试解析为 ACK 响应
     if (_tryResolveAck(json)) {
       return;
@@ -455,22 +529,36 @@ class ImSocketClient {
     );
     _authCompleter = Completer<void>();
     _sendEnvelope(_authPayloadBuilder.buildAuthEnvelope(session));
-    final success = await _awaitAuthResult();
-    if (!success) {
-      throw TimeoutException('Socket auth timeout', AppConfig.socketAuthTimeout);
-    }
+    await _awaitAuthResult();
   }
 
-  Future<void> reconnect() async {
-    if (_disposed || _manualDisconnect || !_allowReconnect) {
+  Future<void> reconnect({bool force = false, AuthSession? sessionOverride}) async {
+    if (_disposed) {
       return;
     }
-    if (_state == ImSocketConnectionState.connected && _channel != null) {
+    if (!force && (_manualDisconnect || !_allowReconnect)) {
       return;
     }
-    final session = _activeSession;
+    if (!force &&
+        _channel != null &&
+        (_state == ImSocketConnectionState.connected ||
+            _state == ImSocketConnectionState.connecting ||
+            _state == ImSocketConnectionState.authenticating ||
+            _state == ImSocketConnectionState.reauthenticating)) {
+      return;
+    }
+    final session = sessionOverride ?? _activeSession;
     if (session == null || !session.isAuthenticated) {
       return;
+    }
+    _activeSession = session;
+    if (force) {
+      _manualDisconnect = false;
+      _allowReconnect = true;
+      _connectionEpoch++;
+      _clearHeartbeatTimers();
+      _completeAuthWithError(StateError('Socket reconnecting'));
+      await _closeChannel();
     }
     // 取消正在等待的退避定时器，并重置重连计数，确保网络恢复后立即重连
     _cancelReconnectTimer();
@@ -481,6 +569,22 @@ class ImSocketClient {
     _reconnectAttempts = 0;
     _emitReconnectAttempts();
     await _scheduleReconnect(immediate: true);
+  }
+
+  /// 暂停心跳定时器（进入后台时调用，防止系统冻结定时器后回前台瞬间误判超时）
+  void pauseHeartbeat() {
+    _clearHeartbeatTimers();
+  }
+
+  /// 恢复心跳并立即发送一次探活包
+  void resumeHeartbeat() {
+    if (_disposed || _manualDisconnect || _channel == null) {
+      return;
+    }
+    if (_state != ImSocketConnectionState.connected) {
+      return;
+    }
+    _startHeartbeat(sendImmediately: true);
   }
 
   Future<bool> sendEnvelope(
@@ -576,21 +680,37 @@ class ImSocketClient {
     }
   }
 
-  Future<bool> _awaitAuthResult() async {
-    final completer = _authCompleter;
+  Future<void> _awaitProbeResult() async {
+    final completer = _probeCompleter;
     if (completer == null) {
-      return true;
+      return;
     }
     try {
       await completer.future.timeout(AppConfig.socketAuthTimeout);
-      return true;
     } on TimeoutException {
-      _completeAuthWithError(
-        TimeoutException('Socket auth timeout', AppConfig.socketAuthTimeout),
+      final err = TimeoutException(
+        'Socket probe timeout',
+        AppConfig.socketAuthTimeout,
       );
-      return false;
-    } catch (error) {
-      return false;
+      _completeProbeWithError(err);
+      throw err;
+    }
+  }
+
+  Future<void> _awaitAuthResult() async {
+    final completer = _authCompleter;
+    if (completer == null) {
+      return;
+    }
+    try {
+      await completer.future.timeout(AppConfig.socketAuthTimeout);
+    } on TimeoutException {
+      final err = TimeoutException(
+        'Socket auth timeout',
+        AppConfig.socketAuthTimeout,
+      );
+      _completeAuthWithError(err);
+      throw err;
     }
   }
 
@@ -605,6 +725,7 @@ class ImSocketClient {
   }
 
   void _handleTransportError(Object error, StackTrace stackTrace) {
+    debugPrint('[ImSocketClient] transport error: $error');
     _clearHeartbeatTimers();
     _completeAuthWithError(error);
     _failAllPendingAcks(error);
@@ -613,6 +734,9 @@ class ImSocketClient {
   }
 
   void _handleTransportClosed() {
+    debugPrint(
+      '[ImSocketClient] transport closed (state=$_state, manual=$_manualDisconnect, closeCode=${_channel?.closeCode}, reason=${_channel?.closeReason})',
+    );
     _clearHeartbeatTimers();
     if (_authCompleter != null) {
       _completeAuthWithError(StateError('Socket transport closed'));
@@ -745,9 +869,9 @@ class ImSocketClient {
     _reconnectDelayCompleter = null;
   }
 
-  void _startHeartbeat() {
+  void _startHeartbeat({bool sendImmediately = false}) {
     _clearHeartbeatTimers();
-    _heartbeatTimer = Timer.periodic(AppConfig.socketHeartbeatInterval, (_) {
+    void sendPing() {
       if (_disposed || _channel == null) {
         _clearHeartbeatTimers();
         return;
@@ -763,7 +887,15 @@ class ImSocketClient {
         AppConfig.socketHeartbeatTimeout,
         notifyHeartbeatTimeout,
       );
-    });
+    }
+
+    if (sendImmediately) {
+      sendPing();
+    }
+    _heartbeatTimer = Timer.periodic(
+      AppConfig.socketHeartbeatInterval,
+      (_) => sendPing(),
+    );
   }
 
   void _clearHeartbeatTimers() {
@@ -780,10 +912,14 @@ class ImSocketClient {
   Future<void> _closeChannel() async {
     final subscription = _channelSubscription;
     _channelSubscription = null;
-    await subscription?.cancel();
     final channel = _channel;
     _channel = null;
-    await channel?.sink.close();
+    try {
+      await subscription?.cancel();
+    } catch (_) {}
+    try {
+      await channel?.sink.close();
+    } catch (_) {}
   }
 
   void _sendEnvelope(Map<String, Object?> envelope) {
@@ -792,6 +928,22 @@ class ImSocketClient {
       throw StateError('Socket channel is not connected');
     }
     channel.sink.add(jsonEncode(envelope));
+  }
+
+  void _completeProbeSuccessfully() {
+    final completer = _probeCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+    _probeCompleter = null;
+  }
+
+  void _completeProbeWithError(Object error) {
+    final completer = _probeCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.completeError(error);
+    }
+    _probeCompleter = null;
   }
 
   void _completeAuthSuccessfully() {
@@ -803,6 +955,7 @@ class ImSocketClient {
   }
 
   void _completeAuthWithError(Object error) {
+    _completeProbeWithError(error);
     final completer = _authCompleter;
     if (completer != null && !completer.isCompleted) {
       completer.completeError(error);
