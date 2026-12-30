@@ -162,6 +162,13 @@ class BpmCardPayload {
     if (incomingRev > 0 && incomingRev <= rev) {
       return this;
     }
+    final nextCardState =
+        (payload['cardState']?.toString().trim().isNotEmpty == true)
+            ? payload['cardState']!.toString().trim().toUpperCase()
+            : cardState;
+    final nextAllowQuickApprove = payload.containsKey('allowQuickApprove')
+        ? payload['allowQuickApprove'] == true
+        : (nextCardState == 'PENDING' ? allowQuickApprove : false);
     return BpmCardPayload(
       cardType: cardType,
       instanceId: instanceId,
@@ -172,16 +179,14 @@ class BpmCardPayload {
       nodeName: nodeName,
       urgent: urgent,
       fields: fields,
-      cardState: (payload['cardState']?.toString().trim().isNotEmpty == true)
-          ? payload['cardState']!.toString().trim().toUpperCase()
-          : cardState,
+      cardState: nextCardState,
       cardStateText:
           (payload['cardStateText']?.toString().trim().isNotEmpty == true)
               ? payload['cardStateText']!.toString().trim()
               : cardStateText,
       processedBy: payload['processedBy']?.toString() ?? processedBy,
       processedTime: payload['processedTime']?.toString() ?? processedTime,
-      allowQuickApprove: payload['allowQuickApprove'] == true,
+      allowQuickApprove: nextAllowQuickApprove,
       hasRequiredSubForm: hasRequiredSubForm,
       hasRequiredEditableField: hasRequiredEditableField,
       expireTime: expireTime,

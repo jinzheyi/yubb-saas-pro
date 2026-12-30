@@ -116,3 +116,43 @@
     margin-top: 8px;
   }
 }
+
+/* 移动端卡片式子表紧凑排版：防止字段 label 与余额文本被挤压裁切 */
+@media (max-width: 768px) {
+  .Everright-formEditor-SubformLayout {
+    .Everright-formEditor-SubformLayout__item {
+      padding: 10px;
+      margin-bottom: 10px;
+      border: 1px solid var(--el-border-color-lighter, #e2e8f0);
+      border-radius: 10px;
+      background: var(--el-bg-color, #ffffff);
+
+      [data-layout-type="subform"] {
+        padding-left: 36px;
+      }
+    }
+
+    .Everright-formEditor-SubformLayout__button {
+      width: 32px;
+      left: 6px;
+      top: 10px;
+    }
+
+    .el-form-item {
+      margin-bottom: 10px;
+    }
+
+    .el-form-item__label {
+      margin-bottom: 4px;
+      font-size: 13px;
+      color: var(--el-text-color-regular, #475569);
+    }
+
+    .el-textarea__inner {
+      min-height: 76px !important;
+      white-space: pre-wrap !important;
+      word-break: break-word !important;
+      line-height: 1.5;
+    }
+  }
+}

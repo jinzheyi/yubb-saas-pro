@@ -76,8 +76,13 @@
   });
 
   const calendarFormatter = (day) => {
-    if (!linkCalendar.value || !day?.date) return day;
+    if (!day?.date) return day;
     const d = dayjs(day.date);
+    if (d.isSame(dayjs(), 'day')) {
+      day.topInfo = '今天';
+      day.className = 'er-cal-today';
+    }
+    if (!linkCalendar.value) return day;
     ensureCalendarYear(d.year());
     const cfg = workCalendarMap.value[d.format('YYYY-MM-DD')];
     if (cfg?.dayType === 1) {
@@ -198,4 +203,13 @@
   <van-calendar ref="calendar" v-if="params.type === 'daterange'" v-bind="params" :formatter="calendarFormatter" v-model:show="showPicker" type="range" @confirm="onConfirm" />
 </template>
 
-<style scoped></style>
+<style scoped>
+:deep(.er-cal-today) {
+  color: #2563eb;
+  font-weight: 600;
+}
+:deep(.er-cal-today .van-calendar__top-info) {
+  color: #2563eb;
+  font-weight: 600;
+}
+</style>

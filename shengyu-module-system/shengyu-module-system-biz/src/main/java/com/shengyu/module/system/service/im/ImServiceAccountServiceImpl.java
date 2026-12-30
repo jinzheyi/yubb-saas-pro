@@ -144,11 +144,15 @@ public class ImServiceAccountServiceImpl implements ImServiceAccountApi {
                 imBadgeService.pushBadgeUpdate(userId);
 
                 // 下发 SYSTEM_NOTIFY(action="bpm_card_updated") 通知多端立即刷新工作台待办数与审批列表
+                // 必须携带 rev、cardStateText 与 allowQuickApprove，避免客户端在卡片刚送达时误覆盖快捷审批按钮状态
                 String notifyJson = JSONUtil.createObj()
                         .set("action", "bpm_card_updated")
+                        .set("rev", rev)
                         .set("instanceId", reqDTO.getInstanceId() != null ? String.valueOf(reqDTO.getInstanceId()) : "")
                         .set("taskId", reqDTO.getTaskId() != null ? String.valueOf(reqDTO.getTaskId()) : "")
                         .set("cardState", reqDTO.getCardState())
+                        .set("cardStateText", reqDTO.getCardStateText())
+                        .set("allowQuickApprove", Boolean.TRUE.equals(reqDTO.getAllowQuickApprove()))
                         .toString();
                 messageSender.sendToUserWithExtra(
                         userId,
