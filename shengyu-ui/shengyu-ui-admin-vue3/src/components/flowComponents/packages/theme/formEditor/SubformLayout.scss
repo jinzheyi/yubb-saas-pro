@@ -117,25 +117,54 @@
   }
 }
 
-/* 移动端卡片式子表紧凑排版：防止字段 label 与余额文本被挤压裁切 */
+/* 移动端卡片式子表紧凑排版：标签置顶、控件全宽，防止字段名折行与步进器竖向挤压 */
 @media (max-width: 768px) {
   .Everright-formEditor-SubformLayout {
     .Everright-formEditor-SubformLayout__item {
-      padding: 10px;
+      padding: 12px 10px 10px;
       margin-bottom: 10px;
       border: 1px solid var(--el-border-color-lighter, #e2e8f0);
       border-radius: 10px;
       background: var(--el-bg-color, #ffffff);
 
       [data-layout-type="subform"] {
-        padding-left: 36px;
+        padding-left: 0;
+        padding-top: 32px;
       }
     }
 
     .Everright-formEditor-SubformLayout__button {
-      width: 32px;
-      left: 6px;
-      top: 10px;
+      width: auto;
+      left: 10px;
+      top: 8px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .van-field {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 8px 4px;
+    }
+
+    .van-field__label {
+      width: 100% !important;
+      margin-right: 0;
+      margin-bottom: 4px;
+      font-size: 13px;
+      white-space: nowrap;
+      color: var(--el-text-color-regular, #475569);
+    }
+
+    .van-field__value,
+    .van-field__body {
+      width: 100%;
+    }
+
+    .van-stepper {
+      display: inline-flex;
+      flex-direction: row;
+      white-space: nowrap;
     }
 
     .el-form-item {
