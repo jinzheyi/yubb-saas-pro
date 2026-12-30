@@ -55,6 +55,7 @@ class DeviceListController extends StateNotifier<DeviceListState> {
   final DeviceRemoteDataSource _dataSource;
 
   Future<void> load() async {
+    if (!mounted) return;
     if (state.devices.isEmpty) {
       state = state.copyWith(
         status: DeviceListStatus.loading,
@@ -63,12 +64,14 @@ class DeviceListController extends StateNotifier<DeviceListState> {
     }
     try {
       final devices = await _dataSource.getDeviceList();
+      if (!mounted) return;
       state = state.copyWith(
         status: DeviceListStatus.ready,
         devices: devices,
         error: null,
       );
     } catch (error, stackTrace) {
+      if (!mounted) return;
       if (state.devices.isEmpty) {
         state = state.copyWith(
           status: DeviceListStatus.failed,

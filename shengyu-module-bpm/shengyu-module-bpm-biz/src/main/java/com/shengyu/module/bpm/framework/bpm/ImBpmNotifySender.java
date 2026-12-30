@@ -89,9 +89,11 @@ public class ImBpmNotifySender implements BpmNotifySender {
         String processName = resolveProcessName(ext, message.getInstanceId());
         Map<String, Object> variables = parseVariables(his);
         String title = resolveTitle(message.getInstanceId(), variables, processName);
-        String applicantName = CharSequenceUtil.isNotBlank(message.getStartUserName())
-                ? message.getStartUserName()
-                : (his != null && CharSequenceUtil.isNotBlank(his.getCreateBy()) ? his.getCreateBy() : "申请人");
+        // 优先使用流程实例主表记录的真实发起人（sy_bpm_his_instance.create_by），
+        // 避免任务创建事件中上游节点操作人覆盖“发起人”展示文案。
+        String applicantName = (his != null && CharSequenceUtil.isNotBlank(his.getCreateBy()))
+                ? his.getCreateBy()
+                : (CharSequenceUtil.isNotBlank(message.getStartUserName()) ? message.getStartUserName() : "申请人");
         String nodeName = CharSequenceUtil.isNotBlank(message.getTaskName()) ? message.getTaskName() : "审批节点";
         boolean urgent = isUrgent(variables);
         boolean hasRequiredSubForm = checkHasRequiredSubForm(message.getInstanceId(), message.getTaskKey());
