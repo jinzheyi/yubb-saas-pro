@@ -2,7 +2,7 @@ package com.shengyu.module.bpm.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.shengyu.framework.bpm.core.WorkCalendarService;
-import com.shengyu.framework.bpm.core.impl.DefaultWorkCalendarService;
+import com.shengyu.framework.bpm.kernel.support.SyBpmWorkCalendarService;
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmWorkCalendarSaveDTO;
@@ -40,7 +40,7 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
     private BpmWorkCalendarMapper bpmWorkCalendarMapper;
 
     /** core 默认周末规则，用于未配置日期或异常兜底 */
-    private final DefaultWorkCalendarService fallback = new DefaultWorkCalendarService();
+    private final SyBpmWorkCalendarService fallback = new SyBpmWorkCalendarService();
 
     /** tenantId -> 日期类型映射缓存 */
     private final ConcurrentHashMap<Long, CalendarCache> cache = new ConcurrentHashMap<>();
