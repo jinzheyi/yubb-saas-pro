@@ -106,33 +106,37 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
     // 设备预取都可能同步写入状态，统一放到 post-frame，避免冷启动异常。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(conversationListControllerProvider.notifier).hydrateFromMemory();
-      unawaited(() async {
-        // 先恢复 L2 磁盘缓存；首次安装且无缓存时才会进入骨架加载。
-        await ref.read(conversationListControllerProvider.notifier).warmStart();
-        if (!mounted) return;
-
-        // 有缓存时 load 不会阻塞 UI；无缓存时才执行首装拉取。
-        final error = await ref
-            .read(conversationListControllerProvider.notifier)
-            .load();
-        if (!mounted) return;
-        if (error == null) {
-          _markConversationSynced();
-        }
-        // 无论 load 是否跳过 API，都执行一次增量同步，确保从聊天页返回时获取最新未读数
-        await ref
-            .read(conversationListControllerProvider.notifier)
-            .syncIncrementally();
-        if (!mounted) return;
-        await _consumeGroupRemovalNotice();
-        if (!mounted) return;
-        await _syncOnForegroundIfNeeded();
-      }());
-
+      _bootstrapConversationList();
       // 设备入口不属于会话首屏关键路径，避免它阻塞缓存直出。
       unawaited(ref.read(deviceListProvider.notifier).load());
     });
+  }
+
+  void _bootstrapConversationList() {
+    if (!mounted) return;
+    ref.read(conversationListControllerProvider.notifier).hydrateFromMemory();
+    unawaited(() async {
+      // 先恢复 L2 磁盘缓存；首次安装且无缓存时才会进入骨架加载。
+      await ref.read(conversationListControllerProvider.notifier).warmStart();
+      if (!mounted) return;
+
+      // 有缓存时 load 不会阻塞 UI；无缓存时才执行首装拉取。
+      final error = await ref
+          .read(conversationListControllerProvider.notifier)
+          .load();
+      if (!mounted) return;
+      if (error == null) {
+        _markConversationSynced();
+      }
+      // 无论 load 是否跳过 API，都执行一次增量同步，确保从聊天页返回时获取最新未读数
+      await ref
+          .read(conversationListControllerProvider.notifier)
+          .syncIncrementally();
+      if (!mounted) return;
+      await _consumeGroupRemovalNotice();
+      if (!mounted) return;
+      await _syncOnForegroundIfNeeded();
+    }());
   }
 
   @override
@@ -188,6 +192,20 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
   Widget build(BuildContext context) {
     ref.watch(conversationRealtimeBindingProvider);
     _listenGroupMemberRemovedSignal(ref, context);
+    // 冷启动恢复会话或切换账号/租户时，authSessionProvider.userId 会变化并重建
+    // conversationListControllerProvider，必须在新控制器上重新执行缓存直出与拉取，
+    // 否则新控制器会永远停留在 initial 状态显示骨架屏。
+    ref.listen<String>(
+      authSessionProvider.select((s) => s.userId),
+      (prev, next) {
+        if (next.isNotEmpty && next != prev) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _bootstrapConversationList();
+          });
+        }
+      },
+    );
     final strings = AppLocalizations.of(context);
     // 精确订阅：仅监听 status 和 error 字段，用于页面状态切换
     final listStatus = ref.watch(
