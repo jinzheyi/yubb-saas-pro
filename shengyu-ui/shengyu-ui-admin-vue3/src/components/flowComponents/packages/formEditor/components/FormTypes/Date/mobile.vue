@@ -146,7 +146,7 @@
   const onConfirm = (value) => {
     showPicker.value = false;
     if (props.params.type === 'date') {
-      currentValue.value = value instanceof Date ? dayjs(value).format('YYYY/MM/DD').split('/') : currentDate.value;
+      currentValue.value = value instanceof Date ? dayjs(value).format('YYYY-MM-DD') : currentDate.value.join('-');
     } else if (props.params.type === 'dates') {
       currentValue.value = value;
     } else if (props.params.type === 'daterange') {
@@ -185,6 +185,7 @@
     v-if="params.type === 'date' && linkCalendar"
     v-model:show="showPicker"
     :show-confirm="false"
+    :default-date="props.data?.options?.defaultValue ? dayjs.unix(props.data.options.defaultValue).toDate() : new Date()"
     :min-date="new Date(2000, 0, 1)"
     :max-date="new Date(2100, 11, 31)"
     :formatter="calendarFormatter"
