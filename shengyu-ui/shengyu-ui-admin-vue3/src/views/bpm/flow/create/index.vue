@@ -31,7 +31,7 @@
         <el-button v-show="!isView" type="primary" :loading="submitting" @click="submitHandler">{{ $t('ui.publish') }}</el-button>
       </div>
     </div>
-    <div v-loading="loading" class="create-approval-main">
+    <div v-loading="loading" class="create-approval-main" :class="{ 'is-canvas-tab': activeTab === '表单设计' || activeTab === '流程设计' }">
       <component :is="item.component" v-for="item in componentsArr" v-show="item.value === activeTab" ref="compRefs" :key="`${currentProcessType}-${item.value}`" :from="currentProcessType" />
     </div>
   </div>
@@ -299,12 +299,11 @@ import { bt } from '@/utils/bpmI18n'
   .create-approval {
     display: flex;
     flex-direction: column;
-    // 精确贴合布局可用高度（顶栏 + 标签栏 + 上下内边距），避免整页比视口多出一截，
-    // 导致画布滚轮滚到底后把外层布局也带着滚、页头被顶出视口
+    // 精确贴合布局可用高度（顶栏 + 标签栏 + 页脚 + 上下内边距），确保滚轮与滚动条始终落在可视区域内
     height: calc(
-      100vh - var(--top-tool-height, 50px) - var(--tags-view-height, 35px) - 2 * var(--app-content-padding, 20px)
+      100vh - var(--top-tool-height, 50px) - var(--tags-view-height, 35px) - var(--app-footer-height, 48px) - 2 * var(--app-content-padding, 20px)
     );
-    min-height: 540px;
+    min-height: 500px;
     background-color: var(--el-bg-color-page);
     .scrollbar {
       margin: 0 12px;
@@ -447,9 +446,13 @@ import { bt } from '@/utils/bpmI18n'
     &-main {
       flex: 1;
       min-height: 0;
-      overflow: auto;
-      // 滚动到底/顶后不再把外层布局带着滚（scroll chaining），画布内滚轮始终只在设计器内生效
-      overscroll-behavior: contain;
+      overflow-y: auto;
+      overflow-x: hidden;
+      &.is-canvas-tab {
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
     }
   }
   // 手机端兼容

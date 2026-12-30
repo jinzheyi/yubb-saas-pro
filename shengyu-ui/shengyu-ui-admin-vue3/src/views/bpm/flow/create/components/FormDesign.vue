@@ -406,10 +406,20 @@ import { bt } from '@/utils/bpmI18n'
 
 <style lang="scss" scoped>
   .form-design-wrap {
-    padding: 12px;
+    padding: 8px 12px;
+    height: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
     :deep(.Everright-formEditor-Main) {
+      flex: 1;
+      height: 100% !important;
+      min-height: 0;
       background-color: var(--el-bg-color);
-      overflow: auto;
+      overflow: hidden !important;
     }
   }
 </style>

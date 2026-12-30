@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.api.model.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import com.shengyu.framework.bpm.common.dto.FlowAssignee;
+import com.shengyu.framework.bpm.common.dto.BpmAssignee;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.HashMap;
@@ -51,24 +51,24 @@ public class ApiProcessStartDTO {
     /**
      * 动、分配处理人如果有需求可以自定义
      * 举例
-     * Map<String, FlowAssignee> = new HashMap<>();
+     * Map<String, BpmAssignee> = new HashMap<>();
      * String:  节点KEY
-     * FlowAssignee {@link FlowAssignee}: 动、分配处理人
-     * {@link FlowAssignee#getType()} 前端 1 用户 3 角色 转为后台对应0，用1，角色、这里传递的话跟前端结构保持一致使1 用户 3 角色
-     * {@link FlowAssignee#getAssigneeList()} 动、处理人员列  如果是传递的角色类型，则对应角色信息。否则为用户信息
+     * BpmAssignee {@link BpmAssignee}: 动、分配处理人
+     * {@link BpmAssignee#getType()} 前端 1 用户 3 角色 转为后台对应0，用1，角色、这里传递的话跟前端结构保持一致使1 用户 3 角色
+     * {@link BpmAssignee#getAssigneeList()} 动、处理人员列  如果是传递的角色类型，则对应角色信息。否则为用户信息
      *
      * 代码例子：设置节点审批人
-     *         Map<String, FlowAssignee> assigneeMap = new HashMap<>();
-     *         FlowAssignee assignee = new FlowAssignee();
+     *         Map<String, BpmAssignee> assigneeMap = new HashMap<>();
+     *         BpmAssignee assignee = new BpmAssignee();
      *         assignee.setType(ActorType.user.getValue());
      *         List<NodeAssignee> assigneeList = new ArrayList<>();
-     *         assigneeList.add(NodeAssignee.ofBpmCreator(FlowUser.of("c3adacc1-163c-4ad5-8fa7-72972ae7d5ae", "陈东)));
+     *         assigneeList.add(NodeAssignee.ofBpmCreator(BpmUser.of("c3adacc1-163c-4ad5-8fa7-72972ae7d5ae", "陈东)));
      *         assignee.setAssigneeList(assigneeList);
      *         assigneeMap.put("flk1754902323130", assignee);
      *         dto.setAssigneeMap(assigneeMap);
      */
     @Schema(description = "动、分配处理人如果有需求可以自定义")
-    private Map<String, FlowAssignee> assigneeMap = new HashMap<>();
+    private Map<String, BpmAssignee> assigneeMap = new HashMap<>();
 
 }
 

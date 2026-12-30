@@ -1,14 +1,14 @@
 <template>
-  <div>
+  <div class="process-design-shell">
     <div v-if="allowJsonImport" style="z-index: 999" class="fixed top-44 right-48">
       <el-button type="primary" @click="openDrawerEv">{{ $t('bpm.k0842') }}</el-button>
     </div>
 
-    <div class="mb-2 flex items-center gap-2">
+    <div class="mb-2 flex shrink-0 items-center gap-2">
       <el-button size="small" :type="validationErrors.length ? 'warning' : 'success'" plain @click="showHealth = !showHealth">
         {{ validationErrors.length ? $t('bpm.healthCheckPending', { count: validationErrors.length }) : $t('bpm.k0880') }}
       </el-button>
-      <span class="text-xs text-slate-500">{{ $t('bpm.k0855') }}</span>
+      <span class="text-xs text-[var(--el-text-color-secondary)]">{{ $t('bpm.k0855') }}</span>
     </div>
     <el-alert v-if="showHealth && validationErrors.length" type="warning" :closable="false" class="mb-2">
       <div v-for="(err, idx) in validationErrors" :key="idx" class="text-[12px] leading-5">· {{ err }}</div>
@@ -134,4 +134,21 @@ import { bt } from '@/utils/bpmI18n'
   };
 </script>
 
-<style lang="scss"></style>
+<style lang="scss">
+  .process-design-shell {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    padding: 8px 14px 0;
+    box-sizing: border-box;
+
+    > .sc-workflow-design {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+  }
+</style>

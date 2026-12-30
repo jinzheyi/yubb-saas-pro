@@ -56,7 +56,7 @@
 										</el-tooltip>-->
                   </span>
                   <div style="display: flex; gap: 6px; margin-top: 3px">
-                    <FlowNodeAvatar v-for="nodeUser in active.local_nodeUserList" :key="nodeUser.id" :name="nodeUser.name" />
+                    <FlowNodeAvatar v-for="nodeUser in active.local_nodeUserList" :key="nodeUser.id" :id="nodeUser.id" :name="nodeUser.name" :avatar="nodeUser.avatar || ''" />
                     <FlowNodeAvatar v-for="nodeRole in active.local_nodeRoleList" :key="nodeRole.id" :name="nodeRole.name">
                       <template #avatar>
                         <svg-icon icon-class="flow-group" color="#fff" />

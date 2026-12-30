@@ -68,58 +68,88 @@ public class OpenApiBpmController {
     @Operation(summary = "发起流程（scope: process:start）")
     @PostMapping("/process/start")
     public CommonResult<Long> startProcess(@Validated @RequestBody OpenApiStartReq req, HttpServletRequest request) {
-        BpmOpenApp app = auth(request, "process:start");
-        BpmCreator creator = buildCreator(app, req.getOperatorId(), req.getOperatorName());
-        ProcessStartDTO dto = new ProcessStartDTO();
-        dto.setProcessId(req.getProcessId());
-        dto.setProcessForm(req.getProcessForm());
-        dto.setBusinessKey(req.getBusinessKey());
-        Long instanceId = bpmProcessService.launchProcess(dto, creator, false);
-        return CommonResult.success(instanceId);
+        Long prevTenantId = TenantContextHolder.getTenantId();
+        try {
+            BpmOpenApp app = auth(request, "process:start");
+            BpmCreator creator = buildCreator(app, req.getOperatorId(), req.getOperatorName());
+            ProcessStartDTO dto = new ProcessStartDTO();
+            dto.setProcessId(req.getProcessId());
+            dto.setProcessForm(req.getProcessForm());
+            dto.setBusinessKey(req.getBusinessKey());
+            Long instanceId = bpmProcessService.launchProcess(dto, creator, false);
+            return CommonResult.success(instanceId);
+        } finally {
+            restoreTenantContext(prevTenantId);
+        }
     }
 
     @Operation(summary = "查询流程实例状态（scope: process:query）")
     @GetMapping("/process/get")
     public CommonResult<Map<String, Object>> getProcess(@RequestParam("instanceId") Long instanceId, HttpServletRequest request) {
-        auth(request, "process:query");
-        BpmHisInstance hisInstance = bpmEngine.queryService().getHistInstance(instanceId);
-        if (hisInstance == null) {
-            throw new BpmException("流程实例不存在：" + instanceId);
+        Long prevTenantId = TenantContextHolder.getTenantId();
+        try {
+            auth(request, "process:query");
+            BpmHisInstance hisInstance = bpmEngine.queryService().getHistInstance(instanceId);
+            if (hisInstance == null) {
+                throw new BpmException("流程实例不存在：" + instanceId);
+            }
+            Map<String, Object> result = new HashMap<>();
+            result.put("instanceId", hisInstance.getId());
+            result.put("processId", hisInstance.getProcessId());
+            result.put("instanceNo", hisInstance.getInstanceNo());
+            result.put("instanceState", hisInstance.getInstanceState());
+            result.put("currentNodeName", hisInstance.getCurrentNodeName());
+            result.put("createId", hisInstance.getCreateId());
+            result.put("createTime", hisInstance.getCreateTime());
+            result.put("businessKey", hisInstance.getBusinessKey());
+            return CommonResult.success(result);
+        } finally {
+            restoreTenantContext(prevTenantId);
         }
-        Map<String, Object> result = new HashMap<>();
-        result.put("instanceId", hisInstance.getId());
-        result.put("processId", hisInstance.getProcessId());
-        result.put("instanceNo", hisInstance.getInstanceNo());
-        result.put("instanceState", hisInstance.getInstanceState());
-        result.put("currentNodeName", hisInstance.getCurrentNodeName());
-        result.put("createId", hisInstance.getCreateId());
-        result.put("createTime", hisInstance.getCreateTime());
-        result.put("businessKey", hisInstance.getBusinessKey());
-        return CommonResult.success(result);
     }
 
     @Operation(summary = "同意任务（scope: task:approve）")
     @PostMapping("/task/approve")
     public CommonResult<Boolean> approveTask(@Validated @RequestBody OpenApiTaskReq req, HttpServletRequest request) {
-        BpmOpenApp app = auth(request, "task:approve");
-        TaskApprovalDTO dto = new TaskApprovalDTO();
-        dto.setTaskId(req.getTaskId());
-        dto.setContent(req.getOpinion());
-        dto.setArgs(req.getArgs());
-        dto.setFlowCreator(buildCreator(app, req.getOperatorId(), req.getOperatorName()));
-        return CommonResult.success(processTaskService.consent(dto, true));
+        Long prevTenantId = TenantContextHolder.getTenantId();
+        try {
+            BpmOpenApp app = auth(request, "task:approve");
+            TaskApprovalDTO dto = new TaskApprovalDTO();
+            dto.setTaskId(req.getTaskId());
+            dto.setContent(req.getOpinion());
+            dto.setArgs(req.getArgs());
+            dto.setBpmCreator(buildCreator(app, req.getOperatorId(), req.getOperatorName()));
+            // 严禁传 isMonitor=true，必须校验 operatorId 是否为该任务合法处理人/角色/部门
+            return CommonResult.success(processTaskService.consent(dto, false));
+        } finally {
+            restoreTenantContext(prevTenantId);
+        }
     }
 
     @Operation(summary = "拒绝任务（scope: task:reject）")
     @PostMapping("/task/reject")
     public CommonResult<Boolean> rejectTask(@Validated @RequestBody OpenApiTaskReq req, HttpServletRequest request) {
-        BpmOpenApp app = auth(request, "task:reject");
-        TaskApprovalDTO dto = new TaskApprovalDTO();
-        dto.setTaskId(req.getTaskId());
-        dto.setContent(req.getOpinion());
-        dto.setFlowCreator(buildCreator(app, req.getOperatorId(), req.getOperatorName()));
-        return CommonResult.success(processTaskService.refuse(
-                convertToRefuse(dto), true));
+        Long prevTenantId = TenantContextHolder.getTenantId();
+        try {
+            BpmOpenApp app = auth(request, "task:reject");
+            TaskApprovalDTO dto = new TaskApprovalDTO();
+            dto.setTaskId(req.getTaskId());
+            dto.setContent(req.getOpinion());
+            dto.setBpmCreator(buildCreator(app, req.getOperatorId(), req.getOperatorName()));
+            // 严禁传 isMonitor=true，必须校验 operatorId 是否为该任务合法处理人/角色/部门
+            return CommonResult.success(processTaskService.refuse(
+                    convertToRefuse(dto), false));
+        } finally {
+            restoreTenantContext(prevTenantId);
+        }
+    }
+
+    private void restoreTenantContext(Long prevTenantId) {
+        if (prevTenantId != null) {
+            TenantContextHolder.setTenantId(prevTenantId);
+        } else {
+            TenantContextHolder.clear();
+        }
     }
 
     // ==================== 鉴权 ====================
@@ -249,7 +279,7 @@ public class OpenApiBpmController {
         com.shengyu.module.bpm.controller.admin.vo.dto.TaskRefuseDTO refuse = new com.shengyu.module.bpm.controller.admin.vo.dto.TaskRefuseDTO();
         refuse.setTaskId(dto.getTaskId());
         refuse.setContent(dto.getContent());
-        refuse.setFlowCreator(dto.getFlowCreator());
+        refuse.setBpmCreator(dto.getBpmCreator());
         return refuse;
     }
 

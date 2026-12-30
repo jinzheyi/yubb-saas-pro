@@ -6,7 +6,7 @@ import Region from '@/components/flowComponents/packages/region/Region';
 import { areaList } from '@vant/area-data';
 import { useI18n } from '../use-i18n';
 import utils from '@/components/flowComponents/packages/utils';
-import { uploadBackObj } from '@/api/common/api';
+import { getUploadUrl } from '@/utils/upload';
 import { ensureDynamicOptions } from '../use-options-source';
 // import dict from '@/api/bpm/system/dict'
 const findPosition = (node, parent) => {
@@ -222,7 +222,14 @@ const addValidate = (result, node, isPc, t, state, ExtraParams) => {
     obj.required = result.required;
     obj.asyncValidator = validator;
   } else {
-    obj.validator = validator;
+    obj.required = result.required;
+    if (result.required) {
+      obj.message = t('er.validateMsg.required');
+    }
+    obj.validator = (value, rule) =>
+      validator(rule, value)
+        .then(() => true)
+        .catch((err) => (typeof err === 'string' ? err : err?.message || t('er.validateMsg.required')));
   }
   result.rules = [obj];
 };
@@ -542,7 +549,7 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
       case 'html':
         result.type = 'textarea';
         result.rows = 4;
-        result.action = uploadBackObj;
+        result.action = (typeof options.action === 'string' && options.action) || ExtraParams?.fileUploadURI || getUploadUrl();
         result.maxSize = options.size * 1024 * 1024;
         result.config = {
           placeholder: options.placeholder,
@@ -573,7 +580,7 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
         break;
       case 'uploadfile':
         result.multiple = options.multiple;
-        result.action = uploadBackObj;
+        result.action = (typeof options.action === 'string' && options.action) || ExtraParams?.fileUploadURI || getUploadUrl();
         // result.size = options.size
         result.accept = options.accept;
         result.maxSize = options.size * 1024 * 1024;

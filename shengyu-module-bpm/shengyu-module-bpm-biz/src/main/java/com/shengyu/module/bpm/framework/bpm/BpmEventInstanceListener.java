@@ -7,7 +7,7 @@ import com.shengyu.framework.bpm.core.entity.BpmExtInstance;
 import com.shengyu.framework.bpm.core.entity.BpmHisInstance;
 import com.shengyu.framework.bpm.core.listener.InstanceListener;
 import com.shengyu.framework.bpm.core.model.NodeModel;
-import com.shengyu.framework.bpm.core.spring.event.FlowEvent;
+import com.shengyu.framework.bpm.core.spring.event.BpmEvent;
 import com.shengyu.framework.bpm.core.spring.event.InstanceEvent;
 import com.shengyu.framework.common.util.json.JsonUtils;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
@@ -32,7 +32,7 @@ import java.util.function.Supplier;
  */
 @Slf4j
 @Component
-public class FlowEventInstanceListener implements InstanceListener {
+public class BpmEventInstanceListener implements InstanceListener {
 
     @Resource
     private ApplicationEventPublisher eventPublisher;
@@ -60,7 +60,7 @@ public class FlowEventInstanceListener implements InstanceListener {
                 EXECUTOR.execute(() -> publishEvent(supplier.get(), eventType, bpmCreator));
             }
         } catch (Exception e) {
-            log.error("[FlowEventInstanceListener] 注册异步回调失败", e);
+            log.error("[BpmEventInstanceListener] 注册异步回调失败", e);
             EXECUTOR.execute(() -> publishEvent(supplier.get(), eventType, bpmCreator));
         }
         return true;
@@ -78,10 +78,10 @@ public class FlowEventInstanceListener implements InstanceListener {
                 instanceEvent.setEventType(eventType);
                 instanceEvent.setBpmInstance(latestHis != null ? latestHis : hisInstance);
                 instanceEvent.setBpmCreator(bpmCreator);
-                log.debug("[FlowEventInstanceListener] 发布实例事件: {}", JsonUtils.toJsonString(instanceEvent));
+                log.debug("[BpmEventInstanceListener] 发布实例事件: {}", JsonUtils.toJsonString(instanceEvent));
                 eventPublisher.publishEvent(instanceEvent);
 
-                FlowEvent flowEvent = new FlowEvent();
+                BpmEvent flowEvent = new BpmEvent();
                 BpmHisInstance targetHis = latestHis != null ? latestHis : hisInstance;
                 flowEvent.setInstanceId(targetHis.getId());
                 flowEvent.setBusinessKey(targetHis.getBusinessKey());
@@ -98,7 +98,7 @@ public class FlowEventInstanceListener implements InstanceListener {
                 task.run();
             }
         } catch (Exception e) {
-            log.error("[FlowEventInstanceListener] 发布实例事件异常", e);
+            log.error("[BpmEventInstanceListener] 发布实例事件异常", e);
         }
     }
 }

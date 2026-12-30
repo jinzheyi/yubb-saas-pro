@@ -36,5 +36,8 @@ public class ProcessApprovalDTO {
     @Schema(description = "终止流程")
     private boolean termination;
 
+    @Schema(description = "审批手写签名/签章图片 URL")
+    private String signatureUrl;
+
 }
 

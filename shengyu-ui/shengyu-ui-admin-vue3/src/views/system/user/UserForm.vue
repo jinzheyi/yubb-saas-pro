@@ -138,22 +138,32 @@ const postList = ref([] as PostApi.PostVO[]) // 岗位列表
 /** 打开弹窗 */
 const open = async (type: string, id?: number) => {
   dialogVisible.value = true
-  dialogTitle.value = t('action.' + type)
+  dialogTitle.value = type === 'create' ? t('ui.inviteMember') : t('action.' + type)
   formType.value = type
   resetForm()
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
-      formData.value = await UserApi.getUser(id)
-    } finally {
-      formLoading.value = false
+  formLoading.value = true
+  try {
+    // 修改时，设置数据
+    if (id) {
+      const detail = await UserApi.getUser(id)
+      formData.value = {
+        ...detail,
+        deptIdList: Array.isArray(detail?.deptIdList) ? detail.deptIdList : [],
+        postIds: Array.isArray(detail?.postIds) ? detail.postIds : []
+      }
     }
+    // 并行加载部门树与岗位列表
+    const [depts, posts] = await Promise.all([
+      DeptApi.getSimpleDeptList(),
+      PostApi.getSimplePostList()
+    ])
+    deptList.value = handleTree(depts)
+    postList.value = posts
+  } catch (e) {
+    message.error('加载成员或组织数据失败，请重试')
+  } finally {
+    formLoading.value = false
   }
-  // 加载部门树
-  deptList.value = handleTree(await DeptApi.getSimpleDeptList())
-  // 加载岗位列表
-  postList.value = await PostApi.getSimplePostList()
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗
 
@@ -161,22 +171,31 @@ defineExpose({ open }) // 提供 open 方法，用于打开弹窗
 const emit = defineEmits(['success']) // 定义 success 事件，用于操作成功后的回调
 const submitForm = async () => {
   // 校验表单
-  if (!formRef) return
-  const valid = await formRef.value.validate()
-  if (!valid) return
+  if (!formRef.value) return
+  try {
+    const valid = await formRef.value.validate()
+    if (!valid) return
+  } catch {
+    return
+  }
   // 提交请求
   formLoading.value = true
   try {
-    const data = formData.value as unknown as UserApi.UserVO
+    const payload = {
+      ...formData.value,
+      nickname: (formData.value.nickname || '').trim(),
+      username: (formData.value.username || '').trim().toLowerCase(),
+      mobile: (formData.value.mobile || '').trim()
+    } as unknown as UserApi.UserVO
     if (formType.value === 'create') {
-      if (isBlank(formData.value.username)) {
+      if (isBlank(payload.username)) {
         message.error('成员邮箱账号不能为空')
         return
       }
-      await UserApi.createUser(data)
-      message.success(t('common.createSuccess'))
+      await UserApi.createUser(payload)
+      message.success('邀请已发送，成员登录并切换至本企业后正式加入')
     } else {
-      await UserApi.updateUser(data)
+      await UserApi.updateUser(payload)
       message.success(t('common.updateSuccess'))
     }
     dialogVisible.value = false

@@ -16,11 +16,14 @@ import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_action_bar.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_org_picker_helper.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_signature_pad_dialog.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_timeline.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/presentation/providers/workbench_providers.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/presentation/widgets/workbench_ui_kit.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 
 /// 审批详情总枢纽（100% 对齐 Web 端 `approvalDetailItem.vue` 全动作与数据能力）
 class BpmDetailPage extends ConsumerStatefulWidget {
@@ -45,6 +48,9 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final Map<String, dynamic> _editableFormData = <String, dynamic>{};
+  final BpmHybridFormController _mainFormController = BpmHybridFormController();
+  final Map<String, BpmHybridFormController> _subFormControllers =
+      <String, BpmHybridFormController>{};
   final Map<String, String> _subFormSchemas = <String, String>{};
   final Map<String, Map<String, dynamic>> _subFormDataMap =
       <String, Map<String, dynamic>>{};
@@ -175,13 +181,14 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
     '请按规范执行',
   ];
 
-  /// 1:1 对齐 Web `consentOrRefuseDialog.vue`：支持快捷意见标签、附件上传、驳回节点与重审方式选择
+  /// 1:1 对齐 Web `consentOrRefuseDialog.vue`：支持快捷意见标签、附件上传、电子签章、驳回节点与重审方式选择
   Future<
       ({
         String content,
         List<Map<String, dynamic>> fileArgs,
         String? nodeKey,
         int? customRejectStart,
+        String? signatureUrl,
       })?> _promptApprovalDialog({
     required String title,
     required String mode, // 'agree' | 'refuse' | 'reject'
@@ -192,6 +199,8 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
     bool showNodeSelect = false,
     bool showRejectStartSelect = false,
     int? initialRejectStart,
+    String signatureMode = 'none',
+    bool autoUseDefaultSignature = false,
   }) async {
     final ctrl = TextEditingController(text: initialValue ?? '');
     final uploadedFiles = <Map<String, dynamic>>[];
@@ -199,6 +208,19 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
         rollbackNodes.isNotEmpty ? rollbackNodes.first.nodeKey : null;
     int selectedRejectStart = initialRejectStart ?? 1;
     bool uploading = false;
+    final enableSignature =
+        (mode == 'agree' || mode == 'refuse') && signatureMode != 'none';
+    String? signatureUrl;
+    if (enableSignature && (autoUseDefaultSignature || signatureMode == 'required')) {
+      try {
+        final defSig = await ref.read(bpmApiClientProvider).fetchDefaultSignature();
+        final url = defSig?['imageUrl']?.toString().trim();
+        if (url != null && url.isNotEmpty) {
+          signatureUrl = url;
+        }
+      } catch (_) {}
+    }
+    if (!mounted) return null;
 
     return showDialog<
         ({
@@ -206,6 +228,7 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
           List<Map<String, dynamic>> fileArgs,
           String? nodeKey,
           int? customRejectStart,
+          String? signatureUrl,
         })>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -361,6 +384,69 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                           .toList(),
                     ),
                   ],
+                  if (enableSignature) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Text(
+                          signatureMode == 'required'
+                              ? '电子签章 *'
+                              : '电子签章（可选）',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: () async {
+                            final pngBytes =
+                                await BpmSignaturePadDialog.show(ctx);
+                            if (pngBytes == null) return;
+                            setDialogState(() => uploading = true);
+                            try {
+                              final url = await ref
+                                  .read(bpmApiClientProvider)
+                                  .uploadFileBytes(
+                                    bytes: pngBytes,
+                                    fileName:
+                                        'sig_${DateTime.now().millisecondsSinceEpoch}.png',
+                                  );
+                              if (url.isNotEmpty) {
+                                await ref
+                                    .read(bpmApiClientProvider)
+                                    .saveUserSignature(
+                                      name: '手写签名',
+                                      imageUrl: url,
+                                      isDefault: true,
+                                    );
+                                setDialogState(() => signatureUrl = url);
+                              }
+                            } finally {
+                              setDialogState(() => uploading = false);
+                            }
+                          },
+                          icon: const Icon(Icons.draw_outlined, size: 16),
+                          label: Text(
+                            signatureUrl == null ? '手写签章' : '重新签章',
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (signatureUrl != null && signatureUrl!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: BpmSignatureImage(
+                          url: signatureUrl!,
+                          height: 44,
+                        ),
+                      )
+                    else if (signatureMode == 'required')
+                      const Text(
+                        '当前节点要求必须提供电子签章',
+                        style: TextStyle(fontSize: 12, color: Colors.redAccent),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -381,12 +467,20 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                         );
                         return;
                       }
+                      if (signatureMode == 'required' &&
+                          (signatureUrl == null || signatureUrl!.isEmpty)) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(content: Text('请先完成电子签章')),
+                        );
+                        return;
+                      }
                       Navigator.of(ctx).pop((
                         content: text,
                         fileArgs: uploadedFiles,
                         nodeKey: selectedNodeKey,
                         customRejectStart:
                             showRejectStartSelect ? selectedRejectStart : null,
+                        signatureUrl: signatureUrl,
                       ));
                     },
               child: const Text('确定'),
@@ -404,9 +498,31 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
     final taskId = detail.taskId;
     if (taskId == null || taskId.isEmpty) return;
 
+    if (_mainFormController.isWebViewActive) {
+      final latestMain = await _mainFormController.exportData();
+      if (!mounted) return;
+      if (latestMain.isNotEmpty) {
+        _editableFormData.addAll(latestMain);
+      }
+    }
+
     // 校验节点必填子表单
     if (!resubmit) {
       for (final mount in detail.subFormMounts) {
+        final subCtrl = _subFormControllers[mount.id];
+        if (subCtrl != null && subCtrl.isWebViewActive) {
+          final res = await subCtrl.validateAndExport();
+          if (!mounted) return;
+          if (mount.requiredOnAgree && !res.valid) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(res.message ?? '请先填写必填子表单「${mount.name}」')),
+            );
+            return;
+          }
+          if (res.formData.isNotEmpty) {
+            _subFormDataMap[mount.id] = res.formData;
+          }
+        }
         if (mount.requiredOnAgree) {
           final data = _subFormDataMap[mount.id];
           if (data == null || data.isEmpty) {
@@ -421,6 +537,7 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
 
     String opinion = '';
     List<Map<String, dynamic>> fileArgs = const [];
+    String? signatureUrl;
     if (!resubmit) {
       final res = await _promptApprovalDialog(
         title: '同意审批',
@@ -428,10 +545,13 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
         initialValue: _aiSuggestedComment,
         requiredOpinion: true,
         hint: '请输入审批意见',
+        signatureMode: detail.signatureMode,
+        autoUseDefaultSignature: detail.autoUseDefaultSignature,
       );
       if (res == null || !mounted) return;
       opinion = res.content;
       fileArgs = res.fileArgs;
+      signatureUrl = res.signatureUrl;
     }
 
     String? nodeSubFormJson;
@@ -452,7 +572,7 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
         subForms.add({
           'templateId': mount.formTemplateId,
           'templateName': mount.name,
-          if (parsedSchema != null) 'formStructure': parsedSchema,
+          'formStructure': ?parsedSchema,
           'formData': data,
         });
       }
@@ -469,6 +589,7 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
             originalProcessFormJson: detail.rawFormContent,
             nodeSubFormData: nodeSubFormJson,
             fileArgs: fileArgs,
+            signatureUrl: signatureUrl,
             resubmit: resubmit,
           );
       if (mounted) {
@@ -488,6 +609,8 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
       mode: 'refuse',
       requiredOpinion: true,
       hint: '请填写拒绝原因',
+      signatureMode: detail.signatureMode,
+      autoUseDefaultSignature: detail.autoUseDefaultSignature,
     );
     if (res == null || !mounted) return;
     await _runBusy(() async {
@@ -495,6 +618,7 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
             taskId: taskId,
             content: res.content,
             fileArgs: res.fileArgs,
+            signatureUrl: res.signatureUrl,
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1195,17 +1319,8 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                                   readOnly: true,
                                   fieldPermissions: detail.formPermissions,
                                   processInstanceId: detail.instanceId,
+                                  historyRecords: detail.historyRecords,
                                 ),
-                                const SizedBox(height: 14),
-                                const Text(
-                                  '审批流转记录',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                BpmTimeline(records: detail.historyRecords),
                               ],
                             ),
                     ),
@@ -1404,12 +1519,14 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                     ),
                   ],
                   const SizedBox(height: 14),
-                  BpmDynamicForm(
+                  BpmHybridFormRenderer(
+                    controller: _mainFormController,
                     formConfigJson: detail.formConfigJson,
                     formData: _editableFormData,
                     readOnly: !formEditable,
                     fieldPermissions: detail.formPermissions,
                     processInstanceId: detail.instanceId,
+                    historyRecords: detail.historyRecords,
                     onChanged: (k, v) {
                       setState(() => _editableFormData[k] = v);
                     },
@@ -1472,7 +1589,11 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                                   ),
                                 )
                               else
-                                BpmDynamicForm(
+                                BpmHybridFormRenderer(
+                                  controller: _subFormControllers.putIfAbsent(
+                                    mount.id,
+                                    () => BpmHybridFormController(),
+                                  ),
                                   formConfigJson: schema,
                                   formData: data,
                                   fieldPermissions: mount.fieldPermissions,
@@ -1547,7 +1668,6 @@ class _DetailHeaderCard extends StatelessWidget {
       _ => ('办理中', const Color(0xFF64748B)),
     };
     final applicant = (detail.applicantName ?? '').trim();
-    final avatarChar = applicant.isNotEmpty ? applicant.substring(0, 1) : '发';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1614,17 +1734,13 @@ class _DetailHeaderCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              CircleAvatar(
-                radius: 12,
-                backgroundColor: ImBrandColors.primary.withValues(alpha: 0.14),
-                child: Text(
-                  avatarChar,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: ImBrandColors.primary,
-                  ),
-                ),
+              AppAvatar(
+                name: applicant.isNotEmpty ? applicant : '发',
+                avatarUrl: detail.applicantAvatar,
+                seed: detail.applicantId ?? applicant,
+                size: 24,
+                borderRadius: 12,
+                fontSize: 11,
               ),
               const SizedBox(width: 8),
               if (applicant.isNotEmpty) ...[

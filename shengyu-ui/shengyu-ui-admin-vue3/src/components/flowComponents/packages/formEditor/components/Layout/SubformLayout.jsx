@@ -3,6 +3,9 @@ import {
   useAttrs,
   unref,
   inject,
+  provide,
+  ref,
+  computed,
   onBeforeUnmount
 } from 'vue'
 import Selection from '@/components/flowComponents/packages/formEditor/components/Selection/selectElement.jsx'
@@ -11,6 +14,21 @@ import hooks from '@/components/flowComponents/packages/hooks'
 import _ from 'lodash-es'
 import utils from '@/components/flowComponents/packages/utils'
 import Icon from '@/components/flowComponents/packages/icon'
+
+const SubformRowProvider = defineComponent({
+  name: 'SubformRowProvider',
+  props: {
+    subformKey: String,
+    rowIndex: Number
+  },
+  setup (props, { slots }) {
+    provide('subformRowContext', {
+      subformKey: () => props.subformKey,
+      rowIndex: () => props.rowIndex
+    })
+    return () => slots.default?.()
+  }
+})
 export default defineComponent({
   name: 'SubformLayout',
   inheritAttrs: false,
@@ -162,6 +180,100 @@ export default defineComponent({
       reader.readAsText(file, 'utf-8')
       evt.target.value = ''
     }
+    const selectedRowIndexes = ref([])
+    const currentPage = ref(1)
+    const pageSize = ref(10)
+
+    const isTableMode = computed(() => {
+      return unref(isPc) && props.data?.options?.displayMode === 'table'
+    })
+
+    const toggleRowSelected = (idx, checked) => {
+      if (checked) {
+        if (!selectedRowIndexes.value.includes(idx)) selectedRowIndexes.value.push(idx)
+      } else {
+        selectedRowIndexes.value = selectedRowIndexes.value.filter(i => i !== idx)
+      }
+    }
+
+    const toggleAllSelected = (checked) => {
+      if (checked) {
+        selectedRowIndexes.value = props.data.list.map((_, i) => i)
+      } else {
+        selectedRowIndexes.value = []
+      }
+    }
+
+    const handleDeleteSelectedRows = () => {
+      if (!selectedRowIndexes.value.length) return
+      const removeSet = new Set(selectedRowIndexes.value)
+      for (let i = props.data.list.length - 1; i >= 0; i--) {
+        if (removeSet.has(i)) {
+          props.data.list.splice(i, 1)
+        }
+      }
+      selectedRowIndexes.value = []
+    }
+
+    const handleCopySelectedRows = () => {
+      if (!selectedRowIndexes.value.length) return
+      selectedRowIndexes.value.forEach(idx => {
+        const source = props.data.list[idx]
+        if (source) {
+          const cloned = _.cloneDeep(source)
+          props.data.list.push(cloned)
+          cloned.forEach(e => utils.addContext(e, props.data))
+        }
+      })
+      selectedRowIndexes.value = []
+    }
+
+    const getRowCellList = (row) => {
+      const cells = []
+      ;(row || []).forEach(block => {
+        if (Array.isArray(block?.columns)) {
+          block.columns.forEach(col => { if (col) cells.push(col) })
+        } else if (block) {
+          cells.push(block)
+        }
+      })
+      return cells
+    }
+
+    const computeColumnSum = (colOrKey) => {
+      const colKey = typeof colOrKey === 'string' ? colOrKey : colOrKey?.key
+      const groupField = typeof colOrKey === 'object' ? colOrKey?.options?.summaryGroupField : null
+      const unitMap = typeof colOrKey === 'object' ? colOrKey?.options?.summaryUnitMap : null
+      if (groupField && unitMap && typeof unitMap === 'object') {
+        const unitSums = new Map()
+        ;(props.data.list || []).forEach(row => {
+          const cells = getRowCellList(row)
+          const targetCell = cells.find(c => c?.key === colKey)
+          const groupCell = cells.find(c => c?.key === groupField)
+          const n = Number(targetCell?.options?.defaultValue)
+          if (!Number.isNaN(n) && n !== 0) {
+            const gVal = groupCell?.options?.defaultValue
+            const unit = (gVal !== undefined && gVal !== null && unitMap[gVal]) ? unitMap[gVal] : ''
+            unitSums.set(unit, (unitSums.get(unit) || 0) + n)
+          }
+        })
+        if (unitSums.size === 0) return 0
+        return Array.from(unitSums.entries())
+          .map(([unit, val]) => `${Number(val.toFixed(1))}${unit ? ' ' + unit : ''}`)
+          .join(' + ')
+      }
+      let sum = 0
+      ;(props.data.list || []).forEach(row => {
+        getRowCellList(row).forEach(cell => {
+          if (cell?.key === colKey) {
+            const n = Number(cell?.options?.defaultValue)
+            if (!Number.isNaN(n)) sum += n
+          }
+        })
+      })
+      return Number(sum.toFixed(1))
+    }
+
     const params = {
       hasCopy: true,
       hasDel: true,
@@ -174,6 +286,126 @@ export default defineComponent({
       params['data-field-id'] = `${props.data.id}`
     }
     return () => {
+      if (unref(isTableMode)) {
+        const cols = extractSubformColumns()
+        const showSelection = props.data.options?.showSelection !== false
+        const showIndex = props.data.options?.showIndex !== false
+        const allowCopyRow = props.data.options?.allowCopyRow !== false
+        const showPagination = Boolean(props.data.options?.showPagination)
+        const totalRows = props.data.list.length
+        const startIdx = showPagination ? (currentPage.value - 1) * pageSize.value : 0
+        const endIdx = showPagination ? startIdx + pageSize.value : totalRows
+        const visibleRows = props.data.list.slice(startIdx, endIdx)
+        const summaryColKeys = new Set(
+          cols.filter(c => c.options?.enableSummary || c.type === 'number' || c.type === 'formula').map(c => c.key)
+        )
+        const firstSummaryIdx = cols.findIndex(c => summaryColKeys.has(c.key))
+
+        return (
+          <Selection {...useAttrs()} {...params}>
+            <div class={[ns.b(), 'er-subform-table-wrap']}>
+              {!typeProps.value.disabled && (addData.length || unref(isEditModel)) ? (
+                <div class="er-subform-toolbar">
+                  <el-button size="small" type="primary" plain onClick={() => !unref(isEditModel) && handleAdd()}>+ 新增</el-button>
+                  <el-button size="small" type="danger" plain disabled={unref(isEditModel) || !selectedRowIndexes.value.length} onClick={handleDeleteSelectedRows}>- 删除</el-button>
+                  {allowCopyRow ? (
+                    <el-button size="small" plain disabled={unref(isEditModel) || !selectedRowIndexes.value.length} onClick={handleCopySelectedRows}>复制</el-button>
+                  ) : null}
+                </div>
+              ) : null}
+              <table class="er-subform-grid">
+                <thead>
+                  <tr>
+                    {showSelection ? (
+                      <th style="width: 36px; text-align: center;">
+                        <el-checkbox
+                          modelValue={totalRows > 0 && selectedRowIndexes.value.length === totalRows}
+                          onChange={(val) => toggleAllSelected(val)}
+                        />
+                      </th>
+                    ) : null}
+                    {showIndex ? <th style="width: 46px; text-align: center;">序号</th> : null}
+                    {cols.map(col => (
+                      <th key={col.key} style={{ width: col.options?.colWidth || undefined, textAlign: 'center' }}>
+                        {col.label}
+                        {col.options?.required ? <span style="color: #dc2626; margin-left: 2px;">*</span> : null}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row, localIdx) => {
+                    const realIdx = startIdx + localIdx
+                    const rowCells = getRowCellList(row)
+                    return (
+                      <tr key={realIdx}>
+                        {showSelection ? (
+                          <td style="text-align: center;">
+                            <el-checkbox
+                              modelValue={selectedRowIndexes.value.includes(realIdx)}
+                              onChange={(val) => toggleRowSelected(realIdx, val)}
+                            />
+                          </td>
+                        ) : null}
+                        {showIndex ? <td style="text-align: center;">{realIdx + 1}</td> : null}
+                        {cols.map((col, cIdx) => {
+                          const cellField = rowCells.find(c => c.key === col.key) || rowCells[cIdx]
+                          if (cellField && cellField.options) {
+                            cellField.options.isShowLabel = false
+                          }
+                          return (
+                            <td key={col.key} style={{ textAlign: col.options?.align || 'center' }}>
+                              {cellField ? (
+                                <SubformRowProvider subformKey={props.data.key || props.data.id} rowIndex={realIdx}>
+                                  <LayoutDragGable data-layout-type={'subform-cell'} data={[cellField]} parent={props.data} />
+                                </SubformRowProvider>
+                              ) : null}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+                {summaryColKeys.size > 0 && totalRows > 0 ? (
+                  <tfoot>
+                    <tr>
+                      {showSelection ? <td></td> : null}
+                      {showIndex ? <td></td> : null}
+                      {cols.map((col, cIdx) => {
+                        if (summaryColKeys.has(col.key)) {
+                          return (
+                            <td key={col.key} style="text-align: center; color: #dc2626; font-weight: 600;">
+                              {computeColumnSum(col)}
+                            </td>
+                          )
+                        }
+                        if (cIdx === firstSummaryIdx - 1) {
+                          return <td key={col.key} style="text-align: right; color: #dc2626; font-weight: 600;">合计</td>
+                        }
+                        return <td key={col.key}></td>
+                      })}
+                    </tr>
+                  </tfoot>
+                ) : null}
+              </table>
+              {showPagination ? (
+                <div class="er-subform-pagination">
+                  <el-pagination
+                    v-model:current-page={currentPage.value}
+                    v-model:page-size={pageSize.value}
+                    total={totalRows}
+                    page-sizes={[10, 20, 50]}
+                    size="small"
+                    layout="total, prev, pager, next, sizes, jumper"
+                  />
+                </div>
+              ) : null}
+            </div>
+          </Selection>
+        )
+      }
+
       return (
         <Selection
           {...useAttrs()}
@@ -228,8 +460,8 @@ export default defineComponent({
                 {
                   (!unref(isEditModel) && computeSummary().length > 0)
                     ? (
-                      <div style="margin-top: 8px; padding: 6px 12px; background: #f8fafc; border-radius: 6px; font-size: 12px; color: #475569; display: flex; flex-wrap: wrap; gap: 16px;">
-                        <span style="font-weight: 600; color: #334155;">列合计：</span>
+                      <div style="margin-top: 8px; padding: 6px 12px; background: var(--el-fill-color-light); border: 1px solid var(--el-border-color-lighter); border-radius: 6px; font-size: 12px; color: var(--el-text-color-regular); display: flex; flex-wrap: wrap; gap: 16px;">
+                        <span style="font-weight: 600; color: var(--el-text-color-primary);">列合计：</span>
                         {computeSummary().map(item => (
                           <span>{item.label}: <strong style="color: #4f46e5;">{item.sum}</strong></span>
                         ))}
@@ -252,7 +484,7 @@ export default defineComponent({
                     + 添加明细行
                   </el-button>
                   {
-                    !unref(isEditModel)
+                    !unref(isEditModel) && unref(isPc) && props.data?.options?.enableCsv === true
                       ? (
                         <>
                           <el-button link type="info" onClick={handleExportCsv}>导出 CSV</el-button>

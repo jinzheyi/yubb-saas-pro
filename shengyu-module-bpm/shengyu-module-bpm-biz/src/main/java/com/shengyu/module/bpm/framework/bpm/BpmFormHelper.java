@@ -1,8 +1,8 @@
 package com.shengyu.module.bpm.framework.bpm;
 
-import com.shengyu.framework.bpm.core.FlowDataTransfer;
+import com.shengyu.framework.bpm.core.BpmDataTransfer;
 import com.shengyu.framework.bpm.common.util.BpmAssert;
-import com.shengyu.framework.bpm.common.util.FlowJacksonUtils;
+import com.shengyu.framework.bpm.common.util.BpmJacksonUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -14,7 +14,7 @@ import cn.hutool.core.map.MapUtil;
 
 @Getter
 @Setter
-public class FlowForm {
+public class BpmFormHelper {
     private Map<String, Object> formData;
     // NaiveUi 表单情况
     private Object schema;
@@ -28,7 +28,7 @@ public class FlowForm {
         BpmAssert.isTrue(null == processForm || processForm.trim().isEmpty(), "流程表单数据不能为空");
         Map<String, Object> formMap;
         try {
-            formMap = FlowJacksonUtils.readValue(processForm, Map.class);
+            formMap = BpmJacksonUtils.readValue(processForm, Map.class);
         } catch (Exception e) {
             BpmAssert.isTrue(true, "流程表单必须是有效的 JSON 格式字符串");
             return;
@@ -37,11 +37,11 @@ public class FlowForm {
     }
 
     public static void argsTransfer(String formContent) {
-        FlowDataTransfer.put("flowFormArgs", convertArgs(formContent));
+        BpmDataTransfer.put("bpmFormArgs", convertArgs(formContent));
     }
 
     public static Map<String, Object> flowArgs(Map<String, Object> args) {
-        Map<String, Object> formArgs = FlowDataTransfer.get("flowFormArgs");
+        Map<String, Object> formArgs = BpmDataTransfer.get("bpmFormArgs");
         if (null == formArgs) {
             formArgs = new HashMap<>();
         }
@@ -54,7 +54,7 @@ public class FlowForm {
     public static Map<String, Object> convertArgs(String formContent) {
         Map<String, Object> args = new HashMap<>();
         if (null != formContent) {
-            FlowForm flowForm = FlowJacksonUtils.readValue(formContent, FlowForm.class);
+            BpmFormHelper flowForm = BpmJacksonUtils.readValue(formContent, BpmFormHelper.class);
             if (null != flowForm) {
                 Map<String, Object> formData = flowForm.getFormData();
                 if (null == formData) {

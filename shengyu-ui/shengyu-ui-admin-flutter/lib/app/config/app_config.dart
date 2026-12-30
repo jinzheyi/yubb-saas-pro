@@ -132,9 +132,21 @@ abstract final class AppConfig {
     'API_BASE_URL',
     defaultValue: '',
   );
+  static const String _overrideWebBaseUrl = String.fromEnvironment(
+    'WEB_BASE_URL',
+    defaultValue: '',
+  );
   static const String _overrideSocketUrl = String.fromEnvironment(
     'SOCKET_URL',
     defaultValue: '',
+  );
+  static const String prodWebHost = String.fromEnvironment(
+    'PROD_WEB_HOST',
+    defaultValue: 'saas.shengyukj.top',
+  );
+  static const int localWebPort = int.fromEnvironment(
+    'LOCAL_WEB_PORT',
+    defaultValue: 80,
   );
   static const String _overrideNetworkProbeUrl = String.fromEnvironment(
     'NETWORK_PROBE_URL',
@@ -188,6 +200,23 @@ abstract final class AppConfig {
     return isLocalEnv
         ? 'ws://$effectiveLocalHost:$localWsPort/ws'
         : 'wss://$prodHost/ws';
+  }
+
+  /// 同源 Web 表单渲染基址（供移动端混合表单容器加载 `/bpm-mobile-render`）。
+  ///
+  /// - `prod` 环境：`https://$prodWebHost`
+  /// - `local` 环境：`http://$effectiveLocalHost(:$localWebPort)`
+  /// - 支持 `--dart-define=WEB_BASE_URL=...` 强制覆盖。
+  static String get webAppBaseUrl {
+    if (_overrideWebBaseUrl.isNotEmpty) {
+      return _overrideWebBaseUrl;
+    }
+    if (isLocalEnv) {
+      return localWebPort == 80
+          ? 'http://$effectiveLocalHost'
+          : 'http://$effectiveLocalHost:$localWebPort';
+    }
+    return 'https://$prodWebHost';
   }
 
   /// 网络延迟探测目标地址（Web 平台使用 HTTP 请求）。

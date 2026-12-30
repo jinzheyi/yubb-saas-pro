@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.controller.admin.vo.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.shengyu.framework.bpm.common.core.FlowApiConstants;
+import com.shengyu.framework.bpm.common.core.BpmApiConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Date;
 import java.util.List;
@@ -39,11 +39,11 @@ public class BpmProcessInstanceDTO {
     @Schema(description = "创建人")
     private String createBy;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "开始时间")
     private Date beginTime;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "结束时间")
     private Date endTime;
 
@@ -53,7 +53,7 @@ public class BpmProcessInstanceDTO {
     /**
      * 存放待审批的接收人数
      */
-    private List<String> flwTaskActorIdList;
+    private List<String> bpmTaskActorIdList;
 
     /** 当前用户角色ID列表（服务端内部用于 actor_type=1 精确匹配） */
     private List<String> userRoleIdList;

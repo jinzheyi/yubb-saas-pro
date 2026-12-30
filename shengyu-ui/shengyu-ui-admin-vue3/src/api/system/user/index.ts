@@ -75,6 +75,11 @@ export const updateUserStatus = (id: number, status: number) => {
   return request.put({ url: '/system/user/update-status', data: data })
 }
 
+// 重新发送成员邀请（仅限待确认状态）
+export const resendUserInvite = (id: number) => {
+  return request.post({ url: '/system/user/resend-invite?id=' + id })
+}
+
 // 获取用户精简信息列表
 export const getSimpleUserList = (): Promise<UserVO[]> => {
   return request.get({ url: '/system/user/simple-list' })

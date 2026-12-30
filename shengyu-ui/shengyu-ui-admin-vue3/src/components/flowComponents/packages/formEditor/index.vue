@@ -20,6 +20,7 @@
   };
 </script>
 <script setup>
+  import { useAppStore } from '@/store/modules/app';
   import { ls } from '@/utils/index';
   import user from '@/api/bpm/system/user';
   import role from '@/api/bpm/system/role';
@@ -83,6 +84,42 @@ import { bt } from '@/utils/bpmI18n'
   };
   const previewPlatform = ref('pc');
   const previewLoading = ref(true);
+  const appStore = useAppStore();
+  const isDarkTheme = computed(() => appStore.getIsDark);
+
+  const handlePreviewValidate = async () => {
+    const formRef = EReditorPreviewRef.value?.getSelfFormRef?.();
+    if (formRef?.validate) {
+      let ok = true;
+      const isVantForm = previewPlatform.value === 'mobile' || formRef.$el?.classList?.contains('van-form');
+      if (isVantForm) {
+        try {
+          await formRef.validate();
+        } catch {
+          ok = false;
+        }
+      } else {
+        ok = await new Promise((resolve) => {
+          formRef.validate((valid) => resolve(Boolean(valid)));
+        });
+      }
+      if (!ok) {
+        ElMessage.warning('存在未通过校验的必填项');
+        return;
+      }
+    }
+    const logicRes = EReditorPreviewRef.value?.validateLogic?.();
+    if (logicRes && logicRes.valid === false) {
+      ElMessage.warning(logicRes.messages?.[0] || '逻辑校验未通过');
+      return;
+    }
+    const enhanceRes = await EReditorPreviewRef.value?.validateEnhance?.();
+    if (enhanceRes && enhanceRes.valid === false) {
+      ElMessage.warning(enhanceRes.message || 'JS增强校验未通过');
+      return;
+    }
+    ElMessage.success('表单校验与增强逻辑全部通过');
+  };
   const state = reactive({
     store: [],
     selected: {},
@@ -537,6 +574,7 @@ getDepartmentList()*/
         state.previewVisible = true;
         previewLoading.value = true;
         nextTick(() => {
+          EReditorPreviewRef.value.switchPlatform?.(previewPlatform.value);
           EReditorPreviewRef.value.setData(getData());
           nextTick(() => {
             previewLoading.value = false;
@@ -664,10 +702,31 @@ getDepartmentList()*/
 <template>
   <el-dialog v-model="state.previewVisible" destroy-on-close fullscreen :class="[ns.e('previewDialog')]" @closed="previewPlatform = 'pc'">
     <template #header>
+      <div class="flex w-full items-center justify-between pr-6">
+        <span class="text-sm font-semibold">表单效果预览</span>
+        <el-radio-group
+          :model-value="previewPlatform"
+          size="small"
+          @update:model-value="(val) => handleOperation(7, val)"
+        >
+          <el-radio-button value="pc">桌面端 (PC)</el-radio-button>
+          <el-radio-button value="mobile">移动端 (手机)</el-radio-button>
+        </el-radio-group>
+        <el-button
+          size="small"
+          type="primary"
+          plain
+          @click="handlePreviewValidate"
+        >
+          校验测试
+        </el-button>
+      </div>
     </template>
     <el-scrollbar>
       <div v-loading="previewLoading" :class="[ns.e('previewDialogWrap'), previewPlatform === 'mobile' && ns.is('mobilePreview')]">
-        <er-form-preview v-bind="props" ref="EReditorPreviewRef" />
+        <van-config-provider :theme="isDarkTheme ? 'dark' : 'light'">
+          <er-form-preview v-bind="props" ref="EReditorPreviewRef" />
+        </van-config-provider>
       </div>
     </el-scrollbar>
   </el-dialog>

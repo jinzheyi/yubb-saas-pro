@@ -11,12 +11,14 @@ import com.shengyu.module.system.dal.mysql.tenant.TenantInviteMapper;
 import com.shengyu.module.system.dal.mysql.tenant.TenantJoinApplyMapper;
 import com.shengyu.module.system.dal.mysql.user.AdminUserMapper;
 import com.shengyu.module.platform.api.tenant.TenantApi;
+import com.shengyu.module.platform.api.tenant.dto.tenant.TenantRespDTO;
 import java.time.LocalDateTime;
 import java.util.List;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static com.shengyu.module.system.enums.ErrorCodeConstants.USER_COUNT_MAX;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.USER_TENANT_INVITE_INVALID;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.USER_TENANT_JOIN_APPLY_INVALID;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.USER_TENANT_JOIN_PENDING;
@@ -76,47 +78,78 @@ public class TenantJoinService {
                 throw exception(com.shengyu.module.system.enums.ErrorCodeConstants.USER_INVITED_TENANT_EXISTS);
             }
             // 已拒绝申请可以使用有效邀请码重新提交，不删除旧记录，避免产生重复成员身份。
+            // 先原子占用邀请码名额再跨库创建成员，失败时补偿归还名额，杜绝并发产生孤儿成员
             boolean autoApprove = Boolean.TRUE.equals(invite.getAutoApprove());
-            existingApply.setInviteId(invite.getId());
-            existingApply.setSource("invite");
-            existingApply.setRemark(nickname == null ? "" : nickname.trim());
-            existingApply.setStatus(autoApprove ? 1 : 0);
-            existingApply.setAuditorId(null);
-            existingApply.setAuditTime(autoApprove ? LocalDateTime.now() : null);
-            applyMapper.updateById(existingApply);
+            if (inviteMapper.incrementUsedCountIfAvailable(invite.getId()) == 0) {
+                throw exception(USER_TENANT_INVITE_INVALID);
+            }
+            try {
+                if (autoApprove) {
+                    createPendingMember(invite.getTenantId(), saasUserId, nickname);
+                }
+                existingApply.setInviteId(invite.getId());
+                existingApply.setSource("invite");
+                existingApply.setRemark(nickname == null ? "" : nickname.trim());
+                existingApply.setStatus(autoApprove ? 1 : 0);
+                existingApply.setAuditorId(null);
+                existingApply.setAuditTime(autoApprove ? LocalDateTime.now() : null);
+                applyMapper.updateById(existingApply);
+                return existingApply;
+            } catch (RuntimeException ex) {
+                inviteMapper.decrementUsedCountIfPositive(invite.getId());
+                throw ex;
+            }
+        }
+        boolean autoApprove = Boolean.TRUE.equals(invite.getAutoApprove());
+        if (inviteMapper.incrementUsedCountIfAvailable(invite.getId()) == 0) {
+            throw exception(USER_TENANT_INVITE_INVALID);
+        }
+        try {
             if (autoApprove) {
                 createPendingMember(invite.getTenantId(), saasUserId, nickname);
             }
-            return existingApply;
+            TenantJoinApplyDO apply = new TenantJoinApplyDO();
+            apply.setTenantId(invite.getTenantId()); apply.setSaasUserId(saasUserId); apply.setInviteId(invite.getId());
+            apply.setSource("invite");
+            // 审批发生在稍后，先保留申请人昵称以便通过时创建正确的员工身份。
+            apply.setRemark(nickname == null ? "" : nickname.trim());
+            apply.setStatus(autoApprove ? 1 : 0);
+            if (autoApprove) { apply.setAuditTime(LocalDateTime.now()); }
+            applyMapper.insert(apply);
+            return apply;
+        } catch (RuntimeException ex) {
+            inviteMapper.decrementUsedCountIfPositive(invite.getId());
+            throw ex;
         }
-        TenantJoinApplyDO apply = new TenantJoinApplyDO();
-        apply.setTenantId(invite.getTenantId()); apply.setSaasUserId(saasUserId); apply.setInviteId(invite.getId());
-        apply.setSource("invite");
-        // 审批发生在稍后，先保留申请人昵称以便通过时创建正确的员工身份。
-        apply.setRemark(nickname == null ? "" : nickname.trim());
-        boolean autoApprove = Boolean.TRUE.equals(invite.getAutoApprove());
-        apply.setStatus(autoApprove ? 1 : 0);
-        if (autoApprove) { apply.setAuditTime(LocalDateTime.now()); createPendingMember(invite.getTenantId(), saasUserId, nickname); }
-        applyMapper.insert(apply);
-        invite.setUsedCount(invite.getUsedCount() + 1); inviteMapper.updateById(invite);
-        return apply;
     }
 
     // 注意：审核记录在 master，成员创建在目标租户数据源，不放同一本地事务避免跨库连接锁定
+    // 先创建目标租户成员再更新申请状态，避免跨库失败导致“申请已通过但成员不存在”
     public void approve(Long applyId, boolean approved) {
         TenantJoinApplyDO apply = applyMapper.selectById(applyId);
         if (apply == null || !apply.getTenantId().equals(TenantContextHolder.getRequiredTenantId()) || apply.getStatus() != 0) {
             throw exception(USER_TENANT_JOIN_APPLY_INVALID);
         }
-        apply.setStatus(approved ? 1 : 2); apply.setAuditTime(LocalDateTime.now()); applyMapper.updateById(apply);
-        if (approved) createPendingMember(apply.getTenantId(), apply.getSaasUserId(), apply.getRemark());
+        if (approved) {
+            createPendingMember(apply.getTenantId(), apply.getSaasUserId(), apply.getRemark());
+        }
+        apply.setStatus(approved ? 1 : 2);
+        apply.setAuditTime(LocalDateTime.now());
+        applyMapper.updateById(apply);
     }
 
     private void createPendingMember(Long tenantId, Long saasUserId, String nickname) {
         // 通过 TenantUtils.execute 同步切换至目标企业数据源（支持独立库/远端库企业邀请加入）
+        TenantRespDTO tenant = tenantApi.getTenant(tenantId);
         TenantUtils.execute(tenantId, () -> {
             if (userMapper.selectByTenantIdAndSaasUserId(tenantId, saasUserId) != null) {
                 return;
+            }
+            if (tenant != null && tenant.getAccountCount() != null) {
+                long count = userMapper.selectCount();
+                if (count >= tenant.getAccountCount()) {
+                    throw exception(USER_COUNT_MAX, tenant.getAccountCount());
+                }
             }
             AdminUserDO user = new AdminUserDO();
             user.setTenantId(tenantId);

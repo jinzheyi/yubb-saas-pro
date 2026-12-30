@@ -27,11 +27,11 @@ void main() {
       final startRec = BpmHistoryRecord.fromJson({
         'taskName': '发起人',
         'createBy': '张三',
-        'type': 12,
+        'type': 1,
         'createTime': 1735200000000,
         'content': {},
       });
-      expect(startRec.actionName, '发起');
+      expect(startRec.actionName, '发起申请');
       expect(startRec.opinion, '提交申请');
       expect(startRec.operateTime, isNotNull);
       expect(startRec.operateTime, isNot('1735200000000'));
@@ -39,7 +39,7 @@ void main() {
       final agreeRec = BpmHistoryRecord.fromJson({
         'taskName': '部门主管',
         'createBy': '李四',
-        'type': 1,
+        'type': 3,
         'createTime': '2026-12-26 10:00:00',
         'content': {
           'opinion': '同意办理',

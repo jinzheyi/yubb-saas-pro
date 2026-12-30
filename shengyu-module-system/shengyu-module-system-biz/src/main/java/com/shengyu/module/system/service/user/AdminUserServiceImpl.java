@@ -59,8 +59,10 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.ObjectProvider;
 import java.io.InputStream;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -82,6 +84,34 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Value("${sys.user.init-password:shengyukj}")
     private String userInitPassword;
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    private static final ConcurrentHashMap<Long, Object> TENANT_CREATE_LOCKS = new ConcurrentHashMap<>();
+
+    private String generateInitPassword() {
+        StringBuilder sb = new StringBuilder(12);
+        for (int i = 0; i < 12; i++) {
+            sb.append(PASSWORD_CHARS.charAt(SECURE_RANDOM.nextInt(PASSWORD_CHARS.length())));
+        }
+        return sb.toString();
+    }
+
+    private String normalizeEmail(String username) {
+        return StrUtil.isBlank(username) ? null : username.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizeMobile(String mobile) {
+        return StrUtil.isBlank(mobile) ? null : mobile.trim();
+    }
+
+    private String normalizeNickname(String nickname) {
+        return StrUtil.isBlank(nickname) ? null : nickname.trim();
+    }
+
+    private Object getTenantLock(Long tenantId) {
+        return TENANT_CREATE_LOCKS.computeIfAbsent(tenantId != null ? tenantId : 0L, k -> new Object());
+    }
 
     @Resource
     private AdminUserMapper userMapper;
@@ -126,96 +156,172 @@ public class AdminUserServiceImpl implements AdminUserService {
     private TenantApi tenantApi;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Long createUser(UserSaveReqVO createReqVO) {
-        // 校验账户配合
-        tenantService.handleTenantInfo(tenant -> {
-            long count = userMapper.selectCount();
-            if (count >= tenant.getAccountCount()) {
-                throw exception(USER_COUNT_MAX, tenant.getAccountCount());
-            }
-        });
-        // 校验正确性
-        validateUserForCreate(createReqVO.getUsername(),
-            createReqVO.getMobile(), createReqVO.getDeptIdList(), createReqVO.getPostIds());
-        // 插入用户
-        AdminUserDO user = BeanUtils.toBean(createReqVO, AdminUserDO.class);
-        //优先取邮箱账号的SaaS用户
-        if (StrUtil.isNotBlank(createReqVO.getUsername())) {
-            SaasUserDO userNameSaasDO = saasUserMapper.selectByUsername(createReqVO.getUsername());
-            if (Objects.nonNull(userNameSaasDO)) {
-                user.setSaasUserId(userNameSaasDO.getId());
-            }
-        } else {
-            SaasUserDO mobileSaasDO = saasUserMapper.selectByMobile(createReqVO.getMobile());
-            if (Objects.nonNull(mobileSaasDO)) {
-                user.setSaasUserId(mobileSaasDO.getId());
-            }
-        }
+        // 标准化输入（消除首尾空格、邮箱大小写差异）
+        String normalizedUsername = normalizeEmail(createReqVO.getUsername());
+        String normalizedMobile = normalizeMobile(createReqVO.getMobile());
+        String normalizedNickname = normalizeNickname(createReqVO.getNickname());
+        createReqVO.setUsername(normalizedUsername);
+        createReqVO.setMobile(normalizedMobile);
+        createReqVO.setNickname(normalizedNickname);
+
+        Long tenantId = TenantContextHolder.getTenantId();
         boolean registerSaasUser = Boolean.FALSE;
-        String password = userInitPassword + (int)((Math.random() * 9 + 1) * Math.pow(10, 5));
-        //如果还是空的话，就创建SaaS用户
-        if (Objects.isNull(user.getSaasUserId())) {
-            // 创建SaaS用户
-            SaasUserDO saasUser = new SaasUserDO();
-            if (StrUtil.isNotBlank(createReqVO.getUsername())) {
-                saasUser.setUsername(createReqVO.getUsername());
+        Long createdSaasUserId = null;
+        String password = generateInitPassword();
+        AdminUserDO user;
+
+        // 按租户串行化配额与唯一性校验，避免并发超配额
+        synchronized (getTenantLock(tenantId)) {
+            // 校验账户配额
+            tenantService.handleTenantInfo(tenant -> {
+                long count = userMapper.selectCount();
+                if (count >= tenant.getAccountCount()) {
+                    throw exception(USER_COUNT_MAX, tenant.getAccountCount());
+                }
+            });
+            // 校验正确性（含邮箱/手机号跨账号冲突校验）
+            validateUserForCreate(normalizedUsername, normalizedMobile,
+                    createReqVO.getDeptIdList(), createReqVO.getPostIds());
+
+            // 1. 先处理控制面 master 库 SaasUserDO（不与租户独立库绑定同一本地事务）
+            user = BeanUtils.toBean(createReqVO, AdminUserDO.class);
+            if (StrUtil.isNotBlank(normalizedUsername)) {
+                SaasUserDO userNameSaasDO = saasUserMapper.selectByUsername(normalizedUsername);
+                if (Objects.nonNull(userNameSaasDO)) {
+                    user.setSaasUserId(userNameSaasDO.getId());
+                }
             }
-            if (StrUtil.isNotBlank(createReqVO.getMobile())) {
-                saasUser.setMobile(createReqVO.getMobile());
+            if (Objects.isNull(user.getSaasUserId()) && StrUtil.isNotBlank(normalizedMobile)) {
+                SaasUserDO mobileSaasDO = saasUserMapper.selectByMobile(normalizedMobile);
+                if (Objects.nonNull(mobileSaasDO)) {
+                    user.setSaasUserId(mobileSaasDO.getId());
+                }
             }
-            saasUser.setDefaultTenant(TenantContextHolder.getTenantId());
-            saasUser.setPassword(encodePassword(password));
-            saasUserMapper.insert(saasUser);
-            saasUser.setOpenId(StrUtils.uniqueId(saasUser.getId()));
-            saasUserMapper.updateById(saasUser);
-            // 插入用户
-            user.setSaasUserId(saasUser.getId());
-            registerSaasUser = Boolean.TRUE;
+            if (Objects.isNull(user.getSaasUserId())) {
+                SaasUserDO saasUser = new SaasUserDO();
+                if (StrUtil.isNotBlank(normalizedUsername)) {
+                    saasUser.setUsername(normalizedUsername);
+                }
+                if (StrUtil.isNotBlank(normalizedMobile)) {
+                    saasUser.setMobile(normalizedMobile);
+                }
+                saasUser.setDefaultTenant(tenantId);
+                saasUser.setPassword(encodePassword(password));
+                saasUserMapper.insert(saasUser);
+                saasUser.setOpenId(StrUtils.uniqueId(saasUser.getId()));
+                saasUserMapper.updateById(saasUser);
+                user.setSaasUserId(saasUser.getId());
+                createdSaasUserId = saasUser.getId();
+                registerSaasUser = Boolean.TRUE;
+            }
+
+            // 2. 写入租户库成员、部门、岗位；若失败则补偿清理新建的 SaasUserDO
+            try {
+                if (CollUtil.isNotEmpty(createReqVO.getDeptIdList())) {
+                    user.setDeptId(createReqVO.getDeptIdList().iterator().next());
+                }
+                // 等待SaaS用户确认
+                user.setStatus(CommonStatusEnum.AWAIT.getStatus());
+                userMapper.insert(user);
+                // 更新部门
+                updateUserDept(user.getId(), createReqVO.getDeptIdList());
+                // 添加时初次设置值
+                user.setOpenAccount(StrUtils.uniqueId(user.getId()));
+                userMapper.updateById(user);
+                // 插入关联岗位
+                if (CollectionUtil.isNotEmpty(createReqVO.getPostIds())) {
+                    userPostMapper.insertBatch(convertList(createReqVO.getPostIds(),
+                            postId -> new UserPostDO().setUserId(user.getId()).setPostId(postId)));
+                }
+            } catch (RuntimeException ex) {
+                if (createdSaasUserId != null) {
+                    try {
+                        saasUserMapper.deleteById(createdSaasUserId);
+                    } catch (Exception cleanupEx) {
+                        log.error("[createUser] 租户成员创建失败，补偿清理 SaaS 账号失败: saasUserId={}", createdSaasUserId, cleanupEx);
+                    }
+                }
+                throw ex;
+            }
         }
-        // 等待SaaS用户确认
-        user.setStatus(CommonStatusEnum.AWAIT.getStatus());
-        userMapper.insert(user);
-        // 更新部门
-        updateUserDept(user.getId(), createReqVO.getDeptIdList());
-        //添加时初次设置值
-        user.setOpenAccount(StrUtils.uniqueId(user.getId()));
-        userMapper.updateById(user);
-        // 插入关联岗位
-        if (CollectionUtil.isNotEmpty(createReqVO.getPostIds())) {
-            userPostMapper.insertBatch(convertList(createReqVO.getPostIds(),
-                postId -> new UserPostDO().setUserId(user.getId()).setPostId(postId)));
-        }
-        UserRespVO userRespVO = getUser(user.getId());
-        TenantRespDTO tenantRespDTO = tenantService.getTenantById(userRespVO.getTenantId());
-        //是否是新注册的平台用户
-        if (registerSaasUser) {
-            Map<String, Object> mailParam = new HashMap<String, Object>();
-            mailParam.put("mail", createReqVO.getUsername());
-            mailParam.put("password", password);
-            mailParam.put("registerTime", DateUtil.formatDateTime(new Date()));
-            mailParam.put("tenantName", tenantRespDTO.getName());
-            notifySendService.sendSingleNotifyToAdmin(user.getId(),
-                    NotifyTemplateSaveReqDTO.tenant_new_admin_user, mailParam);
-            mailSendApi.sendSingleMail(createReqVO.getUsername(), null, UserTypeEnum.ADMIN.getValue(),
-                "tenant-add-user", mailParam);
-        }
-        //发送站内信，异常吃掉的原因是不希望影响主流程
-        try {
-            Map<String, Object> templateParams = new HashMap<>();
-            templateParams.put("tenantName", tenantRespDTO.getName());
-            notifySendService.sendSingleNotifyToAdmin(user.getId(),
-                    NotifyTemplateSaveReqDTO.tenant_admin_user, templateParams);
-        } catch ( Exception e) {
-             log.error("邀请用户消息发送站内信失败", e);
-        }
+
+        // 3. 数据库落盘后再异步/容错发送邮件与站内信，不阻塞或回滚主流程
+        sendInviteNotifications(user, normalizedUsername, password, registerSaasUser);
         return user.getId();
     }
 
+    private void sendInviteNotifications(AdminUserDO user, String email, String initPassword, boolean isNewSaasUser) {
+        if (user == null) {
+            return;
+        }
+        TenantRespDTO tenantRespDTO = tenantService.getTenantById(user.getTenantId());
+        String tenantName = tenantRespDTO != null ? tenantRespDTO.getName() : "";
+        Map<String, Object> mailParam = new HashMap<>();
+        mailParam.put("mail", email != null ? email : "");
+        mailParam.put("password", isNewSaasUser ? (initPassword != null ? initPassword : "") : "（请使用您已有的平台账号密码登录）");
+        mailParam.put("registerTime", DateUtil.formatDateTime(new Date()));
+        mailParam.put("tenantName", tenantName);
+
+        if (isNewSaasUser) {
+            try {
+                notifySendService.sendSingleNotifyToAdmin(user.getId(),
+                        NotifyTemplateSaveReqDTO.tenant_new_admin_user, mailParam);
+            } catch (Exception e) {
+                log.error("[sendInviteNotifications] 发送新用户站内信失败: userId={}", user.getId(), e);
+            }
+            if (StrUtil.isNotBlank(email)) {
+                try {
+                    mailSendApi.sendSingleMail(email, null, UserTypeEnum.ADMIN.getValue(),
+                            "tenant-add-user", mailParam);
+                } catch (Exception e) {
+                    log.error("[sendInviteNotifications] 发送新用户邀请邮件失败: userId={}, email={}", user.getId(), email, e);
+                }
+            }
+        } else {
+            // 老账号邀请：发送邮件提醒，避免对方未登录本租户看不到站内信
+            if (StrUtil.isNotBlank(email)) {
+                try {
+                    mailSendApi.sendSingleMail(email, null, UserTypeEnum.ADMIN.getValue(),
+                            "tenant-add-user", mailParam);
+                } catch (Exception e) {
+                    log.error("[sendInviteNotifications] 发送已有账号邀请邮件失败: userId={}, email={}", user.getId(), email, e);
+                }
+            }
+        }
+        // 发送待确认站内信
+        try {
+            Map<String, Object> templateParams = new HashMap<>();
+            templateParams.put("tenantName", tenantName);
+            notifySendService.sendSingleNotifyToAdmin(user.getId(),
+                    NotifyTemplateSaveReqDTO.tenant_admin_user, templateParams);
+        } catch (Exception e) {
+            log.error("[sendInviteNotifications] 邀请用户消息发送站内信失败: userId={}", user.getId(), e);
+        }
+    }
+
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    public void resendInvite(Long id) {
+        AdminUserDO user = validateAdminUserExists(id);
+        if (!CommonStatusEnum.isAwait(user.getStatus())) {
+            throw exception(USER_RESEND_INVITE_ONLY_AWAIT);
+        }
+        SaasUserDO saasUser = user.getSaasUserId() != null ? saasUserMapper.selectById(user.getSaasUserId()) : null;
+        String email = saasUser != null ? saasUser.getUsername() : null;
+        // 重发邀请不重置既有密码，仅发送加入确认提醒
+        sendInviteNotifications(user, email, "", false);
+    }
+
+    @Override
     public Long createTenantUser(UserSaveReqVO createReqVO, AdminUserCreateReqDTO reqDTO) {
-        // 校验账户配合
+        String normalizedUsername = normalizeEmail(createReqVO.getUsername());
+        String normalizedMobile = normalizeMobile(createReqVO.getMobile());
+        String normalizedNickname = normalizeNickname(createReqVO.getNickname());
+        createReqVO.setUsername(normalizedUsername);
+        createReqVO.setMobile(normalizedMobile);
+        createReqVO.setNickname(normalizedNickname);
+
+        // 校验账户配额
         tenantService.handleTenantInfo(tenant -> {
             long count = userMapper.selectCount();
             if (count >= tenant.getAccountCount()) {
@@ -223,77 +329,100 @@ public class AdminUserServiceImpl implements AdminUserService {
             }
         });
         // 校验正确性
-        validateUserForCreate(createReqVO.getUsername(),
-            createReqVO.getMobile(), createReqVO.getDeptIdList(), createReqVO.getPostIds());
+        validateUserForCreate(normalizedUsername,
+            normalizedMobile, createReqVO.getDeptIdList(), createReqVO.getPostIds());
         // 插入用户
         AdminUserDO user = BeanUtils.toBean(createReqVO, AdminUserDO.class);
         if (reqDTO.getSaasUserId() != null) {
             user.setSaasUserId(reqDTO.getSaasUserId());
         }
-        //优先取邮箱账号的SaaS用户
-        if (Objects.isNull(user.getSaasUserId()) && StrUtil.isNotBlank(createReqVO.getUsername())) {
-            SaasUserDO userNameSaasDO = saasUserMapper.selectByUsername(createReqVO.getUsername());
+        // 优先取邮箱账号的SaaS用户
+        if (Objects.isNull(user.getSaasUserId()) && StrUtil.isNotBlank(normalizedUsername)) {
+            SaasUserDO userNameSaasDO = saasUserMapper.selectByUsername(normalizedUsername);
             if (Objects.nonNull(userNameSaasDO)) {
                 user.setSaasUserId(userNameSaasDO.getId());
             }
-        } else if (Objects.isNull(user.getSaasUserId())) {
-            SaasUserDO mobileSaasDO = saasUserMapper.selectByMobile(createReqVO.getMobile());
+        } else if (Objects.isNull(user.getSaasUserId()) && StrUtil.isNotBlank(normalizedMobile)) {
+            SaasUserDO mobileSaasDO = saasUserMapper.selectByMobile(normalizedMobile);
             if (Objects.nonNull(mobileSaasDO)) {
                 user.setSaasUserId(mobileSaasDO.getId());
             }
         }
         boolean registerSaasUser = Boolean.FALSE;
-        String password = userInitPassword + (int)((Math.random() * 9 + 1) * Math.pow(10, 5));
-        //如果还是空的话，就创建SaaS用户
+        Long createdSaasUserId = null;
+        String password = generateInitPassword();
+        // 如果还是空的话，就创建SaaS用户
         if (Objects.isNull(user.getSaasUserId())) {
-            // 创建SaaS用户
             SaasUserDO saasUser = new SaasUserDO();
-            if (StrUtil.isNotBlank(createReqVO.getUsername())) {
-                saasUser.setUsername(createReqVO.getUsername());
+            if (StrUtil.isNotBlank(normalizedUsername)) {
+                saasUser.setUsername(normalizedUsername);
             }
-            if (StrUtil.isNotBlank(createReqVO.getMobile())) {
-                saasUser.setMobile(createReqVO.getMobile());
+            if (StrUtil.isNotBlank(normalizedMobile)) {
+                saasUser.setMobile(normalizedMobile);
             }
             saasUser.setDefaultTenant(TenantContextHolder.getTenantId());
             saasUser.setPassword(encodePassword(password));
             saasUserMapper.insert(saasUser);
             saasUser.setOpenId(StrUtils.uniqueId(saasUser.getId()));
             saasUserMapper.updateById(saasUser);
-            // 插入用户
             user.setSaasUserId(saasUser.getId());
+            createdSaasUserId = saasUser.getId();
             registerSaasUser = Boolean.TRUE;
         }
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        userMapper.insert(user);
-        // 更新部门
-        updateUserDept(user.getId(), createReqVO.getDeptIdList());
-        //添加时初次设置值
-        user.setOpenAccount(StrUtils.uniqueId(user.getId()));
-        userMapper.updateById(user);
-        // 插入关联岗位
-        if (CollectionUtil.isNotEmpty(createReqVO.getPostIds())) {
-            userPostMapper.insertBatch(convertList(createReqVO.getPostIds(),
-                postId -> new UserPostDO().setUserId(user.getId()).setPostId(postId)));
+        try {
+            if (CollUtil.isNotEmpty(createReqVO.getDeptIdList())) {
+                user.setDeptId(createReqVO.getDeptIdList().iterator().next());
+            }
+            user.setStatus(CommonStatusEnum.ENABLE.getStatus());
+            userMapper.insert(user);
+            // 更新部门
+            updateUserDept(user.getId(), createReqVO.getDeptIdList());
+            // 添加时初次设置值
+            user.setOpenAccount(StrUtils.uniqueId(user.getId()));
+            userMapper.updateById(user);
+            // 插入关联岗位
+            if (CollectionUtil.isNotEmpty(createReqVO.getPostIds())) {
+                userPostMapper.insertBatch(convertList(createReqVO.getPostIds(),
+                    postId -> new UserPostDO().setUserId(user.getId()).setPostId(postId)));
+            }
+        } catch (RuntimeException ex) {
+            if (createdSaasUserId != null) {
+                try {
+                    saasUserMapper.deleteById(createdSaasUserId);
+                } catch (Exception cleanupEx) {
+                    log.error("[createTenantUser] 租户超管创建失败，补偿清理 SaaS 账号失败: saasUserId={}", createdSaasUserId, cleanupEx);
+                }
+            }
+            throw ex;
         }
-        UserRespVO userRespVO = getUser(user.getId());
-        TenantRespDTO tenantRespDTO = tenantService.getTenantById(userRespVO.getTenantId());
-        Map<String, Object> mailParam = new HashMap<String, Object>();
-        mailParam.put("mail", createReqVO.getUsername());
+        TenantRespDTO tenantRespDTO = tenantService.getTenantById(user.getTenantId());
+        String tenantName = tenantRespDTO != null ? tenantRespDTO.getName() : "";
+        Map<String, Object> mailParam = new HashMap<>();
+        mailParam.put("mail", normalizedUsername != null ? normalizedUsername : "");
         mailParam.put("password", password);
         mailParam.put("registerTime", DateUtil.formatDateTime(new Date()));
-        mailParam.put("tenantName", tenantRespDTO.getName());
-        //是否时新注册的平台用户
+        mailParam.put("tenantName", tenantName);
         if (registerSaasUser) {
-            notifySendService.sendSingleNotifyToAdmin(user.getId(),
-                    NotifyTemplateSaveReqDTO.tenant_new_admin_user, mailParam);
-            mailSendApi.sendSingleMail(createReqVO.getUsername(), null, UserTypeEnum.ADMIN.getValue(),
-                "tenant-add-user", mailParam);
+            try {
+                notifySendService.sendSingleNotifyToAdmin(user.getId(),
+                        NotifyTemplateSaveReqDTO.tenant_new_admin_user, mailParam);
+            } catch (Exception e) {
+                log.error("[createTenantUser] 发送新超管站内信失败: userId={}", user.getId(), e);
+            }
+            if (StrUtil.isNotBlank(normalizedUsername)) {
+                try {
+                    mailSendApi.sendSingleMail(normalizedUsername, null, UserTypeEnum.ADMIN.getValue(),
+                            "tenant-add-user", mailParam);
+                } catch (Exception e) {
+                    log.error("[createTenantUser] 发送新超管邮件失败: userId={}, email={}", user.getId(), normalizedUsername, e);
+                }
+            }
         }
-        //发送站内信，异常吃掉的原因是不希望影响主流程
+        // 发送站内信，异常吃掉的原因是不希望影响主流程
         try {
             notifySendService.sendSingleNotifyToAdmin(user.getId(),
                     NotifyTemplateSaveReqDTO.tenant_super_admin_user, mailParam);
-        } catch ( Exception e) {
+        } catch (Exception e) {
             log.error("邀请用户消息发送站内信失败", e);
         }
         return user.getId();
@@ -501,6 +630,8 @@ public class AdminUserServiceImpl implements AdminUserService {
         permissionService.processUserDeleted(id);
         // 删除用户岗位
         userPostMapper.deleteByUserId(id);
+        // 删除用户部门关联
+        userDeptMapper.deleteListByUserId(id);
         imCacheService.evictUserCache(id);
     }
 
@@ -732,23 +863,24 @@ public class AdminUserServiceImpl implements AdminUserService {
      */
     @VisibleForTesting
     void validateUsernameExists(String username, String mobile) {
-        //校验是否存在
+        // 校验是否存在
         if (StrUtil.isAllBlank(username, mobile)) {
             throw exception(USER_CREATE_SAAS_EXISTS);
         }
-        if (StrUtil.isNotBlank(username)) {
-            SaasUserDO userNameSaasDO = saasUserMapper.selectByUsername(username);
-            if (Objects.nonNull(userNameSaasDO)) {
-                //校验是否被其它账号已绑定
-                validateSaasUserIdUnique(userNameSaasDO.getId());
-            }
+        SaasUserDO userNameSaasDO = StrUtil.isNotBlank(username) ? saasUserMapper.selectByUsername(username) : null;
+        SaasUserDO mobileSaasDO = StrUtil.isNotBlank(mobile) ? saasUserMapper.selectByMobile(mobile) : null;
+        // 邮箱与手机号分别命中不同平台账号时直接阻断，防止串号与手机号静默丢失
+        if (userNameSaasDO != null && mobileSaasDO != null
+                && !Objects.equals(userNameSaasDO.getId(), mobileSaasDO.getId())) {
+            throw exception(USER_EMAIL_MOBILE_MISMATCH);
         }
-        if (StrUtil.isNotBlank(mobile)) {
-            SaasUserDO mobileSaasDO = saasUserMapper.selectByMobile(mobile);
-            if (Objects.nonNull(mobileSaasDO)) {
-                //校验是否被其它账号已绑定
-                validateSaasUserIdUnique(mobileSaasDO.getId());
-            }
+        if (Objects.nonNull(userNameSaasDO)) {
+            // 校验是否被其它账号已绑定
+            validateSaasUserIdUnique(userNameSaasDO.getId());
+        }
+        if (Objects.nonNull(mobileSaasDO)) {
+            // 校验是否被其它账号已绑定
+            validateSaasUserIdUnique(mobileSaasDO.getId());
         }
     }
 

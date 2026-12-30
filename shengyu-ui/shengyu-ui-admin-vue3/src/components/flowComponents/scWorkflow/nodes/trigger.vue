@@ -399,8 +399,9 @@ import { localizeBpmAction } from '@/utils/bpmActionI18n'
       toText(nodeConfig) {
         const triggerType = Number(nodeConfig?.triggerType);
         const delayType = Number(nodeConfig?.delayType);
-        if (triggerType === 1) {
-          return `立即执行`;
+        const actionCode = nodeConfig?.extendConfig?.triggerConfig?.actionCode;
+        if (triggerType === 1 || (!triggerType && actionCode)) {
+          return actionCode ? `立即执行 · ${actionCode}` : `立即执行`;
         } else if (triggerType === 2) {
           const timeStr = nodeConfig?.extendConfig?.time || '';
           const parts = String(timeStr).split(':');

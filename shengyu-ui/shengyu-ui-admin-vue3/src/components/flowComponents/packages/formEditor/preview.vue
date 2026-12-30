@@ -46,6 +46,9 @@
     const result = {};
     const labelSnapshots = {};
     state.fields.forEach((e) => {
+      if (e.type === 'approvalOpinion' || e.type === 'staticText') {
+        return;
+      }
       if (e.type === 'subform') {
         result[e.key] = utils.getSubFormValues(e);
       } else {

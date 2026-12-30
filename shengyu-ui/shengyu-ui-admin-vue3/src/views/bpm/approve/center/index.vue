@@ -67,6 +67,13 @@
         <el-button
           size="small"
           plain
+          @click="signatureModalRef?.open()"
+        >
+          我的电子签章
+        </el-button>
+        <el-button
+          size="small"
+          plain
           @click="openProxyDrawer"
         >
           {{ $t('ui.delegationSettings') }}
@@ -558,6 +565,7 @@
         <el-button type="primary" :loading="proxySaving" @click="saveProxySettings">{{ $t('bpm.k0132') }}</el-button>
       </template>
     </el-drawer>
+    <UserSignatureModal ref="signatureModalRef" />
   </div>
 </template>
 
@@ -576,6 +584,7 @@
   import { ArrowRight, Bell, CircleCheck, DArrowLeft, DArrowRight, Document, FolderOpened, Message, Plus, Promotion, Refresh, Search, Star, StarFilled, Tickets } from '@element-plus/icons-vue';
   import { ElMessage, ElMessageBox } from 'element-plus';
   import ApprovalDetailItem from '../components/approvalDetailItem.vue';
+  import UserSignatureModal from '../components/UserSignatureModal.vue';
   import FlowNodeAvatar from '@/components/flowComponents/Flow/FlowNodeAvatar.vue';
   import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
   import ItemDrawer from '../launch/ItemDrawer.vue';
@@ -678,6 +687,7 @@ import { bt } from '@/utils/bpmI18n'
     transferExisting: 0,
   });
 
+  const signatureModalRef = ref<any>();
   const openProxyDrawer = async () => {
     proxyDrawerVisible.value = true;
     proxyLoading.value = true;
@@ -1457,7 +1467,7 @@ import { bt } from '@/utils/bpmI18n'
     gap: 16px;
     padding: 4px 18px 0;
     background: var(--el-bg-color);
-    border: 1px solid #e8ecf4;
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 12px;
     box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
     flex-shrink: 0;
@@ -1546,7 +1556,7 @@ import { bt } from '@/utils/bpmI18n'
     display: flex;
     flex-direction: column;
     background: var(--el-bg-color);
-    border: 1px solid #e8ecf4;
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 12px;
     box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
     overflow: hidden;
@@ -1558,7 +1568,7 @@ import { bt } from '@/utils/bpmI18n'
     flex-wrap: wrap;
     gap: 12px;
     padding: 14px 18px;
-    border-bottom: 1px solid #f1f4f9;
+    border-bottom: 1px solid var(--el-border-color-lighter);
 
     &__search {
       width: 260px;
@@ -1581,18 +1591,18 @@ import { bt } from '@/utils/bpmI18n'
 
   .category-pill {
     padding: 5px 13px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 999px;
-    background: #f8fafc;
-    color: #475569;
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-regular);
     font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
     transition: all 150ms ease;
 
     &:hover:not(.is-active) {
-      border-color: #cbd5e1;
-      color: #0f172a;
+      border-color: var(--el-border-color);
+      color: var(--el-text-color-primary);
     }
 
     &.is-active {
@@ -1625,7 +1635,7 @@ import { bt } from '@/utils/bpmI18n'
     &__title {
       font-size: 14.5px;
       font-weight: 600;
-      color: #0f172a;
+      color: var(--el-text-color-primary);
     }
 
     &__count {
@@ -1676,9 +1686,9 @@ import { bt } from '@/utils/bpmI18n'
     align-items: center;
     gap: 12px;
     padding: 15px 16px;
-    border: 1px solid #e8ecf4;
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 12px;
-    background: #fff;
+    background: var(--el-bg-color);
     cursor: pointer;
     transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 
@@ -1715,7 +1725,7 @@ import { bt } from '@/utils/bpmI18n'
     &__title {
       font-size: 14px;
       font-weight: 600;
-      color: #0f172a;
+      color: var(--el-text-color-primary);
       line-height: 20px;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1760,7 +1770,7 @@ import { bt } from '@/utils/bpmI18n'
     display: flex;
     flex-direction: column;
     background: var(--el-bg-color);
-    border: 1px solid #e8ecf4;
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 12px;
     transition: width 0.2s ease;
     overflow: hidden;
@@ -1779,7 +1789,7 @@ import { bt } from '@/utils/bpmI18n'
     align-items: center;
     justify-content: space-between;
     padding: 12px 14px;
-    border-bottom: 1px solid #f1f4f9;
+    border-bottom: 1px solid var(--el-border-color-lighter);
   }
 
   .sidebar-title {
@@ -1803,7 +1813,7 @@ import { bt } from '@/utils/bpmI18n'
     gap: 10px;
     padding: 9px 10px;
     border-radius: 8px;
-    border: 1px solid #f1f4f9;
+    border: 1px solid var(--el-border-color-lighter);
     cursor: pointer;
     transition: all 0.18s ease;
 
@@ -1829,7 +1839,7 @@ import { bt } from '@/utils/bpmI18n'
 
   .sidebar-footer {
     padding: 10px 12px;
-    border-top: 1px solid #f1f4f9;
+    border-top: 1px solid var(--el-border-color-lighter);
     text-align: center;
   }
 
@@ -1839,7 +1849,7 @@ import { bt } from '@/utils/bpmI18n'
     display: flex;
     flex-direction: column;
     background: var(--el-bg-color);
-    border: 1px solid #e8ecf4;
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 12px;
     overflow: hidden;
   }
@@ -1898,7 +1908,7 @@ import { bt } from '@/utils/bpmI18n'
   }
 
   :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table-fixed-column--right) {
-    background-color: #f8fafc !important;
+    background-color: var(--el-fill-color-lighter) !important;
     z-index: 3 !important;
   }
 
@@ -1938,13 +1948,13 @@ import { bt } from '@/utils/bpmI18n'
     transition: all 0.15s ease;
 
     &:hover {
-      background: #f8fafc;
-      border-color: #e2e8f0;
+      background: var(--el-fill-color-light);
+      border-color: var(--el-border-color-lighter);
     }
 
     &.is-active {
-      background: #eef2ff;
-      border-color: #818cf8;
+      background: var(--el-color-primary-light-9);
+      border-color: var(--el-color-primary-light-5);
     }
   }
 </style>

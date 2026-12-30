@@ -48,6 +48,7 @@
                 :label="dict.label"
                 :value="dict.value"
               />
+              <el-option :label="$t('v.k0318')" :value="-1" />
             </el-select>
           </el-form-item>
           <el-form-item :label="$t('ui.createTime')" prop="createTime">
@@ -150,6 +151,7 @@
                 <el-dropdown
                   @command="(command) => handleCommand(command, scope.row)"
                   v-hasPermi="[
+                    'system:user:create',
                     'system:user:delete',
                     'system:user:update-password',
                     'system:permission:assign-user-role'
@@ -158,6 +160,12 @@
                   <el-button type="primary" link><Icon icon="ep:d-arrow-right" /> {{ $t('ui.more') }}</el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
+                      <el-dropdown-item
+                        command="handleResendInvite"
+                        v-if="scope.row.status == -1 && checkPermi(['system:user:create'])"
+                      >
+                        <Icon icon="ep:message" />重发邀请
+                      </el-dropdown-item>
                       <el-dropdown-item
                         command="handleDelete"
                         v-if="checkPermi(['system:user:delete'])"
@@ -312,6 +320,9 @@ const handleExport = async () => {
 /** 操作分发 */
 const handleCommand = (command: string, row: UserApi.UserVO) => {
   switch (command) {
+    case 'handleResendInvite':
+      handleResendInvite(row)
+      break
     case 'handleDelete':
       handleDelete(row.id)
       break
@@ -327,6 +338,15 @@ const handleCommand = (command: string, row: UserApi.UserVO) => {
     default:
       break
   }
+}
+
+/** 重发邀请邮件 */
+const handleResendInvite = async (row: UserApi.UserVO) => {
+  try {
+    await message.confirm(`确认向 "${row.username || row.nickname}" 重新发送加入邀请吗？`)
+    await UserApi.resendUserInvite(row.id)
+    message.success('邀请已重新发送')
+  } catch {}
 }
 
 /** 删除按钮操作 */

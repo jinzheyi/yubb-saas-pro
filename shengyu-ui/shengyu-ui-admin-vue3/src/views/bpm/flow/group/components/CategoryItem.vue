@@ -374,7 +374,7 @@ import { bt } from '@/utils/bpmI18n'
 <style scoped lang="scss">
   .ghost {
     opacity: 0.5;
-    background: #eef2ff;
+    background: var(--el-color-primary-light-9);
   }
 
   .category-item {
@@ -390,12 +390,12 @@ import { bt } from '@/utils/bpmI18n'
         top: 25px;
         width: 28px;
         height: 0;
-        border-top: 1px dashed #cbd5e1;
+        border-top: 1px dashed var(--el-border-color);
       }
 
       & > .category-content > .group_list {
         .group_header {
-          background: linear-gradient(90deg, rgb(79 70 229 / 6%) 0%, rgb(248 250 252 / 90%) 100%);
+          background: linear-gradient(90deg, var(--el-color-primary-light-9) 0%, var(--el-fill-color-light) 100%);
           border-left: 3px solid var(--el-color-primary);
           padding-left: calc(16px - 3px);
         }
@@ -415,28 +415,28 @@ import { bt } from '@/utils/bpmI18n'
   .children-container {
     position: relative;
     margin-top: 8px;
-    border-left: 1px dashed #cbd5e1;
+    border-left: 1px dashed var(--el-border-color);
   }
 
   .category-name {
     font-weight: 600;
     font-size: 15px;
-    color: #0f172a;
+    color: var(--el-text-color-primary);
   }
 
   .group_list {
     border-radius: 12px;
     margin-bottom: 14px;
-    border: 1px solid #e8ecf4;
-    box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
+    border: 1px solid var(--el-border-color-lighter);
+    box-shadow: var(--el-box-shadow-lighter);
     background-color: var(--el-bg-color);
     overflow: hidden;
 
     .group_header {
       height: 50px;
       padding: 0 18px;
-      background-color: #f8fafc;
-      border-bottom: 1px solid #eef1f6;
+      background-color: var(--el-fill-color-light);
+      border-bottom: 1px solid var(--el-border-color-lighter);
       user-select: none;
 
       &_title {
@@ -457,18 +457,18 @@ import { bt } from '@/utils/bpmI18n'
     .group_drag_handle {
       display: inline-flex;
       align-items: center;
-      color: #94a3b8;
+      color: var(--el-text-color-placeholder);
       cursor: grab;
       padding: 2px;
 
       &:hover {
-        color: #475569;
+        color: var(--el-text-color-regular);
       }
     }
 
     .group_collapse_icon {
       font-size: 13px;
-      color: #64748b;
+      color: var(--el-text-color-secondary);
       transition: transform 180ms ease;
 
       &.is-collapsed {
@@ -483,8 +483,8 @@ import { bt } from '@/utils/bpmI18n'
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 500;
-      color: #64748b;
-      background-color: #eef2f7;
+      color: var(--el-text-color-secondary);
+      background-color: var(--el-fill-color);
     }
 
     .header-op-btn {
@@ -496,18 +496,18 @@ import { bt } from '@/utils/bpmI18n'
       border: none;
       border-radius: 7px;
       background: transparent;
-      color: #64748b;
+      color: var(--el-text-color-secondary);
       cursor: pointer;
       transition: background-color 150ms ease, color 150ms ease;
 
       &:hover {
-        background-color: #e2e8f0;
-        color: #0f172a;
+        background-color: var(--el-fill-color-darker);
+        color: var(--el-text-color-primary);
       }
 
       &.is-danger:hover {
-        background-color: #fee2e2;
-        color: #dc2626;
+        background-color: var(--el-color-danger-light-9);
+        color: var(--el-color-danger);
       }
     }
 
@@ -526,7 +526,7 @@ import { bt } from '@/utils/bpmI18n'
       list-style: none;
       margin: 0;
       padding: 13px 18px;
-      border-bottom: 1px solid #f1f4f9;
+      border-bottom: 1px solid var(--el-border-color-lighter);
       transition: background-color 150ms ease;
 
       &:last-child {
@@ -534,7 +534,7 @@ import { bt } from '@/utils/bpmI18n'
       }
 
       &:hover {
-        background-color: #f8faff;
+        background-color: var(--el-fill-color-light);
       }
 
       &.group_item-disabled {
@@ -590,23 +590,23 @@ import { bt } from '@/utils/bpmI18n'
     }
 
     &.is-main {
-      background: #eef2ff;
-      color: #4f46e5;
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
     }
 
     &.is-business {
-      background: #ecfdf5;
-      color: #059669;
+      background: var(--el-color-success-light-9);
+      color: var(--el-color-success);
     }
 
     &.is-child {
-      background: #fffbeb;
-      color: #d97706;
+      background: var(--el-color-warning-light-9);
+      color: var(--el-color-warning);
     }
 
     &.is-disabled {
-      background: #f1f5f9;
-      color: #94a3b8;
+      background: var(--el-fill-color-light);
+      color: var(--el-text-color-placeholder);
     }
   }
 
@@ -618,7 +618,7 @@ import { bt } from '@/utils/bpmI18n'
   .process-name {
     font-size: 14px;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--el-text-color-primary);
     line-height: 20px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -627,7 +627,7 @@ import { bt } from '@/utils/bpmI18n'
 
   .process-intro {
     font-size: 12px;
-    color: #64748b;
+    color: var(--el-text-color-secondary);
     line-height: 17px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -643,23 +643,23 @@ import { bt } from '@/utils/bpmI18n'
     font-weight: 500;
 
     &.is-main {
-      background: #eef2ff;
-      color: #4338ca;
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
     }
 
     &.is-business {
-      background: #ecfdf5;
-      color: #047857;
+      background: var(--el-color-success-light-9);
+      color: var(--el-color-success);
     }
 
     &.is-child {
-      background: #fffbeb;
-      color: #b45309;
+      background: var(--el-color-warning-light-9);
+      color: var(--el-color-warning);
     }
 
     &.is-disabled {
-      background: #f1f5f9;
-      color: #64748b;
+      background: var(--el-fill-color-light);
+      color: var(--el-text-color-secondary);
     }
   }
 
@@ -671,8 +671,8 @@ import { bt } from '@/utils/bpmI18n'
     font-size: 11.5px;
     font-weight: 600;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    background: #f1f5f9;
-    color: #475569;
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-regular);
   }
 
   .status-pill {
@@ -689,18 +689,18 @@ import { bt } from '@/utils/bpmI18n'
     }
 
     &.is-on {
-      color: #059669;
+      color: var(--el-color-success);
 
       .status-dot {
-        background: #10b981;
+        background: var(--el-color-success);
       }
     }
 
     &.is-off {
-      color: #dc2626;
+      color: var(--el-color-danger);
 
       .status-dot {
-        background: #ef4444;
+        background: var(--el-color-danger);
       }
     }
   }
@@ -710,10 +710,10 @@ import { bt } from '@/utils/bpmI18n'
     align-items: center;
     gap: 6px;
     padding: 4px 10px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--el-border-color);
     border-radius: 6px;
-    background: #f8fafc;
-    color: #475569;
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-regular);
     font-size: 12px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     cursor: pointer;
@@ -725,9 +725,9 @@ import { bt } from '@/utils/bpmI18n'
     }
 
     &:hover {
-      border-color: #c7d2fe;
-      background: #eef2ff;
-      color: #4338ca;
+      border-color: var(--el-color-primary-light-5);
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
 
       .key-copy-icon {
         opacity: 1;
@@ -755,31 +755,31 @@ import { bt } from '@/utils/bpmI18n'
     border: none;
     border-radius: 6px;
     background: transparent;
-    color: #64748b;
+    color: var(--el-text-color-secondary);
     font-size: 15px;
     cursor: pointer;
     transition: background-color 150ms ease, color 150ms ease;
 
     &:hover {
-      background: #eef2f7;
-      color: #0f172a;
+      background: var(--el-fill-color);
+      color: var(--el-text-color-primary);
     }
 
     &.is-success:hover {
-      background: #dcfce7;
-      color: #16a34a;
+      background: var(--el-color-success-light-9);
+      color: var(--el-color-success);
     }
 
     &.is-danger:hover {
-      background: #fee2e2;
-      color: #dc2626;
+      background: var(--el-color-danger-light-9);
+      color: var(--el-color-danger);
     }
   }
 
   .group-empty-hint {
     padding: 20px 18px;
     font-size: 12.5px;
-    color: #94a3b8;
+    color: var(--el-text-color-placeholder);
     text-align: center;
   }
 

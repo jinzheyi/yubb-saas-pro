@@ -3,6 +3,7 @@
   import arraySupport from 'dayjs/plugin/arraySupport.js';
   import hooks from '@/components/flowComponents/packages/hooks';
   import { ref, computed, watch } from 'vue';
+  import { publicListWorkCalendarApi } from '@/api/bpm/workCalendar';
   import _ from 'lodash-es';
   dayjs.extend(arraySupport);
   export default {
@@ -20,6 +21,74 @@
   const calendar = ref();
   const element = ref();
   const columnsType = ['hour', 'minute', 'second'];
+  const linkCalendar = computed(() => Boolean(props.data?.options?.linkWorkCalendar));
+  const workCalendarMap = ref({});
+  const loadedYears = new Set();
+
+  const ensureCalendarYear = async (year) => {
+    if (!linkCalendar.value || !year || loadedYears.has(year)) return;
+    loadedYears.add(year);
+    try {
+      const list = await publicListWorkCalendarApi(year);
+      const next = { ...workCalendarMap.value };
+      (Array.isArray(list) ? list : []).forEach((item) => {
+        if (item?.calendarDate) {
+          next[String(item.calendarDate).slice(0, 10)] = item;
+        }
+      });
+      workCalendarMap.value = next;
+    } catch {}
+  };
+
+  watch(
+    () => [linkCalendar.value, props.data?.options?.defaultValue],
+    () => {
+      if (!linkCalendar.value) return;
+      const curYear = props.data?.options?.defaultValue
+        ? dayjs.unix(props.data.options.defaultValue).year()
+        : dayjs().year();
+      ensureCalendarYear(curYear);
+    },
+    { immediate: true }
+  );
+
+  const selectedDayBadge = computed(() => {
+    if (!linkCalendar.value || !props.data?.options?.defaultValue) return null;
+    const raw = Array.isArray(props.data.options.defaultValue)
+      ? props.data.options.defaultValue[0]
+      : props.data.options.defaultValue;
+    if (!raw) return null;
+    const d = dayjs.unix(raw);
+    if (!d.isValid()) return null;
+    const dateStr = d.format('YYYY-MM-DD');
+    const cfg = workCalendarMap.value[dateStr];
+    if (cfg?.dayType === 1) {
+      return { text: `${cfg.name || '法定节假日'} (休)`, color: '#e5484d' };
+    }
+    if (cfg?.dayType === 2) {
+      return { text: `${cfg.name || '调休补班'} (班)`, color: '#246bfd' };
+    }
+    const wd = d.day();
+    if (wd === 0 || wd === 6) {
+      return { text: '周末 (休)', color: '#64748b' };
+    }
+    return null;
+  });
+
+  const calendarFormatter = (day) => {
+    if (!linkCalendar.value || !day?.date) return day;
+    const d = dayjs(day.date);
+    ensureCalendarYear(d.year());
+    const cfg = workCalendarMap.value[d.format('YYYY-MM-DD')];
+    if (cfg?.dayType === 1) {
+      day.bottomInfo = cfg.name ? `${cfg.name}(休)` : '休';
+    } else if (cfg?.dayType === 2) {
+      day.bottomInfo = '班';
+    } else if (d.day() === 0 || d.day() === 6) {
+      day.bottomInfo = '休';
+    }
+    return day;
+  };
   watch(
     [() => props.params.type, () => props.data.options.defaultValue],
     (newVal) => {
@@ -72,7 +141,7 @@
   const onConfirm = (value) => {
     showPicker.value = false;
     if (props.params.type === 'date') {
-      currentValue.value = currentDate.value;
+      currentValue.value = value instanceof Date ? dayjs(value).format('YYYY/MM/DD').split('/') : currentDate.value;
     } else if (props.params.type === 'dates') {
       currentValue.value = value;
     } else if (props.params.type === 'daterange') {
@@ -104,7 +173,18 @@
       </template>
     </template>
   </van-field>
-  <van-popup v-if="params.type === 'date'" v-model:show="showPicker" round position="bottom">
+  <div v-if="selectedDayBadge" class="px-4 pb-1 text-xs font-medium" :style="{ color: selectedDayBadge.color }">
+    {{ selectedDayBadge.text }}
+  </div>
+  <van-calendar
+    v-if="params.type === 'date' && linkCalendar"
+    v-model:show="showPicker"
+    :min-date="new Date(2000, 0, 1)"
+    :max-date="new Date(2100, 11, 31)"
+    :formatter="calendarFormatter"
+    @confirm="onConfirm"
+  />
+  <van-popup v-else-if="params.type === 'date'" v-model:show="showPicker" round position="bottom">
     <van-date-picker v-bind="params" @confirm="onConfirm" @cancel="onCancel" v-model="currentDate" />
   </van-popup>
   <van-popup v-if="params.type === 'datetime'" v-model:show="showPicker" round position="bottom">
@@ -113,8 +193,8 @@
       <van-time-picker :columns-type="columnsType" v-model="currentTime" />
     </van-picker-group>
   </van-popup>
-  <van-calendar ref="calendar" v-if="params.type === 'dates'" v-bind="params" v-model:show="showPicker" type="multiple" @confirm="onConfirm" />
-  <van-calendar ref="calendar" v-if="params.type === 'daterange'" v-bind="params" v-model:show="showPicker" type="range" @confirm="onConfirm" />
+  <van-calendar ref="calendar" v-if="params.type === 'dates'" v-bind="params" :formatter="calendarFormatter" v-model:show="showPicker" type="multiple" @confirm="onConfirm" />
+  <van-calendar ref="calendar" v-if="params.type === 'daterange'" v-bind="params" :formatter="calendarFormatter" v-model:show="showPicker" type="range" @confirm="onConfirm" />
 </template>
 
 <style scoped></style>

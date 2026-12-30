@@ -39,7 +39,7 @@ flowchart LR
     M1["1. 表单管理 & 表单设计器<br/>form-and-model + form-designer"] --> M2["2. 流程创建向导<br/>process-creation-entry<br/>(main / business / child)"]
     M2 --> M3["3. 流程节点设计<br/>subform / subprocess<br/>delay-and-route / trigger"]
     M3 --> M4["4. 发起申请与全局入口<br/>launch-center (仅暴露 main)"]
-    M4 --> M5["5. 运行态引擎与调度<br/>FlowLong + BpmTimerTaskJob<br/>+ FlowTaskTrigger"]
+    M4 --> M5["5. 运行态引擎与调度<br/>圣钰 BPM + BpmTimerTaskJob<br/>+ FlowTaskTrigger"]
     M5 --> M6["6. 流程详情总枢纽 & 运维代理<br/>process-detail + monitor-and-transfer"]
 ```
 

@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.service;
 
 import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
-import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategorySortDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategorySortDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessDTO;
 import com.shengyu.framework.bpm.core.core.IBaseService;
 import java.util.List;
@@ -48,6 +48,6 @@ public interface IBpmProcessConfigureService extends IBaseService<BpmProcessConf
      *
      * @param dtoList 流程分类排序DTO列表
      */
-    void updateRelation(List<FlwCategorySortDTO> dtoList);
+    void updateRelation(List<BpmCategorySortDTO> dtoList);
 }
 

@@ -54,7 +54,7 @@
                         </span>
 
                         <div class="mt-[3px] flex flex-wrap gap-[6px]">
-                            <FlowNodeAvatar v-for="nodeUser in active.local_nodeUserList" :key="nodeUser.id" :name="nodeUser.name" />
+                            <FlowNodeAvatar v-for="nodeUser in active.local_nodeUserList" :key="nodeUser.id" :id="nodeUser.id" :name="nodeUser.name" :avatar="nodeUser.avatar || ''" />
                             <FlowNodeAvatar v-for="nodeRole in active.local_nodeRoleList" :key="nodeRole.id" :name="nodeRole.name">
                                 <template #avatar>
                                     <svg-icon icon-class="flow-group" color="#fff" />

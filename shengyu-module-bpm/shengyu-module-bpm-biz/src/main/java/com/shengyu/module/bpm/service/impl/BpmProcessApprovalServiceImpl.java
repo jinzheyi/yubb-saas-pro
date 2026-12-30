@@ -47,18 +47,18 @@ public class BpmProcessApprovalServiceImpl extends
         fpa.setType(type);
         if (null != taskId) {
             // 任务节点信息记录
-            BpmTask flwTask = bpmEngine.queryService().getTask(taskId);
-            if (null != flwTask) {
-                fpa.setTenantId(flwTask.getTenantId());
-                fpa.setTaskId(flwTask.getId());
-                fpa.setTaskKey(flwTask.getTaskKey());
-                fpa.setTaskName(flwTask.getTaskName());
+            BpmTask bpmTask = bpmEngine.queryService().getTask(taskId);
+            if (null != bpmTask) {
+                fpa.setTenantId(bpmTask.getTenantId());
+                fpa.setTaskId(bpmTask.getId());
+                fpa.setTaskKey(bpmTask.getTaskKey());
+                fpa.setTaskName(bpmTask.getTaskName());
             }
         }
         ApprovalContent approvalContent = new ApprovalContent();
         approvalContent.setOpinion(dto.getContent());
         approvalContent.setFileArgs(dto.getFileArgs());
-        fpa.setContent(com.shengyu.framework.bpm.core.core.FlowTypeConverter.toFlowApprovalContent(approvalContent));
+        fpa.setContent(com.shengyu.framework.bpm.core.core.BpmTypeConverter.toFlowApprovalContent(approvalContent));
         return fpa;
     }
 

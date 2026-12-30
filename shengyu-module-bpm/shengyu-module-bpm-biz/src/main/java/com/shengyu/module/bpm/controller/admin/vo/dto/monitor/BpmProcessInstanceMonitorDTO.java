@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.controller.admin.vo.dto.monitor;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.shengyu.framework.bpm.common.core.FlowApiConstants;
+import com.shengyu.framework.bpm.common.core.BpmApiConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Date;
 import java.util.List;
@@ -36,11 +36,11 @@ public class BpmProcessInstanceMonitorDTO {
     @Schema(description = "发起人ID")
     private String createId;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "开始时间")
     private Date beginTime;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "结束时间")
     private Date endTime;
 

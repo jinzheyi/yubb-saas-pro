@@ -1,6 +1,6 @@
 package com.shengyu.module.bpm.framework.bpm;
 
-import com.shengyu.framework.bpm.common.dto.FlowApprovalContent;
+import com.shengyu.framework.bpm.common.dto.BpmApprovalContentDTO;
 import com.shengyu.framework.bpm.core.ai.BpmAiChatRequest;
 import com.shengyu.framework.bpm.core.ai.BpmAiChatResponse;
 import com.shengyu.framework.bpm.core.ai.BpmAiModelClient;
@@ -57,7 +57,7 @@ class BpmAiServiceTest {
         history.setTaskName("发起申请");
         history.setCreatorName("张三");
         history.setCreateTime(LocalDateTime.of(2026, 12, 18, 10, 0));
-        FlowApprovalContent content = new FlowApprovalContent();
+        BpmApprovalContentDTO content = new BpmApprovalContentDTO();
         content.setOpinion("请审批");
         history.setContent(content);
         vo.setProcessApprovals(Arrays.asList(history, pending));

@@ -1,6 +1,6 @@
 package com.shengyu.module.bpm.controller.admin.vo.vo;
 
-import com.shengyu.framework.bpm.common.base.entity.vo.FlowBaseVO;
+import com.shengyu.framework.bpm.common.base.entity.vo.BpmBaseVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import lombok.Getter;
@@ -14,7 +14,7 @@ import lombok.Setter;
  */
 @Getter
 @Setter
-public class ProcessCategoryVO extends FlowBaseVO {
+public class ProcessCategoryVO extends BpmBaseVO {
 
     /**
      * 名称

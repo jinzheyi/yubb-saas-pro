@@ -15,7 +15,7 @@ flowchart TB
         CD["4. 自定义代码设计器<br/>前端JS脚本编辑器 + 后端Bean注册/Groovy沙箱 + 在线试跑"]
     end
 
-    subgraph RT["运行态（ItemDrawer + FlowLong + BpmTrigger + SyBpmTriggerLog）"]
+    subgraph RT["运行态（ItemDrawer + 圣钰 BPM + BpmTrigger + SyBpmTriggerLog）"]
         F_RT["表单运行态引擎<br/>onLoad -> onChange -> beforeSubmit"]
         P_RT["流程运行态引擎<br/>BeforeSubmit -> PreHandler -> 审批/服务节点 -> PostHandler -> OnEnd/OnTerminate"]
         AUDIT["统一审计与补偿台账<br/>sy_bpm_trigger_log + Redisson分布式锁 + 重试Job"]

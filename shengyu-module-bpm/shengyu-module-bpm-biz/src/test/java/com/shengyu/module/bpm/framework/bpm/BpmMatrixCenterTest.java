@@ -9,7 +9,7 @@ import com.shengyu.framework.bpm.core.mapper.BpmMatrixRowMapper;
 import com.shengyu.framework.bpm.core.mapper.BpmProcessMapper;
 import com.shengyu.framework.bpm.core.matrix.BpmMatrixRuleEngine;
 import com.shengyu.framework.bpm.core.model.NodeAssignee;
-import com.shengyu.framework.bpm.core.spring.adaptive.FlowJacksonHandler;
+import com.shengyu.framework.bpm.core.spring.adaptive.BpmJacksonHandler;
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmMatrixSaveDTO;
 import com.shengyu.module.bpm.dal.dataobject.BpmMatrixHitLog;
@@ -48,7 +48,7 @@ class BpmMatrixCenterTest {
 
     @BeforeAll
     static void init() {
-        BpmContext.setFlowJsonHandler(new FlowJacksonHandler());
+        BpmContext.setBpmJsonHandler(new BpmJacksonHandler());
         org.apache.ibatis.builder.MapperBuilderAssistant assistant = new org.apache.ibatis.builder.MapperBuilderAssistant(
                 new com.baomidou.mybatisplus.core.MybatisConfiguration(), "");
         com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(assistant, BpmMatrix.class);

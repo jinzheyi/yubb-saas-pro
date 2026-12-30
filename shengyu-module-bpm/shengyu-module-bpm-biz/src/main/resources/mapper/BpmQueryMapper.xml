@@ -105,9 +105,9 @@
                           </if>
                       )
                   </when>
-                  <when test="dto.flwTaskActorIdList != null and dto.flwTaskActorIdList.size() > 0">
+                  <when test="dto.bpmTaskActorIdList != null and dto.bpmTaskActorIdList.size() > 0">
                       AND fta.actor_id IN
-                      <foreach collection="dto.flwTaskActorIdList" item="actorId" separator="," open="(" close=")">
+                      <foreach collection="dto.bpmTaskActorIdList" item="actorId" separator="," open="(" close=")">
                           #{actorId}
                       </foreach>
                   </when>
@@ -173,9 +173,9 @@
                           </if>
                       )
                   </when>
-                  <when test="dto.flwTaskActorIdList != null and dto.flwTaskActorIdList.size() > 0">
+                  <when test="dto.bpmTaskActorIdList != null and dto.bpmTaskActorIdList.size() > 0">
                       AND fta.actor_id IN
-                      <foreach collection="dto.flwTaskActorIdList" item="actorId" separator="," open="(" close=")">
+                      <foreach collection="dto.bpmTaskActorIdList" item="actorId" separator="," open="(" close=")">
                           #{actorId}
                       </foreach>
                   </when>

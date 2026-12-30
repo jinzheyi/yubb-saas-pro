@@ -55,9 +55,10 @@ abstract final class BpmFieldPermissionResolver {
 
   static BpmFieldAccess _parseCode(dynamic raw) {
     final str = (raw ?? '').toString().trim().toLowerCase();
+    // 与 Web 端 extendConfig.formConfig.opera 保持统一：'0'只读 / '1'可编辑 / '2'隐藏 / '3'脱敏
     return switch (str) {
-      'e' || 'edit' || 'editable' || '2' => BpmFieldAccess.editable,
-      'h' || 'hide' || 'hidden' || '0' => BpmFieldAccess.hidden,
+      'e' || 'edit' || 'editable' || '1' => BpmFieldAccess.editable,
+      'h' || 'hide' || 'hidden' || '2' => BpmFieldAccess.hidden,
       'm' || 'mask' || 'masked' || '3' => BpmFieldAccess.masked,
       _ => BpmFieldAccess.readonly,
     };

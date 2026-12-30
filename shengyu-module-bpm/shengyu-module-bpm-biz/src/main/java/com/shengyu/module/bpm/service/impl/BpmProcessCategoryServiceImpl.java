@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.service.impl;
 
 import com.shengyu.module.bpm.controller.admin.vo.vo.ProcessCategoryVO;
-import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
+import com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils;
 import com.shengyu.framework.bpm.core.core.BaseServiceImpl;
 import com.shengyu.module.bpm.dal.dataobject.BpmProcessCategory;
 import com.shengyu.framework.bpm.common.util.BpmAssert;
@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service;
 @Service
 @AllArgsConstructor
 public class BpmProcessCategoryServiceImpl extends BaseServiceImpl<BpmProcessCategoryMapper, BpmProcessCategory> implements IBpmProcessCategoryService {
-    private IBpmProcessConfigureService flwProcessConfigureService;
+    private IBpmProcessConfigureService bpmProcessConfigureService;
     private com.shengyu.module.system.api.user.AdminUserApi adminUserApi;
 
     @Override
@@ -77,7 +77,7 @@ public class BpmProcessCategoryServiceImpl extends BaseServiceImpl<BpmProcessCat
     public boolean removeCategoryByIds(List<Long> ids) {
     BpmAssert.isTrue(super.lambdaQuery().in(BpmProcessCategory::getParentId, ids).count() > 0,
       "存在子分类单元，不允许删除");
-    BpmAssert.isTrue(flwProcessConfigureService.existByCategoryIds(ids), "存在流程定义关联不允许删除");
+    BpmAssert.isTrue(bpmProcessConfigureService.existByCategoryIds(ids), "存在流程定义关联不允许删除");
     return super.removeByIds(ids);
 }
 
@@ -98,7 +98,7 @@ public class BpmProcessCategoryServiceImpl extends BaseServiceImpl<BpmProcessCat
     }
 
     private List<ProcessCategoryVO> buildCategoryTree(List<BpmProcessCategory> categories) {
-        List<ProcessCategoryVO> voList = FlowBeanUtils.toBean(categories, ProcessCategoryVO.class);
+        List<ProcessCategoryVO> voList = BpmBeanUtils.toBean(categories, ProcessCategoryVO.class);
         fillAdminNames(voList);
         Map<Long, ProcessCategoryVO> voMap = voList.stream()
           .collect(Collectors.toMap(ProcessCategoryVO::getId, item -> item, (a, b) -> a, LinkedHashMap::new));

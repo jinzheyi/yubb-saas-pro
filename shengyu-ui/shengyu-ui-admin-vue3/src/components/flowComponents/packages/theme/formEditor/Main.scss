@@ -1,9 +1,17 @@
 @use '../base' as *;
 @include b(Main) {
-  height: 100vh;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   .el-container {
     height: 100%;
+    min-height: 0;
 		min-width: 360px;
+  }
+  .el-aside,
+  .el-main {
+    min-height: 0;
   }
   //@include e(icon) {
   //  color: $primary-color;
@@ -102,8 +110,61 @@
     @include when(mobilePreview) {
       width: 400px;
       margin: 0 auto;
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid var(--el-border-color-lighter);
+      background: var(--el-bg-color);
+
+      .Everright-formEditor-InlineLayout > div {
+        flex-direction: column !important;
+      }
+
+      .Everright-formEditor-TableLayout,
+      .Everright-formEditor-TableLayout table,
+      .Everright-formEditor-TableLayout table > tbody {
+        display: block !important;
+        width: 100% !important;
+        border: none !important;
+      }
+
+      .Everright-formEditor-TableLayout table > tbody > tr {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        border-bottom: 1px solid var(--el-border-color-lighter);
+        padding: 4px 0;
+      }
+
+      .Everright-formEditor-TableLayout table > tbody > tr > td {
+        display: block !important;
+        width: 100% !important;
+        border: none !important;
+        padding: 4px !important;
+        text-align: left !important;
+      }
+
+      .Everright-formEditor-TableLayout table > tbody > tr > td:empty {
+        display: none !important;
+      }
     }
   }
+}
+
+html.dark {
+  --van-background: #0f172a;
+  --van-background-2: #1e293b;
+  --van-cell-background: #1e293b;
+  --van-cell-text-color: #e2e8f0;
+  --van-cell-group-background: #1e293b;
+  --van-text-color: #e2e8f0;
+  --van-field-input-text-color: #e2e8f0;
+  --van-field-disabled-text-color: #cbd5e1;
+  --van-field-label-color: #94a3b8;
+  --van-field-placeholder-text-color: #64748b;
+  --van-border-color: #334155;
+  --van-popup-background: #1e293b;
+  --van-uploader-upload-background: #0f172a;
+  --van-uploader-upload-active-color: #334155;
 }
 .drag-line-top,.drag-line-bottom,.drag-line-left,.drag-line-right {
   position: relative;

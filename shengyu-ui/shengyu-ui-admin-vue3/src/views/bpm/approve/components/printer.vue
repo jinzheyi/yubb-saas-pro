@@ -1,6 +1,6 @@
 <script setup>
   // lang="ts"
-  import { computed, watch, ref, nextTick, onUnmounted } from 'vue';
+  import { computed, watch, ref, nextTick, onUnmounted, provide } from 'vue';
   import printJS from 'print-js';
   // import VueQrcode from '@chenfengyuan/vue-qrcode';
   import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
@@ -49,6 +49,7 @@
   });
 
   const $myEmit = defineEmits(['update:modelValue']);
+  provide('bpmApprovalRecords', computed(() => props.steps || []));
 
   // 套打模板（${fieldKey} 占位符 + 系统变量渲染后打印/另存 PDF）
   const printTemplates = ref([]);
@@ -158,16 +159,131 @@
     printJS({
       printable: 'printJS-form',
       type: 'html',
-      scanStyles: true, // 是否使用html附带的样式
-      targetStyles: ['*'], // 如果上面是true, 这里就得这么写，表示使用全部样式
+      scanStyles: false,
+      targetStyles: [],
       style: `
-         @page { size: A4; margin: 12mm; }
-         .print-table { margin-top: 24px; width: 100%; border-collapse: collapse; }
-         .print-audit-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
-         .print-audit-table th, .print-audit-table td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
-         .print-audit-table th { background: #f8fafc; }
-         @media print { .page-break { page-break-before: always; } }
-        `,
+        @page { size: A4 portrait; margin: 12mm; }
+        * { box-sizing: border-box; }
+        html, body {
+          margin: 0;
+          padding: 0;
+          background: #ffffff !important;
+          color: #111827 !important;
+          font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+          font-size: 13px;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        #printJS-form, .print-paper-sheet {
+          width: 100% !important;
+          background: #ffffff !important;
+          color: #111827 !important;
+          border: none !important;
+          padding: 0 !important;
+          margin: 0 !important;
+        }
+        .text-center { text-align: center; }
+        .flex { display: flex; }
+        .flex-wrap { flex-wrap: wrap; }
+        .justify-between { justify-content: space-between; }
+        .items-center { align-items: center; }
+        .gap-2 { gap: 8px; }
+        .mb-2 { margin-bottom: 8px; }
+        .mt-4 { margin-top: 14px; }
+        .mt-5 { margin-top: 18px; }
+        .pb-3 { padding-bottom: 8px; }
+        .pt-3 { padding-top: 8px; }
+        .font-semibold, .font-medium { font-weight: 600; }
+        .border-b { border-bottom: 1px solid #94a3b8; }
+        .border-t { border-top: 1px solid #94a3b8; }
+        table {
+          width: 100% !important;
+          border-collapse: collapse !important;
+          table-layout: fixed !important;
+          background: #ffffff !important;
+        }
+        th, td {
+          border: 1px solid #334155 !important;
+          padding: 6px 8px !important;
+          color: #111827 !important;
+          background: #ffffff !important;
+          vertical-align: middle !important;
+          word-break: break-word !important;
+          font-size: 12px !important;
+        }
+        th, .print-audit-table thead th, .er-subform-grid thead th {
+          background: #f1f5f9 !important;
+          font-weight: 600 !important;
+        }
+        .print-audit-table {
+          margin-top: 8px !important;
+        }
+        .er-paper-title {
+          text-align: center;
+          font-size: 18px;
+          font-weight: 700;
+          margin: 10px 0;
+          color: #111827 !important;
+        }
+        .el-form-item {
+          margin: 0 !important;
+        }
+        .el-input__wrapper,
+        .el-select__wrapper,
+        .el-textarea__inner {
+          background: transparent !important;
+          box-shadow: none !important;
+          border: none !important;
+          padding: 0 !important;
+          color: #111827 !important;
+          -webkit-text-fill-color: #111827 !important;
+        }
+        .el-input__inner,
+        .el-select__selected-item,
+        .el-textarea__inner {
+          color: #111827 !important;
+          -webkit-text-fill-color: #111827 !important;
+          background: transparent !important;
+          font-size: 12px !important;
+        }
+        textarea.el-textarea__inner {
+          height: auto !important;
+          min-height: 20px !important;
+          resize: none !important;
+          overflow: visible !important;
+        }
+        .el-upload,
+        .el-button,
+        .er-subform-toolbar,
+        .er-subform-pagination,
+        .el-pagination,
+        .el-input__prefix,
+        .el-input__suffix,
+        .el-select__suffix,
+        .el-checkbox__input,
+        .el-upload-list__item-status-label {
+          display: none !important;
+        }
+        .el-upload-list {
+          list-style: none;
+          margin: 4px 0 0;
+          padding: 0;
+        }
+        .el-upload-list__item {
+          font-size: 12px;
+          color: #111827 !important;
+        }
+        .er-approval-opinion {
+          color: #111827 !important;
+          line-height: 1.5;
+        }
+        img {
+          max-height: 44px;
+          object-fit: contain;
+          filter: none !important;
+        }
+        .page-break { page-break-before: always; }
+      `,
     });
   };
 
@@ -197,30 +313,30 @@
 </script>
 
 <template>
-  <el-dialog v-model="visibleDialog" class="le-dialog self-position" :title="$t('bpm.k0644')" width="780" destroy-on-close :close-on-click-modal="false">
-    <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
-      <span class="text-[13px] text-slate-600">{{ $t('bpm.k0410') }}</span>
+  <el-dialog v-model="visibleDialog" class="le-dialog self-position" :title="$t('bpm.k0644')" width="min(980px, 92vw)" destroy-on-close :close-on-click-modal="false">
+    <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--el-border-color-lighter)] bg-[var(--el-fill-color-light)] px-3 py-2">
+      <span class="text-[13px] text-[var(--el-text-color-regular)]">{{ $t('bpm.k0410') }}</span>
       <el-select v-model="selectedTemplateId" clearable :placeholder="$t('bpm.k0063')" style="width: 260px" size="small">
         <el-option v-for="t in printTemplates" :key="t.id" :value="t.id" :label="t.name" />
       </el-select>
       <el-button v-if="selectedTemplateId && renderedTemplateHtml" type="primary" size="small" @click="submitTemplateForm">
         {{ $t('bpm.k0407') }}
       </el-button>
-      <span class="text-xs text-slate-400">{{ $t('bpm.k0922') }}</span>
+      <span class="text-xs text-[var(--el-text-color-secondary)]">{{ $t('bpm.k0922') }}</span>
     </div>
     <div
       v-if="selectedTemplateId && renderedTemplateHtml"
       id="printJS-template-form"
-      class="mb-4 rounded-lg border border-slate-200 p-4 text-[14px] leading-7"
+      class="print-paper-sheet mb-4 rounded-lg p-4 text-[14px] leading-7"
       v-html="renderedTemplateHtml"
     ></div>
-    <div id="printJS-form" class="w-full text-[15px] text-slate-800">
-      <div class="mb-[20px] text-center text-[22px] font-semibold">{{ currentTaskRow?.processName || $t('bpm.k0081') }}</div>
+    <div id="printJS-form" class="print-paper-sheet w-full text-[15px]">
+      <div class="mb-[20px] text-center text-[22px] font-semibold text-[var(--el-text-color-primary)]">{{ currentTaskRow?.processName || $t('bpm.k0081') }}</div>
 
-      <div class="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-3 text-[13px] text-slate-600">
-        <div>{{ $t('bpm.k0477') }}<span class="font-medium text-slate-800">{{ currentTaskRow?.instanceId }}</span></div>
-        <div>{{ $t('bpm.k0281') }}<span class="font-medium text-slate-800">{{ currentTaskRow?.createBy || '-' }}</span></div>
-        <div>{{ $t('bpm.k0696') }}<span class="font-medium text-slate-800">{{ formatPrintTime(currentTaskRow?.createTime) }}</span></div>
+      <div class="flex flex-wrap justify-between gap-2 border-b border-[var(--el-border-color-lighter)] pb-3 text-[13px] text-[var(--el-text-color-secondary)]">
+        <div>{{ $t('bpm.k0477') }}<span class="font-medium text-[var(--el-text-color-primary)]">{{ currentTaskRow?.instanceId }}</span></div>
+        <div>{{ $t('bpm.k0281') }}<span class="font-medium text-[var(--el-text-color-primary)]">{{ currentTaskRow?.createBy || '-' }}</span></div>
+        <div>{{ $t('bpm.k0696') }}<span class="font-medium text-[var(--el-text-color-primary)]">{{ formatPrintTime(currentTaskRow?.createTime) }}</span></div>
       </div>
 
       <div class="local_print-table my-[14px]">
@@ -229,31 +345,31 @@
 
       <!-- 审批流转与签批记录 -->
       <div v-if="steps && steps.length" class="mt-4">
-        <div class="mb-2 text-[14px] font-semibold text-slate-700">{{ $t('bpm.k0476') }}</div>
+        <div class="mb-2 text-[14px] font-semibold text-[var(--el-text-color-primary)]">{{ $t('bpm.k0476') }}</div>
         <table class="print-audit-table w-full border-collapse text-[13px]">
           <thead>
-            <tr class="bg-slate-50">
-              <th class="border border-slate-300 px-2.5 py-1.5 text-left">{{ $t('bpm.k0478') }}</th>
-              <th class="border border-slate-300 px-2.5 py-1.5 text-left">{{ $t('bpm.k0379') }}</th>
-              <th class="border border-slate-300 px-2.5 py-1.5 text-left">{{ $t('bpm.k0463') }}</th>
-              <th class="border border-slate-300 px-2.5 py-1.5 text-left">{{ $t('bpm.k0381') }}</th>
+            <tr class="bg-[var(--el-fill-color-light)]">
+              <th class="border border-[var(--el-border-color)] px-2.5 py-1.5 text-left">{{ $t('bpm.k0478') }}</th>
+              <th class="border border-[var(--el-border-color)] px-2.5 py-1.5 text-left">{{ $t('bpm.k0379') }}</th>
+              <th class="border border-[var(--el-border-color)] px-2.5 py-1.5 text-left">{{ $t('bpm.k0463') }}</th>
+              <th class="border border-[var(--el-border-color)] px-2.5 py-1.5 text-left">{{ $t('bpm.k0381') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(s, idx) in steps" :key="idx">
-              <td class="border border-slate-300 px-2.5 py-1.5">{{ s.taskName || '-' }}</td>
-              <td class="border border-slate-300 px-2.5 py-1.5">{{ s.createBy || '-' }}</td>
-              <td class="border border-slate-300 px-2.5 py-1.5">{{ s.taskName === '发起人' ? $t('bpm.k0697') : (s.content?.opinion || '-') }}</td>
-              <td class="border border-slate-300 px-2.5 py-1.5">{{ formatPrintTime(s.createTime) }}</td>
+              <td class="border border-[var(--el-border-color)] px-2.5 py-1.5">{{ s.taskName || '-' }}</td>
+              <td class="border border-[var(--el-border-color)] px-2.5 py-1.5">{{ s.createBy || '-' }}</td>
+              <td class="border border-[var(--el-border-color)] px-2.5 py-1.5">{{ s.taskName === '发起人' ? $t('bpm.k0697') : (s.content?.opinion || '-') }}</td>
+              <td class="border border-[var(--el-border-color)] px-2.5 py-1.5">{{ formatPrintTime(s.createTime) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div class="mt-5 flex flex-wrap items-center justify-between border-t border-slate-200 pt-3 text-[12px] text-slate-500">
+      <div class="mt-5 flex flex-wrap items-center justify-between border-t border-[var(--el-border-color-lighter)] pt-3 text-[12px] text-[var(--el-text-color-secondary)]">
         <div>打印人：{{ userInfo.nickname || currentTaskRow?.createBy || '' }}</div>
         <div>打印时间：{{ dayjs().format('YYYY-MM-DD HH:mm:ss') }}</div>
-        <div>{{ $t('bpm.k1443') }}<span class="font-mono font-semibold text-slate-700">{{ verifyCode }}</span></div>
+        <div>{{ $t('bpm.k1443') }}<span class="font-mono font-semibold text-[var(--el-text-color-primary)]">{{ verifyCode }}</span></div>
       </div>
     </div>
     <template #footer>
@@ -266,14 +382,40 @@
 </template>
 
 <style scoped lang="scss">
+  .print-paper-sheet {
+    background: var(--el-bg-color);
+    color: var(--el-text-color-primary);
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--el-border-color-lighter);
+  }
+  @media print {
+    .print-paper-sheet {
+      background: #ffffff !important;
+      color: #1e293b !important;
+      border: none !important;
+      color-scheme: light;
+      --el-bg-color: #ffffff;
+      --el-fill-color-blank: #ffffff;
+      --el-fill-color-light: #f8fafc;
+      --el-text-color-primary: #1e293b;
+      --el-text-color-regular: #334155;
+      --el-text-color-secondary: #64748b;
+      --el-border-color: #cbd5e1;
+      --el-border-color-light: #e2e8f0;
+      --el-border-color-lighter: #e2e8f0;
+      --el-disabled-bg-color: #ffffff;
+      --el-disabled-text-color: #1e293b;
+    }
+  }
   .print-table {
     width: 100%;
     border-collapse: collapse;
-    border-radius: 10px; /* 设置表格的圆角半径为10px */
+    border-radius: 10px;
   }
   th,
   td {
-    border: 1px solid black;
+    border: 1px solid var(--el-border-color);
     padding: 12px;
     text-align: left;
   }
@@ -292,7 +434,97 @@ tr:nth-child(even) {
     width: 200px; /* 设置第一列的宽度 */
   }
   .local_print-table {
-    // 相关打印样式...
+    // 屏幕预览态：完全跟随系统明暗主题变量，隐藏上传按钮与分页器，避免黑白穿插
+    :deep(.er-paper-theme),
+    :deep(.er-paper-sheet),
+    :deep(.Everright-formEditor-TableLayout),
+    :deep(.Everright-formEditor-TableLayout table),
+    :deep(.Everright-formEditor-TableLayout td),
+    :deep(.er-subform-grid),
+    :deep(.er-subform-grid td) {
+      background: var(--el-bg-color) !important;
+      color: var(--el-text-color-primary) !important;
+      border-color: var(--el-border-color) !important;
+    }
+    :deep(.er-paper-theme) {
+      max-width: 100% !important;
+      padding: 6px 4px 12px !important;
+    }
+    :deep(.er-paper-title) {
+      color: var(--el-text-color-primary) !important;
+    }
+    :deep(.er-subform-scroll),
+    :deep(.Everright-formEditor-SubformLayout) {
+      overflow-x: auto;
+    }
+    :deep(.er-subform-grid) {
+      width: 100% !important;
+      table-layout: fixed !important;
+    }
+    :deep(.er-subform-grid th) {
+      background: var(--el-fill-color-light) !important;
+      color: var(--el-text-color-primary) !important;
+      border-color: var(--el-border-color) !important;
+      padding: 6px 4px !important;
+      font-size: 12px !important;
+      word-break: break-word;
+    }
+    :deep(.er-subform-grid td) {
+      padding: 5px 4px !important;
+      font-size: 12px !important;
+      vertical-align: middle !important;
+      word-break: break-word;
+      overflow: hidden;
+    }
+    :deep(.el-input__wrapper),
+    :deep(.el-select__wrapper),
+    :deep(.el-textarea__inner) {
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 0 2px !important;
+      min-height: 22px !important;
+    }
+    :deep(.el-input__prefix),
+    :deep(.el-input__suffix),
+    :deep(.el-select__suffix) {
+      display: none !important;
+    }
+    :deep(.el-input__inner),
+    :deep(.el-textarea__inner),
+    :deep(.el-select__selected-item) {
+      color: var(--el-text-color-primary) !important;
+      -webkit-text-fill-color: var(--el-text-color-primary) !important;
+      font-size: 12px !important;
+      line-height: 1.4 !important;
+      padding: 0 !important;
+    }
+    :deep(.el-textarea__inner) {
+      resize: none !important;
+      overflow: hidden !important;
+    }
+    :deep(.el-input-number) {
+      width: 100% !important;
+    }
+    :deep(.el-input-number__decrease),
+    :deep(.el-input-number__increase) {
+      display: none !important;
+    }
+    :deep(.el-date-editor.el-input),
+    :deep(.el-select) {
+      width: 100% !important;
+      min-width: 0 !important;
+    }
+    :deep(.er-approval-opinion),
+    :deep(.er-approval-opinion .opinion-entry),
+    :deep(.er-approval-opinion span),
+    :deep(.er-approval-opinion div) {
+      color: var(--el-text-color-primary) !important;
+    }
+    :deep(.el-upload),
+    :deep(.er-subform-toolbar),
+    :deep(.er-subform-pagination) {
+      display: none !important;
+    }
     :deep(.Everright-formEditor-InlineLayout) {
       // 100% 展示用
       & > div {
@@ -307,14 +539,14 @@ tr:nth-child(even) {
 			}*/
       }
       .el-form-item {
-        border: 1px solid #000;
+        border: 1px solid var(--el-border-color);
         margin-bottom: 0;
         .el-form-item__label {
           padding: 0 6px;
         }
         .el-form-item__content {
           min-height: 32px;
-          border-left: 1px solid #000;
+          border-left: 1px solid var(--el-border-color);
           // 富文本
           .Everright-ckeditor-Main {
             .Everright-ckeditor-Main__toolbar {
@@ -502,7 +734,7 @@ tr:nth-child(even) {
       }
       // el-collapse
       .el-collapse {
-        --el-collapse-border-color: #000;
+        --el-collapse-border-color: var(--el-border-color);
         border-top: 0;
         border-bottom: 0;
         &-item {
@@ -510,7 +742,7 @@ tr:nth-child(even) {
             border-bottom: 0;
           }
           &__header {
-            border: 1px solid #000;
+            border: 1px solid var(--el-border-color);
             border-top: 0;
           }
           &__content {
@@ -537,5 +769,12 @@ tr:nth-child(even) {
         display: none;
       }
     }
+  }
+</style>
+
+<style lang="scss">
+  html.dark .local_print-table .er-approval-opinion img,
+  html.dark .local_print-table .Everright-formEditor-FormTypesSignature_pc img {
+    filter: invert(0.92) brightness(1.1);
   }
 </style>

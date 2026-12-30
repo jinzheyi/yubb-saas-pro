@@ -2,6 +2,7 @@ import { defHttp } from '@/config/axios/defHttpCompat';
 
 const api = {
   list: '/bpm/work-calendar/list',
+  publicList: '/bpm/work-calendar/public-list',
   save: '/bpm/work-calendar/save',
   saveBatch: '/bpm/work-calendar/save-batch',
   delete: '/bpm/work-calendar/delete',
@@ -9,6 +10,10 @@ const api = {
 
 export function listWorkCalendarApi(year: number) {
   return defHttp.get({ url: api.list, params: { year } });
+}
+
+export function publicListWorkCalendarApi(year: number) {
+  return defHttp.get({ url: api.publicList, params: { year } });
 }
 
 export function saveWorkCalendarApi(data: any) {

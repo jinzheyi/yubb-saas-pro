@@ -13,7 +13,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-public class FlwCategoryDTO {
+public class BpmCategoryDTO {
 
     /**
      * ID

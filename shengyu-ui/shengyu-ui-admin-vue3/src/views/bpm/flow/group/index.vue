@@ -145,8 +145,8 @@ import { bt } from '@/utils/bpmI18n'
       badge: bt('bpm.k0688'),
       tagType: 'primary',
       icon: Document,
-      color: '#4f46e5',
-      bg: '#eef2ff',
+      color: 'var(--el-color-primary)',
+      bg: 'var(--el-color-primary-light-9)',
       desc: bt('bpm.k1368'),
       points: [bt('bpm.guideMainPt1'), bt('bpm.guideMainPt2')],
     },
@@ -156,8 +156,8 @@ import { bt } from '@/utils/bpmI18n'
       badge: bt('bpm.k0484'),
       tagType: 'success',
       icon: Operation,
-      color: '#059669',
-      bg: '#ecfdf5',
+      color: 'var(--el-color-success)',
+      bg: 'var(--el-color-success-light-9)',
       desc: bt('bpm.k1367'),
       points: [bt('bpm.guideBizPt1'), bt('bpm.guideBizPt2')],
     },
@@ -167,8 +167,8 @@ import { bt } from '@/utils/bpmI18n'
       badge: bt('bpm.k1108'),
       tagType: 'warning',
       icon: Connection,
-      color: '#d97706',
-      bg: '#fffbeb',
+      color: 'var(--el-color-warning)',
+      bg: 'var(--el-color-warning-light-9)',
       desc: bt('bpm.k1366'),
       points: [bt('bpm.guideChildPt1'), bt('bpm.guideChildPt2')],
     },
@@ -283,9 +283,9 @@ import { bt } from '@/utils/bpmI18n'
   // 工具栏卡片：标题区 + 分段筛选条
   .toolbar-panel {
     background-color: var(--el-bg-color);
-    border: 1px solid #e8ecf4;
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 12px;
-    box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
+    box-shadow: var(--el-box-shadow-lighter);
     padding: 16px 20px;
     margin-bottom: 16px;
   }
@@ -304,14 +304,14 @@ import { bt } from '@/utils/bpmI18n'
     &__title {
       font-size: 16px;
       font-weight: 600;
-      color: #0f172a;
+      color: var(--el-text-color-primary);
       line-height: 22px;
     }
 
     &__subtitle {
       margin-top: 2px;
       font-size: 12.5px;
-      color: #64748b;
+      color: var(--el-text-color-secondary);
     }
 
     &__search {
@@ -340,7 +340,7 @@ import { bt } from '@/utils/bpmI18n'
     flex-wrap: wrap;
     margin-top: 14px;
     padding-top: 14px;
-    border-top: 1px solid #f1f4f9;
+    border-top: 1px solid var(--el-border-color-lighter);
 
     &__right {
       display: flex;
@@ -354,7 +354,7 @@ import { bt } from '@/utils/bpmI18n'
     align-items: center;
     gap: 4px;
     padding: 3px;
-    background: #f1f5f9;
+    background: var(--el-fill-color-light);
     border-radius: 9px;
   }
 
@@ -366,7 +366,7 @@ import { bt } from '@/utils/bpmI18n'
     border: none;
     border-radius: 7px;
     background: transparent;
-    color: #475569;
+    color: var(--el-text-color-regular);
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
@@ -382,21 +382,21 @@ import { bt } from '@/utils/bpmI18n'
       border-radius: 999px;
       font-size: 11px;
       font-weight: 600;
-      background: rgb(15 23 42 / 6%);
-      color: #64748b;
+      background: var(--el-fill-color-darker);
+      color: var(--el-text-color-secondary);
     }
 
     &:hover:not(.is-active) {
-      color: #0f172a;
+      color: var(--el-text-color-primary);
     }
 
     &.is-active {
-      background: #fff;
+      background: var(--el-bg-color-overlay);
       color: var(--el-color-primary);
-      box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+      box-shadow: var(--el-box-shadow-lighter);
 
       .type-tab__count {
-        background: rgb(79 70 229 / 12%);
+        background: var(--el-color-primary-light-9);
         color: var(--el-color-primary);
       }
     }

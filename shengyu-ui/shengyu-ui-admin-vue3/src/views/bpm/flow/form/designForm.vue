@@ -14,7 +14,7 @@
         </div>
       </div>
     </template>
-    <div>
+    <div class="design-form-body">
       <er-form-editor v-if="myProps.modelValue" ref="EReditorRef" :is-show-i18n="false" :file-upload-u-r-i="uploadFileApi" @listener="handleListener" />
     </div>
   </el-drawer>
@@ -134,4 +134,9 @@ import { bt } from '@/utils/bpmI18n'
   );
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+  .design-form-body {
+    height: 100%;
+    overflow: hidden;
+  }
+</style>

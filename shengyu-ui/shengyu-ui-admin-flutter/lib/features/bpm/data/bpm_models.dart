@@ -268,6 +268,10 @@ class BpmHistoryRecord {
   final List<String> ccUsers;
   final List<Map<String, dynamic>> fileArgs;
   final String? subFormSnapshot;
+  final String? operatorDeptName;
+  final String? operatorAvatar;
+  final String? signatureUrl;
+  final List<String> receivers;
 
   const BpmHistoryRecord({
     required this.nodeName,
@@ -281,6 +285,10 @@ class BpmHistoryRecord {
     this.ccUsers = const [],
     this.fileArgs = const [],
     this.subFormSnapshot,
+    this.operatorDeptName,
+    this.operatorAvatar,
+    this.signatureUrl,
+    this.receivers = const [],
   });
 
   /// 离线/旧数据兜底文案：线上优先消费后端自描述字段 `typeName`（来自 shengyu-core ApprovalActionType）
@@ -292,6 +300,7 @@ class BpmHistoryRecord {
       2 => '抄送',
       3 => '同意',
       4 || 504 => '驳回',
+      12 => '加签',
       15 => '撤销',
       16 => '拒绝（终止）',
       509 => '重新提交',
@@ -362,6 +371,17 @@ class BpmHistoryRecord {
       subFormSnapshotStr = rawSubSnap.toString();
     }
 
+    final rawReceivers = contentMap['receivers'];
+    final receiverNames = rawReceivers is List
+        ? rawReceivers
+            .whereType<Map>()
+            .map((e) => (e['name'] ?? e['nickname'] ?? e['userName'] ?? '')
+                .toString()
+                .trim())
+            .where((s) => s.isNotEmpty)
+            .toList()
+        : const <String>[];
+
     final serverTypeName = json['typeName']?.toString().trim();
     return BpmHistoryRecord(
       nodeName: nodeName,
@@ -381,6 +401,11 @@ class BpmHistoryRecord {
           : const [],
       fileArgs: files,
       subFormSnapshot: subFormSnapshotStr,
+      operatorDeptName: contentMap['operatorDeptName']?.toString().trim(),
+      operatorAvatar: contentMap['operatorAvatar']?.toString().trim() ??
+          json['operatorAvatar']?.toString().trim(),
+      signatureUrl: contentMap['signatureUrl']?.toString().trim(),
+      receivers: receiverNames,
     );
   }
 }
@@ -517,6 +542,7 @@ class BpmApprovalDetail {
     this.processType,
     this.applicantId,
     this.applicantName,
+    this.applicantAvatar,
     this.createTime,
     this.status,
     this.formTemplateId,
@@ -546,6 +572,8 @@ class BpmApprovalDetail {
     this.parentProcessName,
     this.subInstances = const [],
     this.pendingTimerTasks = const [],
+    this.signatureMode = 'none',
+    this.autoUseDefaultSignature = false,
   });
 
   final String instanceId;
@@ -556,6 +584,7 @@ class BpmApprovalDetail {
   final String? processType;
   final String? applicantId;
   final String? applicantName;
+  final String? applicantAvatar;
   final String? createTime;
   final int? status;
   final String? formTemplateId;
@@ -585,6 +614,8 @@ class BpmApprovalDetail {
   final String? parentProcessName;
   final List<BpmSubInstanceBrief> subInstances;
   final List<BpmPendingTimerTask> pendingTimerTasks;
+  final String signatureMode;
+  final bool autoUseDefaultSignature;
 
   String get displayTitle =>
       (title != null && title!.trim().isNotEmpty) ? title!.trim() : processName;
@@ -711,6 +742,55 @@ class BpmApprovalDetail {
             .toList()
         : const <BpmPendingTimerTask>[];
 
+    String sigMode = (json['signatureMode'] ?? '').toString().trim();
+    bool autoDefaultSig = json['autoUseDefaultSignature'] == true;
+    final topExt = json['extendConfig'];
+    if (topExt is Map) {
+      if (sigMode.isEmpty && topExt['signatureMode'] != null) {
+        sigMode = topExt['signatureMode'].toString().trim();
+      }
+      if (!autoDefaultSig && topExt['autoUseDefaultSignature'] == true) {
+        autoDefaultSig = true;
+      }
+    }
+    if (sigMode.isEmpty && json['modelContent'] != null) {
+      try {
+        dynamic mc = json['modelContent'];
+        if (mc is String && mc.trim().isNotEmpty) mc = jsonDecode(mc);
+        if (mc is Map && mc['nodeConfig'] != null) mc = mc['nodeConfig'];
+        final activeKeys = renderNodes.entries
+            .where((e) => e.value == 0 || e.value == 1)
+            .map((e) => e.key)
+            .toSet();
+        void walkNode(dynamic node) {
+          if (node is! Map) return;
+          final key = (node['nodeKey'] ?? '').toString();
+          if (activeKeys.contains(key) && node['extendConfig'] is Map) {
+            final ext = node['extendConfig'] as Map;
+            if (ext['signatureMode'] != null && sigMode.isEmpty) {
+              sigMode = ext['signatureMode'].toString().trim();
+            }
+            if (ext['autoUseDefaultSignature'] == true) {
+              autoDefaultSig = true;
+            }
+          }
+          if (node['conditionNodes'] is List) {
+            for (final c in node['conditionNodes'] as List) {
+              walkNode(c);
+            }
+          }
+          if (node['parallelNodes'] is List) {
+            for (final p in node['parallelNodes'] as List) {
+              walkNode(p);
+            }
+          }
+          if (node['childNode'] != null) walkNode(node['childNode']);
+        }
+        walkNode(mc);
+      } catch (_) {}
+    }
+    if (sigMode.isEmpty) sigMode = 'none';
+
     final rawState = json['instanceState'] ?? json['status'];
     return BpmApprovalDetail(
       instanceId: (json['instanceId'] ?? json['id'] ?? '').toString(),
@@ -721,6 +801,9 @@ class BpmApprovalDetail {
       processType: json['processType']?.toString(),
       applicantId: json['createId']?.toString(),
       applicantName: json['createBy']?.toString(),
+      applicantAvatar: json['createAvatar']?.toString().trim() ??
+          json['creatorAvatar']?.toString().trim() ??
+          json['avatar']?.toString().trim(),
       createTime: BpmHistoryRecord.formatTimestamp(json['createTime']),
       status: rawState is num ? rawState.toInt() : int.tryParse('${rawState ?? ''}'),
       formTemplateId: formTemplate?['id']?.toString(),
@@ -752,6 +835,8 @@ class BpmApprovalDetail {
       parentProcessName: json['parentProcessName']?.toString(),
       subInstances: subInstances,
       pendingTimerTasks: pendingTimers,
+      signatureMode: sigMode,
+      autoUseDefaultSignature: autoDefaultSig,
     );
   }
 }

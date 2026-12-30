@@ -33,6 +33,13 @@ public class BpmWorkCalendarController {
         return CommonResult.success(bpmWorkCalendarService.listByYear(targetYear));
     }
 
+    @Operation(summary = "查询指定年份的工作日历配置（供发起表单日期联动只读查询）")
+    @GetMapping("/public-list")
+    public CommonResult<List<BpmWorkCalendar>> publicList(@RequestParam(value = "year", required = false) Integer year) {
+        int targetYear = year != null ? year : LocalDate.now().getYear();
+        return CommonResult.success(bpmWorkCalendarService.listByYear(targetYear));
+    }
+
     @Operation(summary = "新增或覆盖保存日历配置")
     @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/save")

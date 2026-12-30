@@ -3,7 +3,7 @@ package com.shengyu.module.bpm.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
+import com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmFormTemplateQueryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formtemplate.BpmFormTemplateVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formtemplate.FormTemplateUsageVO;
@@ -16,7 +16,7 @@ import com.shengyu.module.bpm.dal.mysql.BpmFormTemplateMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessConfigureExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessExtMapper;
 import com.shengyu.module.bpm.service.IBpmFormTemplateService;
-import com.shengyu.framework.bpm.common.util.FlowJacksonUtils;
+import com.shengyu.framework.bpm.common.util.BpmJacksonUtils;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,13 +48,13 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
         String nameKeyword = query.getName();
         query.setName(null);
         LambdaQueryWrapper<BpmFormTemplate> lqw = Wrappers.lambdaQuery(
-          FlowBeanUtils.toBean(query, BpmFormTemplate.class));
+          BpmBeanUtils.toBean(query, BpmFormTemplate.class));
         if (org.springframework.util.StringUtils.hasText(nameKeyword)) {
             lqw.like(BpmFormTemplate::getName, nameKeyword.trim());
         }
         lqw.orderByDesc(BpmFormTemplate::getCreateTime);
-        Page<BpmFormTemplateVO> result = FlowBeanUtils.copyPage(
-          super.page(FlowBeanUtils.copyPage(page, BpmFormTemplate.class), lqw), BpmFormTemplateVO.class);
+        Page<BpmFormTemplateVO> result = BpmBeanUtils.copyPage(
+          super.page(BpmBeanUtils.copyPage(page, BpmFormTemplate.class), lqw), BpmFormTemplateVO.class);
         fillRefCount(result);
         return result;
     }
@@ -66,13 +66,13 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
         String nameKeyword = query.getName();
         query.setName(null);
         LambdaQueryWrapper<BpmFormTemplate> lqw = Wrappers.lambdaQuery(
-          FlowBeanUtils.toBean(query, BpmFormTemplate.class));
+          BpmBeanUtils.toBean(query, BpmFormTemplate.class));
         if (org.springframework.util.StringUtils.hasText(nameKeyword)) {
             lqw.like(BpmFormTemplate::getName, nameKeyword.trim());
         }
         lqw.select(BpmFormTemplate::getId, BpmFormTemplate::getName, BpmFormTemplate::getCode);
         lqw.orderByDesc(BpmFormTemplate::getCreateTime);
-        return FlowBeanUtils.copyPage(super.page(FlowBeanUtils.copyPage(page, BpmFormTemplate.class), lqw), BpmFormTemplateVO.class);
+        return BpmBeanUtils.copyPage(super.page(BpmBeanUtils.copyPage(page, BpmFormTemplate.class), lqw), BpmFormTemplateVO.class);
     }
 
     @Override
@@ -97,7 +97,7 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
         Long id = null;
         if (null != configureProcessForm) {
             // 加载表单模板内容
-            Map<String, Object> formMap = FlowJacksonUtils.readMap(configureProcessForm);
+            Map<String, Object> formMap = BpmJacksonUtils.readMap(configureProcessForm);
             if (null != formMap) {
                 Object formIdObj = formMap.get("formId");
                 if (null != formIdObj) {
@@ -243,7 +243,7 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
             return null;
         }
         try {
-            return FlowJacksonUtils.readMap(json);
+            return BpmJacksonUtils.readMap(json);
         } catch (Exception e) {
             return null;
         }

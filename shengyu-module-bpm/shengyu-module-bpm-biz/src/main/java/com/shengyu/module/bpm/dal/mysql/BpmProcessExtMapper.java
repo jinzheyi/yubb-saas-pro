@@ -6,7 +6,7 @@ import com.shengyu.module.bpm.controller.admin.vo.vo.BpmProcessVO;
 import com.shengyu.framework.bpm.core.entity.BpmProcess;
 import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
 import com.shengyu.framework.bpm.core.mapper.BpmProcessMapper;
-import com.shengyu.framework.bpm.common.enums.FlowState;
+import com.shengyu.framework.bpm.common.enums.BpmState;
 import com.shengyu.framework.bpm.common.enums.ProcessType;
 import org.apache.ibatis.annotations.Mapper;
 import org.springframework.context.annotation.Primary;
@@ -37,7 +37,7 @@ public interface BpmProcessExtMapper extends BpmProcessMapper {
                           BpmProcess::getCreateTime)
                         .selectAs(BpmProcess::getSort, BpmProcessVO::getProcessSort)
                         .innerJoin(BpmProcessConfigure.class, BpmProcessConfigure::getProcessId, BpmProcess::getId)
-                        .in(BpmProcess::getProcessState, Arrays.asList(FlowState.inactive.getValue(), FlowState.active.getValue()))
+                        .in(BpmProcess::getProcessState, Arrays.asList(BpmState.inactive.getValue(), BpmState.active.getValue()))
         );
     }
 
@@ -47,7 +47,7 @@ public interface BpmProcessExtMapper extends BpmProcessMapper {
      */
     default List<BpmProcess> selectBpmProcessListByActive() {
         return selectList(new LambdaQueryWrapper<BpmProcess>()
-                        .in(BpmProcess::getProcessState, Arrays.asList(FlowState.inactive.getValue(), FlowState.active.getValue()))
+                        .in(BpmProcess::getProcessState, Arrays.asList(BpmState.inactive.getValue(), BpmState.active.getValue()))
         );
     }
 
@@ -72,7 +72,7 @@ public interface BpmProcessExtMapper extends BpmProcessMapper {
                           BpmProcess::getCreateTime)
                         .selectAs(BpmProcess::getSort, BpmProcessVO::getProcessSort)
                         .innerJoin(BpmProcessConfigure.class, BpmProcessConfigure::getProcessId, BpmProcess::getId)
-                        .eq(BpmProcess::getProcessState, FlowState.active.getValue())
+                        .eq(BpmProcess::getProcessState, BpmState.active.getValue())
                         .eq(BpmProcess::getProcessType, ProcessType.main.name())
         );
     }

@@ -1,6 +1,6 @@
 # BPM 子流程（Sub-process / CallProcess）全局设计文档
 
-> **文档定位**：基于对现有前后端全链路代码的深度调研，对标 **泛微（Weaver e-cology）** 主子流程体系，结合圣钰 SaaS BPM（FlowLong 引擎 + `scWorkflow` 设计器）现状，制定「子流程节点」的全局架构与个性化拓展设计方案。
+> **文档定位**：基于对现有前后端全链路代码的深度调研，对标 **泛微（Weaver e-cology）** 主子流程体系，结合圣钰 SaaS BPM（圣钰 BPM 引擎 + `scWorkflow` 设计器）现状，制定「子流程节点」的全局架构与个性化拓展设计方案。
 >
 > **关联上下文（防断档必读）**：
 > - 全局总览与共享契约：[README.md](./README.md)
@@ -63,7 +63,7 @@ flowchart TD
 
 ## 三、个性化拓展全局设计
 
-遵循**「泛微标杆能力 + 圣钰 FlowLong 引擎现有 `parentInstanceId` 机制平滑增强」**原则，设计如下：
+遵循**「泛微标杆能力 + 圣钰 圣钰 BPM 引擎现有 `parentInstanceId` 机制平滑增强」**原则，设计如下：
 
 ### 3.1 设计态闭环与交互升级
 
@@ -90,7 +90,7 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     participant Parent as 父流程实例
-    participant Engine as FlowLong Engine
+    participant Engine as Shengyu BPM Engine
     participant Biz as BpmProcessTaskService
     participant Child as 子流程实例
 

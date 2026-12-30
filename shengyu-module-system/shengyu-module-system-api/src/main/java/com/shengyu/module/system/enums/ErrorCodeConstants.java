@@ -84,6 +84,9 @@ public interface ErrorCodeConstants {
     ErrorCode USER_EMAIL_CODE_INVALID = new ErrorCode(1_002_003_019, "邮箱验证码无效或已过期");
     ErrorCode USER_EMAIL_CODE_FREQUENT = new ErrorCode(1_002_003_020, "验证码发送过于频繁，请稍后再试");
     ErrorCode USER_TENANT_JOIN_PENDING = new ErrorCode(1_002_003_021, "已提交加入申请，请等待企业管理员审核");
+    ErrorCode USER_EMAIL_MOBILE_MISMATCH = new ErrorCode(1_002_003_022, "输入的邮箱账号与手机号已分别绑定不同的平台账号，请核对后再试");
+    ErrorCode USER_AWAIT_CANNOT_FORCE_ENABLE = new ErrorCode(1_002_003_023, "待确认成员需由本人登录并切换至本企业确认加入，不支持管理员直接启用");
+    ErrorCode USER_RESEND_INVITE_ONLY_AWAIT = new ErrorCode(1_002_003_024, "仅支持对【待确认】状态的成员重发邀请");
 
     // ========== 部门模块 1-002-004-000 ==========
     ErrorCode DEPT_NAME_DUPLICATE = new ErrorCode(1_002_004_000, "已经存在该名字的部门");
@@ -158,6 +161,8 @@ public interface ErrorCodeConstants {
     ErrorCode TENANT_CAN_NOT_UPDATE_SYSTEM = new ErrorCode(1_002_015_003, "系统租户不能进行修改、删除等操作！");
     ErrorCode TENANT_NAME_DUPLICATE = new ErrorCode(1_002_015_004, "名字为【{}】的租户已存在");
     ErrorCode TENANT_WEBSITE_DUPLICATE = new ErrorCode(1_002_015_005, "域名为【{}】的租户已存在");
+    ErrorCode TENANT_EXPIRE_TIME_INVALID = new ErrorCode(1_002_015_006, "租户过期时间必须晚于当前时间");
+    ErrorCode TENANT_CREATE_USERNAME_REQUIRED = new ErrorCode(1_002_015_007, "创建租户时邮箱登录账号不能为空");
 
     // ========== 租户套餐 1-002-016-000 ==========
     ErrorCode TENANT_PACKAGE_NOT_EXISTS = new ErrorCode(1_002_016_000, "租户套餐不存在");

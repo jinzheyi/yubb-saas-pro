@@ -1,5 +1,5 @@
 <script>
-  import { ref, reactive, nextTick, watch, unref } from 'vue';
+  import { ref, reactive, computed, nextTick, watch, unref } from 'vue';
   import { ElMessage } from 'element-plus';
   import hooks from '@/components/flowComponents/packages/hooks';
   import _ from 'lodash-es';
@@ -20,7 +20,10 @@
   const previewImageList = ref([]);
   const dialogVisible = ref(false);
   const element = ref();
-  const headers = reactive(getUploadHeaders());
+  const headers = computed(() => ({
+    ...getUploadHeaders(),
+    ...(props.params?.headers || {}),
+  }));
   watch(
     fileList,
     () => {

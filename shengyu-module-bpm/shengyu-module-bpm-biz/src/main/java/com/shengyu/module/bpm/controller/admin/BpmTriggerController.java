@@ -9,7 +9,7 @@ import com.shengyu.framework.security.core.service.SecurityFrameworkService;
 import com.shengyu.framework.security.core.util.SecurityFrameworkUtils;
 import com.shengyu.module.bpm.dal.dataobject.BpmTriggerLog;
 import com.shengyu.module.bpm.dal.mysql.BpmTriggerLogMapper;
-import com.shengyu.module.bpm.framework.bpm.FlowTaskTrigger;
+import com.shengyu.module.bpm.framework.bpm.BpmTaskTrigger;
 import com.shengyu.framework.bpm.core.hook.BpmAction;
 import com.shengyu.framework.bpm.core.hook.BpmTriggerActionHandler;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,7 +47,7 @@ public class BpmTriggerController {
     private BpmTriggerLogMapper bpmTriggerLogMapper;
 
     @Resource
-    private FlowTaskTrigger flowTaskTrigger;
+    private BpmTaskTrigger bpmTaskTrigger;
 
     @Resource
     private ApplicationContext applicationContext;
@@ -59,7 +59,7 @@ public class BpmTriggerController {
     public CommonResult<List<Map<String, Object>>> listBeans() {
         Map<String, Map<String, Object>> merged = new java.util.LinkedHashMap<>();
         // 1）方法级 @BpmAction 动作（推荐，运维可直接选到 Bean + 方法）
-        Object dynamic = flowTaskTrigger.listBeanActionMetas();
+        Object dynamic = bpmTaskTrigger.listBeanActionMetas();
         if (dynamic instanceof List) {
             for (Map<String, Object> item : (List<Map<String, Object>>) dynamic) {
                 Object beanName = item.get("beanName");
@@ -124,7 +124,7 @@ public class BpmTriggerController {
                 result.add(item);
             }
         }
-        result.addAll(flowTaskTrigger.listDynamicActionMetas());
+        result.addAll(bpmTaskTrigger.listDynamicActionMetas());
         return CommonResult.success(result);
     }
 
@@ -147,7 +147,7 @@ public class BpmTriggerController {
             throw new ServiceException(403, "真实执行（realExecute=true）需要流程模型编辑权限 bpm:model:update");
         }
         checkTestHookRateLimit(userId);
-        Map<String, Object> result = flowTaskTrigger.testHookItem(hookConfig, variables, realExecute);
+        Map<String, Object> result = bpmTaskTrigger.testHookItem(hookConfig, variables, realExecute);
         log.info("[BpmTriggerController] test-hook userId={}, actionCode={}, realExecute={}, valid={}",
                 userId, hookConfig.get("actionCode"), realExecute, result != null ? result.get("valid") : null);
         return CommonResult.success(result);
@@ -191,6 +191,6 @@ public class BpmTriggerController {
             record.setRetryCount(0);
             record.setErrorMsg(null);
         }
-        return CommonResult.success(flowTaskTrigger.retryTriggerLog(record));
+        return CommonResult.success(bpmTaskTrigger.retryTriggerLog(record));
     }
 }

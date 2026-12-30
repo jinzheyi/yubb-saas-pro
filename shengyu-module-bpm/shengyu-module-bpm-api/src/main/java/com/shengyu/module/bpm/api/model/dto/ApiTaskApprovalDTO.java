@@ -1,8 +1,8 @@
 package com.shengyu.module.bpm.api.model.dto;
 
 import com.shengyu.framework.bpm.common.core.FileArgs;
-import com.shengyu.framework.bpm.common.dto.FlowUser;
-import com.shengyu.framework.bpm.common.dto.FlowAssignee;
+import com.shengyu.framework.bpm.common.dto.BpmUser;
+import com.shengyu.framework.bpm.common.dto.BpmAssignee;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
@@ -43,17 +43,17 @@ public class ApiTaskApprovalDTO {
     /**
      * 动、分配处理人
      * 示例：设置节点审批人
-     *         Map<String, FlowAssignee> assigneeMap = new HashMap<>();
-     *         FlowAssignee assignee = new FlowAssignee();
+     *         Map<String, BpmAssignee> assigneeMap = new HashMap<>();
+     *         BpmAssignee assignee = new BpmAssignee();
      *         assignee.setType(ActorType.user.getValue());
      *         List<NodeAssignee> assigneeList = new ArrayList<>();
-     *         assigneeList.add(NodeAssignee.ofBpmCreator(FlowUser.of("c3adacc1-163c-4ad5-8fa7-72972ae7d5ae", "陈东)));
+     *         assigneeList.add(NodeAssignee.ofBpmCreator(BpmUser.of("c3adacc1-163c-4ad5-8fa7-72972ae7d5ae", "陈东)));
      *         assignee.setAssigneeList(assigneeList);
      *         assigneeMap.put("flk1754902381649", assignee);
      *         dto.setAssigneeMap(assigneeMap);
      */
     @Schema(description = "动态分配处理人")
-    private Map<String, FlowAssignee> assigneeMap;
+    private Map<String, BpmAssignee> assigneeMap;
 
     @Schema(description = "驳回流程节点Key")
     private String nodeKey;
@@ -62,7 +62,7 @@ public class ApiTaskApprovalDTO {
     private Map<String, Object> args;
 
     @Schema(description = "操作者、如果传递了这个参数会取传阅的，主要为了兼容外部系统调用的判断")
-    private FlowUser flowUser;
+    private BpmUser flowUser;
 
 }
 

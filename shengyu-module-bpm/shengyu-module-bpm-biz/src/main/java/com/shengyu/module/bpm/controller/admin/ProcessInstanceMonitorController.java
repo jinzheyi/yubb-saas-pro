@@ -52,7 +52,7 @@ public class ProcessInstanceMonitorController extends ApiController {
     @Resource
     private IBpmProcessService flwProcessService;
     @Resource
-    private IBpmProcessFormService flwProcessFormService;
+    private IBpmProcessFormService bpmProcessFormService;
     @Resource
     private IBpmProcessTaskService processTaskService;
     @Operation(summary ="流程实例分页列表")
@@ -175,7 +175,7 @@ public class ProcessInstanceMonitorController extends ApiController {
     @PostMapping("/updateProcessForm")
     public CommonResult<Boolean> updateProcessForm(@Validated @RequestBody ApiUpdateFormDTO apiUpdateFormDTO) {
         Map<String, Object> beforeVars = flwProcessService.getVariableByInstanceId(apiUpdateFormDTO.getInstanceId());
-        Boolean ok = flwProcessFormService.saveForm(apiUpdateFormDTO.getInstanceId(), apiUpdateFormDTO.getProcessForm());
+        Boolean ok = bpmProcessFormService.saveForm(apiUpdateFormDTO.getInstanceId(), apiUpdateFormDTO.getProcessForm());
         if (Boolean.TRUE.equals(ok)) {
             flwProcessMonitorService.recordAuditLog(apiUpdateFormDTO.getInstanceId(), null, "MONITOR_EDIT_FORM",
                 apiUpdateFormDTO.getReason(), beforeVars, apiUpdateFormDTO.getProcessForm());

@@ -220,10 +220,14 @@
 </script>
 
 <style lang="scss">
-  $bg_color: #f8fafc;
+  $bg_color: var(--el-bg-color-page, #f8fafc);
   .sc-workflow-design {
     position: relative;
     height: 100%;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     background: $bg_color;
     //width: 100%;
     .box-scale {
@@ -290,7 +294,7 @@
       width: 220px;
       min-height: 72px;
       flex-shrink: 0;
-      background: #ffffff;
+      background: var(--el-bg-color-overlay, #ffffff);
       border: 1px solid var(--el-border-color-lighter);
       border-radius: 10px;
       overflow: hidden;
@@ -568,7 +572,7 @@
       position: relative;
       width: 220px;
       min-height: 72px;
-      background: #ffffff;
+      background: var(--el-bg-color-overlay, #ffffff);
       border: 1px solid var(--el-border-color-lighter);
       border-radius: 10px;
       padding: 15px 15px;
@@ -818,12 +822,13 @@
   }
 
   .dark .sc-workflow-design {
+    background: var(--el-bg-color);
     .box-scale {
       background: var(--el-bg-color);
     }
-    /*.col-box {
-    background: var(--el-bg-color);
-  }*/
+    .col-box {
+      background: var(--el-bg-color);
+    }
     .node-wrap-box,
     .auto-judge {
       background: #2b2b2b;

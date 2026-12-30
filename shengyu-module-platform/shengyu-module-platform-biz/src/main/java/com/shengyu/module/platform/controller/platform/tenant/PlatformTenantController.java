@@ -66,6 +66,8 @@ public class PlatformTenantController {
     @Operation(summary = "创建租户")
     @PreAuthorize("@ps.hasPermission('system:tenant:create')")
     public CommonResult<Long> createTenant(@Valid @RequestBody TenantCreateReqVO createReqVO) {
+        // 平台管理端创建接口禁止外部指定 ownerSaasUserId，避免误绑他人平台账号（App 试用企业走内部 createTrialTenant）
+        createReqVO.setOwnerSaasUserId(null);
         return success(platformTenantService.createTenant(createReqVO));
     }
 

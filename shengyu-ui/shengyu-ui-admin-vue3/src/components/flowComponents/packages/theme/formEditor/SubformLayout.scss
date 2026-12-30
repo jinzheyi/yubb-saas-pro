@@ -36,7 +36,7 @@
   }
   @include e(edit) {
     &:hover {
-      background: #F9F9F9;
+      background: var(--el-fill-color-light);
       .#{$erNamespace}-SubformLayout__button {
         button:first-child {
           display: none;
@@ -49,11 +49,43 @@
   }
   @include e(addButton) {
     padding-top: 20px;
-    //width: 100%;
-    //button {
-    //  //border: 1px dashed #409EFF;
-    //  width: 100%;
-    //  box-shadow: 0px 0px 8px rgba(0, 0, 0, 0.1);
-    //}
+  }
+}
+
+.er-subform-table-wrap {
+  width: 100%;
+  .er-subform-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .er-subform-grid {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    th,
+    td {
+      border: 1px solid var(--el-text-color-secondary, #64748b);
+      padding: 6px 8px;
+      font-size: 13px;
+      vertical-align: middle;
+    }
+    th {
+      background-color: var(--el-fill-color-light, #f8fafc);
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+    tfoot td {
+      background-color: transparent;
+    }
+    .el-form-item {
+      margin-bottom: 0 !important;
+    }
+  }
+  .er-subform-pagination {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
   }
 }

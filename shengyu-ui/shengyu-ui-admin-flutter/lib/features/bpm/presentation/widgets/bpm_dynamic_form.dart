@@ -10,8 +10,11 @@ import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_api_client.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_form_engine.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_js_enhance_runtime.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_org_picker_helper.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_signature_pad_dialog.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_work_calendar_date_picker.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
 
 /// 移动端动态表单引擎 V2（100% 兼容 Web 端 `erFormEditor` Schema）
@@ -29,6 +32,7 @@ class BpmDynamicForm extends ConsumerStatefulWidget {
     this.readOnly = false,
     this.fieldPermissions,
     this.processInstanceId,
+    this.historyRecords = const [],
     this.onChanged,
   });
 
@@ -37,6 +41,7 @@ class BpmDynamicForm extends ConsumerStatefulWidget {
   final bool readOnly;
   final dynamic fieldPermissions;
   final String? processInstanceId;
+  final List<BpmHistoryRecord> historyRecords;
   final void Function(String key, dynamic value)? onChanged;
 
   @override
@@ -52,11 +57,148 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
   final Map<String, String> _areaNameCache = {};
   bool _areaLoading = false;
   bool _areaLoaded = false;
+  final Map<String, Map<String, dynamic>> _subformCellStates = {};
+  bool _defaultsSeeded = false;
+  BpmJsEnhanceRuntime? _jsEnhanceRuntime;
+  bool _onFormLoadRan = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initJsEnhanceRuntime();
+    _scheduleSeedDefaults();
+  }
+
+  @override
+  void didUpdateWidget(covariant BpmDynamicForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.formConfigJson != widget.formConfigJson) {
+      _defaultsSeeded = false;
+      _onFormLoadRan = false;
+      _subformCellStates.clear();
+      _initJsEnhanceRuntime();
+      _scheduleSeedDefaults();
+    }
+  }
+
+  @override
+  void dispose() {
+    _jsEnhanceRuntime?.dispose();
+    super.dispose();
+  }
+
+  void _initJsEnhanceRuntime() {
+    final enhance = _extractJsEnhanceConfig();
+    if (enhance['enabled'] != true || widget.readOnly) return;
+    _jsEnhanceRuntime ??= BpmJsEnhanceRuntime(
+      onSetValue: (k, v) {
+        if (!mounted || k.isEmpty) return;
+        widget.onChanged?.call(k, v);
+      },
+      onSetRowValue: (subKey, rowIdx, colKey, v) {
+        if (!mounted || subKey.isEmpty || colKey.isEmpty) return;
+        final raw = widget.formData[subKey];
+        final rows = raw is List
+            ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+            : <Map<String, dynamic>>[];
+        while (rows.length <= rowIdx) {
+          rows.add(<String, dynamic>{});
+        }
+        rows[rowIdx][colKey] = v;
+        widget.onChanged?.call(subKey, rows);
+      },
+      onSetRowCellState: (subKey, rowIdx, colKey, st) {
+        if (!mounted || subKey.isEmpty || colKey.isEmpty) return;
+        setState(() {
+          _subformCellStates['$subKey:$rowIdx:$colKey'] = st;
+        });
+      },
+      onCallDataSource: (dsCode, params) {
+        return ref.read(bpmApiClientProvider).executeDataSource(
+              dsCode: dsCode,
+              params: params,
+              processInstanceId: widget.processInstanceId,
+            );
+      },
+      onMessage: (level, text) {
+        if (!mounted || text.trim().isEmpty) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(text)),
+        );
+      },
+    )..initIfNeeded();
+
+    final onLoadScript = (enhance['onFormLoad'] ?? '').toString().trim();
+    if (!_onFormLoadRan && onLoadScript.isNotEmpty) {
+      _onFormLoadRan = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _jsEnhanceRuntime?.execute(
+          script: onLoadScript,
+          formData: Map<String, dynamic>.from(widget.formData),
+        );
+      });
+    }
+  }
+
+  void _scheduleSeedDefaults() {
+    if (_defaultsSeeded || widget.readOnly) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _defaultsSeeded || widget.readOnly) return;
+      _defaultsSeeded = true;
+      final fields = _extractFields();
+      for (final field in fields) {
+        final key = (field['key'] ?? field['model'] ?? field['id'] ?? '').toString();
+        if (key.isEmpty) continue;
+        final lower = (field['type'] ?? '').toString().toLowerCase();
+        final opts = _asMap(field['options']);
+        if (lower == 'subform') {
+          final existing = widget.formData[key];
+          if (existing == null || (existing is List && existing.isEmpty)) {
+            final defList = opts['defaultValue'];
+            if (defList is List && defList.isNotEmpty) {
+              final cols = field['_resolvedColumns'] is List
+                  ? (field['_resolvedColumns'] as List)
+                      .whereType<Map>()
+                      .map((e) => Map<String, dynamic>.from(e))
+                      .toList()
+                  : _extractSubformColumns(
+                      field['list'] ?? field['columns'] ?? field['fields'],
+                    );
+              final seededRows = <Map<String, dynamic>>[];
+              for (final rawRow in defList) {
+                final rowMap = rawRow is Map
+                    ? Map<String, dynamic>.from(rawRow)
+                    : <String, dynamic>{};
+                for (final col in cols) {
+                  final ck = (col['key'] ?? col['model'] ?? '').toString();
+                  final cOpts = _asMap(col['options']);
+                  if (ck.isNotEmpty &&
+                      !rowMap.containsKey(ck) &&
+                      cOpts['defaultValue'] != null &&
+                      '${cOpts['defaultValue']}'.isNotEmpty) {
+                    rowMap[ck] = cOpts['defaultValue'];
+                  }
+                }
+                seededRows.add(rowMap);
+              }
+              widget.onChanged?.call(key, seededRows);
+            }
+          }
+        } else if (!widget.formData.containsKey(key) &&
+            opts['defaultValue'] != null &&
+            '${opts['defaultValue']}'.isNotEmpty) {
+          widget.onChanged?.call(key, opts['defaultValue']);
+        }
+      }
+    });
+  }
 
   List<Map<String, dynamic>> _extractFields() {
     if (widget.formConfigJson == null || widget.formConfigJson!.trim().isEmpty) {
       return const [];
     }
+    final permMap = BpmFieldPermissionResolver.parse(widget.fieldPermissions);
     try {
       dynamic decoded = jsonDecode(widget.formConfigJson!);
       // Web 端 main 流程的 processForm 外层包装了 {"formStructure": {...}, "formData": {...}}
@@ -89,17 +231,19 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
       final result = <Map<String, dynamic>>[];
       final seenKeys = <String>{};
 
-      void walk(dynamic node, {bool insideSubform = false}) {
+      void walk(dynamic node,
+          {bool insideSubform = false, bool insideTable = false}) {
         if (node is String) {
           final resolved = fieldsById[node];
           if (resolved != null) {
-            walk(resolved, insideSubform: insideSubform);
+            walk(resolved,
+                insideSubform: insideSubform, insideTable: insideTable);
           }
           return;
         }
         if (node is List) {
           for (final item in node) {
-            walk(item, insideSubform: insideSubform);
+            walk(item, insideSubform: insideSubform, insideTable: insideTable);
           }
           return;
         }
@@ -107,25 +251,40 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
         final map = Map<String, dynamic>.from(node);
         final type = (map['type'] ?? '').toString();
         final lower = type.toLowerCase();
+        final nodeId = (map['id'] ?? '').toString();
+        final nodeKey = (map['key'] ?? map['model'] ?? nodeId).toString();
+        if (permMap.isNotEmpty &&
+            ((nodeKey.isNotEmpty && permMap[nodeKey] == BpmFieldAccess.hidden) ||
+                (nodeId.isNotEmpty && permMap[nodeId] == BpmFieldAccess.hidden))) {
+          return;
+        }
 
-        // 明细表 subform 作为完整节点保留，不拍平其内部列
+        // 明细表 subform 作为完整节点保留，不拍平其内部列，同时预解析 fieldsById 中的字符串列引用
         if (lower == 'subform') {
           final key = (map['id'] ?? map['key'] ?? map['model'] ?? '').toString();
+          map['_resolvedColumns'] = _extractSubformColumns(
+            map['list'] ?? map['columns'] ?? map['fields'] ?? const [],
+            fieldsById: fieldsById,
+          );
           if (key.isEmpty || seenKeys.add('subform:$key')) {
             result.add(map);
           }
           return;
         }
         if (map['columns'] is List) {
-          walk(map['columns'], insideSubform: insideSubform);
+          walk(map['columns'],
+              insideSubform: insideSubform,
+              insideTable: insideTable || lower == 'tr' || lower == 'td');
           return;
         }
         if (map['rows'] is List) {
-          walk(map['rows'], insideSubform: insideSubform);
+          walk(map['rows'],
+              insideSubform: insideSubform,
+              insideTable: insideTable || lower == 'table');
           return;
         }
         if (map['tds'] is List) {
-          walk(map['tds'], insideSubform: insideSubform);
+          walk(map['tds'], insideSubform: insideSubform, insideTable: true);
           return;
         }
         if (map['list'] is List &&
@@ -137,11 +296,27 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
                 lower == 'col' ||
                 lower == 'tr' ||
                 lower == 'td')) {
-          walk(map['list'], insideSubform: insideSubform);
+          walk(map['list'],
+              insideSubform: insideSubform,
+              insideTable: insideTable ||
+                  lower == 'table' ||
+                  lower == 'tr' ||
+                  lower == 'td');
           return;
         }
         if (map['fields'] is List && lower.isEmpty) {
-          walk(map['fields'], insideSubform: insideSubform);
+          walk(map['fields'],
+              insideSubform: insideSubform, insideTable: insideTable);
+          return;
+        }
+        // 公文表格内的静态标签（姓名/部门/岗位等表头）在移动端卡片表单中无需重复渲染
+        if (lower == 'statictext' && insideTable) {
+          return;
+        }
+        // 发起模式下无历史记录时跳过节点意见展示块
+        if (lower == 'approvalopinion' &&
+            widget.historyRecords.isEmpty &&
+            !widget.readOnly) {
           return;
         }
         if (map['key'] != null ||
@@ -383,9 +558,10 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: fields
-          .map((field) => _buildField(context, field, permMap))
-          .toList(),
+      children: [
+        ...fields.map((field) => _buildField(context, field, permMap)),
+        if (_jsEnhanceRuntime != null) _jsEnhanceRuntime!.buildHostWidget(),
+      ],
     );
   }
 
@@ -431,7 +607,8 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
         optionsMap['required'] == true || field['required'] == true;
     final placeholder = (optionsMap['placeholder'] ?? '请输入$label').toString();
     final rawValue = widget.formData[key] ?? optionsMap['defaultValue'];
-    final isFieldReadOnly = access != BpmFieldAccess.editable;
+    final isFieldReadOnly =
+        access != BpmFieldAccess.editable || optionsMap['disabled'] == true;
 
     // 1. 明细表 subform（移动端卡片化 + 列汇总）
     if (lowerType == 'subform') {
@@ -470,23 +647,76 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
       );
     }
 
-    // 4. 系统字段（发起人 / 部门 / 当前日期）& 自动流水号
+    // 3.5 静态标签与节点审批意见块
+    if (lowerType == 'statictext') {
+      final text = (optionsMap['text'] ?? label).toString().trim();
+      if (text.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: optionsMap['bold'] == true ? FontWeight.w600 : FontWeight.w400,
+            color: ThemeColors.textSecondary(context),
+          ),
+        ),
+      );
+    }
+    if (lowerType == 'approvalopinion') {
+      return _buildApprovalOpinionField(
+        context,
+        label: label,
+        optionsMap: optionsMap,
+      );
+    }
+
+    // 4. 系统字段（发起人 / 部门 / 岗位 / 手机 / 当前日期）& 自动流水号
     if (lowerType == 'systemfield' || lowerType == 'serialno') {
       final profile = ref.watch(currentUserProfileProvider).valueOrNull;
+      final userCtx = ref.watch(bpmUserContextProvider).valueOrNull;
       String valueStr = _formatReadOnlyValue(rawValue);
       if (valueStr == '-' && lowerType == 'systemfield') {
-        final sysKind =
-            (optionsMap['systemType'] ?? optionsMap['fieldType'] ?? '')
-                .toString()
-                .toLowerCase();
+        final sysKind = (optionsMap['sysType'] ??
+                optionsMap['systemType'] ??
+                optionsMap['fieldType'] ??
+                '')
+            .toString()
+            .toLowerCase();
         if (sysKind.contains('dept')) {
-          valueStr = profile?.departmentName ?? '-';
+          final ctxDept = userCtx?['deptName']?.toString().trim();
+          valueStr = (ctxDept != null && ctxDept.isNotEmpty)
+              ? ctxDept
+              : (profile?.departmentName ?? '-');
+        } else if (sysKind.contains('post')) {
+          final ctxPost = userCtx?['postName']?.toString().trim();
+          valueStr = (ctxPost != null && ctxPost.isNotEmpty) ? ctxPost : '-';
+        } else if (sysKind.contains('mobile')) {
+          final ctxMobile = userCtx?['mobile']?.toString().trim();
+          valueStr = (ctxMobile != null && ctxMobile.isNotEmpty)
+              ? ctxMobile
+              : (profile?.mobile ?? '-');
         } else if (sysKind.contains('date') || sysKind.contains('time')) {
           final now = DateTime.now();
           valueStr =
               '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
         } else {
-          valueStr = profile?.nickname ?? '-';
+          final ctxName = userCtx?['nickname']?.toString().trim();
+          valueStr = (ctxName != null && ctxName.isNotEmpty)
+              ? ctxName
+              : (profile?.nickname ?? '-');
+        }
+        if (!widget.readOnly &&
+            key.isNotEmpty &&
+            valueStr != '-' &&
+            (rawValue == null || rawValue.toString().trim().isEmpty)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            final cur = widget.formData[key];
+            if (cur == null || cur.toString().trim().isEmpty) {
+              widget.onChanged?.call(key, valueStr);
+            }
+          });
         }
       } else if (valueStr == '-' && lowerType == 'serialno') {
         valueStr = '提交后自动生成';
@@ -794,6 +1024,7 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
       case 'select':
       case 'selectdict':
       case 'radio':
+      case 'cascader':
         final currentVal = rawValue?.toString();
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
@@ -877,80 +1108,103 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
       case 'date':
       case 'time':
         final dateSubType = (optionsMap['type'] ?? '').toString().toLowerCase();
+        final linkCal =
+            lowerType == 'date' && optionsMap['linkWorkCalendar'] == true;
+        final displayText = lowerType == 'date'
+            ? (_formatDateValue(
+                  rawValue,
+                  includeTime: dateSubType.contains('datetime'),
+                ) ??
+                _formatReadOnlyValue(rawValue))
+            : _formatReadOnlyValue(rawValue);
+        final shownText = displayText == '-' ? '' : displayText;
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: InkWell(
-            onTap: () async {
-              if (lowerType == 'time') {
-                final picked = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay.now(),
-                );
-                if (picked != null && context.mounted) {
-                  widget.onChanged?.call(
-                    key,
-                    '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
-                  );
-                }
-              } else if (dateSubType.contains('range')) {
-                final range = await showDateRangePicker(
-                  context: context,
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2100),
-                );
-                if (range != null) {
-                  widget.onChanged?.call(key, [
-                    _fmtDate(range.start),
-                    _fmtDate(range.end),
-                  ]);
-                }
-              } else {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: DateTime.now(),
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2100),
-                );
-                if (picked != null) {
-                  if (dateSubType.contains('datetime') && context.mounted) {
-                    final time = await showTimePicker(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: () async {
+                  if (lowerType == 'time') {
+                    final picked = await showTimePicker(
                       context: context,
-                      initialTime: TimeOfDay.now(),
+                      initialTime:
+                          _parseTimeOfDay(shownText) ?? TimeOfDay.now(),
                     );
-                    if (time != null) {
+                    if (picked != null && context.mounted) {
                       widget.onChanged?.call(
                         key,
-                        '${_fmtDate(picked)} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:00',
+                        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
                       );
-                      return;
+                    }
+                  } else if (dateSubType.contains('range')) {
+                    final range = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                    );
+                    if (range != null) {
+                      widget.onChanged?.call(key, [
+                        _fmtDate(range.start),
+                        _fmtDate(range.end),
+                      ]);
+                    }
+                  } else {
+                    final initial =
+                        DateTime.tryParse(shownText) ?? DateTime.now();
+                    final picked = linkCal
+                        ? await showBpmWorkCalendarDatePicker(
+                            context: context,
+                            initialDate: initial,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          )
+                        : await showDatePicker(
+                            context: context,
+                            initialDate: initial,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          );
+                    if (picked != null) {
+                      if (dateSubType.contains('datetime') && context.mounted) {
+                        final time = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay.now(),
+                        );
+                        if (time != null) {
+                          widget.onChanged?.call(
+                            key,
+                            '${_fmtDate(picked)} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:00',
+                          );
+                          return;
+                        }
+                      }
+                      widget.onChanged?.call(key, _fmtDate(picked));
                     }
                   }
-                  widget.onChanged?.call(key, _fmtDate(picked));
-                }
-              }
-            },
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: labelText,
-                border: const OutlineInputBorder(),
-                suffixIcon: Icon(
-                  lowerType == 'time'
-                      ? Icons.access_time
-                      : Icons.calendar_today,
-                  size: 18,
+                },
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: labelText,
+                    border: const OutlineInputBorder(),
+                    suffixIcon: Icon(
+                      lowerType == 'time'
+                          ? Icons.access_time
+                          : Icons.calendar_today,
+                      size: 18,
+                    ),
+                  ),
+                  child: Text(
+                    shownText.isNotEmpty ? shownText : '请选择$label',
+                    style: TextStyle(
+                      color: shownText.isNotEmpty ? null : Colors.grey,
+                    ),
+                  ),
                 ),
               ),
-              child: Text(
-                _formatReadOnlyValue(rawValue) != '-'
-                    ? _formatReadOnlyValue(rawValue)
-                    : '请选择$label',
-                style: TextStyle(
-                  color: _formatReadOnlyValue(rawValue) != '-'
-                      ? null
-                      : Colors.grey,
-                ),
-              ),
-            ),
+              if (linkCal && shownText.length >= 10)
+                _buildWorkCalendarBadge(context, shownText.substring(0, 10)),
+            ],
           ),
         );
 
@@ -973,7 +1227,44 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
     }
   }
 
-  /// 明细表移动端卡片化渲染 + 自动数值列汇总统计
+  List<Map<String, dynamic>> _extractSubformColumns(
+    dynamic rawCols, {
+    Map<String, Map<String, dynamic>>? fieldsById,
+  }) {
+    final cols = <Map<String, dynamic>>[];
+    void collect(dynamic node) {
+      if (node is String) {
+        final resolved = fieldsById?[node];
+        if (resolved != null) {
+          collect(resolved);
+        }
+        return;
+      }
+      if (node is List) {
+        for (final item in node) {
+          collect(item);
+        }
+        return;
+      }
+      if (node is! Map) return;
+      final map = Map<String, dynamic>.from(node);
+      if (map['columns'] is List) {
+        collect(map['columns']);
+        return;
+      }
+      if (map['list'] is List && (map['type'] ?? '').toString().isEmpty) {
+        collect(map['list']);
+        return;
+      }
+      if (map['key'] != null || map['model'] != null || map['id'] != null) {
+        cols.add(map);
+      }
+    }
+    collect(rawCols);
+    return cols;
+  }
+
+  /// 明细表移动端卡片化渲染 + 自动数值列汇总统计（支持分单位汇总）
   Widget _buildSubformField(
     BuildContext context, {
     required String key,
@@ -981,13 +1272,14 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
     required Map<String, dynamic> field,
     required bool readOnly,
   }) {
-    final rawCols = field['list'] ?? field['columns'] ?? const [];
-    final cols = rawCols is List
-        ? rawCols
+    final cols = field['_resolvedColumns'] is List
+        ? (field['_resolvedColumns'] as List)
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList()
-        : const <Map<String, dynamic>>[];
+        : _extractSubformColumns(
+            field['list'] ?? field['columns'] ?? field['fields'] ?? const [],
+          );
 
     final rawRows = widget.formData[key];
     final rows = rawRows is List
@@ -997,20 +1289,49 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
             .toList()
         : <Map<String, dynamic>>[];
 
-    // 计算数值列合计
-    final numericSums = <String, double>{};
+    // 计算数值列合计（支持 summaryGroupField + summaryUnitMap 分单位展示）
+    final summaryDisplays = <String, String>{};
     for (final col in cols) {
       final colType = (col['type'] ?? '').toString().toLowerCase();
       final colKey = (col['key'] ?? col['model'] ?? '').toString();
       final colLabel = (col['label'] ?? colKey).toString();
-      if (colType == 'number' && colKey.isNotEmpty) {
-        var sum = 0.0;
-        for (final row in rows) {
-          final v = row[colKey];
-          final n = v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
-          if (n != null) sum += n;
+      final colOpts = _asMap(col['options']);
+      if ((colType == 'number' || colOpts['enableSummary'] == true) &&
+          colKey.isNotEmpty) {
+        final groupField = colOpts['summaryGroupField']?.toString();
+        final unitMap = colOpts['summaryUnitMap'] is Map
+            ? Map<String, dynamic>.from(colOpts['summaryUnitMap'] as Map)
+            : null;
+        if (groupField != null && groupField.isNotEmpty && unitMap != null) {
+          final byUnit = <String, double>{};
+          for (final row in rows) {
+            final v = row[colKey];
+            final n = v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+            if (n != null && n != 0) {
+              final gVal = row[groupField]?.toString() ?? '';
+              final unit = unitMap[gVal]?.toString() ?? '';
+              byUnit[unit] = (byUnit[unit] ?? 0) + n;
+            }
+          }
+          if (byUnit.isNotEmpty) {
+            summaryDisplays[colLabel] = byUnit.entries
+                .map((e) {
+                  final numStr = e.value == e.value.roundToDouble()
+                      ? e.value.toStringAsFixed(0)
+                      : e.value.toStringAsFixed(1);
+                  return e.key.isNotEmpty ? '$numStr ${e.key}' : numStr;
+                })
+                .join(' + ');
+          }
+        } else {
+          var sum = 0.0;
+          for (final row in rows) {
+            final v = row[colKey];
+            final n = v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+            if (n != null) sum += n;
+          }
+          summaryDisplays[colLabel] = sum.toStringAsFixed(2);
         }
-        numericSums[colLabel] = sum;
       }
     }
 
@@ -1031,7 +1352,17 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
               if (!readOnly)
                 TextButton.icon(
                   onPressed: () {
-                    final next = [...rows, <String, dynamic>{}];
+                    final newRow = <String, dynamic>{};
+                    for (final col in cols) {
+                      final ck = (col['key'] ?? col['model'] ?? '').toString();
+                      final cOpts = _asMap(col['options']);
+                      if (ck.isNotEmpty &&
+                          cOpts['defaultValue'] != null &&
+                          '${cOpts['defaultValue']}'.isNotEmpty) {
+                        newRow[ck] = cOpts['defaultValue'];
+                      }
+                    }
+                    final next = [...rows, newRow];
                     widget.onChanged?.call(key, next);
                   },
                   icon: const Icon(Icons.add, size: 16),
@@ -1079,8 +1410,22 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
                           ),
                         ),
                         const Spacer(),
+                        if (!readOnly &&
+                            _asMap(field['options'])['allowCopyRow'] != false)
+                          IconButton(
+                            tooltip: '复制行',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.copy_outlined, size: 17),
+                            onPressed: () {
+                              final cloned = Map<String, dynamic>.from(rows[i]);
+                              final next = List<Map<String, dynamic>>.from(rows)
+                                ..insert(i + 1, cloned);
+                              widget.onChanged?.call(key, next);
+                            },
+                          ),
                         if (!readOnly)
                           IconButton(
+                            tooltip: '删除行',
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(
                               Icons.delete_outline,
@@ -1098,6 +1443,8 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
                     const Divider(height: 12),
                     for (final col in cols)
                       _buildSubformCell(
+                        subformKey: key,
+                        rowIndex: i,
                         col: col,
                         row: rows[i],
                         readOnly: readOnly,
@@ -1107,12 +1454,18 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
                           updatedRow[colKey] = val;
                           next[i] = updatedRow;
                           widget.onChanged?.call(key, next);
+                          _runSubformEnhance(
+                            subformKey: key,
+                            rowIndex: i,
+                            changedKey: colKey,
+                            rows: next,
+                          );
                         },
                       ),
                   ],
                 ),
               ),
-          if (numericSums.isNotEmpty)
+          if (summaryDisplays.isNotEmpty)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1126,10 +1479,10 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
               child: Wrap(
                 spacing: 16,
                 runSpacing: 4,
-                children: numericSums.entries
+                children: summaryDisplays.entries
                     .map(
                       (e) => Text(
-                        '${e.key}合计：${e.value.toStringAsFixed(2)}',
+                        '${e.key}合计：${e.value}',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1146,6 +1499,8 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
   }
 
   Widget _buildSubformCell({
+    required String subformKey,
+    required int rowIndex,
     required Map<String, dynamic> col,
     required Map<String, dynamic> row,
     required bool readOnly,
@@ -1156,6 +1511,13 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
     final colType = (col['type'] ?? 'input').toString().toLowerCase();
     final colOptions = _asMap(col['options']);
     final val = row[colKey];
+    final cellState = _subformCellStates['$subformKey:$rowIndex:$colKey'];
+    final renderAs = cellState?['renderAs']?.toString();
+    if (renderAs == 'hidden') {
+      return _ReadOnlyFieldRow(label: colLabel, value: '-');
+    }
+    final isCellDisabled =
+        readOnly || (cellState?['disabled'] as bool? ?? colOptions['disabled'] == true);
     if (readOnly) {
       final colDict = (colOptions['dictCode'] ?? colOptions['dictType'] ?? '')
           .toString()
@@ -1204,14 +1566,22 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
     }
     if (colType == 'select' ||
         colType == 'radio' ||
-        colType == 'selectdict') {
+        colType == 'selectdict' ||
+        colType == 'cascader') {
       final colDict = (colOptions['dictCode'] ?? colOptions['dictType'] ?? '')
+          .toString()
+          .trim();
+      final colDs = (colOptions['dsCode'] ?? colOptions['dataSourceCode'] ?? '')
           .toString()
           .trim();
       List<Map<String, String>> choices;
       if (colType == 'selectdict' && colDict.isNotEmpty) {
         final cacheKey = 'dict:$colDict';
         _ensureDictOptions(cacheKey, colDict);
+        choices = _remoteOptionsCache[cacheKey] ?? const [];
+      } else if (colDs.isNotEmpty) {
+        final cacheKey = 'ds:$colDs';
+        _ensureDataSourceOptions(cacheKey, colDs);
         choices = _remoteOptionsCache[cacheKey] ?? const [];
       } else {
         choices = _extractOptions(
@@ -1245,22 +1615,54 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
         );
       }
     }
-    if (colType == 'date' || colType == 'datetime') {
+    if (renderAs == 'select' && cellState?['options'] is List) {
+      final currentVal = val?.toString();
+      final dynamicOpts = (cellState!['options'] as List)
+          .whereType<Map>()
+          .map((e) => {
+                'label': (e['label'] ?? e['value'] ?? '').toString(),
+                'value': (e['value'] ?? e['label'] ?? '').toString(),
+              })
+          .toList();
+      final matched = dynamicOpts.any((c) => c['value'] == currentVal)
+          ? currentVal
+          : null;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('${subformKey}_${rowIndex}_${colKey}_select_$matched'),
+          initialValue: matched,
+          decoration: InputDecoration(
+            labelText: colLabel,
+            isDense: true,
+            border: const OutlineInputBorder(),
+          ),
+          items: dynamicOpts
+              .map(
+                (c) => DropdownMenuItem<String>(
+                  value: c['value'] ?? '',
+                  child: Text(c['label'] ?? ''),
+                ),
+              )
+              .toList(),
+          onChanged: isCellDisabled ? null : (v) => onCellChanged(colKey, v),
+        ),
+      );
+    }
+    if (colType == 'time') {
       final displayText = val?.toString() ?? '';
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: InkWell(
           onTap: () async {
-            final now = DateTime.now();
-            final pickedDate = await showDatePicker(
+            final initial = _parseTimeOfDay(displayText) ?? TimeOfDay.now();
+            final picked = await showTimePicker(
               context: context,
-              initialDate: DateTime.tryParse(displayText) ?? now,
-              firstDate: DateTime(1970),
-              lastDate: DateTime(2100),
+              initialTime: initial,
             );
-            if (pickedDate == null) return;
+            if (picked == null) return;
             final formatted =
-                '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
             onCellChanged(colKey, formatted);
           },
           child: InputDecorator(
@@ -1268,7 +1670,7 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
               labelText: colLabel,
               isDense: true,
               border: const OutlineInputBorder(),
-              suffixIcon: const Icon(Icons.calendar_today_outlined, size: 16),
+              suffixIcon: const Icon(Icons.access_time, size: 16),
             ),
             child: Text(
               displayText.isEmpty ? '请选择$colLabel' : displayText,
@@ -1281,18 +1683,74 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
         ),
       );
     }
+    if (colType == 'date' || colType == 'datetime') {
+      final displayText = _formatDateValue(
+            val,
+            includeTime: colType == 'datetime',
+          ) ??
+          _formatReadOnlyValue(val);
+      final shownText = displayText == '-' ? '' : displayText;
+      final linkCal = colOptions['linkWorkCalendar'] == true;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () async {
+                final now = DateTime.now();
+                final initial = DateTime.tryParse(shownText) ?? now;
+                final pickedDate = linkCal
+                    ? await showBpmWorkCalendarDatePicker(
+                        context: context,
+                        initialDate: initial,
+                        firstDate: DateTime(1970),
+                        lastDate: DateTime(2100),
+                      )
+                    : await showDatePicker(
+                        context: context,
+                        initialDate: initial,
+                        firstDate: DateTime(1970),
+                        lastDate: DateTime(2100),
+                      );
+                if (pickedDate == null) return;
+                final formatted =
+                    '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                onCellChanged(colKey, formatted);
+              },
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: colLabel,
+                  isDense: true,
+                  border: const OutlineInputBorder(),
+                  suffixIcon:
+                      const Icon(Icons.calendar_today_outlined, size: 16),
+                ),
+                child: Text(
+                  shownText.isEmpty ? '请选择$colLabel' : shownText,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: shownText.isEmpty ? Colors.grey : null,
+                  ),
+                ),
+              ),
+            ),
+            if (linkCal && shownText.length >= 10)
+              _buildWorkCalendarBadge(context, shownText.substring(0, 10)),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: TextFormField(
-        initialValue: val?.toString() ?? '',
+      child: _SyncedTextFormField(
+        value: val?.toString() ?? '',
+        labelText: colLabel,
+        enabled: !isCellDisabled,
+        maxLines: colType == 'textarea' ? 3 : 1,
         keyboardType: colType == 'number'
             ? const TextInputType.numberWithOptions(decimal: true)
             : TextInputType.text,
-        decoration: InputDecoration(
-          labelText: colLabel,
-          isDense: true,
-          border: const OutlineInputBorder(),
-        ),
         onChanged: (v) =>
             onCellChanged(colKey, colType == 'number' ? (num.tryParse(v) ?? v) : v),
       ),
@@ -1704,15 +2162,28 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
 
   List<Map<String, String>> _extractOptions(dynamic raw) {
     if (raw is! List) return const [];
-    return raw.map((item) {
-      if (item is Map) {
-        final label =
-            (item['label'] ?? item['name'] ?? item['value'] ?? '').toString();
-        final value = (item['value'] ?? item['id'] ?? label).toString();
-        return {'label': label, 'value': value};
+    final out = <Map<String, String>>[];
+    void walk(List items, {String prefix = ''}) {
+      for (final item in items) {
+        if (item is Map) {
+          final label =
+              (item['label'] ?? item['name'] ?? item['value'] ?? '').toString();
+          final value = (item['value'] ?? item['id'] ?? label).toString();
+          final fullLabel = prefix.isEmpty ? label : '$prefix / $label';
+          final children = item['children'];
+          if (children is List && children.isNotEmpty) {
+            walk(children, prefix: fullLabel);
+          } else {
+            out.add({'label': fullLabel, 'value': value});
+          }
+        } else {
+          final s = '$item';
+          out.add({'label': prefix.isEmpty ? s : '$prefix / $s', 'value': s});
+        }
       }
-      return {'label': '$item', 'value': '$item'};
-    }).toList();
+    }
+    walk(raw);
+    return out;
   }
 
   String _fmtDate(DateTime d) =>
@@ -1808,7 +2279,53 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
       return s == '-' ? '-' : '$s ${optionsMap['unit']}';
     }
 
+    // 5. 日期 / 日期时间：支持 10 位秒级 / 13 位毫秒级 Unix 时间戳自动格式化
+    if (lowerType == 'date' || lowerType == 'datetime') {
+      final formattedDate = _formatDateValue(
+        value,
+        includeTime: lowerType == 'datetime',
+      );
+      if (formattedDate != null) return formattedDate;
+    }
+
     return _formatReadOnlyValue(value);
+  }
+
+  String? _formatDateValue(dynamic value, {bool includeTime = false}) {
+    if (value == null) return null;
+    if (value is List) {
+      final parts = value
+          .map((e) => _formatDateValue(e, includeTime: includeTime) ?? e.toString())
+          .where((e) => e.trim().isNotEmpty)
+          .toList();
+      return parts.isEmpty ? null : parts.join(' 至 ');
+    }
+    num? epoch;
+    if (value is num) {
+      epoch = value;
+    } else {
+      final s = value.toString().trim();
+      if (s.isEmpty) return null;
+      if (RegExp(r'^\d{9,14}(\.\d+)?$').hasMatch(s)) {
+        epoch = num.tryParse(s);
+      } else {
+        return s;
+      }
+    }
+    if (epoch == null) return null;
+    final rawInt = epoch.toInt();
+    // 10 位及以下按秒处理，11 位及以上按毫秒处理
+    final ms = rawInt.abs() < 100000000000 ? rawInt * 1000 : rawInt;
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    if (includeTime) {
+      final hh = dt.hour.toString().padLeft(2, '0');
+      final mm = dt.minute.toString().padLeft(2, '0');
+      return '$y-$m-$d $hh:$mm';
+    }
+    return '$y-$m-$d';
   }
 
   String _resolveMappedIds(
@@ -1871,6 +2388,404 @@ class _BpmDynamicFormState extends ConsumerState<BpmDynamicForm> {
     final str = value.toString().trim();
     return str.isEmpty ? '-' : str;
   }
+
+  TimeOfDay? _parseTimeOfDay(String raw) {
+    final parts = raw.trim().split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  Map<String, dynamic> _extractJsEnhanceConfig() {
+    if (widget.formConfigJson == null || widget.formConfigJson!.trim().isEmpty) {
+      return const {};
+    }
+    try {
+      dynamic decoded = jsonDecode(widget.formConfigJson!);
+      if (decoded is Map && decoded['formStructure'] != null) {
+        decoded = decoded['formStructure'];
+      }
+      if (decoded is String && decoded.trim().isNotEmpty) {
+        decoded = jsonDecode(decoded);
+      }
+      if (decoded is Map && decoded['config'] is Map) {
+        final cfg = decoded['config'] as Map;
+        if (cfg['jsEnhance'] is Map) {
+          return Map<String, dynamic>.from(cfg['jsEnhance'] as Map);
+        }
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  /// 通用解析表单 `config.jsEnhance.onFieldChange` 与列数据源规则（零业务硬编码）
+  Future<void> _runSubformEnhance({
+    required String subformKey,
+    required int rowIndex,
+    required String changedKey,
+    required List<Map<String, dynamic>> rows,
+  }) async {
+    if (rowIndex < 0 || rowIndex >= rows.length) return;
+    final enhance = _extractJsEnhanceConfig();
+    if (enhance['enabled'] != true) return;
+    final script = (enhance['onFieldChange'] ?? '').toString();
+    if (script.trim().isEmpty) return;
+
+    // 优先使用真实 WebView JS 运行时执行任意租户配置的 onFieldChange 脚本（零硬编码）
+    if (_jsEnhanceRuntime != null && _jsEnhanceRuntime!.isSupported) {
+      final snapshot = Map<String, dynamic>.from(widget.formData);
+      snapshot[subformKey] = rows;
+      await _jsEnhanceRuntime!.execute(
+        script: script,
+        formData: snapshot,
+        fieldKey: '$subformKey.$changedKey',
+        rowIndex: rowIndex,
+      );
+      return;
+    }
+
+    // 仅在无 WebView 平台（如纯 Dart VM 单元测试）下走兜底解析
+    if (!script.contains("'$subformKey.'") && !script.contains('"$subformKey."')) {
+      return;
+    }
+
+    final api = ref.read(bpmApiClientProvider);
+    final row = Map<String, dynamic>.from(rows[rowIndex]);
+
+    // 1. 解析并执行脚本中的动态控件切换规则（如 halfOpts / hidden / time）
+    final triggerMatch =
+        RegExp(r'''fieldKey\s*===\s*['"]([^'"]+)['"]''').firstMatch(script);
+    final triggerField = triggerMatch?.group(1)?.split('.').last;
+    if (triggerField == changedKey) {
+      final triggerVal = row[changedKey]?.toString() ?? '';
+      // 检测 half_day / day / time 模式分支
+      final halfMatch =
+          RegExp(r'''lt\s*===\s*['"]([^'"]+)['"]''').firstMatch(script);
+      final halfVal = halfMatch?.group(1);
+      final dayMatch =
+          RegExp(r'''\[([^\]]+)\]\.includes\(lt\)''').firstMatch(script);
+      final dayVals = dayMatch == null
+          ? const <String>[]
+          : RegExp(r'''['"]([^'"]+)['"]''')
+              .allMatches(dayMatch.group(1)!)
+              .map((m) => m.group(1)!)
+              .toList();
+
+      if (halfVal != null && triggerVal == halfVal) {
+        const halfOpts = [
+          {'label': '上午', 'value': 'AM'},
+          {'label': '下午', 'value': 'PM'},
+        ];
+        setState(() {
+          _subformCellStates['$subformKey:$rowIndex:startTime'] = {
+            'renderAs': 'select',
+            'options': halfOpts,
+          };
+          _subformCellStates['$subformKey:$rowIndex:endTime'] = {
+            'renderAs': 'select',
+            'options': halfOpts,
+          };
+        });
+        row['startTime'] = 'PM';
+        row['endTime'] = 'PM';
+        rows[rowIndex] = row;
+        widget.onChanged?.call(subformKey, List<Map<String, dynamic>>.from(rows));
+      } else if (dayVals.contains(triggerVal)) {
+        setState(() {
+          _subformCellStates['$subformKey:$rowIndex:startTime'] = {'renderAs': 'hidden'};
+          _subformCellStates['$subformKey:$rowIndex:endTime'] = {'renderAs': 'hidden'};
+        });
+        row['startTime'] = '';
+        row['endTime'] = '';
+        rows[rowIndex] = row;
+        widget.onChanged?.call(subformKey, List<Map<String, dynamic>>.from(rows));
+      } else if (halfVal != null || dayVals.isNotEmpty) {
+        setState(() {
+          _subformCellStates['$subformKey:$rowIndex:startTime'] = {'renderAs': 'time'};
+          _subformCellStates['$subformKey:$rowIndex:endTime'] = {'renderAs': 'time'};
+        });
+        final timeRe = RegExp(r'^\d{1,2}:\d{2}');
+        if (!timeRe.hasMatch('${row['startTime'] ?? ''}')) row['startTime'] = '09:00';
+        if (!timeRe.hasMatch('${row['endTime'] ?? ''}')) row['endTime'] = '17:30';
+        rows[rowIndex] = row;
+        widget.onChanged?.call(subformKey, List<Map<String, dynamic>>.from(rows));
+      }
+    }
+
+    // 2. 自动执行脚本中声明的 ctx.callDataSource('<dsCode>', ...)
+    final dsMatches = RegExp(r'''callDataSource\(\s*['"]([^'"]+)['"]''')
+        .allMatches(script)
+        .map((m) => m.group(1)!)
+        .toList();
+
+    for (final dsCode in dsMatches) {
+      if (dsCode.contains('balance') && triggerField == changedKey) {
+        final lt = row[changedKey]?.toString() ?? '';
+        if (lt.isEmpty) continue;
+        try {
+          final bal = await api.executeDataSource(
+            dsCode: dsCode,
+            params: {changedKey: lt},
+            processInstanceId: widget.processInstanceId,
+          );
+          if (!mounted) return;
+          final balMap = bal is Map ? Map<String, dynamic>.from(bal) : null;
+          final nextRows = List<Map<String, dynamic>>.from(
+            (widget.formData[subformKey] as List?)
+                    ?.whereType<Map>()
+                    .map((e) => Map<String, dynamic>.from(e)) ??
+                rows,
+          );
+          if (rowIndex < nextRows.length) {
+            nextRows[rowIndex]['balanceText'] =
+                balMap?['balanceText']?.toString() ?? '';
+            widget.onChanged?.call(subformKey, nextRows);
+          }
+        } catch (_) {}
+      } else if (dsCode.contains('duration')) {
+        final sd = row['startDate'];
+        final ed = row['endDate'];
+        if (sd == null || sd.toString().isEmpty || ed == null || ed.toString().isEmpty) {
+          continue;
+        }
+        final lt = row['leaveType']?.toString() ?? '';
+        final halfMatch =
+            RegExp(r'''lt\s*===\s*['"]([^'"]+)['"]''').firstMatch(script);
+        final dayMatch =
+            RegExp(r'''\[([^\]]+)\]\.includes\(lt\)''').firstMatch(script);
+        final dayVals = dayMatch == null
+            ? const <String>[]
+            : RegExp(r'''['"]([^'"]+)['"]''')
+                .allMatches(dayMatch.group(1)!)
+                .map((m) => m.group(1)!)
+                .toList();
+        final unitMode = (halfMatch != null && lt == halfMatch.group(1))
+            ? 'half_day'
+            : (dayVals.contains(lt) ? 'day' : 'hour');
+        try {
+          final durRes = await api.executeDataSource(
+            dsCode: dsCode,
+            params: {
+              'startDate': sd,
+              'startTime': row['startTime'],
+              'endDate': ed,
+              'endTime': row['endTime'],
+              'unitMode': unitMode,
+            },
+            processInstanceId: widget.processInstanceId,
+          );
+          if (!mounted) return;
+          if (durRes is Map) {
+            final resMap = Map<String, dynamic>.from(durRes);
+            final nextRows = List<Map<String, dynamic>>.from(
+              (widget.formData[subformKey] as List?)
+                      ?.whereType<Map>()
+                      .map((e) => Map<String, dynamic>.from(e)) ??
+                  rows,
+            );
+            if (rowIndex < nextRows.length && resMap['duration'] != null) {
+              nextRows[rowIndex]['duration'] = resMap['duration'];
+              widget.onChanged?.call(subformKey, nextRows);
+              _syncSubformTotalsToMainForm(script, nextRows);
+            }
+            final workDays = (resMap['workDays'] as num?)?.toDouble() ?? -1;
+            final totalNatural =
+                (resMap['totalNaturalDays'] as num?)?.toInt() ?? 0;
+            final skipped =
+                (resMap['skippedNonWorkDays'] as num?)?.toInt() ?? 0;
+            final summary = resMap['calendarSummary']?.toString() ?? '';
+            if (workDays == 0 && totalNatural > 0) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('所选日期均为非工作日（周末或法定节假日），有效请假时长为 0'),
+                ),
+              );
+            } else if (skipped > 0 && summary.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(summary)),
+              );
+            }
+          }
+        } catch (_) {}
+      }
+    }
+  }
+
+  void _syncSubformTotalsToMainForm(
+    String script,
+    List<Map<String, dynamic>> allRows,
+  ) {
+    if (allRows.isEmpty) return;
+    if (script.contains("setValue('leaveType'") ||
+        script.contains('setValue("leaveType"')) {
+      final firstLt = allRows.first['leaveType']?.toString();
+      if (firstLt != null && firstLt.isNotEmpty) {
+        widget.onChanged?.call('leaveType', firstLt);
+      }
+    }
+    if (script.contains("setValue('days'") || script.contains('setValue("days"')) {
+      double totalDays = 0;
+      for (final r in allRows) {
+        final d = double.tryParse('${r['duration'] ?? 0}') ?? 0;
+        final lt = r['leaveType']?.toString() ?? '';
+        final m = (lt == 'annual' || lt == 'nursing' || lt == 'sick')
+            ? (d / 7.0)
+            : d;
+        totalDays += m;
+      }
+      widget.onChanged?.call('days', double.parse(totalDays.toStringAsFixed(2)));
+    }
+  }
+
+  Widget _buildWorkCalendarBadge(BuildContext context, String dateStr) {
+    final parsed = DateTime.tryParse(dateStr);
+    if (parsed == null) return const SizedBox.shrink();
+    final calAsync = ref.watch(bpmWorkCalendarProvider(parsed.year));
+    final calMap = calAsync.valueOrNull ?? const {};
+    final cfg = calMap[dateStr];
+    String? text;
+    Color? color;
+    if (cfg != null) {
+      if (cfg.dayType == 1) {
+        text = '${cfg.name.isNotEmpty ? cfg.name : '法定节假日'} (休)';
+        color = Colors.redAccent;
+      } else if (cfg.dayType == 2) {
+        text = '${cfg.name.isNotEmpty ? cfg.name : '调休补班'} (班)';
+        color = Colors.blueAccent;
+      }
+    } else if (parsed.weekday == DateTime.saturday ||
+        parsed.weekday == DateTime.sunday) {
+      text = '周末 (休)';
+      color = ThemeColors.textSecondary(context);
+    }
+    if (text == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildApprovalOpinionField(
+    BuildContext context, {
+    required String label,
+    required Map<String, dynamic> optionsMap,
+  }) {
+    final bindNames = (optionsMap['bindNodeNames'] is List
+            ? (optionsMap['bindNodeNames'] as List)
+                .map((e) => e.toString().trim())
+                .where((s) => s.isNotEmpty)
+                .toList()
+            : <String>[])
+        .toSet();
+    final matched = widget.historyRecords.where((rec) {
+      if (bindNames.isEmpty) return rec.nodeName == label;
+      return bindNames.contains(rec.nodeName.trim());
+    }).toList();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest
+              .withValues(alpha: 0.4),
+          border: Border.all(
+            color: ThemeColors.divider(context).withValues(alpha: 0.5),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: ThemeColors.textSecondary(context),
+              ),
+            ),
+            const SizedBox(height: 6),
+            if (matched.isEmpty)
+              Text(
+                '暂无审批意见',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: ThemeColors.emptyText(context),
+                ),
+              )
+            else
+              ...matched.map((rec) {
+                final dateOnly = (rec.operateTime ?? '').length >= 10
+                    ? rec.operateTime!.substring(0, 10)
+                    : (rec.operateTime ?? '');
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (rec.opinion != null && rec.opinion!.trim().isNotEmpty)
+                        Text(
+                          rec.opinion!.trim(),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: ThemeColors.textPrimary(context),
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (rec.signatureUrl != null &&
+                              rec.signatureUrl!.isNotEmpty)
+                            BpmSignatureImage(
+                              url: rec.signatureUrl!,
+                              height: 32,
+                            )
+                          else if (rec.operatorName != null &&
+                              rec.operatorName!.isNotEmpty)
+                            Text(
+                              rec.operatorName!,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: ThemeColors.textPrimary(context),
+                              ),
+                            ),
+                          if (dateOnly.isNotEmpty)
+                            Text(
+                              dateOnly,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: ThemeColors.textSecondary(context),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _ReadOnlyFieldRow extends StatelessWidget {
@@ -1908,6 +2823,68 @@ class _ReadOnlyFieldRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 同步受控文本输入框：外部程序更新（如数据源回填、公式计算）时实时刷新内容且不打断用户输入焦点
+class _SyncedTextFormField extends StatefulWidget {
+  const _SyncedTextFormField({
+    required this.value,
+    required this.labelText,
+    required this.onChanged,
+    this.enabled = true,
+    this.maxLines = 1,
+    this.keyboardType = TextInputType.text,
+  });
+
+  final String value;
+  final String labelText;
+  final bool enabled;
+  final int maxLines;
+  final TextInputType keyboardType;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_SyncedTextFormField> createState() => _SyncedTextFormFieldState();
+}
+
+class _SyncedTextFormFieldState extends State<_SyncedTextFormField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SyncedTextFormField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value && widget.value != _controller.text) {
+      _controller.text = widget.value;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: _controller,
+      enabled: widget.enabled,
+      maxLines: widget.maxLines,
+      keyboardType: widget.keyboardType,
+      decoration: InputDecoration(
+        labelText: widget.labelText,
+        isDense: true,
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: widget.onChanged,
     );
   }
 }

@@ -75,13 +75,23 @@ public class PermissionServiceImpl implements PermissionService {
             return true;
         }
 
-        if (adminUserService.hasTenantAdmin(userId)) {
-            return true;
+        // 租户超管也必须受「当前套餐 + 已购插件菜单」边界约束，避免平台降级套餐后仍能绕过 UI 直调接口
+        boolean tenantAdmin = adminUserService.hasTenantAdmin(userId);
+        if (tenantAdmin) {
+            Set<Long> tenantAdminMenuIds = convertSet(getAdminTenantPackageAndPlugMenu(), TenantMenuRespDTO::getId);
+            if (CollUtil.isEmpty(tenantAdminMenuIds)) {
+                return false;
+            }
+            for (String permission : permissions) {
+                List<Long> menuIds = tenantMenuApi.getMenuIdListByPermissionFromCache(permission);
+                if (CollUtil.isNotEmpty(menuIds) && CollUtil.containsAny(tenantAdminMenuIds, menuIds)) {
+                    return true;
+                }
+            }
+            return false;
         }
-
-        // 获得当前登录的角色。如果为空，说明没有权限
         List<RoleDO> roles = getEnableUserRoleListByUserIdFromCache(userId);
-        if (CollUtil.isEmpty(roles) && !adminUserService.hasTenantAdmin(userId)) {
+        if (CollUtil.isEmpty(roles)) {
             return false;
         }
 
@@ -111,10 +121,10 @@ public class PermissionServiceImpl implements PermissionService {
 
         // 判断是否有权限
         Set<Long> roleIds = convertSet(roles, RoleDO::getId);
-        //是否租户超管的判断
+        // 是否租户超管的判断：命中套餐或已购插件中任意启用菜单即放行
         if (adminUserService.hasTenantAdmin(userId)) {
             Set<Long> tenantAdminMenuIds = convertSet(getAdminTenantPackageAndPlugMenu(), TenantMenuRespDTO::getId);
-            return tenantAdminMenuIds.containsAll(menuIds);
+            return CollUtil.containsAny(tenantAdminMenuIds, menuIds);
         }
         for (Long menuId : menuIds) {
             // 获得拥有该菜单的角色编号集合
@@ -134,8 +144,14 @@ public class PermissionServiceImpl implements PermissionService {
      */
     @Override
     public List<TenantMenuRespDTO> getAdminTenantPackageAndPlugMenu() {
+        Set<Long> allMenuIds = tenantService.getMentIdList();
+        if (CollUtil.isEmpty(allMenuIds)) {
+            // 空套餐/无授权菜单时必须直接返回空集合，防止空 ids 条件查出全量平台菜单
+            return Collections.emptyList();
+        }
         TenantMenuListReqDTO reqDTO = new TenantMenuListReqDTO();
-        reqDTO.setIds(new ArrayList<>(tenantService.getMentIdList()));
+        reqDTO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        reqDTO.setIds(new ArrayList<>(allMenuIds));
         return tenantMenuApi.getTenantMenuList(reqDTO);
     }
 

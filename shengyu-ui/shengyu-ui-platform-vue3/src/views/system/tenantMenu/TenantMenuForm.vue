@@ -134,7 +134,7 @@ const formData = ref({
   name: '',
   permission: '',
   type: SystemMenuTypeEnum.DIR,
-  sort: Number(undefined),
+  sort: 0,
   parentId: 0,
   path: '',
   icon: '',
@@ -164,17 +164,19 @@ const open = async (type: string, id?: number, parentId?: number) => {
   if (parentId) {
     formData.value.parentId = parentId
   }
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
+  formLoading.value = true
+  try {
+    // 修改时，设置数据
+    if (id) {
       formData.value = await MenuApi.getTenantMenu(id)
-    } finally {
-      formLoading.value = false
     }
+    // 获得菜单列表（排除自身及子孙，防止前端误选成环）
+    await getTree(id)
+  } catch {
+    message.error('加载菜单数据失败，请重试')
+  } finally {
+    formLoading.value = false
   }
-  // 获得菜单列表
-  await getTree()
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗
 
@@ -182,9 +184,13 @@ defineExpose({ open }) // 提供 open 方法，用于打开弹窗
 const emit = defineEmits(['success']) // 定义 success 事件，用于操作成功后的回调
 const submitForm = async () => {
   // 校验表单
-  if (!formRef) return
-  const valid = await formRef.value.validate()
-  if (!valid) return
+  if (!formRef.value) return
+  try {
+    const valid = await formRef.value.validate()
+    if (!valid) return
+  } catch {
+    return
+  }
   // 提交请求
   formLoading.value = true
   try {
@@ -211,23 +217,39 @@ const submitForm = async () => {
       message.success(t('common.updateSuccess'))
     }
     dialogVisible.value = false
+    // 仅在保存成功后清理路由缓存，避免校验失败/请求异常误清缓存
+    wsCache.delete(CACHE_KEY.ROLE_ROUTERS)
     // 发送操作成功的事件
     emit('success')
   } finally {
     formLoading.value = false
-    // 清空，从而触发刷新
-    wsCache.delete(CACHE_KEY.ROLE_ROUTERS)
   }
 }
 
 /** 获取下拉框[上级菜单]的数据  */
 const menuTree = ref<Tree[]>([]) // 树形结构
-const getTree = async () => {
+const getTree = async (excludeId?: number) => {
   menuTree.value = []
   const res = await MenuApi.getSimpleTenantMenusList()
-  let menu: Tree = { id: 0, name: '主类目', children: [] }
-  menu.children = handleTree(res)
+  const filtered = excludeId ? excludeSubtree(res || [], excludeId) : res || []
+  const menu: Tree = { id: 0, name: '主类目', children: [] }
+  menu.children = handleTree(filtered)
   menuTree.value.push(menu)
+}
+
+const excludeSubtree = (list: any[], rootId: number) => {
+  const blocked = new Set<number>([rootId])
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const item of list) {
+      if (blocked.has(item.parentId) && !blocked.has(item.id)) {
+        blocked.add(item.id)
+        changed = true
+      }
+    }
+  }
+  return list.filter((item) => !blocked.has(item.id))
 }
 
 /** 重置表单 */
@@ -237,7 +259,7 @@ const resetForm = () => {
     name: '',
     permission: '',
     type: SystemMenuTypeEnum.DIR,
-    sort: Number(undefined),
+    sort: 0,
     parentId: 0,
     path: '',
     icon: '',

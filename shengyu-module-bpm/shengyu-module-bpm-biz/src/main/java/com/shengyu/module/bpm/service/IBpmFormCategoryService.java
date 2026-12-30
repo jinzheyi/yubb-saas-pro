@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategoryQueryDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategoryQueryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formcategory.BpmFormCategoryTreeVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formcategory.BpmFormCategoryVO;
 import com.shengyu.framework.bpm.core.core.IBaseService;
@@ -22,14 +22,14 @@ public interface IBpmFormCategoryService extends IBaseService<BpmFormCategory> {
      * @param flwFormCategory 查询条件
      * @return 分页结果
      */
-    Page<BpmFormCategoryVO> page(Page<FlwCategoryQueryDTO> page, FlwCategoryQueryDTO flwFormCategory);
+    Page<BpmFormCategoryVO> page(Page<BpmCategoryQueryDTO> page, BpmCategoryQueryDTO flwFormCategory);
 
     /**
      * 查询树结
      * @param flwFormCategory 查询条件
      * @return 树结构数
      */
-    List<BpmFormCategoryTreeVO> listTree(FlwCategoryQueryDTO flwFormCategory);
+    List<BpmFormCategoryTreeVO> listTree(BpmCategoryQueryDTO flwFormCategory);
 
     /**
      * 查询所在有分

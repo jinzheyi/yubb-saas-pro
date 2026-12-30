@@ -28,6 +28,10 @@ export default defineComponent({
 		const renderContent = () => {
 			const TagComponent = resolveComponent(unref(isPc) ? 'el-form' : 'van-form')
 			const typeProps = hooks.useProps(state, state, unref(isPc), true)
+			const pcCfg = state.config?.pc || {}
+			const isPaper = unref(isPc) && pcCfg.formTheme === 'paper'
+			const paperTitle = pcCfg.paperTitle
+			const paperBorderColor = pcCfg.paperBorderColor || '#333333'
 			const Layout = (
 				<LayoutDragGable
 					data-layout-type={'root'}
@@ -38,7 +42,18 @@ export default defineComponent({
 				></LayoutDragGable>
 			)
 			return (
-				<div>
+				<div
+					class={[isPaper && 'er-paper-theme']}
+					style={isPaper ? { '--er-paper-border-color': paperBorderColor } : undefined}
+				>
+					{isPaper && paperTitle ? (
+						<div
+							class="er-paper-title"
+							style={{ fontSize: `${pcCfg.paperTitleFontSize || 22}px` }}
+						>
+							{paperTitle}
+						</div>
+					) : null}
 					<TagComponent ref={form} onClick={unref(isEditModel) && handleClick} {...typeProps.value}>
 						{unref(isEditModel) ? Layout : Layout}
 					</TagComponent>

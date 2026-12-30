@@ -1,6 +1,6 @@
 # BPM 节点子表单（Node Sub-form）全局设计文档
 
-> **文档定位**：基于对现有前后端全链路代码的深度调研，对标 **泛微（Weaver e-cology）** 流程表单体系，结合圣钰 SaaS BPM（FlowLong 引擎 + Everright FormEditor）现状，制定「节点子表单」的全局架构与个性化拓展设计方案。
+> **文档定位**：基于对现有前后端全链路代码的深度调研，对标 **泛微（Weaver e-cology）** 流程表单体系，结合圣钰 SaaS BPM（圣钰 BPM 引擎 + Everright FormEditor）现状，制定「节点子表单」的全局架构与个性化拓展设计方案。
 >
 > **关联上下文（防断档必读）**：
 > - 全局总览与共享契约：[README.md](./README.md)
@@ -52,13 +52,13 @@ flowchart LR
 | **引擎核心模型** | `shengyu-core/.../model/NodeModel.java` (L81) | 定义 `private String actionUrl;` 并在节点克隆时透传。 | 仅保留字符串字段，无子表单配置结构（如是否必填、回写映射规则）。 |
 | **引擎任务实体** | `shengyu-core/.../entity/BpmTask.java` (L51)<br/>`shengyu-core/.../entity/BpmHisTask.java` (L83) | `TaskServiceImpl.java` (L1698) 创建任务时将 `nodeModel.getActionUrl()` 写入 `BpmTask.actionUrl`，归档时复制到 `BpmHisTask.actionUrl`。 | 表中**无字段存储该节点实际填写的子表单数据**（`variable` 仅存少量审批/系统参数，未规范承载子表单结构与值）。 |
 | **业务详情接口** | `shengyu-module-bpm-biz/.../service/impl/BpmProcessTaskServiceImpl.java` (L530) | `vo.setActionUrl(nodeModel.getActionUrl())` 下发给前端。 | 未下发子表单模板结构或已填历史快照；审批记录列表接口也未返回各历史节点已提交的子表单快照。 |
-| **业务审批提交** | `shengyu-module-bpm-biz/.../service/impl/BpmProcessTaskServiceImpl.java` (L1013) | 调用 `flowLongEngine.executeTask(dto.getTaskId(), ..., dto.getArgs(), isMonitor)`。 | 未接收 `nodeSubFormData` 参数，也未在任务归档时落库子表单数据快照及触发变量回写。 |
+| **业务审批提交** | `shengyu-module-bpm-biz/.../service/impl/BpmProcessTaskServiceImpl.java` (L1013) | 调用 `bpmEngine.executeTask(dto.getTaskId(), ..., dto.getArgs(), isMonitor)`。 | 未接收 `nodeSubFormData` 参数，也未在任务归档时落库子表单数据快照及触发变量回写。 |
 
 ---
 
 ## 三、个性化拓展全局设计
 
-遵循**「泛微标杆能力 + 圣钰现有 `actionUrl` / `Everright FormEditor` / `FlowLong` 架构平滑演进」**原则，设计如下：
+遵循**「泛微标杆能力 + 圣钰现有 `actionUrl` / `Everright FormEditor` / `圣钰 BPM` 架构平滑演进」**原则，设计如下：
 
 ### 3.1 总体架构与数据流
 

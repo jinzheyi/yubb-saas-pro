@@ -6,13 +6,13 @@ import com.shengyu.framework.bpm.core.ai.BpmAiReviewHistoryItem;
 import com.shengyu.framework.bpm.core.ai.BpmAiReviewRequest;
 import com.shengyu.framework.bpm.core.ai.BpmAiReviewResult;
 import com.shengyu.framework.bpm.core.ai.BpmAiReviewService;
-import com.shengyu.framework.bpm.common.dto.FlowApprovalContent;
+import com.shengyu.framework.bpm.common.dto.BpmApprovalContentDTO;
 import com.shengyu.framework.bpm.common.enums.ApprovalActionType;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmAiReviewReqVO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ProcessInfoDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.TaskApprovalVO;
 import com.shengyu.module.bpm.dal.dataobject.BpmProcessApproval;
-import com.shengyu.module.bpm.framework.bpm.FlowForm;
+import com.shengyu.module.bpm.framework.bpm.BpmFormHelper;
 import com.shengyu.module.bpm.service.IBpmAiService;
 import com.shengyu.module.bpm.service.IBpmProcessTaskService;
 import lombok.extern.slf4j.Slf4j;
@@ -56,7 +56,7 @@ public class BpmAiServiceImpl implements IBpmAiService {
         Map<String, Object> formData = Collections.emptyMap();
         if (StrUtil.isNotBlank(detail.getFormContent())) {
             try {
-                Map<String, Object> args = FlowForm.convertArgs(detail.getFormContent());
+                Map<String, Object> args = BpmFormHelper.convertArgs(detail.getFormContent());
                 if (args != null) {
                     formData = args;
                 }
@@ -88,7 +88,7 @@ public class BpmAiServiceImpl implements IBpmAiService {
             if (approval == null || ApprovalActionType.PENDING.eq(approval.getType())) {
                 continue;
             }
-            FlowApprovalContent content = approval.getContent();
+            BpmApprovalContentDTO content = approval.getContent();
             String opinion = content != null ? content.getOpinion() : null;
             String actorName = StrUtil.blankToDefault(approval.getCreatorName(),
                     StrUtil.blankToDefault(approval.getCreateBy(), approval.getCreator()));

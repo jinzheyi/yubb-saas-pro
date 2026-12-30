@@ -1,6 +1,6 @@
 package com.shengyu.module.bpm.controller.admin.vo.vo;
 
-import com.shengyu.framework.bpm.common.core.FlowApiConstants;
+import com.shengyu.framework.bpm.common.core.BpmApiConstants;
 import com.shengyu.module.bpm.dal.dataobject.BpmFormTemplate;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -57,7 +57,7 @@ public class BpmProcessVO {
     @Schema(description = "流程定义排序")
     private Integer processSort;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "创建时间")
     private Date createTime;
 

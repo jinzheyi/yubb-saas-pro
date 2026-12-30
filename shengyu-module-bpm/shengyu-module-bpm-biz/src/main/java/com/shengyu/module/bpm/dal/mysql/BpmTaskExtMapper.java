@@ -25,8 +25,8 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
     /**
      * 待认领任务分页列
      */
-    default Page<PendingClaimTaskVO> selectPagePendingClaim(Page<PendingClaimTaskVO> page, ProcessTaskDTO dto, List<Long> flwTaskActorIdList) {
-        if (CollUtil.isEmpty(flwTaskActorIdList)) {
+    default Page<PendingClaimTaskVO> selectPagePendingClaim(Page<PendingClaimTaskVO> page, ProcessTaskDTO dto, List<Long> bpmTaskActorIdList) {
+        if (CollUtil.isEmpty(bpmTaskActorIdList)) {
             return new Page<>();
         }
         return selectJoinPage(page, PendingClaimTaskVO.class,
@@ -49,7 +49,7 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
                   .innerJoin(BpmTaskActor.class, BpmTaskActor::getTaskId, BpmTask::getId)
                   .leftJoin(BpmHisInstance.class, BpmHisInstance::getId, BpmTask::getInstanceId)
                   .leftJoin(BpmExtInstance.class, BpmExtInstance::getId, BpmHisInstance::getId)
-                  .in(BpmTaskActor::getId, flwTaskActorIdList)
+                  .in(BpmTaskActor::getId, bpmTaskActorIdList)
 
                   .like(CharSequenceUtil.isNotBlank(dto.getProcessName()), BpmExtInstance::getProcessName, dto.getProcessName())
                   .like(CharSequenceUtil.isNotBlank(dto.getCreateBy()), BpmHisInstance::getCreatorName, dto.getCreateBy())
@@ -66,8 +66,8 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
      * 待审批任务分页列
      */
     default Page<PendingApprovalTaskVO> selectPagePendingApproval(Page<PendingApprovalTaskVO> page, ProcessTaskDTO dto,
-      List<String> flwTaskActorIdList) {
-        if (CollUtil.isEmpty(flwTaskActorIdList)) {
+      List<String> bpmTaskActorIdList) {
+        if (CollUtil.isEmpty(bpmTaskActorIdList)) {
             return new Page<>();
         }
         return selectJoinPage(page, PendingApprovalTaskVO.class,
@@ -95,7 +95,7 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
                         .leftJoin(BpmHisInstance.class, BpmHisInstance::getId, BpmTask::getInstanceId)
                         .leftJoin(BpmExtInstance.class, BpmExtInstance::getId, BpmHisInstance::getId)
                          // 待审批任务+ 待认领的任务
-                        .in(BpmTaskActor::getActorId, flwTaskActorIdList)
+                        .in(BpmTaskActor::getActorId, bpmTaskActorIdList)
                          // 排除掉节点在第一个节点的流程数据（发起人节点
                         .ne(BpmTask::getTaskKey, BpmExtInstance::getTaskKey)
                         .like(CharSequenceUtil.isNotBlank(dto.getProcessName()), BpmExtInstance::getProcessName, dto.getProcessName())
@@ -113,8 +113,8 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
      * 查询指定流程实例的待审批任务信息
      */
     default List<BpmTask> selectBpmTaskPendingByInstanceId(Long instanceId,
-      List<String> flwTaskActorIdList) {
-        if (CollUtil.isEmpty(flwTaskActorIdList)) {
+      List<String> bpmTaskActorIdList) {
+        if (CollUtil.isEmpty(bpmTaskActorIdList)) {
             return java.util.Collections.emptyList();
         }
         return selectJoinList(BpmTask.class,
@@ -133,7 +133,7 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
             .innerJoin(BpmTaskActor.class, BpmTaskActor::getTaskId, BpmTask::getId)
             .innerJoin(BpmHisInstance.class, BpmHisInstance::getId, BpmTask::getInstanceId)
             // 待审批任务+ 待认领的任务
-            .in(BpmTaskActor::getActorId, flwTaskActorIdList)
+            .in(BpmTaskActor::getActorId, bpmTaskActorIdList)
             .eq(BpmHisInstance::getId, instanceId)
         );
     }
@@ -228,8 +228,8 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
     /**
      * 待办数量
      */
-    default Long selectCountPendingApproval(List<String> flwTaskActorIdList) {
-        if (CollUtil.isEmpty(flwTaskActorIdList)) {
+    default Long selectCountPendingApproval(List<String> bpmTaskActorIdList) {
+        if (CollUtil.isEmpty(bpmTaskActorIdList)) {
             return 0L;
         }
         return selectJoinCount(new MPJLambdaWrapper<BpmTask>()
@@ -239,7 +239,7 @@ public interface BpmTaskExtMapper extends BpmTaskMapper {
                 .leftJoin(BpmHisInstance.class, BpmHisInstance::getId, BpmTask::getInstanceId)
                 .leftJoin(BpmExtInstance.class, BpmExtInstance::getId, BpmHisInstance::getId)
                 // 待审批任务+ 待认领的任务
-                .in(BpmTaskActor::getActorId, flwTaskActorIdList)
+                .in(BpmTaskActor::getActorId, bpmTaskActorIdList)
                 // 排除掉节点在第一个节点的流程数据（发起人节点）
                 .ne(BpmTask::getTaskKey, BpmExtInstance::getTaskKey)
         );

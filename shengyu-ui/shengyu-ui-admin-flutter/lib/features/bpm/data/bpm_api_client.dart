@@ -304,6 +304,7 @@ class BpmApiClient {
     Map<String, dynamic>? formData,
     String? originalProcessFormJson,
     String? nodeSubFormData,
+    String? signatureUrl,
     Map<String, dynamic>? assigneeMap,
     List<Map<String, dynamic>>? fileArgs,
     bool resubmit = false,
@@ -333,6 +334,8 @@ class BpmApiClient {
         'processForm': ?encodedProcessForm,
         if (nodeSubFormData != null && nodeSubFormData.isNotEmpty)
           'nodeSubFormData': nodeSubFormData,
+        if (signatureUrl != null && signatureUrl.isNotEmpty)
+          'signatureUrl': signatureUrl,
         if (assigneeMap != null && assigneeMap.isNotEmpty)
           'assigneeMap': assigneeMap,
         if (fileArgs != null && fileArgs.isNotEmpty) 'fileArgs': fileArgs,
@@ -375,6 +378,7 @@ class BpmApiClient {
     required String taskId,
     required String content,
     List<Map<String, dynamic>>? fileArgs,
+    String? signatureUrl,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/bpm/refuse',
@@ -383,6 +387,8 @@ class BpmApiClient {
         'taskId': int.tryParse(taskId) ?? taskId,
         'content': content,
         if (fileArgs != null && fileArgs.isNotEmpty) 'fileArgs': fileArgs,
+        if (signatureUrl != null && signatureUrl.isNotEmpty)
+          'signatureUrl': signatureUrl,
       },
     );
     final result = ApiResult.fromJson<bool>(
@@ -653,6 +659,87 @@ class BpmApiClient {
             ? Map<String, dynamic>.from(raw)
             : const <String, dynamic>{};
         return BpmBatchExecuteResult.fromJson(map);
+      },
+    );
+    return result.requireData();
+  }
+
+  Future<Map<String, dynamic>> fetchBpmUserContext() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/bpm/signature/user-context',
+    );
+    final result = ApiResult.fromJson<Map<String, dynamic>>(
+      response.data ?? const {},
+      dataParser: (raw) => raw is Map
+          ? Map<String, dynamic>.from(raw)
+          : const <String, dynamic>{},
+    );
+    return result.requireData();
+  }
+
+  Future<Map<String, dynamic>?> fetchDefaultSignature() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/bpm/signature/my-default',
+    );
+    final result = ApiResult.fromJson<Map<String, dynamic>?>(
+      response.data ?? const {},
+      dataParser: (raw) =>
+          raw is Map ? Map<String, dynamic>.from(raw) : null,
+    );
+    return result.data;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMySignatures() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/bpm/signature/my-list',
+    );
+    final result = ApiResult.fromJson<List<Map<String, dynamic>>>(
+      response.data ?? const {},
+      dataParser: (raw) {
+        if (raw is! List) return const [];
+        return raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      },
+    );
+    return result.requireData();
+  }
+
+  Future<int> saveUserSignature({
+    required String name,
+    required String imageUrl,
+    bool isDefault = true,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/bpm/signature/save',
+      data: {
+        'name': name,
+        'signType': 'handwriting',
+        'imageUrl': imageUrl,
+        'isDefault': isDefault,
+      },
+    );
+    final result = ApiResult.fromJson<int>(
+      response.data ?? const {},
+      dataParser: (raw) => (raw as num?)?.toInt() ?? 0,
+    );
+    return result.requireData();
+  }
+
+  Future<List<Map<String, dynamic>>> fetchPublicWorkCalendar(int year) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/bpm/work-calendar/public-list',
+      queryParameters: {'year': year},
+    );
+    final result = ApiResult.fromJson<List<Map<String, dynamic>>>(
+      response.data ?? const {},
+      dataParser: (raw) {
+        if (raw is! List) return const [];
+        return raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
       },
     );
     return result.requireData();

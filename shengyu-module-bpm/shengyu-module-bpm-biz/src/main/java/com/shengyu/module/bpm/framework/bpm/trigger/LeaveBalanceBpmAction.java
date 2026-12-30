@@ -42,10 +42,22 @@ public class LeaveBalanceBpmAction {
                 ? userLeaveBalanceApi.getBalance(userId, year, leaveType)
                 : new UserLeaveBalanceRespDTO();
         Map<String, Object> res = new HashMap<>(6);
-        res.put("availableDays", dto.getAvailableDays() != null ? dto.getAvailableDays() : BigDecimal.ZERO);
-        res.put("totalDays", dto.getTotalDays() != null ? dto.getTotalDays() : BigDecimal.ZERO);
-        res.put("usedDays", dto.getUsedDays() != null ? dto.getUsedDays() : BigDecimal.ZERO);
-        res.put("frozenDays", dto.getFrozenDays() != null ? dto.getFrozenDays() : BigDecimal.ZERO);
+        BigDecimal avail = dto.getAvailableDays() != null ? dto.getAvailableDays() : BigDecimal.ZERO;
+        BigDecimal total = dto.getTotalDays() != null ? dto.getTotalDays() : BigDecimal.ZERO;
+        BigDecimal used = dto.getUsedDays() != null ? dto.getUsedDays() : BigDecimal.ZERO;
+        BigDecimal frozen = dto.getFrozenDays() != null ? dto.getFrozenDays() : BigDecimal.ZERO;
+        res.put("availableDays", avail);
+        res.put("totalDays", total);
+        res.put("usedDays", used);
+        res.put("frozenDays", frozen);
+        BigDecimal availHours = avail.multiply(BigDecimal.valueOf(7.0));
+        res.put("availableHours", availHours);
+        res.put("balanceText", String.format("今年总额度: %s 天\n已用: %s 天 / 冻结: %s 天\n总计可请: %s 天 (%.2f 小时)",
+                total.stripTrailingZeros().toPlainString(),
+                used.stripTrailingZeros().toPlainString(),
+                frozen.stripTrailingZeros().toPlainString(),
+                avail.stripTrailingZeros().toPlainString(),
+                availHours.doubleValue()));
         return res;
     }
 
@@ -58,20 +70,28 @@ public class LeaveBalanceBpmAction {
     )
     public Map<String, Object> checkBeforeSubmit(Map<String, Object> params) {
         Long userId = parseLong(params.get("userId"), params.get("startUserId"));
-        String leaveType = StrUtil.blankToDefault(str(params.get("leaveType")), "annual");
-        BigDecimal days = parseDecimal(params.get("days"));
+        Map<String, BigDecimal> daysByType = aggregateDaysByLeaveType(params);
         Map<String, Object> res = new HashMap<>(4);
-        if (userId == null || days.compareTo(BigDecimal.ZERO) <= 0) {
+        if (userId == null || daysByType.isEmpty()) {
             res.put("valid", false);
             res.put("message", "请填写正确的请假天数");
             return res;
         }
-        UserLeaveBalanceRespDTO dto = userLeaveBalanceApi.getBalance(userId, resolveYear(params), leaveType);
-        BigDecimal avail = dto.getAvailableDays() != null ? dto.getAvailableDays() : BigDecimal.ZERO;
-        if (avail.compareTo(days) < 0) {
-            res.put("valid", false);
-            res.put("message", "可用" + ("annual".equals(leaveType) ? "年假" : "调休") + "余额不足：当前剩余 " + avail + " 天，申请 " + days + " 天");
-            return res;
+        int year = resolveYear(params);
+        for (Map.Entry<String, BigDecimal> entry : daysByType.entrySet()) {
+            String leaveType = entry.getKey();
+            BigDecimal days = entry.getValue();
+            UserLeaveBalanceRespDTO dto = userLeaveBalanceApi.getBalance(userId, year, leaveType);
+            BigDecimal total = dto != null && dto.getTotalDays() != null ? dto.getTotalDays() : BigDecimal.ZERO;
+            if (total.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            BigDecimal avail = dto.getAvailableDays() != null ? dto.getAvailableDays() : BigDecimal.ZERO;
+            if (avail.compareTo(days) < 0) {
+                res.put("valid", false);
+                res.put("message", "可用" + leaveTypeDisplayName(leaveType) + "余额不足：当前剩余 " + avail + " 天，申请 " + days + " 天");
+                return res;
+            }
         }
         res.put("valid", true);
         return res;
@@ -86,15 +106,25 @@ public class LeaveBalanceBpmAction {
     )
     public Map<String, Object> freezeOnStart(Map<String, Object> params) {
         Long userId = parseLong(params.get("userId"), params.get("startUserId"));
-        String leaveType = StrUtil.blankToDefault(str(params.get("leaveType")), "annual");
-        BigDecimal days = parseDecimal(params.get("days"));
-        if (userId == null || days.compareTo(BigDecimal.ZERO) <= 0) {
+        Map<String, BigDecimal> daysByType = aggregateDaysByLeaveType(params);
+        if (userId == null || daysByType.isEmpty()) {
             throw new IllegalArgumentException("冻结假期参数无效：userId 不能为空且 days 必须大于 0");
         }
-        userLeaveBalanceApi.freezeDays(userId, resolveYear(params), leaveType, days);
+        int year = resolveYear(params);
+        BigDecimal totalFrozen = BigDecimal.ZERO;
+        for (Map.Entry<String, BigDecimal> entry : daysByType.entrySet()) {
+            String leaveType = entry.getKey();
+            BigDecimal days = entry.getValue();
+            UserLeaveBalanceRespDTO dto = userLeaveBalanceApi.getBalance(userId, year, leaveType);
+            if (dto == null || dto.getTotalDays() == null || dto.getTotalDays().compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            userLeaveBalanceApi.freezeDays(userId, year, leaveType, days);
+            totalFrozen = totalFrozen.add(days);
+        }
         Map<String, Object> res = new HashMap<>(4);
         res.put("frozen", true);
-        res.put("days", days);
+        res.put("days", totalFrozen);
         return res;
     }
 
@@ -107,16 +137,26 @@ public class LeaveBalanceBpmAction {
     )
     public Map<String, Object> deductOnApprove(Map<String, Object> params) {
         Long userId = parseLong(params.get("userId"), params.get("startUserId"));
-        String leaveType = StrUtil.blankToDefault(str(params.get("leaveType")), "annual");
-        BigDecimal days = parseDecimal(params.get("days"));
-        if (userId == null || days.compareTo(BigDecimal.ZERO) <= 0) {
+        Map<String, BigDecimal> daysByType = aggregateDaysByLeaveType(params);
+        if (userId == null || daysByType.isEmpty()) {
             throw new IllegalArgumentException("扣减假期参数无效：userId 不能为空且 days 必须大于 0");
         }
-        userLeaveBalanceApi.deductDays(userId, resolveYear(params), leaveType, days);
+        int year = resolveYear(params);
+        BigDecimal totalDeducted = BigDecimal.ZERO;
+        for (Map.Entry<String, BigDecimal> entry : daysByType.entrySet()) {
+            String leaveType = entry.getKey();
+            BigDecimal days = entry.getValue();
+            UserLeaveBalanceRespDTO dto = userLeaveBalanceApi.getBalance(userId, year, leaveType);
+            if (dto == null || dto.getTotalDays() == null || dto.getTotalDays().compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            userLeaveBalanceApi.deductDays(userId, year, leaveType, days);
+            totalDeducted = totalDeducted.add(days);
+        }
         Map<String, Object> res = new HashMap<>(4);
         res.put("deducted", true);
-        res.put("leaveType", leaveType);
-        res.put("days", days);
+        res.put("leaveType", String.join(",", daysByType.keySet()));
+        res.put("days", totalDeducted);
         return res;
     }
 
@@ -129,15 +169,25 @@ public class LeaveBalanceBpmAction {
     )
     public Map<String, Object> unfreezeOnTerminate(Map<String, Object> params) {
         Long userId = parseLong(params.get("userId"), params.get("startUserId"));
-        String leaveType = StrUtil.blankToDefault(str(params.get("leaveType")), "annual");
-        BigDecimal days = parseDecimal(params.get("days"));
-        if (userId == null || days.compareTo(BigDecimal.ZERO) <= 0) {
+        Map<String, BigDecimal> daysByType = aggregateDaysByLeaveType(params);
+        if (userId == null || daysByType.isEmpty()) {
             throw new IllegalArgumentException("退还假期参数无效：userId 不能为空且 days 必须大于 0");
         }
-        userLeaveBalanceApi.unfreezeDays(userId, resolveYear(params), leaveType, days);
+        int year = resolveYear(params);
+        BigDecimal totalReleased = BigDecimal.ZERO;
+        for (Map.Entry<String, BigDecimal> entry : daysByType.entrySet()) {
+            String leaveType = entry.getKey();
+            BigDecimal days = entry.getValue();
+            UserLeaveBalanceRespDTO dto = userLeaveBalanceApi.getBalance(userId, year, leaveType);
+            if (dto == null || dto.getTotalDays() == null || dto.getTotalDays().compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            userLeaveBalanceApi.unfreezeDays(userId, year, leaveType, days);
+            totalReleased = totalReleased.add(days);
+        }
         Map<String, Object> res = new HashMap<>(4);
         res.put("unfrozen", true);
-        res.put("days", days);
+        res.put("days", totalReleased);
         return res;
     }
 
@@ -193,5 +243,74 @@ public class LeaveBalanceBpmAction {
         } catch (Exception e) {
             return BigDecimal.ZERO;
         }
+    }
+
+    private Map<String, BigDecimal> aggregateDaysByLeaveType(Map<String, Object> params) {
+        Map<String, BigDecimal> result = new java.util.LinkedHashMap<>();
+        if (params != null && params.get("leaveDetails") instanceof java.util.List<?> details && !details.isEmpty()) {
+            for (Object item : details) {
+                if (!(item instanceof Map<?, ?> row)) continue;
+                BigDecimal d = parseDecimal(row.get("duration"));
+                if (d.compareTo(BigDecimal.ZERO) <= 0) continue;
+                String lt = StrUtil.blankToDefault(str(row.get("leaveType")), "annual");
+                if ("annual".equals(lt) || "nursing".equals(lt) || "sick".equals(lt)) {
+                    d = d.divide(BigDecimal.valueOf(7.0), 2, java.math.RoundingMode.HALF_UP);
+                }
+                result.merge(lt, d, BigDecimal::add);
+            }
+            if (!result.isEmpty()) {
+                return result;
+            }
+        }
+        BigDecimal explicitDays = params != null ? parseDecimal(params.get("days")) : BigDecimal.ZERO;
+        if (explicitDays.compareTo(BigDecimal.ZERO) > 0) {
+            result.put(resolveLeaveType(params), explicitDays);
+        }
+        return result;
+    }
+
+    private String leaveTypeDisplayName(String leaveType) {
+        if ("annual".equals(leaveType)) return "年假";
+        if ("parental".equals(leaveType)) return "育儿假";
+        return leaveType;
+    }
+
+    private String resolveLeaveType(Map<String, Object> params) {
+        String explicit = params != null ? str(params.get("leaveType")) : null;
+        if (StrUtil.isNotBlank(explicit)) {
+            return explicit;
+        }
+        if (params != null && params.get("leaveDetails") instanceof java.util.List<?> details && !details.isEmpty()) {
+            Object first = details.get(0);
+            if (first instanceof Map<?, ?> row) {
+                String lt = str(row.get("leaveType"));
+                if (StrUtil.isNotBlank(lt)) {
+                    return lt;
+                }
+            }
+        }
+        return "annual";
+    }
+
+    private BigDecimal resolveDays(Map<String, Object> params) {
+        BigDecimal explicit = params != null ? parseDecimal(params.get("days")) : BigDecimal.ZERO;
+        if (explicit.compareTo(BigDecimal.ZERO) > 0) {
+            return explicit;
+        }
+        if (params != null && params.get("leaveDetails") instanceof java.util.List<?> details && !details.isEmpty()) {
+            BigDecimal total = BigDecimal.ZERO;
+            for (Object item : details) {
+                if (!(item instanceof Map<?, ?> row)) continue;
+                BigDecimal d = parseDecimal(row.get("duration"));
+                if (d.compareTo(BigDecimal.ZERO) <= 0) continue;
+                String lt = StrUtil.blankToDefault(str(row.get("leaveType")), "annual");
+                if ("annual".equals(lt) || "nursing".equals(lt) || "sick".equals(lt)) {
+                    d = d.divide(BigDecimal.valueOf(7.0), 2, java.math.RoundingMode.HALF_UP);
+                }
+                total = total.add(d);
+            }
+            return total;
+        }
+        return BigDecimal.ZERO;
     }
 }

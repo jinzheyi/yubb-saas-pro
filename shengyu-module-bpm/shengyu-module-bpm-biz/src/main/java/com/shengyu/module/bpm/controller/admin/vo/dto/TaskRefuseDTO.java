@@ -45,7 +45,10 @@ public class TaskRefuseDTO {
 
     @Schema(description = "操作者（仅限服务端内部/OpenAPI 注入，禁止客户端 HTTP JSON 伪造）", hidden = true)
     @com.fasterxml.jackson.annotation.JsonIgnore
-    private BpmCreator flowCreator;
+    private BpmCreator bpmCreator;
+
+    @Schema(description = "审批手写签名/签章图片 URL")
+    private String signatureUrl;
 
 }
 

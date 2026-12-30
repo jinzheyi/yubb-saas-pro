@@ -20,8 +20,10 @@ import com.shengyu.module.platform.dal.redis.RedisKeyConstants;
 import com.shengyu.module.platform.service.plug.PlugAppService;
 import com.shengyu.module.system.api.permission.PermissionApi;
 import com.google.common.annotations.VisibleForTesting;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -49,8 +51,9 @@ public class TenantMenuServiceImpl implements TenantMenuService {
     private PlugAppService plugAppService;
 
     @Override
-    @CacheEvict(value = RedisKeyConstants.TENANT_PERMISSION_MENU_ID_LIST, key = "#reqVO.permission",
-        condition = "#reqVO.permission != null")
+    @CacheEvict(value = {RedisKeyConstants.TENANT_PERMISSION_MENU_ID_LIST,
+        RedisKeyConstants.TENANT_MENU_PLUG_SN_LIST},
+        allEntries = true)
     public Long createMenu(TenantMenuCreateReqVO reqVO) {        // 校验父菜单存在
         validateParentMenu(reqVO.getParentId(), null);
         // 校验菜单（自己）
@@ -167,6 +170,22 @@ public class TenantMenuServiceImpl implements TenantMenuService {
         if (!MenuTypeEnum.DIR.getType().equals(menu.getType())
             && !MenuTypeEnum.MENU.getType().equals(menu.getType())) {
             throw exception(MENU_PARENT_NOT_DIR_OR_MENU);
+        }
+        // 防止祖先链成环（例如把自己的子孙节点设为父菜单导致构建菜单树死循环）
+        if (childId != null) {
+            Set<Long> visited = new HashSet<>();
+            visited.add(childId);
+            Long cursorId = menu.getParentId();
+            while (cursorId != null && !MenuIdEnum.ROOT.getId().equals(cursorId)) {
+                if (!visited.add(cursorId)) {
+                    throw exception(MENU_PARENT_ERROR);
+                }
+                TenantMenuDO ancestor = tenantMenuMapper.selectById(cursorId);
+                if (ancestor == null) {
+                    break;
+                }
+                cursorId = ancestor.getParentId();
+            }
         }
     }
 

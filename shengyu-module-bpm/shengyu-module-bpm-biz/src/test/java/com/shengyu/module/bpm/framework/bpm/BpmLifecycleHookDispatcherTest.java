@@ -6,8 +6,8 @@ import com.shengyu.framework.bpm.core.QueryService;
 import com.shengyu.framework.bpm.core.core.BpmContext;
 import com.shengyu.framework.bpm.core.entity.BpmExtInstance;
 import com.shengyu.framework.bpm.core.entity.BpmHisInstance;
-import com.shengyu.framework.bpm.core.spring.adaptive.FlowJacksonHandler;
-import com.shengyu.framework.bpm.core.spring.event.FlowEvent;
+import com.shengyu.framework.bpm.core.spring.adaptive.BpmJacksonHandler;
+import com.shengyu.framework.bpm.core.spring.event.BpmEvent;
 import com.shengyu.framework.bpm.core.spring.event.InstanceEvent;
 import com.shengyu.framework.common.exception.ServiceException;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 
 /**
  * 生命周期钩子语义回归单测：
- * 1）forceComplete / remove 事件映射到 onTerminate（含 FlowEvent 内嵌 InstanceEvent 场景）；
+ * 1）forceComplete / remove 事件映射到 onTerminate（含 BpmEvent 内嵌 InstanceEvent 场景）；
  * 2）syncMode=block 时钩子失败向上抛出并中断后续钩子；
  * 3）onStart 在表单落库后同步执行一次，异步 start 事件不重复执行。
  */
@@ -33,13 +33,13 @@ class BpmLifecycleHookDispatcherTest {
 
     @BeforeAll
     static void initJson() {
-        BpmContext.setFlowJsonHandler(new FlowJacksonHandler());
+        BpmContext.setBpmJsonHandler(new BpmJacksonHandler());
     }
 
-    private BpmLifecycleHookDispatcher newDispatcher(BpmEngine engine, FlowTaskTrigger trigger) {
+    private BpmLifecycleHookDispatcher newDispatcher(BpmEngine engine, BpmTaskTrigger trigger) {
         BpmLifecycleHookDispatcher dispatcher = new BpmLifecycleHookDispatcher();
         ReflectionTestUtils.setField(dispatcher, "bpmEngine", engine);
-        ReflectionTestUtils.setField(dispatcher, "flowTaskTrigger", trigger);
+        ReflectionTestUtils.setField(dispatcher, "bpmTaskTrigger", trigger);
         return dispatcher;
     }
 
@@ -65,7 +65,7 @@ class BpmLifecycleHookDispatcherTest {
         QueryService queryService = mock(QueryService.class);
         when(engine.queryService()).thenReturn(queryService);
         when(queryService.getExtInstance(1L)).thenReturn(ext(1L, SETTING_ON_TERMINATE_BLOCK));
-        FlowTaskTrigger trigger = mock(FlowTaskTrigger.class);
+        BpmTaskTrigger trigger = mock(BpmTaskTrigger.class);
         BpmLifecycleHookDispatcher dispatcher = newDispatcher(engine, trigger);
 
         // forceComplete -> onTerminate
@@ -76,9 +76,9 @@ class BpmLifecycleHookDispatcherTest {
         verify(trigger, times(1)).executeHookItem(eq(1L), isNull(), eq("lifecycle_onTerminate"), anyString(),
                 anyMap(), anyMap(), eq(true));
 
-        // remove 通过 FlowEvent 内嵌 InstanceEvent 发布
+        // remove 通过 BpmEvent 内嵌 InstanceEvent 发布
         reset(trigger);
-        FlowEvent flowEvent = new FlowEvent();
+        BpmEvent flowEvent = new BpmEvent();
         InstanceEvent removeEvent = new InstanceEvent();
         removeEvent.setEventType(InstanceEventType.remove);
         removeEvent.setBpmInstance(his(1L));
@@ -94,7 +94,7 @@ class BpmLifecycleHookDispatcherTest {
         QueryService queryService = mock(QueryService.class);
         when(engine.queryService()).thenReturn(queryService);
         when(queryService.getExtInstance(2L)).thenReturn(ext(2L, SETTING_ON_TERMINATE_BLOCK));
-        FlowTaskTrigger trigger = mock(FlowTaskTrigger.class);
+        BpmTaskTrigger trigger = mock(BpmTaskTrigger.class);
         when(trigger.executeHookItem(eq(2L), isNull(), anyString(), anyString(), anyMap(), anyMap(), eq(true)))
                 .thenThrow(new ServiceException(400, "阻断"));
         BpmLifecycleHookDispatcher dispatcher = newDispatcher(engine, trigger);
@@ -113,7 +113,7 @@ class BpmLifecycleHookDispatcherTest {
         when(engine.queryService()).thenReturn(queryService);
         when(queryService.getExtInstance(3L)).thenReturn(ext(3L, SETTING_ON_START));
         when(queryService.getHistInstance(3L)).thenReturn(his(3L));
-        FlowTaskTrigger trigger = mock(FlowTaskTrigger.class);
+        BpmTaskTrigger trigger = mock(BpmTaskTrigger.class);
         BpmLifecycleHookDispatcher dispatcher = newDispatcher(engine, trigger);
 
         // 表单落库后的同步触发

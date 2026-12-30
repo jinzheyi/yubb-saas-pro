@@ -1,5 +1,6 @@
 package com.shengyu.module.platform.controller.platform.tenant.vo.tenant;
 
+import com.shengyu.framework.common.validation.Mobile;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 
@@ -22,6 +23,7 @@ public class TenantBaseVO {
     private String contactName;
 
     @Schema(description = "联系手机", example = "15601691300")
+    @Mobile(message = "联系手机格式不正确")
     private String contactMobile;
 
     @Schema(description = "租户状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
@@ -41,6 +43,7 @@ public class TenantBaseVO {
 
     @Schema(description = "账号数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "账号数量不能为空")
+    @Min(value = 1, message = "账号数量不能小于 1")
     private Integer accountCount;
 
 }

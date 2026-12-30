@@ -1,4 +1,4 @@
-import { getCurrentScope, onScopeDispose, watch } from 'vue';
+import { getCurrentScope, nextTick, onScopeDispose, watch } from 'vue';
 import dayjs from 'dayjs';
 import { ElMessage } from 'element-plus';
 import bpmDataSourceApi from '@/api/bpm/datasource';
@@ -53,6 +53,64 @@ const buildSafeContext = (state: any) => {
     }
   };
 
+  const getSubformRows = (subformKey: string) => {
+    const f = findField(state, subformKey);
+    if (!f || f.type !== 'subform') return [];
+    return utils.getSubFormValues(f) || [];
+  };
+
+  const getRowValue = (subformKey: string, rowIndex: number, colKey: string) => {
+    const f = findField(state, subformKey);
+    if (!f || f.type !== 'subform' || !Array.isArray(f.list) || !f.list[rowIndex]) return undefined;
+    let found: any = undefined;
+    f.list[rowIndex].forEach((block: any) => {
+      const targets = Array.isArray(block?.columns) ? block.columns : [block];
+      targets.forEach((cell: any) => {
+        if (cell && (cell.key === colKey || cell.id === colKey)) {
+          found = cell.options?.defaultValue;
+        }
+      });
+    });
+    return found;
+  };
+
+  const setRowValue = (subformKey: string, rowIndex: number, colKey: string, val: any) => {
+    const f = findField(state, subformKey);
+    if (!f || f.type !== 'subform' || !Array.isArray(f.list) || !f.list[rowIndex]) return;
+    f.list[rowIndex].forEach((block: any) => {
+      const targets = Array.isArray(block?.columns) ? block.columns : [block];
+      targets.forEach((cell: any) => {
+        if (cell && (cell.key === colKey || cell.id === colKey) && cell.options) {
+          cell.options.defaultValue = val;
+        }
+      });
+    });
+  };
+
+  const setRowCellState = (
+    subformKey: string,
+    rowIndex: number,
+    colKey: string,
+    patch: { disabled?: boolean; required?: boolean; renderAs?: string; options?: any[]; placeholder?: string }
+  ) => {
+    if (!state.subformCellStates) state.subformCellStates = {};
+    const k = `${subformKey}:${rowIndex}:${colKey}`;
+    state.subformCellStates[k] = { ...(state.subformCellStates[k] || {}), ...patch };
+    const f = findField(state, subformKey);
+    if (f && Array.isArray(f.list) && f.list[rowIndex]) {
+      f.list[rowIndex].forEach((block: any) => {
+        const targets = Array.isArray(block?.columns) ? block.columns : [block];
+        targets.forEach((cell: any) => {
+          if (cell && (cell.key === colKey || cell.id === colKey) && cell.options) {
+            if (patch.disabled !== undefined) cell.options.disabled = patch.disabled;
+            if (patch.required !== undefined) cell.options.required = patch.required;
+            if (patch.placeholder !== undefined) cell.options.placeholder = patch.placeholder;
+          }
+        });
+      });
+    }
+  };
+
   const callDataSource = async (dsCode: string, params: Record<string, any> = {}) => {
     // 透传运行时流程上下文（审批单填写/查看时宿主已注入 processInstanceId），
     // 供后端解析 ${sys.startUserId} / ${sys.startUserNickname} / ${sys.processInstanceId}
@@ -60,13 +118,42 @@ const buildSafeContext = (state: any) => {
     return await bpmDataSourceApi.execute(dsCode, params, runtime.processInstanceId || undefined);
   };
 
+  const isAllReadOnly = () => {
+    const fields = Array.isArray(state.fields) ? state.fields : [];
+    const interactive = fields.filter((f: any) => f && !['staticText', 'divider', 'html', 'approvalOpinion', 'systemField', 'serialNo'].includes(f.type));
+    return interactive.length > 0 && interactive.every((f: any) => f.options?.disabled === true);
+  };
+
+  let lastMsgKey = '';
+  let lastMsgAt = 0;
+  const safeNotify = (level: 'info' | 'warning' | 'success' | 'error', msg: any) => {
+    if (isAllReadOnly()) return;
+    const text = typeof msg === 'string' ? msg : msg?.message || String(msg || '');
+    if (!text.trim()) return;
+    const key = `${level}:${text}`;
+    const now = Date.now();
+    if (key === lastMsgKey && now - lastMsgAt < 1500) return;
+    lastMsgKey = key;
+    lastMsgAt = now;
+    (ElMessage[level] || ElMessage.info)(msg);
+  };
+
   return {
     getValue,
     setValue,
     setFieldState,
+    getSubformRows,
+    getRowValue,
+    setRowValue,
+    setRowCellState,
     callDataSource,
     user: { id: u.id, nickname: u.nickname, deptId: u.deptId },
-    message: ElMessage,
+    message: {
+      info: (m: any) => safeNotify('info', m),
+      warning: (m: any) => safeNotify('warning', m),
+      success: (m: any) => safeNotify('success', m),
+      error: (m: any) => safeNotify('error', m),
+    },
     dayjs,
   };
 };
@@ -240,6 +327,24 @@ var createCtx = function (spec, ops) {
     setFieldState: function (key, patch) {
       ops.push({ op: 'setFieldState', key: key, patch: patch || {} });
     },
+    getSubformRows: function (subformKey) {
+      var rows = values[subformKey];
+      return Array.isArray(rows) ? rows : [];
+    },
+    getRowValue: function (subformKey, rowIndex, colKey) {
+      var rows = values[subformKey];
+      if (!Array.isArray(rows) || !rows[rowIndex]) return undefined;
+      return rows[rowIndex][colKey];
+    },
+    setRowValue: function (subformKey, rowIndex, colKey, val) {
+      if (!Array.isArray(values[subformKey])) values[subformKey] = [];
+      if (!values[subformKey][rowIndex]) values[subformKey][rowIndex] = {};
+      values[subformKey][rowIndex][colKey] = val;
+      ops.push({ op: 'setRowValue', subformKey: subformKey, rowIndex: rowIndex, colKey: colKey, value: val });
+    },
+    setRowCellState: function (subformKey, rowIndex, colKey, patch) {
+      ops.push({ op: 'setRowCellState', subformKey: subformKey, rowIndex: rowIndex, colKey: colKey, patch: patch || {} });
+    },
     callDataSource: function (dsCode, params) {
       return rpc('callDataSource', [dsCode, params || {}]);
     },
@@ -287,12 +392,22 @@ const getSandboxWorkerUrl = () => {
   return sandboxWorkerUrl;
 };
 
+const toPlain = (val: any) => {
+  if (val === undefined) return undefined;
+  try {
+    return JSON.parse(JSON.stringify(val));
+  } catch {
+    return val;
+  }
+};
+
 const buildCtxSnapshot = (state: any) => {
   const userStore = useUserStoreWithOut();
   const u = userStore.getUser || {};
   const values: Record<string, any> = {};
   (state.fields || []).forEach((f: any) => {
-    const val = f?.options?.defaultValue;
+    const rawVal = f.type === 'subform' ? utils.getSubFormValues(f) : f?.options?.defaultValue;
+    const val = toPlain(rawVal);
     if (f?.key !== undefined && f?.key !== null) {
       values[f.key] = val;
     }
@@ -310,6 +425,10 @@ const applySandboxOps = (ops: any[], ctx: any) => {
         ctx.setValue(op.key, op.value);
       } else if (op.op === 'setFieldState') {
         ctx.setFieldState(op.key, op.patch || {});
+      } else if (op.op === 'setRowValue') {
+        ctx.setRowValue(op.subformKey, op.rowIndex, op.colKey, op.value);
+      } else if (op.op === 'setRowCellState') {
+        ctx.setRowCellState(op.subformKey, op.rowIndex, op.colKey, op.patch || {});
       } else if (op.op === 'message') {
         const method = op.type || 'info';
         const fn = (ElMessage as any)[method] || ElMessage;
@@ -384,7 +503,7 @@ const runInSandboxWorker = (
       finish(() => reject(new Error(e?.message || '脚本沙箱执行异常')));
     };
     const payloadArgs = args.map((a) =>
-      a === ctx ? { __sandboxCtx__: true, spec: buildCtxSnapshot(state) } : a
+      a === ctx ? { __sandboxCtx__: true, spec: buildCtxSnapshot(state) } : toPlain(a)
     );
     try {
       worker.postMessage({ type: 'run', id: 'run_' + Date.now(), code, argNames, args: payloadArgs });
@@ -443,8 +562,24 @@ export const useFormEnhance = (state: any) => {
     const ctx = buildSafeContext(state);
     const rules = Array.isArray(state.dataSources) ? state.dataSources : [];
 
-    // 1. onLoad 数据源
-    rules.filter((r: any) => r.trigger === 'onLoad').forEach((r: any) => execRule(r, ctx));
+    // setData 初始化回填阶段（含异步子表单挂载与默认值回写）禁止触发 onFieldChange 联动与提示弹窗
+    let hydrating = true;
+    nextTick(() => {
+      setTimeout(() => {
+        hydrating = false;
+      }, 350);
+    });
+
+    const isReadOnlyForm = () => {
+      const fields = Array.isArray(state.fields) ? state.fields : [];
+      const interactive = fields.filter((f: any) => f && !['staticText', 'divider', 'html', 'approvalOpinion', 'systemField', 'serialNo'].includes(f.type));
+      return interactive.length > 0 && interactive.every((f: any) => f.options?.disabled === true);
+    };
+
+    // 1. onLoad 数据源（仅在非全只读态触发）
+    if (!isReadOnlyForm()) {
+      rules.filter((r: any) => r.trigger === 'onLoad').forEach((r: any) => execRule(r, ctx));
+    }
 
     // 2. onFieldChange 数据源
     rules
@@ -454,6 +589,7 @@ export const useFormEnhance = (state: any) => {
           watch(
             () => rule.watchFields.map((k: string) => ctx.getValue(k)),
             () => {
+              if (hydrating || isReadOnlyForm()) return;
               clearTimeout(debounceTimers[rule.id]);
               debounceTimers[rule.id] = setTimeout(() => execRule(rule, ctx), 300);
             },
@@ -465,7 +601,7 @@ export const useFormEnhance = (state: any) => {
     // 3. JS 增强生命周期
     const js = state.jsEnhance;
     if (js?.enabled) {
-      if (js.onFormLoad) {
+      if (js.onFormLoad && !isReadOnlyForm()) {
         runSandboxedScript(js.onFormLoad, ['ctx'], [ctx], state, ctx).catch((e) =>
           console.warn('[useFormEnhance] onFormLoad 脚本异常:', e)
         );
@@ -475,9 +611,9 @@ export const useFormEnhance = (state: any) => {
           watch(
             () => (state.fields || []).map((f: any) => f.options?.defaultValue),
             (newVals, oldVals) => {
-              if (!oldVals) return;
+              if (hydrating || !oldVals) return;
               (state.fields || []).forEach((f: any, idx: number) => {
-                if (newVals[idx] !== oldVals[idx]) {
+                if (f.type !== 'subform' && !f.options?.disabled && newVals[idx] !== oldVals[idx]) {
                   runSandboxedScript(
                     js.onFieldChange,
                     ['fieldKey', 'newVal', 'oldVal', 'ctx'],
@@ -486,6 +622,42 @@ export const useFormEnhance = (state: any) => {
                     ctx
                   ).catch((e) => console.warn('[useFormEnhance] onFieldChange 脚本异常:', e));
                 }
+              });
+            },
+            { deep: true }
+          )
+        );
+        // 监听明细表行内任意列值变化（以 "subformKey.colKey" + rowIndex 触发 onFieldChange）
+        watchStops.push(
+          watch(
+            () =>
+              (state.fields || [])
+                .filter((f: any) => f.type === 'subform')
+                .map((sf: any) => ({
+                  subKey: getFieldKey(sf),
+                  disabled: Boolean(sf.options?.disabled),
+                  rows: utils.getSubFormValues(sf),
+                })),
+            (newList, oldList) => {
+              if (hydrating || !oldList) return;
+              newList.forEach((item: any, sIdx: number) => {
+                if (item.disabled) return;
+                const prevItem = oldList[sIdx];
+                if (!prevItem || !Array.isArray(item.rows)) return;
+                item.rows.forEach((row: Record<string, any>, rowIndex: number) => {
+                  const prevRow = prevItem.rows?.[rowIndex] || {};
+                  Object.keys(row || {}).forEach((colKey) => {
+                    if (row[colKey] !== prevRow[colKey]) {
+                      runSandboxedScript(
+                        js.onFieldChange,
+                        ['fieldKey', 'newVal', 'oldVal', 'ctx', 'rowIndex'],
+                        [`${item.subKey}.${colKey}`, row[colKey], prevRow[colKey], ctx, rowIndex],
+                        state,
+                        ctx
+                      ).catch((e) => console.warn('[useFormEnhance] 明细行 onFieldChange 异常:', e));
+                    }
+                  });
+                });
               });
             },
             { deep: true }

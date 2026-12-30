@@ -3,7 +3,7 @@ package com.shengyu.module.bpm.controller.admin.vo.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.groups.Default;
 
-import com.shengyu.framework.bpm.common.core.FlowApiConstants;
+import com.shengyu.framework.bpm.common.core.BpmApiConstants;
 import com.shengyu.framework.mybatis.core.dataobject.BeanConvert;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Date;
@@ -34,12 +34,12 @@ public class TaskTransferConfigureDTO implements BeanConvert {
 
     @Schema(description = "转办开始时间（传递则必须符合格式）")
     @NotNull(message = "转办开始时不能为空", groups = {Default.class, Default.class})
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     private Date beginTime;
 
     @Schema(description = "转办结束时间（传递则必须符合格式）")
     @NotNull(message = "转办结束时间不能为空", groups = {Default.class, Default.class})
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     private Date endTime;
 
     @Schema(description = "代理人ID（必填）")

@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.service.impl;
 
 import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
-import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategorySortDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategorySortDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessDTO;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessConfigureExtMapper;
 import com.shengyu.module.bpm.service.IBpmProcessConfigureService;
@@ -58,7 +58,7 @@ public class BpmProcessConfigureServiceImpl extends BaseServiceImpl<BpmProcessCo
     }
 
     @Override
-    public void updateRelation(List<FlwCategorySortDTO> dtoList) {
+    public void updateRelation(List<BpmCategorySortDTO> dtoList) {
         dtoList.forEach(t -> {
             if (CollUtil.isNotEmpty(t.getProcessIds())) {
                 lambdaUpdate().set(BpmProcessConfigure::getCategoryId, t.getCategoryId())

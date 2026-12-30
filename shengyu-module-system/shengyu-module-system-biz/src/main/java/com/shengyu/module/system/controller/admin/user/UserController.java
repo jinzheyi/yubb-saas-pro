@@ -38,9 +38,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static com.shengyu.framework.common.pojo.CommonResult.success;
 import static com.shengyu.framework.common.util.collection.CollectionUtils.convertList;
 import static com.shengyu.framework.operatelog.core.enums.OperateTypeEnum.EXPORT;
+import static com.shengyu.module.system.enums.ErrorCodeConstants.USER_AWAIT_CANNOT_FORCE_ENABLE;
 
 @Tag(name = "管理后台 - 用户")
 @RestController
@@ -84,7 +86,22 @@ public class UserController {
     @Operation(summary = "修改用户状态")
     @PreAuthorize("@ss.hasPermission('system:user:update')")
     public CommonResult<Boolean> updateUserStatus(@Valid @RequestBody UserUpdateStatusReqVO reqVO) {
+        UserRespVO current = userService.getUser(reqVO.getId());
+        if (current != null
+                && CommonStatusEnum.isAwait(current.getStatus())
+                && CommonStatusEnum.isEnable(reqVO.getStatus())) {
+            throw exception(USER_AWAIT_CANNOT_FORCE_ENABLE);
+        }
         userService.updateUserStatus(reqVO.getId(), reqVO.getStatus());
+        return success(true);
+    }
+
+    @PostMapping("/resend-invite")
+    @Operation(summary = "重新发送成员邀请")
+    @Parameter(name = "id", description = "用户编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('system:user:create')")
+    public CommonResult<Boolean> resendInvite(@RequestParam("id") Long id) {
+        userService.resendInvite(id);
         return success(true);
     }
 

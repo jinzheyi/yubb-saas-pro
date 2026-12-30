@@ -3,7 +3,7 @@ package com.shengyu.module.bpm.framework.bpm;
 import cn.hutool.extra.spring.SpringUtil;
 import com.shengyu.framework.bpm.common.enums.ActorType;
 import com.shengyu.framework.bpm.common.util.BpmAssert;
-import com.shengyu.framework.bpm.common.util.FlowObjectUtils;
+import com.shengyu.framework.bpm.common.util.BpmObjectUtils;
 import com.shengyu.framework.bpm.core.BpmEngine;
 import com.shengyu.framework.bpm.core.TaskAccessStrategy;
 import com.shengyu.framework.bpm.core.core.BpmCreator;
@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
  * @author 圣钰科技
  */
 @Component
-public class FlowTaskAccessStrategy implements TaskAccessStrategy {
+public class BpmTaskAccessStrategy implements TaskAccessStrategy {
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -36,7 +36,7 @@ public class FlowTaskAccessStrategy implements TaskAccessStrategy {
 
     @Override
     public BpmTaskActor isAllowed(String userId, List<BpmTaskActor> taskActors, boolean isMonitor) {
-        if (null == userId || FlowObjectUtils.isEmpty(taskActors)) {
+        if (null == userId || BpmObjectUtils.isEmpty(taskActors)) {
             return null;
         }
 
@@ -93,18 +93,17 @@ public class FlowTaskAccessStrategy implements TaskAccessStrategy {
 
     @Override
     public BpmTaskActor getAllowedBpmTaskActor(Long taskId, BpmCreator bpmCreator, List<BpmTaskActor> taskActors, boolean isMonitor) {
-        Optional<BpmTaskActor> taskActorOpt = taskActors.stream()
-                .filter(t -> Objects.equals(t.getActorId(), bpmCreator.getCreateId()))
-                .findFirst();
-        if (!taskActorOpt.isPresent() && isMonitor) {
+        // 复用 isAllowed 逻辑，严格按 ActorType 校验用户/角色/部门，防止 userId 与 roleId/deptId 数值撞号
+        BpmTaskActor matched = isAllowed(bpmCreator.getCreateId(), taskActors, isMonitor);
+        if (matched == null && isMonitor) {
             BpmEngine bpmEngine = SpringUtil.getBean(BpmEngine.class);
             List<BpmTaskActor> actors = bpmEngine.queryService().getTaskActorsByTaskId(taskId);
-            if (FlowObjectUtils.isNotEmpty(actors)) {
+            if (BpmObjectUtils.isNotEmpty(actors)) {
                 return actors.get(0);
             }
         }
-        BpmAssert.isTrue(!taskActorOpt.isPresent(), "无该任务的操作权限");
-        return taskActorOpt.get();
+        BpmAssert.isTrue(matched == null, "无该任务的操作权限");
+        return matched;
     }
 
     private Long parseLong(String val) {

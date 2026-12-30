@@ -595,10 +595,35 @@ class _ConversationAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final targetId = (conversation.targetId ?? '').trim();
+    final chatId = conversation.chatId.trim();
+    final isOaAssistant = targetId == '0' ||
+        targetId == 'oa_assistant' ||
+        chatId == 'oa_assistant' ||
+        displayTitle.trim() == '办公助手';
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (conversation.conversationType == ConversationType.group)
+        if (isOaAssistant)
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF246BFD), Color(0xFF4F8BFF)],
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.notifications_active_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
+          )
+        else if (conversation.conversationType == ConversationType.group)
           GroupAvatarWidget.fromMembers(
             // 群自定义头像优先；未设置时才以服务端稳定排序的成员资料拼图。
             // 成员资料暂缺不再把群名伪造成成员，避免列表同步时头像跳变。

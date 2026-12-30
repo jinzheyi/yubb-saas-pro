@@ -4,14 +4,14 @@ import cn.hutool.core.text.CharSequenceUtil;
 import cn.hutool.http.HttpResponse;
 import cn.hutool.http.HttpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.shengyu.framework.bpm.common.core.FlowTriggerArgs;
+import com.shengyu.framework.bpm.common.core.BpmTriggerArgs;
 import com.shengyu.framework.bpm.common.enums.PerformType;
 import com.shengyu.framework.bpm.common.enums.TaskType;
 import com.shengyu.framework.bpm.core.BpmEngine;
 import com.shengyu.framework.bpm.core.TaskTrigger;
 import com.shengyu.framework.bpm.core.core.BpmCreator;
 import com.shengyu.framework.bpm.core.core.Execution;
-import com.shengyu.framework.bpm.core.core.FlowBusinessTriggerArgs;
+import com.shengyu.framework.bpm.core.core.BpmBusinessTriggerArgs;
 import com.shengyu.framework.bpm.core.dao.BpmInstanceDao;
 import com.shengyu.framework.bpm.core.entity.BpmInstance;
 import com.shengyu.framework.bpm.core.entity.BpmProcessForm;
@@ -60,7 +60,7 @@ import java.util.function.Function;
  */
 @Slf4j
 @Component
-public class FlowTaskTrigger implements TaskTrigger {
+public class BpmTaskTrigger implements TaskTrigger {
 
     private static final int DEFAULT_HTTP_TIMEOUT_MS = 5000;
     private final Map<Long, ReentrantLock> fallbackLocks = new ConcurrentHashMap<>();
@@ -217,20 +217,20 @@ public class FlowTaskTrigger implements TaskTrigger {
         String execMode = rawTriggerConfig instanceof Map && ((Map<String, Object>) rawTriggerConfig).get("execMode") != null
                 ? String.valueOf(((Map<String, Object>) rawTriggerConfig).get("execMode"))
                 : "async";
-        log.info("[FlowTaskTrigger] 触发节点={}, execMode={}, tenantId={}", nodeModel.getNodeName(), execMode, tenantId);
+        log.info("[BpmTaskTrigger] 触发节点={}, execMode={}, tenantId={}", nodeModel.getNodeName(), execMode, tenantId);
 
         // Outbox：异步模式先同步落一条 PENDING(0) 日志，进程重启/锁冲突后可被定时任务补偿扫描，不丢失触发
         OutboxPrepareResult prepared = prepareOutboxLog(nodeModel, execution, extendConfig);
         BpmTriggerLog outboxRecord = prepared != null ? prepared.record : null;
         if (prepared != null && prepared.skipDuplicate) {
             if (prepared.finishDuplicate) {
-                log.info("[FlowTaskTrigger] 幂等命中（已成功执行），跳过重复触发并推进节点, logId={}, idempotentKey={}",
+                log.info("[BpmTaskTrigger] 幂等命中（已成功执行），跳过重复触发并推进节点, logId={}, idempotentKey={}",
                         outboxRecord.getId(), outboxRecord.getIdempotentKey());
                 if (finish != null) {
                     finish.apply(execution);
                 }
             } else {
-                log.info("[FlowTaskTrigger] 幂等命中（执行中），跳过重复触发, logId={}, idempotentKey={}",
+                log.info("[BpmTaskTrigger] 幂等命中（执行中），跳过重复触发, logId={}, idempotentKey={}",
                         outboxRecord.getId(), outboxRecord.getIdempotentKey());
             }
             return true;
@@ -241,20 +241,27 @@ public class FlowTaskTrigger implements TaskTrigger {
         }
         CompletableFuture.runAsync(() -> runWithContext(nodeModel, execution, finish, tenantId, loginUser, outboxRecord))
                 .exceptionally(ex -> {
-                    log.error("[FlowTaskTrigger] 异步执行未捕获异常, logId={}",
+                    log.error("[BpmTaskTrigger] 异步执行未捕获异常, logId={}",
                             outboxRecord != null ? outboxRecord.getId() : null, ex);
-                    try {
-                        if (outboxRecord != null) {
-                            markLogFailure(outboxRecord,
-                                    ex instanceof Exception ? (Exception) ex : new IllegalStateException(ex),
-                                    System.currentTimeMillis(), false);
+                    Runnable fallback = () -> {
+                        try {
+                            if (outboxRecord != null) {
+                                markLogFailure(outboxRecord,
+                                        ex instanceof Exception ? (Exception) ex : new IllegalStateException(ex),
+                                        System.currentTimeMillis(), false);
+                            }
+                            if (finish != null) {
+                                finish.apply(execution);
+                            }
+                        } catch (Exception ignore) {
+                            log.error("[BpmTaskTrigger] 异步异常兜底处理失败, logId={}",
+                                    outboxRecord != null ? outboxRecord.getId() : null, ignore);
                         }
-                        if (finish != null) {
-                            finish.apply(execution);
-                        }
-                    } catch (Exception ignore) {
-                        log.error("[FlowTaskTrigger] 异步异常兜底处理失败, logId={}",
-                                outboxRecord != null ? outboxRecord.getId() : null, ignore);
+                    };
+                    if (tenantId != null) {
+                        TenantUtils.execute(tenantId, fallback);
+                    } else {
+                        fallback.run();
                     }
                     return null;
                 });
@@ -307,7 +314,7 @@ public class FlowTaskTrigger implements TaskTrigger {
                 }
             } catch (Exception e) {
                 // 旧库尚未加 idempotent_key 列时降级为不启用幂等，不阻断主流程
-                log.warn("[FlowTaskTrigger] 幂等查询失败，降级为无幂等执行: {}", e.getMessage());
+                log.warn("[BpmTaskTrigger] 幂等查询失败，降级为无幂等执行: {}", e.getMessage());
             }
         }
 
@@ -334,7 +341,7 @@ public class FlowTaskTrigger implements TaskTrigger {
             return new OutboxPrepareResult(record);
         } catch (DuplicateKeyException dup) {
             // 并发重复投递：唯一索引兜底，回查已存在记录按幂等处理
-            log.info("[FlowTaskTrigger] 幂等键冲突，按重复投递处理, idempotentKey={}", idempotentKey);
+            log.info("[BpmTaskTrigger] 幂等键冲突，按重复投递处理, idempotentKey={}", idempotentKey);
             try {
                 BpmTriggerLog existing = bpmTriggerLogMapper.selectOne(new LambdaQueryWrapper<BpmTriggerLog>()
                         .eq(BpmTriggerLog::getIdempotentKey, idempotentKey)
@@ -372,15 +379,19 @@ public class FlowTaskTrigger implements TaskTrigger {
     private void runWithContext(NodeModel nodeModel, Execution execution, Function<Execution, Boolean> finish,
                                 Long tenantId, LoginUser loginUser, BpmTriggerLog outboxRecord) {
         Runnable task = () -> {
-            LoginUser previousUser = SecurityFrameworkUtils.getLoginUser();
+            org.springframework.security.core.Authentication previousAuth =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
             try {
                 if (loginUser != null) {
-                    SecurityFrameworkUtils.setLoginUser(loginUser, null);
+                    org.springframework.security.authentication.UsernamePasswordAuthenticationToken auth =
+                            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                                    loginUser, null, java.util.Collections.emptyList());
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
                 }
                 asyncExec(nodeModel, execution, finish, outboxRecord);
             } finally {
-                if (previousUser != null) {
-                    SecurityFrameworkUtils.setLoginUser(previousUser, null);
+                if (previousAuth != null) {
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(previousAuth);
                 } else {
                     org.springframework.security.core.context.SecurityContextHolder.clearContext();
                 }
@@ -400,10 +411,10 @@ public class FlowTaskTrigger implements TaskTrigger {
 
     public void asyncExec(NodeModel nodeModel, Execution execution, Function<Execution, Boolean> finish,
                           BpmTriggerLog outboxRecord) {
-        BpmTask flwTask = execution.getBpmTask();
-        if (flwTask == null || flwTask.getId() == null) {
+        BpmTask bpmTask = execution.getBpmTask();
+        if (bpmTask == null || bpmTask.getId() == null) {
             // 不能静默 return：否则 Outbox PENDING 永远悬挂且流程节点不推进
-            log.warn("[FlowTaskTrigger] 执行上下文缺少任务, 标记失败并推进节点, logId={}",
+            log.warn("[BpmTaskTrigger] 执行上下文缺少任务, 标记失败并推进节点, logId={}",
                     outboxRecord != null ? outboxRecord.getId() : null);
             if (outboxRecord != null) {
                 markLogFailure(outboxRecord, new IllegalStateException("触发器执行上下文缺少任务"), System.currentTimeMillis(), false);
@@ -413,7 +424,7 @@ public class FlowTaskTrigger implements TaskTrigger {
             }
             return;
         }
-        Long taskId = flwTask.getId();
+        Long taskId = bpmTask.getId();
         if (redissonClient != null) {
             RLock rLock = redissonClient.getLock("bpm:trigger:task:" + taskId);
             boolean locked = false;
@@ -421,14 +432,14 @@ public class FlowTaskTrigger implements TaskTrigger {
                 locked = rLock.tryLock(0, 60, TimeUnit.SECONDS);
                 if (!locked) {
                     // 锁冲突不丢弃：PENDING 日志保留，由定时任务补偿扫描重新执行
-                    log.warn("[FlowTaskTrigger] 触发器任务锁冲突，保留 PENDING 由 Outbox 补偿, taskId={}, logId={}",
+                    log.warn("[BpmTaskTrigger] 触发器任务锁冲突，保留 PENDING 由 Outbox 补偿, taskId={}, logId={}",
                             taskId, outboxRecord != null ? outboxRecord.getId() : null);
                     return;
                 }
                 doInvokeAndFinish(nodeModel, execution, finish, outboxRecord);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                log.error("[FlowTaskTrigger] 获取分布式锁被中断, taskId={}", taskId, e);
+                log.error("[BpmTaskTrigger] 获取分布式锁被中断, taskId={}", taskId, e);
             } finally {
                 if (locked && rLock.isHeldByCurrentThread()) {
                     rLock.unlock();
@@ -446,7 +457,7 @@ public class FlowTaskTrigger implements TaskTrigger {
                 fallbackLocks.remove(taskId, localLock);
             }
         } else {
-            log.warn("[FlowTaskTrigger] 触发器任务本地锁冲突，保留 PENDING 由 Outbox 补偿, taskId={}, logId={}",
+            log.warn("[BpmTaskTrigger] 触发器任务本地锁冲突，保留 PENDING 由 Outbox 补偿, taskId={}, logId={}",
                     taskId, outboxRecord != null ? outboxRecord.getId() : null);
         }
     }
@@ -486,13 +497,13 @@ public class FlowTaskTrigger implements TaskTrigger {
                 // 兼容旧版 args JSON
                 String args = extendConfig != null ? (String) extendConfig.get("args") : null;
                 if (CharSequenceUtil.isNotBlank(args)) {
-                    FlowTriggerArgs flowTriggerArgs = JsonUtils.parseObject(args, FlowTriggerArgs.class);
+                    BpmTriggerArgs flowTriggerArgs = JsonUtils.parseObject(args, BpmTriggerArgs.class);
                     if (flowTriggerArgs != null && CharSequenceUtil.isNotBlank(flowTriggerArgs.getUrl())) {
                         BpmHttpSecurityGuard.checkUrl(flowTriggerArgs.getUrl(), httpAllowedDomains);
-                        FlowBusinessTriggerArgs payload = new FlowBusinessTriggerArgs();
+                        BpmBusinessTriggerArgs payload = new BpmBusinessTriggerArgs();
                         payload.setFlowTriggerArgs(flowTriggerArgs);
-                        payload.setFlwInstance(execution.getBpmInstance());
-                        payload.setFlwTask(execution.getBpmTask());
+                        payload.setBpmInstance(execution.getBpmInstance());
+                        payload.setBpmTask(execution.getBpmTask());
                         try (HttpResponse resp = HttpUtil.createPost(flowTriggerArgs.getUrl())
                                 .body(JsonUtils.toJsonString(payload))
                                 .timeout(DEFAULT_HTTP_TIMEOUT_MS)
@@ -513,7 +524,7 @@ public class FlowTaskTrigger implements TaskTrigger {
                 }
             }
         } catch (Exception e) {
-            log.error("[FlowTaskTrigger] 执行异常, taskId={}", execution.getBpmTask().getId(), e);
+            log.error("[BpmTaskTrigger] 执行异常, taskId={}", execution.getBpmTask().getId(), e);
             boolean blockAndRetry = "block_and_retry".equals(failStrategy);
             if (blockAndRetry) {
                 shouldFinish = false;
@@ -540,7 +551,7 @@ public class FlowTaskTrigger implements TaskTrigger {
             bpmTriggerLogMapper.updateById(logRecord);
             return false;
         }
-        log.info("[FlowTaskTrigger] Outbox 补偿执行 PENDING 日志, logId={}, idempotentKey={}",
+        log.info("[BpmTaskTrigger] Outbox 补偿执行 PENDING 日志, logId={}, idempotentKey={}",
                 logRecord.getId(), logRecord.getIdempotentKey());
         return retryTriggerLog(logRecord);
     }
@@ -603,7 +614,7 @@ public class FlowTaskTrigger implements TaskTrigger {
                     String tenantStr = logRecord.getTenantId() != null ? String.valueOf(logRecord.getTenantId()) : "1";
                     bpmEngine.executeTask(pendingTask.getId(), BpmCreator.of(tenantStr, "0", "触发器补偿重试"), null, false);
                 } else if (pendingTask != null) {
-                    log.info("[FlowTaskTrigger] 重试成功仅重放动作，不推进非触发器任务, logId={}, taskId={}, taskType={}, performType={}",
+                    log.info("[BpmTaskTrigger] 重试成功仅重放动作，不推进非触发器任务, logId={}, taskId={}, taskType={}, performType={}",
                             logRecord.getId(), pendingTask.getId(), pendingTask.getTaskType(), pendingTask.getPerformType());
                 }
             }
@@ -618,14 +629,14 @@ public class FlowTaskTrigger implements TaskTrigger {
                 // 达到最大重试次数：标记死信(3)，不再自动扫描，等待人工在监控中重放
                 logRecord.setExecStatus(3);
                 logRecord.setNextRetryTime(null);
-                log.warn("[FlowTaskTrigger] 触发器达到最大重试次数进入死信, logId={}, retryCount={}, err={}",
+                log.warn("[BpmTaskTrigger] 触发器达到最大重试次数进入死信, logId={}, retryCount={}, err={}",
                         logRecord.getId(), nextRetry, e.getMessage());
             } else {
                 logRecord.setExecStatus(2);
                 // 指数退避：60s / 120s / 240s / 480s ...，单次最长 30 分钟
                 long delayMs = Math.min(60_000L * (1L << Math.min(nextRetry - 1, 5)), 1_800_000L);
                 logRecord.setNextRetryTime(new Date(System.currentTimeMillis() + delayMs));
-                log.warn("[FlowTaskTrigger] 触发器重试失败, logId={}, retryCount={}, nextRetryInMs={}, err={}",
+                log.warn("[BpmTaskTrigger] 触发器重试失败, logId={}, retryCount={}, nextRetryInMs={}, err={}",
                         logRecord.getId(), nextRetry, delayMs, e.getMessage());
             }
             bpmTriggerLogMapper.updateById(logRecord);
@@ -784,7 +795,7 @@ public class FlowTaskTrigger implements TaskTrigger {
             if (throwOnFailure) {
                 throw (e instanceof RuntimeException) ? (RuntimeException) e : new IllegalStateException(e.getMessage(), e);
             }
-            log.warn("[FlowTaskTrigger] Hook 执行失败(已记入重试台账): nodeKey={}, actionCode={}, err={}", nodeKey, actionCode, e.getMessage());
+            log.warn("[BpmTaskTrigger] Hook 执行失败(已记入重试台账): nodeKey={}, actionCode={}, err={}", nodeKey, actionCode, e.getMessage());
             return Collections.emptyMap();
         }
     }
@@ -929,7 +940,7 @@ public class FlowTaskTrigger implements TaskTrigger {
             patch.setContent(JsonUtils.toJsonString(contentMap));
             bpmProcessFormExtMapper.updateById(patch);
         } catch (Exception e) {
-            log.warn("[FlowTaskTrigger] 同步回写表单数据失败, instanceId={}", instanceId, e);
+            log.warn("[BpmTaskTrigger] 同步回写表单数据失败, instanceId={}", instanceId, e);
         }
     }
 
@@ -1037,6 +1048,29 @@ public class FlowTaskTrigger implements TaskTrigger {
     }
 
     @SuppressWarnings("unchecked")
+    private Map<String, Object> loadPersistedFormData(Long instanceId) {
+        if (instanceId == null || bpmProcessFormExtMapper == null) {
+            return null;
+        }
+        try {
+            BpmProcessForm form = bpmProcessFormExtMapper.selectOne(
+                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<BpmProcessForm>()
+                            .eq(BpmProcessForm::getInstanceId, instanceId)
+                            .last("LIMIT 1"));
+            if (form == null || CharSequenceUtil.isBlank(form.getContent())) {
+                return null;
+            }
+            Map<String, Object> contentMap = JsonUtils.parseObject(form.getContent(), Map.class);
+            if (contentMap != null && contentMap.get("formData") instanceof Map) {
+                return (Map<String, Object>) contentMap.get("formData");
+            }
+        } catch (Exception e) {
+            log.warn("[BpmTaskTrigger] 读取实例表单数据失败, instanceId={}", instanceId, e);
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
     private Map<String, Object> resolveParamMappings(Map<String, Object> triggerConfig, Execution execution) {
         Map<String, Object> resolved = new HashMap<>();
         Object rawMappings = triggerConfig.get("paramMappings");
@@ -1044,6 +1078,16 @@ public class FlowTaskTrigger implements TaskTrigger {
             return resolved;
         }
         Map<String, Object> formArgs = execution.getArgs();
+        Map<String, Object> instanceVars = null;
+        if (execution.getBpmInstance() != null && CharSequenceUtil.isNotBlank(execution.getBpmInstance().getVariable())) {
+            try {
+                instanceVars = JsonUtils.parseObject(execution.getBpmInstance().getVariable(), Map.class);
+            } catch (Exception ignored) {
+                // ignore malformed variable JSON
+            }
+        }
+        Map<String, Object> persistedFormData = null;
+        boolean loadedPersistedForm = false;
         for (Object itemObj : (List<?>) rawMappings) {
             if (!(itemObj instanceof Map)) {
                 continue;
@@ -1055,8 +1099,25 @@ public class FlowTaskTrigger implements TaskTrigger {
             }
             String sourceType = row.get("sourceType") != null ? String.valueOf(row.get("sourceType")) : "fixed";
             Object sourceValue = row.get("sourceValue");
-            if ("formField".equals(sourceType) && formArgs != null && sourceValue != null) {
-                resolved.put(targetKey, formArgs.get(String.valueOf(sourceValue)));
+            if ("formField".equals(sourceType) && sourceValue != null) {
+                String fieldKey = String.valueOf(sourceValue);
+                Object val = formArgs != null ? formArgs.get(fieldKey) : null;
+                if (val == null && instanceVars != null) {
+                    val = instanceVars.get(fieldKey);
+                }
+                if (val == null && !loadedPersistedForm && execution.getBpmInstance() != null) {
+                    loadedPersistedForm = true;
+                    persistedFormData = loadPersistedFormData(execution.getBpmInstance().getId());
+                }
+                if (val == null && persistedFormData != null) {
+                    Object raw = persistedFormData.get(fieldKey);
+                    if (raw instanceof Map && ((Map<?, ?>) raw).containsKey("value")) {
+                        val = ((Map<?, ?>) raw).get("value");
+                    } else {
+                        val = raw;
+                    }
+                }
+                resolved.put(targetKey, val);
             } else if ("systemVar".equals(sourceType) && sourceValue != null) {
                 String varKey = String.valueOf(sourceValue);
                 com.shengyu.framework.bpm.core.entity.BpmInstance inst = execution.getBpmInstance();

@@ -53,7 +53,7 @@ class BpmTaskOperationsAndSubFormTest {
     @Mock
     private TaskService engineTaskService;
     @Mock
-    private BpmTaskActorMapper flwTaskActorMapper;
+    private BpmTaskActorMapper bpmTaskActorMapper;
     @Mock
     private BpmSystemUserHelper bpmSystemUserHelper;
 
@@ -102,7 +102,7 @@ class BpmTaskOperationsAndSubFormTest {
 
         BpmTaskActor currentActor = new BpmTaskActor();
         currentActor.setActorId("100");
-        when(flwTaskActorMapper.selectListByTaskId(20L)).thenReturn(Collections.singletonList(currentActor));
+        when(bpmTaskActorMapper.selectListByTaskId(20L)).thenReturn(Collections.singletonList(currentActor));
 
         TaskTransferDTO overlapDto = new TaskTransferDTO();
         overlapDto.setTaskId(20L);

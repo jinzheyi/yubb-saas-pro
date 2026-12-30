@@ -27,7 +27,7 @@ import com.shengyu.module.bpm.service.IBpmTransferConfigureService;
 import com.shengyu.framework.bpm.core.assist.DateUtils;
 import com.shengyu.framework.bpm.core.core.BaseServiceImpl;
 import com.shengyu.framework.bpm.common.util.BpmAssert;
-import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
+import com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils;
 import com.shengyu.module.bpm.dal.dataobject.BpmTransferConfigure;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -69,7 +69,7 @@ public class BpmTransferConfigureServiceImpl extends
     public TaskTransferConfigureVO getInfoByUserId(String userId) {
         BpmTransferConfigure ftc = this.getByUserId(userId);
         if (null != ftc) {
-            TaskTransferConfigureVO vo = com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils.toBean(ftc, TaskTransferConfigureVO.class);
+            TaskTransferConfigureVO vo = com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils.toBean(ftc, TaskTransferConfigureVO.class);
             AdminUserRespDTO user = bpmSystemUserHelper.getUser(vo.getTransferId());
             if (user != null) {
                 vo.setTransferName(user.getNickname());
@@ -85,7 +85,7 @@ public class BpmTransferConfigureServiceImpl extends
         BpmAssert.isEmpty(userId, "指定用户ID不能为空");
         boolean paramsIsNull = null == dto.getBeginTime() || null == dto.getEndTime()
                 || null == dto.getTransferId();
-        BpmTransferConfigure ftc = com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils.toBean(dto, BpmTransferConfigure.class);
+        BpmTransferConfigure ftc = com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils.toBean(dto, BpmTransferConfigure.class);
         if (ftc.getEnable() == null) {
             ftc.setEnable(1);
         }
@@ -208,7 +208,7 @@ public class BpmTransferConfigureServiceImpl extends
         entityPage = (Page<BpmTransferConfigure>) resultPage;
 
         // 转换为VO并填充用户名称
-        Page<TaskTransferConfigureVO> voPage = FlowBeanUtils.copyPage(
+        Page<TaskTransferConfigureVO> voPage = BpmBeanUtils.copyPage(
             entityPage, 
             TaskTransferConfigureVO.class
         );
@@ -248,7 +248,7 @@ public class BpmTransferConfigureServiceImpl extends
     @Override
     public TaskTransferConfigureVO getVOById(Long id) {
         BpmTransferConfigure entity = super.checkById(id);
-        TaskTransferConfigureVO vo = FlowBeanUtils.toBean(entity, TaskTransferConfigureVO.class);
+        TaskTransferConfigureVO vo = BpmBeanUtils.toBean(entity, TaskTransferConfigureVO.class);
 
         // 填充用户名称
         if (StrUtil.isNotBlank(vo.getUserId())) {
@@ -276,7 +276,7 @@ public class BpmTransferConfigureServiceImpl extends
 
         validateTransferRule(dto.getUserId(), dto.getTransferId(), dto.getBeginTime(), dto.getEndTime());
 
-        BpmTransferConfigure entity = FlowBeanUtils.toBean(dto, BpmTransferConfigure.class);
+        BpmTransferConfigure entity = BpmBeanUtils.toBean(dto, BpmTransferConfigure.class);
         // 默认启用
         if (entity.getEnable() == null) {
             entity.setEnable(1);
@@ -298,7 +298,7 @@ public class BpmTransferConfigureServiceImpl extends
 
         validateTransferRule(dto.getUserId(), dto.getTransferId(), dto.getBeginTime(), dto.getEndTime());
 
-        BpmTransferConfigure entity = FlowBeanUtils.toBean(dto, BpmTransferConfigure.class);
+        BpmTransferConfigure entity = BpmBeanUtils.toBean(dto, BpmTransferConfigure.class);
         entity.setId(existing.getId());
         // 默认启用
         if (entity.getEnable() == null) {

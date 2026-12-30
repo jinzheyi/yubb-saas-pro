@@ -422,7 +422,7 @@ const openLoginDesign = (row: TenantApi.TenantVO) => {
 :deep(.tenant-reset-password-button.el-button.is-link) {
   padding: 4px 7px;
   border-radius: 6px;
-  color: #b45309;
+  color: var(--el-color-warning);
   transition:
     color 0.2s ease,
     background-color 0.2s ease;
@@ -430,12 +430,12 @@ const openLoginDesign = (row: TenantApi.TenantVO) => {
 
 :deep(.tenant-reset-password-button.el-button.is-link:hover),
 :deep(.tenant-reset-password-button.el-button.is-link:focus-visible) {
-  color: #92400e;
-  background-color: #fff7ed;
+  color: var(--el-color-warning-dark-2);
+  background-color: var(--el-color-warning-light-9);
 }
 
 :deep(.tenant-reset-password-button.el-button.is-link:active) {
-  color: #78350f;
-  background-color: #ffedd5;
+  color: var(--el-color-warning-dark-2);
+  background-color: var(--el-color-warning-light-8);
 }
 </style>

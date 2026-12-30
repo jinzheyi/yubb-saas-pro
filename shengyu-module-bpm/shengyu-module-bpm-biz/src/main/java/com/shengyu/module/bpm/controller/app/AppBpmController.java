@@ -2,7 +2,7 @@ package com.shengyu.module.bpm.controller.app;
 
 import cn.hutool.core.text.CharSequenceUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
+import com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils;
 import com.shengyu.framework.bpm.common.enums.TaskType;
 import com.shengyu.framework.bpm.common.util.BpmAssert;
 import com.shengyu.framework.bpm.core.ai.BpmAiReviewResult;
@@ -42,7 +42,7 @@ import com.shengyu.module.bpm.controller.admin.vo.vo.TaskApprovalVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.TaskTransferConfigureVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formtemplate.BpmFormTemplateVO;
 import com.shengyu.module.bpm.dal.dataobject.BpmPrintTemplate;
-import com.shengyu.module.bpm.framework.bpm.FlowHelper;
+import com.shengyu.module.bpm.framework.bpm.BpmHelper;
 import com.shengyu.module.bpm.framework.bpm.UserSession;
 import com.shengyu.module.bpm.service.BpmDataSourceService;
 import com.shengyu.module.bpm.service.IBpmAiService;
@@ -106,6 +106,8 @@ public class AppBpmController {
     private IBpmAiService bpmAiService;
     @Resource
     private IBpmPrintTemplateService bpmPrintTemplateService;
+    @Resource
+    private com.shengyu.framework.bpm.core.BpmEngine bpmEngine;
     @Autowired(required = false)
     private StringRedisTemplate stringRedisTemplate;
 
@@ -166,6 +168,11 @@ public class AppBpmController {
             return success(Map.of("nodeModels", List.of()));
         }
         Long processId = Long.valueOf(String.valueOf(processIdObj));
+        // 强制走发起权限与发布状态校验，防止越权探测未授权或未发布流程的节点结构
+        BpmProcessDTO launchDto = bpmProcessService.getLaunchDtoById(processId);
+        if (launchDto == null) {
+            return success(Map.of("nodeModels", List.of()));
+        }
         com.shengyu.framework.bpm.core.entity.BpmProcess proc = bpmProcessService.getById(processId);
         if (proc == null) {
             return success(Map.of("nodeModels", List.of()));
@@ -174,23 +181,104 @@ public class AppBpmController {
         if (model == null || model.getNodeConfig() == null) {
             return success(Map.of("nodeModels", List.of()));
         }
-        List<com.shengyu.framework.bpm.core.model.NodeModel> nodes = new java.util.ArrayList<>();
-        com.shengyu.framework.bpm.core.model.NodeModel cursor = model.getNodeConfig().getChildNode();
-        int guard = 0;
-        while (cursor != null && guard++ < 20) {
-            if (cursor.getType() != null && cursor.getType() == 1) {
-                nodes.add(cursor.cloneBaseInfo());
-            }
-            cursor = cursor.getChildNode();
+        Map<String, Object> previewArgs = new java.util.HashMap<>();
+        Object argsObj = body.get("args");
+        if (argsObj instanceof Map<?, ?> argsMap) {
+            argsMap.forEach((k, v) -> previewArgs.put(String.valueOf(k), v));
         }
+        Object processFormObj = body.get("processForm");
+        if (processFormObj instanceof String pf && !pf.isBlank()) {
+            try {
+                Map<String, Object> parsedForm = com.shengyu.module.bpm.framework.bpm.BpmFormHelper.convertArgs(pf);
+                if (parsedForm != null) {
+                    previewArgs.putAll(parsedForm);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        List<com.shengyu.framework.bpm.core.model.NodeModel> nodes = new java.util.ArrayList<>();
+        com.shengyu.framework.bpm.core.core.Execution previewExecution = new com.shengyu.framework.bpm.core.core.Execution(
+                bpmEngine, model, BpmHelper.getBpmCreator(), null, previewArgs);
+        collectPreviewNodes(model.getNodeConfig().getChildNode(), previewExecution, nodes, new java.util.HashSet<>(), 0);
         return success(Map.of("nodeModels", nodes));
+    }
+
+    private void collectPreviewNodes(com.shengyu.framework.bpm.core.model.NodeModel cursor,
+                                     com.shengyu.framework.bpm.core.core.Execution previewExecution,
+                                     List<com.shengyu.framework.bpm.core.model.NodeModel> collector,
+                                     java.util.Set<String> visited,
+                                     int depth) {
+        if (cursor == null || depth > 30) {
+            return;
+        }
+        if (cursor.getNodeKey() != null && !visited.add(cursor.getNodeKey())) {
+            return;
+        }
+        if (cursor.getType() != null && cursor.getType() == 1) {
+            collector.add(cursor.cloneBaseInfo());
+        }
+        var condHandler = bpmEngine.getContext() != null ? bpmEngine.getContext().getBpmConditionHandler() : null;
+        if (cursor.getConditionNodes() != null && !cursor.getConditionNodes().isEmpty()) {
+            boolean evaluated = false;
+            if (condHandler != null) {
+                try {
+                    var matched = condHandler.getConditionNode(bpmEngine.getContext(), previewExecution, cursor);
+                    if (matched.isPresent()) {
+                        evaluated = true;
+                        if (matched.get().getChildNode() != null) {
+                            collectPreviewNodes(matched.get().getChildNode(), previewExecution, collector, visited, depth + 1);
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            if (!evaluated) {
+                for (var branch : cursor.getConditionNodes()) {
+                    if (branch != null && branch.getChildNode() != null) {
+                        collectPreviewNodes(branch.getChildNode(), previewExecution, collector, visited, depth + 1);
+                    }
+                }
+            }
+        }
+        if (cursor.getParallelNodes() != null) {
+            for (var branch : cursor.getParallelNodes()) {
+                if (branch != null && branch.getChildNode() != null) {
+                    collectPreviewNodes(branch.getChildNode(), previewExecution, collector, visited, depth + 1);
+                }
+            }
+        }
+        if (cursor.getInclusiveNodes() != null && !cursor.getInclusiveNodes().isEmpty()) {
+            boolean evaluated = false;
+            if (condHandler != null) {
+                try {
+                    var matchedList = condHandler.getInclusiveNodes(bpmEngine.getContext(), previewExecution, cursor);
+                    if (matchedList.isPresent()) {
+                        evaluated = true;
+                        for (var branch : matchedList.get()) {
+                            if (branch != null && branch.getChildNode() != null) {
+                                collectPreviewNodes(branch.getChildNode(), previewExecution, collector, visited, depth + 1);
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            if (!evaluated) {
+                for (var branch : cursor.getInclusiveNodes()) {
+                    if (branch != null && branch.getChildNode() != null) {
+                        collectPreviewNodes(branch.getChildNode(), previewExecution, collector, visited, depth + 1);
+                    }
+                }
+            }
+        }
+        collectPreviewNodes(cursor.getChildNode(), previewExecution, collector, visited, depth + 1);
     }
 
     @Operation(summary = "发起流程 / 暂存草稿（支持 X-Idempotency-Key 30s 防重）")
     @PostMapping("/launch")
     public CommonResult<Long> launch(@Validated @RequestBody ProcessStartDTO dto, HttpServletRequest request) {
         guardIdempotency(request, "launch");
-        Long instanceId = bpmProcessService.launchProcess(dto, FlowHelper.getBpmCreator(), false);
+        Long instanceId = bpmProcessService.launchProcess(dto, BpmHelper.getBpmCreator(), false);
         if (instanceId != null && !dto.isSaveAsDraft() && dto.getProcessId() != null) {
             LoginUser loginUser = UserSession.getLoginUser();
             if (loginUser != null && loginUser.getId() != null) {
@@ -243,7 +331,7 @@ public class AppBpmController {
     @Operation(summary = "查询表单模板详情（加载节点附加子表单 Schema 必需）")
     @GetMapping("/form-template/get")
     public CommonResult<BpmFormTemplateVO> getFormTemplate(@RequestParam("id") Long id) {
-        return success(FlowBeanUtils.toBean(bpmFormTemplateService.getById(id), BpmFormTemplateVO.class));
+        return success(BpmBeanUtils.toBean(bpmFormTemplateService.getById(id), BpmFormTemplateVO.class));
     }
 
     @Operation(summary = "查询可选退回的历史节点列表")
@@ -341,13 +429,13 @@ public class AppBpmController {
     @Operation(summary = "撤销流程")
     @PostMapping("/revoke")
     public CommonResult<Boolean> revoke(@Validated @RequestBody ProcessApprovalDTO dto) {
-        return success(bpmProcessTaskService.revoke(dto, FlowHelper.getBpmCreator(), false));
+        return success(bpmProcessTaskService.revoke(dto, BpmHelper.getBpmCreator(), false));
     }
 
     @Operation(summary = "已办任务收回")
     @PostMapping("/reclaim")
     public CommonResult<Boolean> reclaim(@Validated @RequestBody TaskReclaimDTO dto) {
-        return success(bpmProcessTaskService.reclaim(dto, FlowHelper.getBpmCreator(), false));
+        return success(bpmProcessTaskService.reclaim(dto, BpmHelper.getBpmCreator(), false));
     }
 
     @Operation(summary = "删除草稿或允许删除的流程实例")

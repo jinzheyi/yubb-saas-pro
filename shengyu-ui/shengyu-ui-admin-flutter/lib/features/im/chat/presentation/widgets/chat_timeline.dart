@@ -382,8 +382,12 @@ class _ChatMessageItem extends StatelessWidget {
     // 直接使用预计算的引用链，无需在 build 中遍历引用链
     final senderDisplayName = _senderDisplayName(message);
 
-    final isOaAssistantMsg = message.senderId.trim() == '0' ||
-        message.senderId.trim() == 'oa_assistant' ||
+    final senderIdTrim = message.senderId.trim();
+    final senderNameTrim = message.senderName.trim();
+    final isOaAssistantMsg = senderIdTrim == '0' ||
+        senderIdTrim == 'oa_assistant' ||
+        senderNameTrim == '办公助手' ||
+        message.chatId.trim() == 'oa_assistant' ||
         (message.type == MessageType.custom &&
             message.content.contains('BPM_APPROVAL_CARD'));
 
@@ -930,7 +934,11 @@ String _senderDisplayName(Message message) {
     return senderName;
   }
   final senderId = message.senderId.trim();
-  if (senderId == '0' || senderId == 'oa_assistant') {
+  if (senderId == '0' ||
+      senderId == 'oa_assistant' ||
+      message.chatId.trim() == 'oa_assistant' ||
+      (message.type == MessageType.custom &&
+          message.content.contains('BPM_APPROVAL_CARD'))) {
     return '办公助手';
   }
   if (senderId.isNotEmpty && !RegExp(r'^\d+$').hasMatch(senderId)) {

@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.controller.admin.vo.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import com.shengyu.framework.bpm.common.base.entity.vo.FlowBaseVO;
+import com.shengyu.framework.bpm.common.base.entity.vo.BpmBaseVO;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -14,7 +14,7 @@ import lombok.Setter;
  */
 @Getter
 @Setter
-public class BpmFormTemplateQueryDTO extends FlowBaseVO {
+public class BpmFormTemplateQueryDTO extends BpmBaseVO {
 
 	/**
 	 * 表单分类ID

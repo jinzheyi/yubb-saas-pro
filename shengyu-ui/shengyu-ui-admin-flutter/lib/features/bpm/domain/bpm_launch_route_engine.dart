@@ -412,7 +412,7 @@ abstract final class BpmLaunchRouteEngine {
     return result;
   }
 
-  /// 提交前校验：检查必填表单字段与必填自选人节点
+  /// 提交前校验：检查必填表单字段（含明细表行内必填列）与必填自选人节点
   static String? validateBeforeSubmit({
     required String? processFormJson,
     required Map<String, dynamic> formData,
@@ -420,10 +420,17 @@ abstract final class BpmLaunchRouteEngine {
     required List<BpmLaunchTimelineNode> timeline,
   }) {
     final permMap = BpmFieldPermissionResolver.parse(startFormPermissions);
-    final fields = _extractSchemaFields(processFormJson);
+    final extracted = _extractSchemaFields(processFormJson);
+    final fields = extracted.fields;
+    final fieldsById = extracted.fieldsById;
     for (final field in fields) {
       final type = (field['type'] ?? '').toString().toLowerCase();
-      if (type == 'divider' || type == 'html') continue;
+      if (type == 'divider' ||
+          type == 'html' ||
+          type == 'statictext' ||
+          type == 'approvalopinion') {
+        continue;
+      }
       final key = (field['key'] ?? field['model'] ?? field['id'] ?? '').toString();
       final id = field['id']?.toString() ?? '';
       final access = permMap[key] ?? (id.isNotEmpty ? permMap[id] : null) ?? BpmFieldAccess.editable;
@@ -433,16 +440,45 @@ abstract final class BpmLaunchRouteEngine {
           ? Map<String, dynamic>.from(field['options'] as Map)
           : const <String, dynamic>{};
       final required = options['required'] == true || field['required'] == true;
-      if (!required) continue;
+      final label = (field['label'] ?? field['name'] ?? key).toString();
 
       final val = formData[key] ?? options['defaultValue'];
       final empty = val == null ||
           (val is String && val.trim().isEmpty) ||
           (val is List && val.isEmpty) ||
           (val is Map && val.isEmpty);
-      if (empty) {
-        final label = (field['label'] ?? field['name'] ?? key).toString();
+      if (required && empty) {
         return '请填写「$label」';
+      }
+
+      if (type == 'subform' && val is List && val.isNotEmpty) {
+        final cols = _extractSubformCols(
+          field['list'] ?? field['columns'] ?? field['fields'] ?? const [],
+          fieldsById,
+        );
+        for (var i = 0; i < val.length; i++) {
+          final row = val[i] is Map
+              ? Map<String, dynamic>.from(val[i] as Map)
+              : <String, dynamic>{};
+          for (final col in cols) {
+            final colOpts = col['options'] is Map
+                ? Map<String, dynamic>.from(col['options'] as Map)
+                : const <String, dynamic>{};
+            final colReq = colOpts['required'] == true || col['required'] == true;
+            if (!colReq) continue;
+            final colKey = (col['key'] ?? col['model'] ?? col['id'] ?? '').toString();
+            if (colKey.isEmpty) continue;
+            final colVal = row[colKey];
+            final colEmpty = colVal == null ||
+                (colVal is String && colVal.trim().isEmpty) ||
+                (colVal is List && colVal.isEmpty) ||
+                (colVal is Map && colVal.isEmpty);
+            if (colEmpty) {
+              final colLabel = (col['label'] ?? col['name'] ?? colKey).toString();
+              return '请填写「$label」第 ${i + 1} 行的「$colLabel」';
+            }
+          }
+        }
       }
     }
 
@@ -456,8 +492,48 @@ abstract final class BpmLaunchRouteEngine {
     return null;
   }
 
-  static List<Map<String, dynamic>> _extractSchemaFields(String? jsonStr) {
-    if (jsonStr == null || jsonStr.trim().isEmpty) return const [];
+  static List<Map<String, dynamic>> _extractSubformCols(
+    dynamic rawCols,
+    Map<String, Map<String, dynamic>> fieldsById,
+  ) {
+    final cols = <Map<String, dynamic>>[];
+    void collect(dynamic node) {
+      if (node is String) {
+        final resolved = fieldsById[node];
+        if (resolved != null) collect(resolved);
+        return;
+      }
+      if (node is List) {
+        for (final item in node) {
+          collect(item);
+        }
+        return;
+      }
+      if (node is! Map) return;
+      final map = Map<String, dynamic>.from(node);
+      if (map['columns'] is List) {
+        collect(map['columns']);
+        return;
+      }
+      if (map['list'] is List && (map['type'] ?? '').toString().isEmpty) {
+        collect(map['list']);
+        return;
+      }
+      if (map['key'] != null || map['model'] != null || map['id'] != null) {
+        cols.add(map);
+      }
+    }
+    collect(rawCols);
+    return cols;
+  }
+
+  static ({
+    List<Map<String, dynamic>> fields,
+    Map<String, Map<String, dynamic>> fieldsById,
+  }) _extractSchemaFields(String? jsonStr) {
+    if (jsonStr == null || jsonStr.trim().isEmpty) {
+      return (fields: const [], fieldsById: const {});
+    }
     try {
       dynamic decoded = jsonDecode(jsonStr);
       if (decoded is Map && decoded['formStructure'] != null) {
@@ -466,15 +542,112 @@ abstract final class BpmLaunchRouteEngine {
       if (decoded is String && decoded.trim().isNotEmpty) {
         decoded = jsonDecode(decoded);
       }
+      final fieldsById = <String, Map<String, dynamic>>{};
+      final subformChildIds = <String>{};
       if (decoded is Map && decoded['fields'] is List) {
-        return (decoded['fields'] as List)
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
+        for (final item in decoded['fields'] as List) {
+          if (item is Map) {
+            final fMap = Map<String, dynamic>.from(item);
+            final fId = (fMap['id'] ?? fMap['key'] ?? fMap['model'] ?? '').toString();
+            if (fId.isNotEmpty) fieldsById[fId] = fMap;
+            final fKey = (fMap['key'] ?? fMap['model'] ?? '').toString();
+            if (fKey.isNotEmpty) fieldsById.putIfAbsent(fKey, () => fMap);
+            if ((fMap['type'] ?? '').toString().toLowerCase() == 'subform') {
+              for (final col in _extractSubformCols(
+                fMap['list'] ?? fMap['columns'] ?? fMap['fields'] ?? const [],
+                fieldsById,
+              )) {
+                final cid = (col['id'] ?? '').toString();
+                final ckey = (col['key'] ?? col['model'] ?? '').toString();
+                if (cid.isNotEmpty) subformChildIds.add(cid);
+                if (ckey.isNotEmpty) subformChildIds.add(ckey);
+              }
+            }
+          }
+        }
       }
-      return const [];
+
+      final result = <Map<String, dynamic>>[];
+      final seenKeys = <String>{};
+      void walk(dynamic node) {
+        if (node is String) {
+          final resolved = fieldsById[node];
+          if (resolved != null) walk(resolved);
+          return;
+        }
+        if (node is List) {
+          for (final item in node) {
+            walk(item);
+          }
+          return;
+        }
+        if (node is! Map) return;
+        final map = Map<String, dynamic>.from(node);
+        final lower = (map['type'] ?? '').toString().toLowerCase();
+        if (lower == 'subform') {
+          final key = (map['key'] ?? map['model'] ?? map['id'] ?? '').toString();
+          if (key.isEmpty || seenKeys.add('subform:$key')) {
+            result.add(map);
+          }
+          return;
+        }
+        if (map['columns'] is List) {
+          walk(map['columns']);
+          return;
+        }
+        if (map['rows'] is List) {
+          walk(map['rows']);
+          return;
+        }
+        if (map['tds'] is List) {
+          walk(map['tds']);
+          return;
+        }
+        if (map['list'] is List &&
+            (lower.isEmpty ||
+                lower == 'grid' ||
+                lower == 'tabs' ||
+                lower == 'collapse' ||
+                lower == 'table' ||
+                lower == 'col' ||
+                lower == 'tr' ||
+                lower == 'td')) {
+          walk(map['list']);
+          return;
+        }
+        if (map['fields'] is List && lower.isEmpty) {
+          walk(map['fields']);
+          return;
+        }
+        if (map['key'] != null || map['model'] != null || map['id'] != null) {
+          final idStr = (map['id'] ?? '').toString();
+          final keyStr = (map['key'] ?? map['model'] ?? idStr).toString();
+          if (subformChildIds.contains(idStr) || subformChildIds.contains(keyStr)) {
+            return;
+          }
+          if (keyStr.isEmpty || seenKeys.add(keyStr)) {
+            result.add(map);
+          }
+        }
+      }
+
+      if (decoded is Map) {
+        final layout = decoded['layout'];
+        if (layout is Map && (layout['mobile'] is List || layout['pc'] is List)) {
+          final mobileList = layout['mobile'];
+          final pcList = layout['pc'];
+          final chosen = (mobileList is List && mobileList.isNotEmpty) ? mobileList : pcList;
+          walk(chosen);
+          if (result.isEmpty && decoded['fields'] is List) {
+            walk(decoded['fields']);
+          }
+          return (fields: result, fieldsById: fieldsById);
+        }
+      }
+      walk(decoded);
+      return (fields: result, fieldsById: fieldsById);
     } catch (_) {
-      return const [];
+      return (fields: const [], fieldsById: const {});
     }
   }
 }

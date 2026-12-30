@@ -15,7 +15,7 @@ import com.shengyu.framework.bpm.core.entity.BpmTask;
 import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
 import com.shengyu.framework.bpm.core.mapper.BpmExtInstanceMapper;
 import com.shengyu.framework.bpm.core.mapper.BpmTaskActorMapper;
-import com.shengyu.framework.bpm.core.spring.adaptive.FlowJacksonHandler;
+import com.shengyu.framework.bpm.core.spring.adaptive.BpmJacksonHandler;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskTransferDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.MonitorMetricsVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.TaskTransferVO;
@@ -56,13 +56,13 @@ import static org.mockito.Mockito.*;
  * 第二批企业级修复的回归单测：
  * 1）触发器失败重试不会把审批任务当触发器任务自动推进；
  * 2）代理配置按流程范围（processScope）过滤；
- * 3）FlowTaskListener 代理对非指定成员节点同样生效且同一任务只转交一次；
+ * 3）BpmTaskListener 代理对非指定成员节点同样生效且同一任务只转交一次；
  * 4）监控指标“触发器异常”口径按流程实例去重；
  * 5）超时升级/转办：多处理人跳过并留痕、兜底处理人生效并留痕、失败留痕。
  */
 class BpmBatch2FixesTest {
 
-    private FlowTaskTrigger flowTaskTrigger;
+    private BpmTaskTrigger bpmTaskTrigger;
     private BpmTriggerLogMapper triggerLogMapper;
     private BpmTaskExtMapper taskExtMapper;
     private BpmEngine bpmEngine;
@@ -70,7 +70,7 @@ class BpmBatch2FixesTest {
 
     @BeforeAll
     static void initBpmJson() {
-        BpmContext.setFlowJsonHandler(new FlowJacksonHandler());
+        BpmContext.setBpmJsonHandler(new BpmJacksonHandler());
         // 初始化 MyBatis-Plus 实体的 Lambda 缓存，便于脱离 Spring 容器验证 lambdaQuery 逻辑
         org.apache.ibatis.builder.MapperBuilderAssistant assistant = new org.apache.ibatis.builder.MapperBuilderAssistant(
                 new com.baomidou.mybatisplus.core.MybatisConfiguration(), "");
@@ -81,7 +81,7 @@ class BpmBatch2FixesTest {
 
     @BeforeEach
     void setUp() {
-        flowTaskTrigger = new FlowTaskTrigger();
+        bpmTaskTrigger = new BpmTaskTrigger();
         triggerLogMapper = mock(BpmTriggerLogMapper.class);
         taskExtMapper = mock(BpmTaskExtMapper.class);
         bpmEngine = mock(BpmEngine.class);
@@ -121,10 +121,10 @@ class BpmBatch2FixesTest {
                 return audit;
             }
         };
-        ReflectionTestUtils.setField(flowTaskTrigger, "actionHandlers", Collections.singletonList(webhookHandler));
-        ReflectionTestUtils.setField(flowTaskTrigger, "bpmTriggerLogMapper", triggerLogMapper);
-        ReflectionTestUtils.setField(flowTaskTrigger, "bpmTaskExtMapper", taskExtMapper);
-        ReflectionTestUtils.setField(flowTaskTrigger, "bpmEngine", bpmEngine);
+        ReflectionTestUtils.setField(bpmTaskTrigger, "actionHandlers", Collections.singletonList(webhookHandler));
+        ReflectionTestUtils.setField(bpmTaskTrigger, "bpmTriggerLogMapper", triggerLogMapper);
+        ReflectionTestUtils.setField(bpmTaskTrigger, "bpmTaskExtMapper", taskExtMapper);
+        ReflectionTestUtils.setField(bpmTaskTrigger, "bpmEngine", bpmEngine);
     }
 
     private BpmTriggerLog buildLog(Long taskId) {
@@ -151,7 +151,7 @@ class BpmBatch2FixesTest {
         approvalTask.setTaskType(TaskType.approval.getValue());
         when(taskExtMapper.selectById(66L)).thenReturn(approvalTask);
 
-        boolean ok = flowTaskTrigger.retryTriggerLog(log);
+        boolean ok = bpmTaskTrigger.retryTriggerLog(log);
 
         assertTrue(ok, "动作重放应成功");
         assertEquals(1, log.getExecStatus(), "重试成功后日志应为成功状态");
@@ -168,7 +168,7 @@ class BpmBatch2FixesTest {
         triggerTask.setTaskType(TaskType.trigger.getValue());
         when(taskExtMapper.selectById(77L)).thenReturn(triggerTask);
 
-        boolean ok = flowTaskTrigger.retryTriggerLog(log);
+        boolean ok = bpmTaskTrigger.retryTriggerLog(log);
 
         assertTrue(ok);
         verify(bpmEngine, times(1)).executeTask(eq(77L), any(BpmCreator.class), any(), eq(false));
@@ -226,7 +226,7 @@ class BpmBatch2FixesTest {
 
     @Test
     void flowTaskListenerShouldTransferOnceForAnyUserActorNode() {
-        FlowTaskListener listener = new FlowTaskListener();
+        BpmTaskListener listener = new BpmTaskListener();
         BpmEngine engine = mock(BpmEngine.class);
         QueryService queryService = mock(QueryService.class);
         TaskService ts = mock(TaskService.class);

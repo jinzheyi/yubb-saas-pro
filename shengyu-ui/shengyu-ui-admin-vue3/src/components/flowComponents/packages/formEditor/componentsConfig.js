@@ -3,6 +3,10 @@ export const globalConfig = {
 	pc: {
 		size: 'default',
 		labelPosition: 'left',
+		formTheme: 'modern',
+		paperTitle: '',
+		paperTitleFontSize: 22,
+		paperBorderColor: '#333333',
 		completeButton: {
 			text: '提交',
 			color: '',
@@ -245,12 +249,54 @@ export const fieldsConfig = [
 				id: '',
 				options: {
 					sysType: 'userName',
+					renderMode: 'input',
 					defaultValue: '',
 					placeholder: '提交时自动填充',
 					labelWidth: 100,
 					isShowLabel: true,
 					required: false,
 					disabled: true
+				}
+			},
+			{
+				type: 'staticText',
+				label: '静态标签',
+				icon: 'input',
+				key: '',
+				id: '',
+				options: {
+					isShowLabel: false,
+					text: '标签文本',
+					align: 'center',
+					fontSize: 14,
+					bold: false,
+					color: '',
+					disabled: true,
+					required: false
+				}
+			},
+			{
+				type: 'approvalOpinion',
+				label: '节点意见',
+				icon: 'signature',
+				key: '',
+				id: '',
+				options: {
+					isShowLabel: false,
+					labelWidth: 100,
+					bindMode: 'nodeName',
+					bindNodeKeys: [],
+					bindNodeNames: [],
+					displayStrategy: 'latest',
+					showOpinion: true,
+					showAttachments: true,
+					showSignature: true,
+					signatureHeight: 40,
+					dateFormat: 'YYYY-MM-DD',
+					align: 'center',
+					emptyText: '',
+					disabled: true,
+					required: false
 				}
 			},
 			{
@@ -443,6 +489,7 @@ export const fieldsConfig = [
 					labelWidth: 100,
 					isShowLabel: true,
 					type: 'date',
+					linkWorkCalendar: false,
 					required: false,
 					disabled: false
 				}

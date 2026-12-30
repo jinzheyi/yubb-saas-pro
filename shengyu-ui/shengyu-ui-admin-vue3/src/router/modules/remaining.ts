@@ -161,6 +161,17 @@ const remainingRouter: AppRouteRecordRaw[] = [
     }
   },
   {
+    path: '/bpm-mobile-render',
+    component: () => import('@/views/bpm/mobile-render/index.vue'),
+    name: 'BpmMobileRender',
+    meta: {
+      hidden: true,
+      title: '表单渲染',
+      noTagsView: true,
+      noCache: true
+    }
+  },
+  {
     path: '/social-login',
     component: () => import('@/views/Login/SocialLogin.vue'),
     name: 'SocialLogin',

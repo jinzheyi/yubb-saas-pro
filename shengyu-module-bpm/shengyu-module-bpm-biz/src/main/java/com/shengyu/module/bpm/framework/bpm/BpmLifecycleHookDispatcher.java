@@ -11,7 +11,7 @@ import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
 import com.shengyu.framework.bpm.core.entity.BpmProcessForm;
 import com.shengyu.framework.bpm.core.model.BpmProcessSetting;
 import com.shengyu.framework.bpm.core.spi.BpmLifecycleHookSpi;
-import com.shengyu.framework.bpm.core.spring.event.FlowEvent;
+import com.shengyu.framework.bpm.core.spring.event.BpmEvent;
 import com.shengyu.framework.bpm.core.spring.event.InstanceEvent;
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
 
     @Resource
-    private FlowTaskTrigger flowTaskTrigger;
+    private BpmTaskTrigger bpmTaskTrigger;
 
     /**
      * 已由发起主链路在表单落库后同步触发 onStart 的实例（带时间戳防内存泄漏），避免异步事件重复执行
@@ -82,7 +82,7 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
         }
         Map<String, Object> vars = new HashMap<>();
         if (CharSequenceUtil.isNotBlank(formJson)) {
-            Map<String, Object> formMap = FlowForm.convertArgs(formJson);
+            Map<String, Object> formMap = BpmFormHelper.convertArgs(formJson);
             if (formMap != null) {
                 vars.putAll(formMap);
             }
@@ -101,7 +101,7 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
         }
         for (Map<String, Object> hook : sortHooks((List<?>) rawList)) {
             try {
-                Map<String, Object> res = flowTaskTrigger.executeHookItem(
+                Map<String, Object> res = bpmTaskTrigger.executeHookItem(
                         null, null, "lifecycle_beforeSubmit", "提交前校验", hook, vars, true);
                 if (res != null && Boolean.FALSE.equals(res.get("valid"))) {
                     String msg = res.get("message") != null ? String.valueOf(res.get("message")) : "提交前业务校验未通过";
@@ -146,10 +146,10 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
     }
 
     /**
-     * 兼容通过 FlowEvent 内嵌 InstanceEvent 发布的场景（如删除实例、强制完成）
+     * 兼容通过 BpmEvent 内嵌 InstanceEvent 发布的场景（如删除实例、强制完成）
      */
     @EventListener
-    public void onFlowEvent(FlowEvent event) {
+    public void onFlowEvent(BpmEvent event) {
         if (event == null || event.getInstanceEvent() == null) {
             return;
         }
@@ -202,7 +202,7 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
                                 .eq(BpmProcessForm::getInstanceId, instance.getId())
                                 .last("LIMIT 1"));
                 if (form != null && CharSequenceUtil.isNotBlank(form.getContent())) {
-                    Map<String, Object> formVars = FlowForm.convertArgs(form.getContent());
+                    Map<String, Object> formVars = BpmFormHelper.convertArgs(form.getContent());
                     if (formVars != null) {
                         vars.putAll(formVars);
                     }
@@ -232,7 +232,7 @@ public class BpmLifecycleHookDispatcher implements BpmLifecycleHookSpi {
                 String syncMode = hook.get("syncMode") != null ? String.valueOf(hook.get("syncMode")) : "async";
                 boolean throwOnErr = "block".equals(syncMode) || "block".equals(hook.get("onError"));
                 try {
-                    flowTaskTrigger.executeHookItem(
+                    bpmTaskTrigger.executeHookItem(
                             instance.getId(), null, "lifecycle_" + phase, "生命周期钩子:" + phase, hook, vars, throwOnErr);
                 } catch (RuntimeException e) {
                     log.error("[BpmLifecycleHookDispatcher] 生命周期钩子执行失败, instanceId={}, phase={}, syncMode={}",

@@ -102,22 +102,26 @@ const open = async (type: string, id?: number) => {
   dialogTitle.value = t('action.' + type)
   formType.value = type
   resetForm()
-  // 加载 Menu 列表。注意，必须放在前面，不然下面 setChecked 没数据节点
-  menuOptions.value = handleTree(await MenuApi.getSimpleTenantMenusList())
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
+  formLoading.value = true
+  try {
+    // 加载 Menu 列表。注意，必须放在前面，不然下面 setChecked 没数据节点
+    menuOptions.value = handleTree(await MenuApi.getSimpleTenantMenusList())
+    // 修改时，设置数据
+    if (id) {
       const res = await TenantPackageApi.getTenantPackage(id)
-      // 设置选中
-      formData.value = res
-      // 设置选中
-      res.menuIds.forEach((menuId: number) => {
-        treeRef.value.setChecked(menuId, true, false)
+      formData.value = {
+        ...res,
+        menuIds: Array.isArray(res?.menuIds) ? res.menuIds : []
+      }
+      await nextTick()
+      formData.value.menuIds.forEach((menuId: number) => {
+        treeRef.value?.setChecked(menuId, true, false)
       })
-    } finally {
-      formLoading.value = false
     }
+  } catch {
+    message.error('加载套餐或菜单数据失败，请重试')
+  } finally {
+    formLoading.value = false
   }
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗
@@ -126,17 +130,23 @@ defineExpose({ open }) // 提供 open 方法，用于打开弹窗
 const emit = defineEmits(['success']) // 定义 success 事件，用于操作成功后的回调
 const submitForm = async () => {
   // 校验表单
-  if (!formRef) return
-  formData.value.menuIds = [
-    ...(treeRef.value.getCheckedKeys(false) as unknown as Array<number>), // 获得当前选中节点
-    ...(treeRef.value.getHalfCheckedKeys() as unknown as Array<number>) // 获得半选中的父节点
-  ]
-  const valid = await formRef.value.validate()
-  if (!valid) return
+  if (!formRef.value) return
+  const checkedKeys = (treeRef.value?.getCheckedKeys(false) || []) as Array<number>
+  const halfCheckedKeys = (treeRef.value?.getHalfCheckedKeys() || []) as Array<number>
+  formData.value.menuIds = Array.from(new Set([...checkedKeys, ...halfCheckedKeys]))
+  try {
+    const valid = await formRef.value.validate()
+    if (!valid) return
+  } catch {
+    return
+  }
   // 提交请求
   formLoading.value = true
   try {
-    const data = formData.value as unknown as TenantPackageApi.TenantPackageVO
+    const data = {
+      ...formData.value,
+      name: typeof formData.value.name === 'string' ? formData.value.name.trim() : formData.value.name
+    } as unknown as TenantPackageApi.TenantPackageVO
     if (formType.value === 'create') {
       await TenantPackageApi.createTenantPackage(data)
       message.success(t('common.createSuccess'))

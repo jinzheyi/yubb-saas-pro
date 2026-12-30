@@ -42,7 +42,11 @@
               <FlowStatusTag :status="currentDataDetail?.instanceState" />
             </div>
             <div class="initiator-info">
-              <FlowNodeAvatar :name="currentDataDetail?.createBy" />
+              <FlowNodeAvatar
+                :id="currentDataDetail?.createId"
+                :name="currentDataDetail?.createBy"
+                :avatar="currentDataDetail?.createAvatar || ''"
+              />
               <div class="begin-time">{{ formatBeginTime(currentDataDetail?.createTime) }} 提交</div>
             </div>
           </div>
@@ -142,7 +146,11 @@
             </template>
             <!-- 表单设计 -->
             <template v-else>
-              <div v-loading="validateForm.loading" class="form-wrap self-Everright-formEditor">
+              <div
+                v-loading="validateForm.loading"
+                class="form-wrap self-Everright-formEditor"
+                :class="{ 'er-paper-readonly': isPaperReadonly }"
+              >
                 <er-form-preview v-show="validateForm.rule.length" ref="EReditorRef" :file-upload-u-r-i="uploadFileApi" :is-show-complete-button="false" />
                 <LeNoData v-if="!validateForm.rule.length" message="表单无数据" />
               </div>
@@ -166,6 +174,11 @@
                 :is-show-complete-button="false"
               />
             </div>
+
+            <!-- 表单下方直接衔接泛微风格流转意见（一屏联动浏览） -->
+            <div v-if="activeData.length > 0" class="mt-6 border-t border-slate-200 pt-4">
+              <FlowOpinionList :steps="activeData" />
+            </div>
           </div>
           <!-- 流程图 -->
           <div v-show="tabName === 'FlowChart'" class="scroll-wrap">
@@ -179,14 +192,33 @@
           </div>
           <!-- 审批记录 -->
           <div v-show="tabName === 'ApprovalRecord'" class="scroll-wrap">
-            <VerticalStep
-              v-if="activeData.length > 0"
-              :busInstId="currentDataDetail.instanceId"
-              :steps="activeData"
-              :title="(currentDataDetail?.processName || $t('bpm.k0878')) + $t('bpm.k0443')"
-              :showGoProcessDetails="false"
-            />
+            <FlowOpinionList v-if="activeData.length > 0" :steps="activeData" />
             <el-empty v-else :description="$t('bpm.k0792')" style="margin: 40px 0" />
+          </div>
+          <!-- 流程状态 -->
+          <div v-show="tabName === 'ProcessState'" class="scroll-wrap">
+            <el-table :data="processStateRows" border size="small" style="width: 100%">
+              <el-table-column prop="nodeName" label="节点名称" min-width="140" />
+              <el-table-column prop="operator" label="操作/待办人" min-width="130" />
+              <el-table-column prop="deptName" label="部门" min-width="120" />
+              <el-table-column prop="statusText" label="状态" width="110" />
+              <el-table-column prop="receivers" label="流转接收人" min-width="140" />
+              <el-table-column prop="timeText" label="操作时间" width="170" />
+            </el-table>
+          </div>
+          <!-- 相关资源 -->
+          <div v-show="tabName === 'RelatedResources'" class="scroll-wrap">
+            <el-table v-if="relatedResources.length" :data="relatedResources" border size="small" style="width: 100%">
+              <el-table-column prop="fileName" label="文件名称" min-width="200">
+                <template #default="{ row }">
+                  <a :href="row.url" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline">{{ row.fileName }}</a>
+                </template>
+              </el-table-column>
+              <el-table-column prop="source" label="来源环节" min-width="140" />
+              <el-table-column prop="uploader" label="上传人" width="120" />
+              <el-table-column prop="timeText" label="上传时间" width="170" />
+            </el-table>
+            <el-empty v-else description="暂无相关附件资源" style="margin: 40px 0" />
           </div>
           <!-- 触发器审计日志 -->
           <div v-show="tabName === 'TriggerLogs'" class="scroll-wrap">
@@ -463,11 +495,13 @@
   import FlowTypeDot from '@/components/flowComponents/Flow/FlowTypeDot.vue';
   import ApprovedRecordDrawer from '@/views/bpm/approve/components/approvedRecordDrawer.vue';
   import VerticalStep from '@/views/bpm/components/verticalStep.vue';
+  import FlowOpinionList from '@/views/bpm/components/FlowOpinionList.vue';
   import { ChatLineSquare, Check, Close, Switch, DArrowLeft, Plus, Minus, More, Printer, Bell, MagicStick, Loading, Timer } from '@element-plus/icons-vue';
   import { reviewSummaryApi } from '@/api/bpm/ai';
   import { processTaskApprovalInfo, processClaimTaskApi, progressUrgeApi } from '@/api/bpm/processTask';
   import { processInstanceRemoveApi } from '@/api/bpm/processInstance';
   import { formatTimestamp } from '@/utils/datetime';
+  import dayjs from 'dayjs';
   import ReviewDialog from './reviewDialog.vue';
   import AddSignDialog from './addSignDialog.vue';
   import ConsentOrRefuseDialog from './consentOrRefuseDialog.vue';
@@ -731,8 +765,16 @@ import { bt } from '@/utils/bpmI18n'
         value: 'FlowChart',
       },
       {
-        label: `审批记录 (${activeData.value.length})`,
+        label: `流转意见 (${activeData.value.length})`,
         value: 'ApprovalRecord',
+      },
+      {
+        label: '流程状态',
+        value: 'ProcessState',
+      },
+      {
+        label: `相关资源 (${relatedResources.value.length})`,
+        value: 'RelatedResources',
       },
     ];
     if (triggerLogs.value.length > 0) {
@@ -827,6 +869,95 @@ import { bt } from '@/utils/bpmI18n'
 
   // 各种操作弹窗显示隐藏 end
   const activeData = ref([]);
+  provide('bpmApprovalRecords', activeData);
+
+  const isPaperReadonly = computed(() => {
+    const canEdit = canApproveTask.value || isDraftInstance.value || Boolean(currentDataDetail.value?.allowReSubmit);
+    return !canEdit;
+  });
+
+  const processStateRows = computed(() => {
+    return (activeData.value || [])
+      .filter((item: any) => item && item.status !== 'end')
+      .map((item: any) => {
+        const content = item.content || {};
+        const receivers = Array.isArray(content.receivers) && content.receivers.length
+          ? content.receivers
+          : Array.isArray(content.nodeUserList)
+          ? content.nodeUserList
+          : [];
+        return {
+          nodeName: item.taskName || '-',
+          operator: Number(item.type) === 999 ? receivers.map((r: any) => r?.name).filter(Boolean).join('、') : item.createBy || '-',
+          deptName: content.operatorDeptName || '-',
+          statusText: item.typeName || (Number(item.type) === 999 ? '待处理' : '已提交'),
+          receivers: Number(item.type) === 999 ? '-' : receivers.map((r: any) => r?.name).filter(Boolean).join('、') || '-',
+          timeText: item.createTime ? dayjs(Number(item.createTime) || item.createTime).format('YYYY-MM-DD HH:mm:ss') : '-',
+        };
+      });
+  });
+
+  const relatedResources = computed(() => {
+    const list: any[] = [];
+    const seenUrls = new Set<string>();
+    const pushFile = (f: any, source: string, uploader: string, timeText: string) => {
+      if (!f || typeof f !== 'object') return;
+      let url = f.url || f.fileUrl || '';
+      let fileName = f.name || f.fileName || '';
+      if (!url && f.response) {
+        const res = f.response;
+        if (typeof res?.data === 'string') url = res.data;
+        else if (res?.data?.url) url = res.data.url;
+        else if (res?.result?.url) url = res.result.url;
+      }
+      if (!url || typeof url !== 'string' || seenUrls.has(url)) return;
+      seenUrls.add(url);
+      if (!fileName) fileName = url.split('/').pop()?.split('?')[0] || '表单附件';
+      list.push({ fileName, url, source, uploader, timeText });
+    };
+    const scanFormValue = (val: any, source: string, uploader: string, timeText: string) => {
+      let cur = val;
+      if (typeof cur === 'string' && cur.trim().startsWith('[')) {
+        try {
+          cur = JSON.parse(cur);
+        } catch {}
+      }
+      if (Array.isArray(cur)) {
+        cur.forEach((item: any) => {
+          if (item && typeof item === 'object') {
+            if (item.url || item.fileUrl || item.response) {
+              pushFile(item, source, uploader, timeText);
+            } else {
+              // 明细表（subform）行对象内的附件列
+              Object.values(item).forEach((subVal) => scanFormValue(subVal, source, uploader, timeText));
+            }
+          }
+        });
+      }
+    };
+
+    const applicant = currentDataDetail.value?.createBy || '-';
+    const submitTime = formatBeginTime(currentDataDetail.value?.createTime);
+    // 1. 主表单 & 明细表内上传文件
+    const fData = localProcessForm.value?.formData || {};
+    Object.values(fData).forEach((val: any) => scanFormValue(val, '申请表单', applicant, submitTime));
+    // 兜底：若结构字段 options.defaultValue 保留了上传附件但 formData 未同步，一并提取
+    const fields = localProcessForm.value?.formStructure?.fields || [];
+    fields.forEach((field: any) => {
+      if (field?.type === 'uploadfile' && field?.options?.defaultValue) {
+        scanFormValue(field.options.defaultValue, '申请表单', applicant, submitTime);
+      }
+    });
+    // 2. 各审批节点附件
+    (activeData.value || []).forEach((item: any) => {
+      const files = item?.content?.fileArgs;
+      if (Array.isArray(files)) {
+        const t = item.createTime ? dayjs(Number(item.createTime) || item.createTime).format('YYYY-MM-DD HH:mm:ss') : '-';
+        files.forEach((f: any) => pushFile(f, item.taskName || '审批节点', item.createBy || '-', t));
+      }
+    });
+    return list;
+  });
   const currentType = ref(null);
   const currentFormData = ref({});
   // 当前form 表单数据字符串
@@ -1705,7 +1836,7 @@ import { bt } from '@/utils/bpmI18n'
     border-radius: 2px;
     cursor: pointer;
     transition: 0.3s all;
-    background: #fff;
+    background: var(--el-bg-color-overlay);
     font-weight: bold;
     font-family: '微软雅黑';
     &:hover {

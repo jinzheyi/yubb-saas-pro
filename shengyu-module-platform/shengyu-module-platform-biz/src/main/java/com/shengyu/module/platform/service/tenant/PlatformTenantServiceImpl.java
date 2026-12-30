@@ -1,8 +1,11 @@
 package com.shengyu.module.platform.service.tenant;
 
 import static com.shengyu.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static com.shengyu.module.system.enums.ErrorCodeConstants.TENANT_CAN_NOT_UPDATE_SYSTEM;
+import static com.shengyu.module.system.enums.ErrorCodeConstants.TENANT_CREATE_USERNAME_REQUIRED;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.TENANT_DISABLE;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.TENANT_EXPIRE;
+import static com.shengyu.module.system.enums.ErrorCodeConstants.TENANT_EXPIRE_TIME_INVALID;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.TENANT_NAME_DUPLICATE;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.TENANT_NOT_EXISTS;
 import static com.shengyu.module.system.enums.ErrorCodeConstants.TENANT_WEBSITE_DUPLICATE;
@@ -39,11 +42,14 @@ import com.shengyu.module.system.api.permission.dto.RoleSimpleRespDTO;
 import com.shengyu.module.system.api.user.AdminUserApi;
 import com.shengyu.module.system.api.user.dto.AdminUserRespDTO;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.dao.DuplicateKeyException;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import com.shengyu.framework.tenant.core.datasource.TenantDataSourceRouter;
@@ -83,6 +89,8 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     private PermissionApi permissionApi;
     @Resource
     private NotifyTemplateApi notifyTemplateApi;
+    @Resource
+    private TenantMenuService tenantMenuService;
 
     @Resource
     private PlatformOAuth2ClientService platformOAuth2ClientService;
@@ -119,8 +127,28 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createTenant(TenantCreateReqVO createReqVO) {
+        // 标准化输入（消除首尾空格、邮箱大小写差异）
+        String normalizedName = StrUtil.trim(createReqVO.getName());
+        String normalizedContactName = StrUtil.trim(createReqVO.getContactName());
+        String normalizedContactMobile = StrUtil.isBlank(createReqVO.getContactMobile())
+                ? null : createReqVO.getContactMobile().trim();
+        String normalizedUsername = StrUtil.isBlank(createReqVO.getUsername())
+                ? null : createReqVO.getUsername().trim().toLowerCase(Locale.ROOT);
+        createReqVO.setName(normalizedName);
+        createReqVO.setContactName(normalizedContactName);
+        createReqVO.setContactMobile(normalizedContactMobile);
+        createReqVO.setUsername(normalizedUsername);
+
+        // 创建租户必须提供邮箱账号（非 App 试用绑定场景），且过期时间必须晚于当前时间
+        if (createReqVO.getOwnerSaasUserId() == null && StrUtil.isBlank(normalizedUsername)) {
+            throw exception(TENANT_CREATE_USERNAME_REQUIRED);
+        }
+        if (createReqVO.getExpireTime() != null && !createReqVO.getExpireTime().isAfter(LocalDateTime.now())) {
+            throw exception(TENANT_EXPIRE_TIME_INVALID);
+        }
+
         // 校验租户名称是否重复
-        validTenantNameDuplicate(createReqVO.getName(), null);
+        validTenantNameDuplicate(normalizedName, null);
         // 规范化并校验租户域名是否重复
         String normalizedWebsite = normalizeWebsiteHost(createReqVO.getWebsite());
         validTenantWebsiteDuplicate(normalizedWebsite, null);
@@ -129,7 +157,7 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
         // 创建租户
         TenantDO tenant = BeanUtils.toBean(createReqVO, TenantDO.class);
         tenant.setWebsite(normalizedWebsite != null ? normalizedWebsite : "");
-        tenant.setContactUserName(createReqVO.getUsername());
+        tenant.setContactUserName(normalizedUsername);
         tenant.setOwnerSaasUserId(createReqVO.getOwnerSaasUserId());
         if (createReqVO.getOwnerSaasUserId() != null
                 && createReqVO.getOwnerSaasUserId().equals(WebFrameworkUtils.getLoginUserId())) {
@@ -138,18 +166,24 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
             tenant.setCreator(ownerSaasUserId);
             tenant.setUpdater(ownerSaasUserId);
         }
-        tenantMapper.insert(tenant);
+        try {
+            tenantMapper.insert(tenant);
+        } catch (DuplicateKeyException ex) {
+            validTenantNameDuplicate(normalizedName, null);
+            validTenantWebsiteDuplicate(normalizedWebsite, null);
+            throw ex;
+        }
 
-        TenantUtils.execute(tenant.getId(), () -> {
-            //创建租户系统通知模版
+        Long userId = TenantUtils.execute(tenant.getId(), () -> {
+            // 创建租户系统通知模版
             notifyTemplateApi.createNotifyTemplate(NotifyTemplateSaveReqDTO.getTenantNewAdminUser());
             notifyTemplateApi.createNotifyTemplate(NotifyTemplateSaveReqDTO.getTenantAdminUser());
             notifyTemplateApi.createNotifyTemplate(NotifyTemplateSaveReqDTO.getTenantSuperAdminUser());
             // 创建用户
-            Long userId = createUser(createReqVO);
-            // 修改租户的管理员
-            tenantMapper.updateById(new TenantDO().setId(tenant.getId()).setContactUserId(userId));
+            return createUser(createReqVO);
         });
+        // 在控制面主上下文更新租户超管ID
+        tenantMapper.updateById(new TenantDO().setId(tenant.getId()).setContactUserId(userId));
         return tenant.getId();
     }
 
@@ -172,8 +206,20 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     public void updateTenant(TenantUpdateReqVO updateReqVO) {
         // 校验存在
         TenantDO tenant = validateUpdateTenant(updateReqVO.getId());
+        if (Long.valueOf(0L).equals(tenant.getPackageId())
+                && ObjectUtil.notEqual(tenant.getPackageId(), updateReqVO.getPackageId())) {
+            throw exception(TENANT_CAN_NOT_UPDATE_SYSTEM);
+        }
+        String normalizedName = StrUtil.trim(updateReqVO.getName());
+        String normalizedContactName = StrUtil.trim(updateReqVO.getContactName());
+        String normalizedContactMobile = StrUtil.isBlank(updateReqVO.getContactMobile())
+                ? "" : updateReqVO.getContactMobile().trim();
+        updateReqVO.setName(normalizedName);
+        updateReqVO.setContactName(normalizedContactName);
+        updateReqVO.setContactMobile(normalizedContactMobile);
+
         // 校验租户名称是否重复
-        validTenantNameDuplicate(updateReqVO.getName(), updateReqVO.getId());
+        validTenantNameDuplicate(normalizedName, updateReqVO.getId());
         // 规范化并校验租户域名是否重复
         String normalizedWebsite = normalizeWebsiteHost(updateReqVO.getWebsite());
         validTenantWebsiteDuplicate(normalizedWebsite, updateReqVO.getId());
@@ -183,7 +229,13 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
         // 更新租户
         TenantDO updateObj = BeanUtils.toBean(updateReqVO, TenantDO.class);
         updateObj.setWebsite(normalizedWebsite != null ? normalizedWebsite : "");
-        tenantMapper.updateById(updateObj);
+        try {
+            tenantMapper.updateById(updateObj);
+        } catch (DuplicateKeyException ex) {
+            validTenantNameDuplicate(normalizedName, updateReqVO.getId());
+            validTenantWebsiteDuplicate(normalizedWebsite, updateReqVO.getId());
+            throw ex;
+        }
         // 如果套餐发生变化，则修改其角色的权限
         if (ObjectUtil.notEqual(tenant.getPackageId(), updateReqVO.getPackageId())) {
             updateTenantRoleMenu(tenant.getId(), tenantPackage.getMenuIds());
@@ -207,8 +259,12 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
         templateParams.put("tenantName", tenant.getName());
         templateParams.put("username", adminUser.getUsername());
         templateParams.put("password", password);
-        mailSendApi.sendSingleMail(mail, adminUser.getId(), UserTypeEnum.ADMIN.getValue(),
-                "tenant-reset-admin-password", templateParams);
+        try {
+            mailSendApi.sendSingleMail(mail, adminUser.getId(), UserTypeEnum.ADMIN.getValue(),
+                    "tenant-reset-admin-password", templateParams);
+        } catch (Exception e) {
+            log.error("[resetTenantAdminPassword] 重置超管密码邮件发送失败，不回滚改密结果: tenantId={}, mail={}", id, mail, e);
+        }
     }
 
     private void validTenantNameDuplicate(String name, Long id) {
@@ -226,18 +282,21 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     }
 
     private void validTenantWebsiteDuplicate(String website, Long id) {
-        if (StrUtil.isEmpty(website)) {
+        if (StrUtil.isBlank(website)) {
             return;
         }
+        // 与 getTenantByWebsite 对称，兼容历史带协议头的记录，防止绕过重复校验
         TenantDO tenant = tenantMapper.selectByWebsite(website);
+        if (tenant == null) {
+            tenant = tenantMapper.selectByWebsite("https://" + website);
+        }
+        if (tenant == null) {
+            tenant = tenantMapper.selectByWebsite("http://" + website);
+        }
         if (tenant == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同名字的租户
-        if (id == null) {
-            throw exception(TENANT_WEBSITE_DUPLICATE, website);
-        }
-        if (!tenant.getId().equals(id)) {
+        if (id == null || !tenant.getId().equals(id)) {
             throw exception(TENANT_WEBSITE_DUPLICATE, website);
         }
     }
@@ -245,18 +304,31 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateTenantRoleMenu(Long tenantId, Set<Long> menuIds) {
+        Set<Long> packageMenuIds = menuIds != null ? menuIds : java.util.Collections.emptySet();
         TenantUtils.execute(tenantId, () -> {
             // 获得所有角色
             List<RoleSimpleRespDTO> roles = roleApi.getRoleListByStatus(null);
             roles.forEach(role -> Assert.isTrue(tenantId.equals(role.getTenantId()), "角色({}/{}) 租户不匹配",
                     role.getId(), role.getTenantId(), tenantId)); // 兜底校验
-            // 重新分配每个角色的权限
+            // 重新分配每个角色的权限：仅裁剪超出新套餐范围的「普通菜单」，保留租户已购「插件菜单」授权
             roles.forEach(role -> {
-                // 去掉超过套餐的权限
                 Set<Long> roleMenuIds = permissionApi.getRoleMenuListByRoleId(role.getId());
-                roleMenuIds = CollUtil.intersectionDistinct(roleMenuIds, menuIds);
-                permissionApi.assignRoleMenu(role.getId(), roleMenuIds);
-                log.info("[updateTenantRoleMenu][角色({}/{}) 的权限修改为({})]", role.getId(), role.getTenantId(), roleMenuIds);
+                if (CollUtil.isEmpty(roleMenuIds)) {
+                    return;
+                }
+                Set<Long> retainedMenuIds = new java.util.HashSet<>();
+                for (Long roleMenuId : roleMenuIds) {
+                    if (packageMenuIds.contains(roleMenuId)) {
+                        retainedMenuIds.add(roleMenuId);
+                        continue;
+                    }
+                    com.shengyu.module.platform.dal.dataobject.tenant.TenantMenuDO menu = tenantMenuService.getMenu(roleMenuId);
+                    if (menu != null && CommonConstants.MenuDimensionEnum.PLUG.getCode().equals(menu.getDimension())) {
+                        retainedMenuIds.add(roleMenuId);
+                    }
+                }
+                permissionApi.assignRoleMenu(role.getId(), retainedMenuIds);
+                log.info("[updateTenantRoleMenu][角色({}/{}) 的权限修改为({})]", role.getId(), role.getTenantId(), retainedMenuIds);
             });
         });
     }
@@ -264,7 +336,8 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     @Override
     public void deleteTenant(Long id) {
         // 校验存在
-        validateUpdateTenant(id);
+        TenantDO tenant = validateUpdateTenant(id);
+        validateNotSystemTenant(tenant);
         // 删除
         tenantMapper.deleteById(id);
         // 联动清理租户级 OAuth2 客户端覆盖配置（删除后自然回退全局默认，保留会造成脏数据）
@@ -289,6 +362,12 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
             throw exception(TENANT_NOT_EXISTS);
         }
         return tenant;
+    }
+
+    private void validateNotSystemTenant(TenantDO tenant) {
+        if (tenant != null && Long.valueOf(0L).equals(tenant.getPackageId())) {
+            throw exception(TENANT_CAN_NOT_UPDATE_SYSTEM);
+        }
     }
 
     @Override

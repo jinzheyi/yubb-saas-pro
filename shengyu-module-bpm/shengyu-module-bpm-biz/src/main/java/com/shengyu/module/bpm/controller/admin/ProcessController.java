@@ -4,8 +4,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.validation.groups.Default;
 import com.shengyu.framework.common.pojo.CommonResult;
-import com.shengyu.module.bpm.framework.bpm.FlowHelper;
-import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategorySortDTO;
+import com.shengyu.module.bpm.framework.bpm.BpmHelper;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategorySortDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessHistoryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ListCategoryDTO;
@@ -78,7 +78,7 @@ public class ProcessController extends ApiController {
     //@RequiresPermissions("flw:process:launch")
     @PostMapping("/launch")
     public CommonResult<Boolean> launchProcess(@RequestBody @Validated ProcessStartDTO dto) {
-        return CommonResult.success(flwProcessService.launchProcess(dto, FlowHelper.getBpmCreator(), false) != null);
+        return CommonResult.success(flwProcessService.launchProcess(dto, BpmHelper.getBpmCreator(), false) != null);
     }
     @Operation(summary ="根据 id 获取模型")
     //@RequiresPermissions("flw:process:nodeModel")
@@ -130,7 +130,7 @@ public class ProcessController extends ApiController {
     //@RequiresPermissions("flw:process:sort")
     @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     @PostMapping("/sort")
-    public CommonResult<Boolean> sort(@Validated(Default.class) @RequestBody List<FlwCategorySortDTO> dtoList) {
+    public CommonResult<Boolean> sort(@Validated(Default.class) @RequestBody List<BpmCategorySortDTO> dtoList) {
         return CommonResult.success(flwProcessService.sort(dtoList));
     }
     @Operation(summary ="根据流程定义ID更新流程状态")

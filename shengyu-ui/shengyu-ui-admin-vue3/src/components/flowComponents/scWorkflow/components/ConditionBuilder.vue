@@ -332,10 +332,10 @@ import { bt } from '@/utils/bpmI18n'
     }
 
     .condition-group-editor {
-      border: 1px solid #e4e7ed;
+      border: 1px solid var(--el-border-color, #e4e7ed);
       border-radius: 6px;
       padding: 10px;
-      background: #fff;
+      background: var(--el-bg-color-overlay, #fff);
 
       .header {
         display: flex;
@@ -343,7 +343,7 @@ import { bt } from '@/utils/bpmI18n'
         justify-content: space-between;
         margin-bottom: 8px;
         font-weight: 500;
-        color: #303133;
+        color: var(--el-text-color-primary, #303133);
       }
 
       .condition-content-box {
@@ -353,7 +353,7 @@ import { bt } from '@/utils/bpmI18n'
         align-items: center;
 
         &.cell-box {
-          color: #909399;
+          color: var(--el-text-color-secondary, #909399);
           font-size: 12px;
           margin-bottom: 6px;
         }

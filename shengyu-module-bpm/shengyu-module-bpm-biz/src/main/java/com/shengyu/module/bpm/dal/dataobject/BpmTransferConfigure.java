@@ -3,7 +3,7 @@ package com.shengyu.module.bpm.dal.dataobject;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.shengyu.framework.bpm.core.entity.BpmBaseDO;
-import com.shengyu.framework.bpm.common.constant.BizFlowConstant;
+import com.shengyu.framework.bpm.common.constant.BizBpmConstant;
 import java.util.Date;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -27,13 +27,13 @@ public class BpmTransferConfigure extends BpmBaseDO {
 	/**
 	 * 转办开始时间
 	 */
-	@JsonFormat(timezone = "GMT+8", pattern = BizFlowConstant.DATE_MM_SS)
+	@JsonFormat(timezone = "GMT+8", pattern = BizBpmConstant.DATE_MM_SS)
 	private Date beginTime;
 
 	/**
 	 * 转办结束时间
 	 */
-	@JsonFormat(timezone = "GMT+8", pattern = BizFlowConstant.DATE_MM_SS)
+	@JsonFormat(timezone = "GMT+8", pattern = BizBpmConstant.DATE_MM_SS)
 	private Date endTime;
 
 	/**

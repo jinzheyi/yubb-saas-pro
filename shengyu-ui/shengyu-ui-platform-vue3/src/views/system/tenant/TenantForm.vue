@@ -24,7 +24,7 @@
         <el-input v-model="formData.contactName" :placeholder="$t('ui.enterContactName')" />
       </el-form-item>
       <el-form-item :label="$t('ui.contactMobile')" prop="contactMobile">
-        <el-input v-model="formData.contactMobile" :placeholder="$t('ui.enterContactMobile')" />
+        <el-input v-model="formData.contactMobile" maxlength="11" :placeholder="$t('ui.enterContactMobile')" />
       </el-form-item>
       <el-form-item v-if="formData.id === undefined" :label="$t('ui.emailAccount')" prop="username">
         <el-input v-model="formData.username" :placeholder="$t('v.k0698')" />
@@ -32,7 +32,7 @@
       <el-form-item :label="$t('ui.accountQuota')" prop="accountCount">
         <el-input-number
           v-model="formData.accountCount"
-          :min="0"
+          :min="1"
           controls-position="right"
           :placeholder="$t('v.k0696')"
         />
@@ -44,6 +44,8 @@
           :placeholder="$t('v.k0741')"
           type="date"
           value-format="x"
+          :default-time="defaultExpireTime"
+          :disabled-date="disablePastDate"
         />
       </el-form-item>
       <el-form-item prop="website">
@@ -98,23 +100,43 @@ const formData = ref({
   packageId: undefined,
   contactName: undefined,
   contactMobile: undefined,
-  accountCount: undefined,
+  username: undefined,
+  accountCount: 10,
   expireTime: undefined,
   website: undefined,
   status: CommonStatusEnum.ENABLE
 })
 const formRules = reactive({
   name: [{ required: true, message: '租户名不能为空', trigger: 'blur' }],
-  packageId: [{ required: true, message: '租户套餐不能为空', trigger: 'blur' }],
+  packageId: [{ required: true, message: '租户套餐不能为空', trigger: 'change' }],
   contactName: [{ required: true, message: '联系人不能为空', trigger: 'blur' }],
-  status: [{ required: true, message: '租户状态不能为空', trigger: 'blur' }],
-  accountCount: [{ required: true, message: '账号额度不能为空', trigger: 'blur' }],
-  expireTime: [{ required: true, message: '过期时间不能为空', trigger: 'blur' }],
-  website: [{ required: true, message: '绑定域名不能为空', trigger: 'blur' }],
-  username: [{ required: true, message: '邮箱登录账号不能为空', trigger: 'blur' }]
+  contactMobile: [
+    {
+      pattern: /^1[3-9]\d{9}$/,
+      message: '请输入正确的手机号码',
+      trigger: 'blur'
+    }
+  ],
+  status: [{ required: true, message: '租户状态不能为空', trigger: 'change' }],
+  accountCount: [
+    { required: true, message: '账号额度不能为空', trigger: 'blur' },
+    { type: 'number', min: 1, message: '账号额度不能小于 1', trigger: 'blur' }
+  ],
+  expireTime: [{ required: true, message: '过期时间不能为空', trigger: 'change' }],
+  username: [
+    { required: true, message: '邮箱登录账号不能为空', trigger: ['blur', 'change'] },
+    { type: 'email', message: '请输入正确的邮箱账号地址', trigger: ['blur', 'change'] }
+  ]
 })
 const formRef = ref() // 表单 Ref
 const packageList = ref([]) // 租户套餐
+const defaultExpireTime = new Date(2000, 1, 1, 23, 59, 59)
+const disablePastDate = (time: Date) => {
+  if (formType.value !== 'create') return false
+  const todayStart = new Date()
+  todayStart.setHours(0, 0, 0, 0)
+  return time.getTime() < todayStart.getTime()
+}
 
 /** 打开弹窗 */
 const open = async (type: string, id?: number) => {
@@ -122,17 +144,24 @@ const open = async (type: string, id?: number) => {
   dialogTitle.value = t('action.' + type)
   formType.value = type
   resetForm()
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
-      formData.value = await TenantApi.getTenant(id)
-    } finally {
-      formLoading.value = false
+  formLoading.value = true
+  try {
+    const packages = await TenantPackageApi.getTenantPackageList()
+    let currentPkgId: number | undefined
+    if (id) {
+      const detail = await TenantApi.getTenant(id)
+      formData.value = detail
+      currentPkgId = detail?.packageId
     }
+    // 创建时仅展示启用套餐；编辑时保留当前已选套餐以免回显异常
+    packageList.value = (packages || []).filter(
+      (item) => item.status === undefined || item.status === CommonStatusEnum.ENABLE || item.id === currentPkgId
+    )
+  } catch {
+    message.error('加载租户或套餐数据失败，请重试')
+  } finally {
+    formLoading.value = false
   }
-  // 加载套餐列表
-  packageList.value = await TenantPackageApi.getTenantPackageList()
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗
 
@@ -140,13 +169,36 @@ defineExpose({ open }) // 提供 open 方法，用于打开弹窗
 const emit = defineEmits(['success']) // 定义 success 事件，用于操作成功后的回调
 const submitForm = async () => {
   // 校验表单
-  if (!formRef) return
-  const valid = await formRef.value.validate()
-  if (!valid) return
+  if (!formRef.value) return
+  try {
+    const valid = await formRef.value.validate()
+    if (!valid) return
+  } catch {
+    return
+  }
   // 提交请求
   formLoading.value = true
   try {
-    const data = formData.value as unknown as TenantApi.TenantVO
+    const data = {
+      ...formData.value,
+      name: typeof formData.value.name === 'string' ? formData.value.name.trim() : formData.value.name,
+      contactName:
+        typeof formData.value.contactName === 'string'
+          ? formData.value.contactName.trim()
+          : formData.value.contactName,
+      contactMobile:
+        typeof formData.value.contactMobile === 'string'
+          ? formData.value.contactMobile.trim()
+          : formData.value.contactMobile,
+      username:
+        typeof formData.value.username === 'string'
+          ? formData.value.username.trim().toLowerCase()
+          : formData.value.username,
+      website:
+        typeof formData.value.website === 'string'
+          ? formData.value.website.trim()
+          : formData.value.website
+    } as unknown as TenantApi.TenantVO
     if (formType.value === 'create') {
       await TenantApi.createTenant(data)
       message.success(t('common.createSuccess'))
@@ -170,7 +222,8 @@ const resetForm = () => {
     packageId: undefined,
     contactName: undefined,
     contactMobile: undefined,
-    accountCount: undefined,
+    username: undefined,
+    accountCount: 10,
     expireTime: undefined,
     website: undefined,
     status: CommonStatusEnum.ENABLE

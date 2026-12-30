@@ -3,7 +3,7 @@
     :close-on-click-modal="false"
     class="le-drawer local-launch_drawer-wrap"
     :model-value="modelValue"
-    :size="isFullscreen ? '100%' : '80%'"
+    :size="isFullscreen ? '100%' : (isPaperTheme ? '92%' : '80%')"
     append-to-body
     @update:model-value="updateModelValue"
   >
@@ -13,7 +13,12 @@
           <span class="text-base font-semibold text-slate-800">{{ record.processName }}</span>
           <el-tag size="small" type="primary" effect="light">{{ $t('ui.startApproval') }}</el-tag>
         </div>
-        <WindowZoomToggle v-model="isFullscreen" />
+        <div class="flex items-center gap-2">
+          <el-button v-if="isPaperTheme" size="small" type="primary" plain @click="showFlowDrawer = true">
+            {{ $t('bpm.k0472') }} ({{ processTimelineList.length }})
+          </el-button>
+          <WindowZoomToggle v-model="isFullscreen" />
+        </div>
       </div>
     </template>
     <div v-if="validateForm.loading" v-loading="true" class="local_loading"></div>
@@ -30,13 +35,13 @@
       <el-checkbox v-model="launchUrgent" class="shrink-0">{{ $t('bpm.k0241') }}</el-checkbox>
     </div>
     <div class="info-wrap grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="lg:col-span-7">
+      <div :class="isPaperTheme ? 'lg:col-span-12' : 'lg:col-span-7'">
         <el-divider content-position="left">{{ record.processName }}表单</el-divider>
         <div class="self-Everright-formEditor">
           <er-form-preview ref="EReditorRef" :is-show-complete-button="false" :file-upload-u-r-i="uploadFileApi" />
         </div>
       </div>
-      <div class="lg:col-span-5">
+      <div v-if="!isPaperTheme" class="lg:col-span-5">
         <el-divider content-position="left">{{ $t('bpm.k0472') }}</el-divider>
         <el-timeline class="timeline-wrap">
         <el-timeline-item v-for="(v, index) in processTimelineList" :key="index">
@@ -86,6 +91,52 @@
       <el-button :disabled="validateForm.loading" type="primary" style="margin-left: 8px" @click="onSubmit(false)">{{ $t('ui.confirm') }}</el-button>
     </template>
   </el-drawer>
+  <!-- 纸质公文表单模式下，审批流程以右侧抽屉侧滑展示，避免长表单底部反复滚动 -->
+  <el-drawer
+    v-model="showFlowDrawer"
+    :title="$t('bpm.k0472')"
+    size="420px"
+    append-to-body
+  >
+    <el-timeline class="timeline-wrap">
+      <el-timeline-item v-for="(v, index) in processTimelineList" :key="index">
+        <template v-if="v.conditionNodes">
+          <el-radio-group v-model="processChecked[v.nodeKey]" size="small">
+            <el-radio-button v-for="c of v.conditionNodes" :key="c.nodeKey" :value="c.nodeKey">{{ c.nodeName }}</el-radio-button>
+          </el-radio-group>
+        </template>
+        <template v-else>
+          <div style="padding-bottom: 6px">{{ v.nodeName }}</div>
+          <span v-if="v.type === 5" class="text-gray-500">调用子流程 [ {{ v.callProcess?.split?.(':')?.[1] || '' }} ]</span>
+          <div v-if="assigneeMap[v.nodeKey]" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+            <template v-if="assigneeMap[v.nodeKey].type === 1">
+              <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" :content="$t('ui.addUser')" placement="left">
+                <el-button style="width: 32px" @click="selectHandler(v.nodeKey, 1)">
+                  <svg-icon style="font-size: 18px" icon-class="flow-user-add" />
+                </el-button>
+              </el-tooltip>
+              <FlowNodeAvatar v-for="(item, idx) in assigneeMap[v.nodeKey].assignees" :key="idx" :id="item.id" :name="item.name" :avatar="item.avatar || ''" style="margin-top: 5px" />
+            </template>
+            <template v-else>
+              <el-tooltip v-if="!assigneeMap[v.nodeKey].disabled" :content="$t('bpm.k0940')" placement="left">
+                <el-button style="width: 32px" @click="selectHandler(v.nodeKey, 3)">
+                  <svg-icon style="font-size: 18px" icon-class="flow-group-add" />
+                </el-button>
+              </el-tooltip>
+              <FlowNodeAvatar v-for="(item, index) in assigneeMap[v.nodeKey].assignees" :key="index" :name="item.name" style="margin-top: 5px">
+                <template #avatar>
+                  <svg-icon icon-class="flow-group" color="#fff" />
+                </template>
+              </FlowNodeAvatar>
+            </template>
+          </div>
+          <div v-else-if="assigneeDesc[v.nodeKey]">
+            <el-tag>{{ assigneeDesc[v.nodeKey] }}</el-tag>
+          </div>
+        </template>
+      </el-timeline-item>
+    </el-timeline>
+  </el-drawer>
   <!--  选择人员/角色-->
   <use-select ref="useSelectRef" v-bind="active_selectOpts" @update:selected="updateActive_assigneeMap"/>
 </template>
@@ -104,6 +155,8 @@
   import { getUploadUrl } from '@/utils/upload';
   import WindowZoomToggle from '@/components/flowComponents/scWorkflow/components/WindowZoomToggle.vue';
   const isFullscreen = ref(false);
+  const isPaperTheme = ref(false);
+  const showFlowDrawer = ref(false);
   const uploadFileApi = ref(getUploadUrl());
   const EReditorRef = ref();
   // 流程标题 / 紧急程度
@@ -448,27 +501,37 @@
         }
         const formConfig = modelContent_config?.extendConfig?.formConfig || [];
         cur_formStructure = formStructure; // 存储一份
-        const newFields = (cur_formStructure as any)?.fields || [];
-        let idx = 0;
-        while (idx < newFields.length) {
-          const _field = newFields[idx];
-          const matchingFormItem = formConfig.find((formItem) => formItem.id == _field.id);
+        isPaperTheme.value = (cur_formStructure as any)?.config?.pc?.formTheme === 'paper';
+        const hiddenIds = new Set(
+          formConfig.filter((fi: any) => fi && fi.opera === '2' && fi.id != null).map((fi: any) => String(fi.id))
+        );
+        const filterLayoutNodes = (nodes: any[]): any[] =>
+          (Array.isArray(nodes) ? nodes : []).filter((node: any) => {
+            if (!node) return false;
+            if (node.id != null && hiddenIds.has(String(node.id))) return false;
+            ['list', 'rows', 'columns', 'children'].forEach((k) => {
+              if (Array.isArray(node[k])) node[k] = filterLayoutNodes(node[k]);
+            });
+            return true;
+          });
+        const newFields = ((cur_formStructure as any)?.fields || []).filter((_field: any) => {
+          const matchingFormItem = formConfig.find((formItem: any) => String(formItem.id) == String(_field.id));
           if (matchingFormItem) {
             if (matchingFormItem.opera === '2') {
-              _field.options.hidden = true;
-            } else {
-              _field.opera = matchingFormItem.opera;
-              if (matchingFormItem.required === true && matchingFormItem.opera === '1') {
-                _field.options.required = true;
-              }
-              // '0': 只读 '1': 编辑 '2': 隐藏
-              _field.options.disabled = ['0', '1'].indexOf(matchingFormItem.opera) > -1 ? !Number(matchingFormItem.opera) : false;
+              return false;
             }
+            _field.opera = matchingFormItem.opera;
+            if (matchingFormItem.required === true && matchingFormItem.opera === '1') {
+              _field.options.required = true;
+            }
+            // '0': 只读 '1': 编辑 '2': 隐藏
+            _field.options.disabled = ['0', '1'].indexOf(matchingFormItem.opera) > -1 ? !Number(matchingFormItem.opera) : false;
           }
-          idx++;
-        }
+          return true;
+        });
         cur_formStructure = {
           ...cur_formStructure,
+          list: filterLayoutNodes((cur_formStructure as any)?.list || []),
           fields: newFields,
         };
 

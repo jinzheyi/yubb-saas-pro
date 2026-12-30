@@ -102,6 +102,13 @@ public interface AdminUserService {
     void updateUserStatus(Long id, Integer status);
 
     /**
+     * 重新发送成员加入邀请（仅限待确认状态）
+     *
+     * @param id 用户编号
+     */
+    void resendInvite(Long id);
+
+    /**
      * 更新用户登录选择部门
      * @param id 用户id
      * @param deptId 部门id

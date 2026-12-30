@@ -438,6 +438,21 @@
                 </div>
               </el-form-item>
 
+              <el-form-item label="审批电子签章" style="margin-bottom: 24px">
+                <div class="w-full space-y-2">
+                  <el-radio-group v-model="signatureConfig.signatureMode" size="small">
+                    <el-radio-button value="none">不启用</el-radio-button>
+                    <el-radio-button value="optional">可选签章</el-radio-button>
+                    <el-radio-button value="required">强制签章</el-radio-button>
+                  </el-radio-group>
+                  <div v-if="signatureConfig.signatureMode !== 'none'">
+                    <el-checkbox v-model="signatureConfig.autoUseDefaultSignature">
+                      审批时自动带出个人默认电子签章
+                    </el-checkbox>
+                  </div>
+                </div>
+              </el-form-item>
+
               <el-form-item :label="$t('bpm.k1461')" style="margin-bottom: 28px">
                 <el-radio-group v-model="form.rejectStrategy">
                   <el-radio v-for="v of rejectStrategy_options" :key="v.value" :value="v.value">{{ $t(v.label) }}</el-radio>
@@ -585,6 +600,10 @@ import { bt } from '@/utils/bpmI18n'
           confidenceThreshold: 0.8,
           fallbackStrategy: 'MANUAL',
           promptTemplate: '',
+        },
+        signatureConfig: {
+          signatureMode: 'none',
+          autoUseDefaultSignature: true,
         },
         parentFormStructure: {},
         subFormStructure: {},
@@ -743,6 +762,10 @@ import { bt } from '@/utils/bpmI18n'
           confidenceThreshold: savedAi.confidenceThreshold ?? 0.8,
           fallbackStrategy: savedAi.fallbackStrategy || 'MANUAL',
           promptTemplate: savedAi.promptTemplate || '',
+        };
+        this.signatureConfig = {
+          signatureMode: this.form.extendConfig?.signatureMode || 'none',
+          autoUseDefaultSignature: this.form.extendConfig?.autoUseDefaultSignature !== false,
         };
 
         const operateTable = [];
@@ -976,6 +999,11 @@ import { bt } from '@/utils/bpmI18n'
             delete _form.extendConfig.subFormConfigs;
           }
         }
+        _form.extendConfig = {
+          ...(_form.extendConfig || {}),
+          signatureMode: this.signatureConfig?.signatureMode || 'none',
+          autoUseDefaultSignature: this.signatureConfig?.autoUseDefaultSignature !== false,
+        };
         this.emit(_form);
         this.drawer = false;
       },

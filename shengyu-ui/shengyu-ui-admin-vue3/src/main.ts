@@ -16,6 +16,9 @@ import { setupGlobCom } from '@/components'
 // 引入 element-plus
 import { setupElementPlus } from '@/plugins/elementPlus'
 
+// 引入 vant（移动端表单预览与同源 H5 表单引擎使用）
+import { setupVant } from '@/plugins/vant'
+
 // 引入 Semi Design 视觉风格主题（覆盖 Element Plus 默认样式，实测用，可随时回退）
 import { createSemiTheme } from 'advance-semi-theme/element'
 import 'advance-semi-theme/element/styles'
@@ -55,6 +58,8 @@ const setupAll = async () => {
   setupGlobCom(app)
 
   setupElementPlus(app)
+
+  setupVant(app)
 
   // 应用 Semi Design 视觉风格（实测接入，覆盖 Element Plus 默认样式）
   app.use(createSemiTheme())

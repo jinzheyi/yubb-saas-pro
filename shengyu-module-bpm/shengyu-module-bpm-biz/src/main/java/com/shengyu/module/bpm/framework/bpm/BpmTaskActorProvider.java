@@ -4,10 +4,10 @@ import cn.hutool.core.text.CharSequenceUtil;
 import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.collection.CollUtil;
 import com.shengyu.framework.bpm.core.BpmConstants;
-import com.shengyu.framework.bpm.core.FlowDataTransfer;
+import com.shengyu.framework.bpm.core.BpmDataTransfer;
 import com.shengyu.framework.bpm.core.TaskActorProvider;
 import com.shengyu.framework.bpm.common.util.BpmAssert;
-import com.shengyu.framework.bpm.common.util.FlowObjectUtils;
+import com.shengyu.framework.bpm.common.util.BpmObjectUtils;
 import com.shengyu.framework.bpm.core.core.Execution;
 import com.shengyu.framework.bpm.core.core.BpmCreator;
 import com.shengyu.framework.bpm.common.enums.ActorType;
@@ -40,7 +40,7 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-public class FlowTaskActorProvider implements TaskActorProvider {
+public class BpmTaskActorProvider implements TaskActorProvider {
 
     @Resource
     private BpmSystemUserHelper bpmSystemUserHelper;
@@ -50,16 +50,16 @@ public class FlowTaskActorProvider implements TaskActorProvider {
     private AdminUserApi adminUserApi;
 
     @Override
-    public boolean isAllowed(NodeModel nodeModel, BpmCreator flowCreator) {
+    public boolean isAllowed(NodeModel nodeModel, BpmCreator bpmCreator) {
         List<NodeAssignee> nodeAssigneeList = nodeModel.getNodeAssigneeList();
-        if (FlowObjectUtils.isNotEmpty(nodeAssigneeList)) {
+        if (BpmObjectUtils.isNotEmpty(nodeAssigneeList)) {
             if (NodeSetType.specifyMembers.eq(nodeModel.getSetType())) {
-                return nodeAssigneeList.stream().anyMatch(t -> Objects.equals(t.getId(), flowCreator.getCreateId()));
+                return nodeAssigneeList.stream().anyMatch(t -> Objects.equals(t.getId(), bpmCreator.getCreateId()));
             }
             if (NodeSetType.role.eq(nodeModel.getSetType())) {
                 List<String> roleIds = nodeModel.getNodeAssigneeList().stream().map(NodeAssignee::getId).collect(Collectors.toList());
                 List<String> userIds = bpmSystemUserHelper.getUserIdsByRoleIds(roleIds);
-                BpmAssert.isTrue(!userIds.contains(flowCreator.getCreateId()), "当前用户无操作权限");
+                BpmAssert.isTrue(!userIds.contains(bpmCreator.getCreateId()), "当前用户无操作权限");
             }
         }
         return true;
@@ -117,10 +117,10 @@ public class FlowTaskActorProvider implements TaskActorProvider {
             return Collections.emptyList();
         }
 
-        final BpmCreator flowCreator = execution.getBpmCreator();
+        final BpmCreator bpmCreator = execution.getBpmCreator();
         if (TaskType.major.eq(nodeType)) {
             // 发起人审批，经过 isAllowed 验证合法，直接返回当前执行人
-            return Collections.singletonList(BpmTaskActor.ofBpmCreator(flowCreator));
+            return Collections.singletonList(BpmTaskActor.ofBpmCreator(bpmCreator));
         }
 
         if (TaskType.approval.eq(nodeType)) {
@@ -142,16 +142,16 @@ public class FlowTaskActorProvider implements TaskActorProvider {
                 return getDepartmentHeadInfo(BpmCreator.of(fi.getCreateId(), fi.getCreateBy()), nodeModel, () -> "未找到任何发起人的部门负责人信息");
             } else if (NodeSetType.initiatorSelected.eq(nodeModel.getSetType())) {
                 // 4，发起人自选
-                Map<String, Object> modelData = FlowDataTransfer.get(BpmConstants.processDynamicAssignee);
-                if (FlowObjectUtils.isNotEmpty(modelData)) {
+                Map<String, Object> modelData = BpmDataTransfer.get(BpmConstants.processDynamicAssignee);
+                if (BpmObjectUtils.isNotEmpty(modelData)) {
                     DynamicAssignee dynamicAssignee = (DynamicAssignee) modelData.get(nodeModel.getNodeKey());
                     if (null != dynamicAssignee && CollUtil.isNotEmpty(dynamicAssignee.getAssigneeList())) {
                         return dynamicAssignee.getAssigneeList().stream().map(t -> {
-                            BpmTaskActor flwTaskActor = BpmTaskActor.ofNodeAssignee(t);
+                            BpmTaskActor bpmTaskActor = BpmTaskActor.ofNodeAssignee(t);
                             // 前端 1 用户 3 角色 转为后台对应0，用1，角
                             Integer type = dynamicAssignee.getType();
-                            flwTaskActor.setActorType(Objects.equals(3, type) ? ActorType.role.getValue() : ActorType.user.getValue());
-                            return flwTaskActor;
+                            bpmTaskActor.setActorType(Objects.equals(3, type) ? ActorType.role.getValue() : ActorType.user.getValue());
+                            return bpmTaskActor;
                         }).collect(Collectors.toList());
                     }
                 }
@@ -173,7 +173,7 @@ public class FlowTaskActorProvider implements TaskActorProvider {
         }
         //审批模型设置了处理人，比如角色设置了对应的角色数
         List<NodeAssignee> nodeAssigneeList = nodeModel.getNodeAssigneeList();
-        if (FlowObjectUtils.isNotEmpty(nodeAssigneeList)) {
+        if (BpmObjectUtils.isNotEmpty(nodeAssigneeList)) {
 
             if (null == nodeModel.getSetType()
 
@@ -246,7 +246,7 @@ public class FlowTaskActorProvider implements TaskActorProvider {
     /**
      * 非正常创建任务处理逻辑，默认抛出异
      *
-     * @param flwTask     当前任务
+     * @param bpmTask     当前任务
      * @param performType 任务参与类型 {@link PerformType}
      * @param taskActors  任务参与者?
      * @param execution   执行对象 {@link Execution}
@@ -254,14 +254,14 @@ public class FlowTaskActorProvider implements TaskActorProvider {
      * @return 返回 true 不再创建任务，返false 解决异常补充回写 taskActors 信息
      */
     @Override
-    public boolean abnormal(BpmTask flwTask, PerformType performType, List<BpmTaskActor> taskActors,
+    public boolean abnormal(BpmTask bpmTask, PerformType performType, List<BpmTaskActor> taskActors,
       Execution execution, NodeModel nodeModel) {
         // 没有人员时配置了允许自动通过
         if (BooleanUtil.isTrue(nodeModel.getAllowInitiatorSelectedPass())) {
             return true;
         }
-        BpmAssert.illegal("taskActors cannot be empty. taskName = " + flwTask.getTaskName() + ", taskKey = " +
-          flwTask.getTaskKey() + ", performType = " + performType.getValue());
+        BpmAssert.illegal("taskActors cannot be empty. taskName = " + bpmTask.getTaskName() + ", taskKey = " +
+          bpmTask.getTaskKey() + ", performType = " + performType.getValue());
         return true;
     }
 
@@ -285,16 +285,16 @@ public class FlowTaskActorProvider implements TaskActorProvider {
             return flwTaskActorList;
         }
         List<BpmTaskActor> flwTaskActorUserList = new ArrayList<>();
-        flwTaskActorList.forEach(flwTaskActor -> {
-            Long deptId = bpmSystemUserHelper.parseLong(flwTaskActor.getActorId());
+        flwTaskActorList.forEach(bpmTaskActor -> {
+            Long deptId = bpmSystemUserHelper.parseLong(bpmTaskActor.getActorId());
             if (deptId != null) {
                 List<AdminUserRespDTO> users = adminUserApi.getUserListByDeptIds(Collections.singletonList(deptId));
                 if (CollUtil.isNotEmpty(users)) {
                     List<BpmTaskActor> expanded = new ArrayList<>();
                     users.forEach(u -> expanded.add(
-                        BpmTaskActor.ofUser(String.valueOf(String.valueOf(flwTaskActor.getTenantId())), String.valueOf(u.getId()),
-                            u.getNickname() + "(" + flwTaskActor.getActorName() + ")")));
-                    assignSplitWeights(expanded, saveWeight ? flwTaskActor.getWeight() : null);
+                        BpmTaskActor.ofUser(String.valueOf(String.valueOf(bpmTaskActor.getTenantId())), String.valueOf(u.getId()),
+                            u.getNickname() + "(" + bpmTaskActor.getActorName() + ")")));
+                    assignSplitWeights(expanded, saveWeight ? bpmTaskActor.getWeight() : null);
                     flwTaskActorUserList.addAll(expanded);
                 }
             }
@@ -308,7 +308,7 @@ public class FlowTaskActorProvider implements TaskActorProvider {
     @Override
     public List<NodeAssignee> getNodeAssigneeList(NodeModel nodeModel, Execution execution) {
         List<NodeAssignee> nodeAssigneeList = nodeModel == null ? null : nodeModel.getNodeAssigneeList();
-        if (nodeModel == null || FlowObjectUtils.isEmpty(nodeAssigneeList) || !TaskType.cc.eq(nodeModel.getType())) {
+        if (nodeModel == null || BpmObjectUtils.isEmpty(nodeAssigneeList) || !TaskType.cc.eq(nodeModel.getType())) {
             return nodeAssigneeList;
         }
         if (NodeSetType.role.eq(nodeModel.getSetType())) {
@@ -388,21 +388,21 @@ public class FlowTaskActorProvider implements TaskActorProvider {
             return flwTaskActorList;
         }
         List<BpmTaskActor> flwTaskActorUserList = new ArrayList<>();
-        flwTaskActorList.forEach(flwTaskActor -> {
-            List<String> userIds = bpmSystemUserHelper.getUserIdsByRoleIds(Collections.singletonList(flwTaskActor.getActorId()));
+        flwTaskActorList.forEach(bpmTaskActor -> {
+            List<String> userIds = bpmSystemUserHelper.getUserIdsByRoleIds(Collections.singletonList(bpmTaskActor.getActorId()));
             List<AdminUserRespDTO> users = bpmSystemUserHelper.getUserList(userIds);
             List<BpmTaskActor> expanded = new ArrayList<>();
             users.forEach(u -> expanded.add(
-                BpmTaskActor.ofUser(String.valueOf(String.valueOf(flwTaskActor.getTenantId())), String.valueOf(u.getId()),
-                    u.getNickname() + "(" + flwTaskActor.getActorName() + ")")));
-            assignSplitWeights(expanded, saveWeight ? flwTaskActor.getWeight() : null);
+                BpmTaskActor.ofUser(String.valueOf(String.valueOf(bpmTaskActor.getTenantId())), String.valueOf(u.getId()),
+                    u.getNickname() + "(" + bpmTaskActor.getActorName() + ")")));
+            assignSplitWeights(expanded, saveWeight ? bpmTaskActor.getWeight() : null);
             flwTaskActorUserList.addAll(expanded);
         });
         return flwTaskActorUserList;
     }
 
-    private List<BpmTaskActor> getDepartmentHeadInfo(BpmCreator flowCreator, NodeModel nodeModel, Supplier<String> supplier) {
-        AdminUserRespDTO user = bpmSystemUserHelper.getUser(flowCreator.getCreateId());
+    private List<BpmTaskActor> getDepartmentHeadInfo(BpmCreator bpmCreator, NodeModel nodeModel, Supplier<String> supplier) {
+        AdminUserRespDTO user = bpmSystemUserHelper.getUser(bpmCreator.getCreateId());
         if (user == null || user.getDeptId() == null) {
             BpmAssert.isTrue(true, "流程创建者没有部门信息，无法找到部门负责人或分管领导");
         }
@@ -430,7 +430,7 @@ public class FlowTaskActorProvider implements TaskActorProvider {
         Map<String, Object> args = execution.getArgs() != null ? execution.getArgs() : Collections.emptyMap();
         List<Long> userIds = new ArrayList<>();
         List<NodeAssignee> nodeAssigneeList = nodeModel.getNodeAssigneeList();
-        if (FlowObjectUtils.isEmpty(nodeAssigneeList)) {
+        if (BpmObjectUtils.isEmpty(nodeAssigneeList)) {
             return Collections.emptyList();
         }
         for (NodeAssignee assignee : nodeAssigneeList) {

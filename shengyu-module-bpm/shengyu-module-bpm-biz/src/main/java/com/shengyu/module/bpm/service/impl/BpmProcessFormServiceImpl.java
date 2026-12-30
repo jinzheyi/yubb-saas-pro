@@ -1,6 +1,6 @@
 package com.shengyu.module.bpm.service.impl;
 
-import com.shengyu.module.bpm.framework.bpm.FlowForm;
+import com.shengyu.module.bpm.framework.bpm.BpmFormHelper;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmProcessFormVO;
 import com.shengyu.framework.bpm.core.BpmEngine;
 import com.shengyu.framework.bpm.core.entity.BpmHisInstance;
@@ -28,16 +28,27 @@ public class BpmProcessFormServiceImpl extends BaseServiceImpl<BpmProcessFormExt
     @Override
     public boolean saveForm(Long instanceId, String content) {
         // 校验表单参数
-        FlowForm.validateProcessForm(content);
-        Long fiId = this.getParentInstanceId(bpmEngine.queryService().getHistInstance(instanceId));
-        if (null == fiId) {
+        BpmFormHelper.validateProcessForm(content);
+        if (instanceId == null) {
             return false;
         }
-        BpmProcessForm fpf = this.getByInstanceId(fiId);
+        BpmHisInstance hist = bpmEngine.queryService().getHistInstance(instanceId);
+        // 独立子流程表单隔离：若当前实例已存在自身表单记录，或为子流程且携带独立 formStructure，则写入自身实例 ID，避免覆盖主流程表单
+        Long targetInstanceId = instanceId;
+        BpmProcessForm selfForm = this.getByInstanceId(instanceId);
+        if (selfForm == null && hist != null && hist.getParentInstanceId() != null) {
+            boolean hasOwnStructure = content != null && content.contains("\"formStructure\"");
+            if (!hasOwnStructure) {
+                Long parentId = this.getParentInstanceId(hist);
+                if (parentId != null) {
+                    targetInstanceId = parentId;
+                }
+            }
+        }
+        BpmProcessForm fpf = targetInstanceId.equals(instanceId) ? selfForm : this.getByInstanceId(targetInstanceId);
         if (null == fpf) {
-            // 保存表单内容（统一挂载在顶级父流程实例 ID 上，与读取口径保持一致）
             fpf = new BpmProcessForm();
-            fpf.setInstanceId(fiId);
+            fpf.setInstanceId(targetInstanceId);
             fpf.setContent(content);
             return super.save(fpf);
         }
@@ -75,12 +86,20 @@ public class BpmProcessFormServiceImpl extends BaseServiceImpl<BpmProcessFormExt
 
     @Override
     public String getFormContentByBpmHisInstance(BpmHisInstance fhi) {
-        Long instanceId = this.getParentInstanceId(fhi);
-        if (null == instanceId) {
+        if (fhi == null || fhi.getId() == null) {
             return null;
         }
-        BpmProcessForm flwProcessForm = this.getByInstanceId(instanceId);
-        return null == flwProcessForm ? null : flwProcessForm.getContent();
+        // 优先读取当前实例自身表单（支持独立表单子流程），不存在时再回退读取顶级父流程表单
+        BpmProcessForm selfForm = this.getByInstanceId(fhi.getId());
+        if (selfForm != null) {
+            return selfForm.getContent();
+        }
+        Long rootInstanceId = this.getParentInstanceId(fhi);
+        if (null == rootInstanceId || rootInstanceId.equals(fhi.getId())) {
+            return null;
+        }
+        BpmProcessForm parentForm = this.getByInstanceId(rootInstanceId);
+        return null == parentForm ? null : parentForm.getContent();
     }
 
     @Override
@@ -98,9 +117,9 @@ public class BpmProcessFormServiceImpl extends BaseServiceImpl<BpmProcessFormExt
 
     @Override
     public Map<String, Object> getArgsByInstanceId(Long instanceId) {
-        BpmProcessForm flwProcessForm = this.getByInstanceId(instanceId);
-        if (null != flwProcessForm) {
-            return FlowForm.convertArgs(flwProcessForm.getContent());
+        BpmProcessForm bpmProcessForm = this.getByInstanceId(instanceId);
+        if (null != bpmProcessForm) {
+            return BpmFormHelper.convertArgs(bpmProcessForm.getContent());
         }
         return new HashMap<>();
     }

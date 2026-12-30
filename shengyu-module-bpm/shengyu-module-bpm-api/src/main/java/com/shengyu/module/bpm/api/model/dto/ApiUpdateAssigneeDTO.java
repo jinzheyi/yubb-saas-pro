@@ -1,6 +1,6 @@
 package com.shengyu.module.bpm.api.model.dto;
 
-import com.shengyu.framework.bpm.common.dto.FlowAssignee;
+import com.shengyu.framework.bpm.common.dto.BpmAssignee;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
 import jakarta.validation.constraints.NotNull;
@@ -23,17 +23,17 @@ public class ApiUpdateAssigneeDTO {
     /**
      * 动、分配处理人
      * 示例：设置节点审批人
-     *         Map<String, FlowAssignee> assigneeMap = new HashMap<>();
-     *         FlowAssignee assignee = new FlowAssignee();
+     *         Map<String, BpmAssignee> assigneeMap = new HashMap<>();
+     *         BpmAssignee assignee = new BpmAssignee();
      *         assignee.setType(ActorType.user.getValue());
      *         List<NodeAssignee> assigneeList = new ArrayList<>();
-     *         assigneeList.add(NodeAssignee.ofBpmCreator(FlowUser.of("c3adacc1-163c-4ad5-8fa7-72972ae7d5ae", "陈东)));
+     *         assigneeList.add(NodeAssignee.ofBpmCreator(BpmUser.of("c3adacc1-163c-4ad5-8fa7-72972ae7d5ae", "陈东)));
      *         assignee.setAssigneeList(assigneeList);
      *         assigneeMap.put("flk1754902381649", assignee);
      *         dto.setAssigneeMap(assigneeMap);
      */
     @Schema(description = "动、分配处理人员、不用全改，按需调整")
-    private Map<String, FlowAssignee> assigneeMap;
+    private Map<String, BpmAssignee> assigneeMap;
 
 }
 

@@ -2,7 +2,7 @@ package com.shengyu.module.bpm.controller.admin;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.shengyu.framework.common.pojo.CommonResult;
-import com.shengyu.module.bpm.framework.bpm.FlowHelper;
+import com.shengyu.module.bpm.framework.bpm.BpmHelper;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BatchExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ManualCirculateDTO;
@@ -183,19 +183,19 @@ public class ProcessTaskController extends ApiController {
     //@RequiresPermissions("flw:processTask:reclaim")
     @PostMapping("/reclaim")
     public CommonResult<Boolean> reclaim(@Validated @RequestBody TaskReclaimDTO dto) {
-        return CommonResult.success(processTaskService.reclaim(dto, FlowHelper.getBpmCreator(), false));
+        return CommonResult.success(processTaskService.reclaim(dto, BpmHelper.getBpmCreator(), false));
     }
     @Operation(summary ="认领任务")
     //@RequiresPermissions("flw:processTask:resume")
     @PostMapping("/claim-{taskId}")
     public CommonResult<Boolean> claim(@PathVariable("taskId") Long taskId) {
-        return CommonResult.success(processTaskService.claim(taskId, FlowHelper.getBpmCreator(), false));
+        return CommonResult.success(processTaskService.claim(taskId, BpmHelper.getBpmCreator(), false));
     }
     @Operation(summary ="流程实例撤销（用于错误发起审批申请，发起人主动撤销）")
     //@RequiresPermissions("flw:processTask:revoke")
     @PostMapping("/revoke")
     public CommonResult<Boolean> revoke(@Validated @RequestBody ProcessApprovalDTO dto) {
-        return CommonResult.success(processTaskService.revoke(dto, FlowHelper.getBpmCreator(), false));
+        return CommonResult.success(processTaskService.revoke(dto, BpmHelper.getBpmCreator(), false));
     }
     @Operation(summary ="转交任务")
     //@RequiresPermissions("flw:processTask:transfer")

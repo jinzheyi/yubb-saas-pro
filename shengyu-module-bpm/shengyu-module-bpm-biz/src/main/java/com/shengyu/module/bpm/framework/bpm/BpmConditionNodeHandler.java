@@ -13,25 +13,25 @@ import cn.hutool.core.map.MapUtil;
 import org.springframework.stereotype.Component;
 
 @Component
-public class FlowConditionNodeHandler extends SimpleConditionNodeHandler {
+public class BpmConditionNodeHandler extends SimpleConditionNodeHandler {
 
     @Resource
-    private IBpmProcessFormService flwProcessFormService;
+    private IBpmProcessFormService bpmProcessFormService;
 
     @Override
     public Map<String, Object> getArgs(BpmContext bpmContext, Execution execution, NodeModel nodeModel) {
-        BpmInstance flwInstance = execution.getBpmInstance();
-        if (null != flwInstance) {
+        BpmInstance bpmInstance = execution.getBpmInstance();
+        if (null != bpmInstance) {
             NodeModel parentNode = nodeModel.getParentNode();
             if (null != parentNode && parentNode.triggerNode() && Objects.equals(2, parentNode.getTriggerType())) {
-                Map<String, Object> formArgs = flwProcessFormService.getArgsByInstanceId(flwInstance.getId());
+                Map<String, Object> formArgs = bpmProcessFormService.getArgsByInstanceId(bpmInstance.getId());
                 if (MapUtil.isNotEmpty(execution.getArgs())) {
                     formArgs.putAll(execution.getArgs());
                 }
                 return formArgs;
             }
         }
-        return FlowForm.flowArgs(execution.getArgs());
+        return BpmFormHelper.flowArgs(execution.getArgs());
     }
 }
 

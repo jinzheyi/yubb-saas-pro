@@ -6,6 +6,8 @@ import 'package:shengyu_ui_admin_im/app/router/route_args/file_preview_route_arg
 import 'package:shengyu_ui_admin_im/app/router/route_paths.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_signature_pad_dialog.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/presentation/widgets/workbench_ui_kit.dart';
 
@@ -320,20 +322,76 @@ class BpmTimeline extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        [
+                      Row(
+                        children: [
                           if (item.operatorName != null &&
-                              item.operatorName!.isNotEmpty)
-                            item.operatorName!,
-                          if (item.operateTime != null &&
-                              item.operateTime!.isNotEmpty)
-                            item.operateTime!,
-                        ].join(' · '),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: ThemeColors.emptyText(context),
-                        ),
+                              item.operatorName!.isNotEmpty) ...[
+                            AppAvatar(
+                              name: item.operatorName!,
+                              avatarUrl: item.operatorAvatar,
+                              seed: item.operatorName,
+                              size: 20,
+                              borderRadius: 10,
+                              fontSize: 10,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: Text(
+                              [
+                                if (item.operatorName != null &&
+                                    item.operatorName!.isNotEmpty)
+                                  item.operatorName!,
+                                if (item.operatorDeptName != null &&
+                                    item.operatorDeptName!.isNotEmpty)
+                                  item.operatorDeptName!,
+                                if (item.operateTime != null &&
+                                    item.operateTime!.isNotEmpty)
+                                  item.operateTime!,
+                              ].join(' · '),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: ThemeColors.emptyText(context),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                      if (item.signatureUrl != null &&
+                          item.signatureUrl!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '签章：',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: ThemeColors.textSecondary(context),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: BpmSignatureImage(
+                                  url: item.signatureUrl!,
+                                  height: 32,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (item.receivers.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Text(
+                            '接收人：${item.receivers.join('、')}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: ThemeColors.textSecondary(context),
+                            ),
+                          ),
+                        ),
                       if (item.ccUsers.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),

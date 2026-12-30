@@ -52,7 +52,7 @@ public class TaskApprovalDTO {
 
     @Schema(description = "操作者（仅限服务端内部/OpenAPI 注入，禁止客户端 HTTP JSON 伪造）", hidden = true)
     @com.fasterxml.jackson.annotation.JsonIgnore
-    private BpmCreator flowCreator;
+    private BpmCreator bpmCreator;
 
     @Schema(description = "是否重新提交")
     private boolean resubmit = false;
@@ -62,6 +62,9 @@ public class TaskApprovalDTO {
 
     @Schema(description = "节点附加子表单填报数据 JSON（包含结构与值快照）")
     private String nodeSubFormData;
+
+    @Schema(description = "审批手写签名/签章图片 URL")
+    private String signatureUrl;
 
 }
 

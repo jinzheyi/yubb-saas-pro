@@ -13,7 +13,7 @@ import com.shengyu.framework.bpm.core.entity.BpmInstance;
 import com.shengyu.framework.bpm.core.entity.BpmTask;
 import com.shengyu.framework.bpm.core.model.NodeModel;
 import com.shengyu.framework.bpm.core.model.ProcessModel;
-import com.shengyu.framework.bpm.core.spring.adaptive.FlowJacksonHandler;
+import com.shengyu.framework.bpm.core.spring.adaptive.BpmJacksonHandler;
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.module.bpm.dal.dataobject.BpmTriggerLog;
 import com.shengyu.module.bpm.dal.mysql.BpmTaskExtMapper;
@@ -51,7 +51,7 @@ import static org.mockito.Mockito.*;
  */
 class BpmW5ReliabilityTest {
 
-    private FlowTaskTrigger trigger;
+    private BpmTaskTrigger trigger;
     private BpmTriggerLogMapper logMapper;
     private BpmTaskExtMapper taskExtMapper;
     private BpmEngine engine;
@@ -59,7 +59,7 @@ class BpmW5ReliabilityTest {
 
     @BeforeAll
     static void init() {
-        BpmContext.setFlowJsonHandler(new FlowJacksonHandler());
+        BpmContext.setBpmJsonHandler(new BpmJacksonHandler());
         org.apache.ibatis.builder.MapperBuilderAssistant assistant = new org.apache.ibatis.builder.MapperBuilderAssistant(
                 new com.baomidou.mybatisplus.core.MybatisConfiguration(), "");
         com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(assistant, BpmTriggerLog.class);
@@ -69,7 +69,7 @@ class BpmW5ReliabilityTest {
 
     @BeforeEach
     void setUp() {
-        trigger = new FlowTaskTrigger();
+        trigger = new BpmTaskTrigger();
         logMapper = mock(BpmTriggerLogMapper.class);
         taskExtMapper = mock(BpmTaskExtMapper.class);
         engine = mock(BpmEngine.class);
@@ -344,7 +344,7 @@ class BpmW5ReliabilityTest {
     @SuppressWarnings("unchecked")
     void postHandlerOverloadShouldDispatchWithActionType() {
         BpmNodeHandlerExecutor executor = new BpmNodeHandlerExecutor();
-        FlowTaskTrigger mockTrigger = mock(FlowTaskTrigger.class);
+        BpmTaskTrigger mockTrigger = mock(BpmTaskTrigger.class);
         BpmEngine mockEngine = mock(BpmEngine.class);
         QueryService queryService = mock(QueryService.class);
         when(mockEngine.queryService()).thenReturn(queryService);
@@ -364,7 +364,7 @@ class BpmW5ReliabilityTest {
         BpmExtInstance ext = new BpmExtInstance();
         ext.setModelContent(BpmContext.toJson(model));
         when(queryService.getExtInstance(100L)).thenReturn(ext);
-        ReflectionTestUtils.setField(executor, "flowTaskTrigger", mockTrigger);
+        ReflectionTestUtils.setField(executor, "bpmTaskTrigger", mockTrigger);
         ReflectionTestUtils.setField(executor, "bpmEngine", mockEngine);
 
         executor.executePostHandlers(100L, "n1", 88L, "jump");

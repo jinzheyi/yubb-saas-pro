@@ -6,7 +6,7 @@
 
 - `shengyu-core` 全部模块版本：`1.0.1` → `1.1.0`（`shengyu-core-bom` 统一管理）。
 - 业务系统 `shengyu-dependencies/pom.xml`：`<shengyu.core.version>1.1.0</shengyu.core.version>`。
-- 已移除无用的 `flowlong.version` 属性与历史 `flowLong*` 命名（core 源码内无残留）。
+- 已移除无用的 `bpm.version` 属性与历史 `bpm*` 命名（core 源码内无残留）。
 
 ## 2. 核心 SPI 一览
 
@@ -80,7 +80,7 @@ shengyu:
 - `BpmProcessServiceImpl.checkProcessModel` 追加 `ProcessModelValidator` 校验
 - `BpmTimerTaskJob implements BpmTriggerScanSpi`
 - `application.yaml` 增加 `shengyu.bpm.spi.biz-driven=true`、`shengyu.bpm.scheduler.enabled=false`
-- W11 已清理业务侧 `flowLongEngine`/`flowLongContext` 历史命名（89 处，含测试反射字段名），统一为 `bpmEngine`/`bpmContext`，行为不变。
+- W11 已清理业务侧 `bpmEngine`/`bpmContext` 历史命名（89 处，含测试反射字段名），统一为 `bpmEngine`/`bpmContext`，行为不变。
 
 ---
 

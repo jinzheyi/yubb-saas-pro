@@ -17,6 +17,7 @@ import com.shengyu.module.system.service.tenant.handler.TenantInfoHandler;
 import com.shengyu.module.system.service.tenant.handler.TenantMenuHandler;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -78,10 +79,28 @@ public class TenantServiceImpl implements TenantService {
 
     @Override
     public Set<Long> getMentIdList() {
-        // 获得租户，然后获得租户的套餐菜单
+        // 获得租户，然后获得租户的套餐菜单（使用新 Set 拷贝，避免污染缓存或 NPE / UnsupportedOperationException）
         TenantRespDTO tenant = tenantApi.getTenant(TenantContextHolder.getRequiredTenantId());
-        Set<Long> menuIds = tenantPackageApi.getTenantPackage(tenant.getPackageId()).getMenuIds();
-        //查询当前租户自己已上架且平台正常启用的拥有的插件
+        if (tenant == null || tenant.getPackageId() == null) {
+            return new HashSet<>();
+        }
+        Set<Long> menuIds;
+        if (Long.valueOf(0L).equals(tenant.getPackageId())) {
+            // 系统租户（packageId=0）拥有全部已启用的普通菜单，防止套餐表无 id=0 记录导致超管被锁死
+            TenantMenuListReqDTO allNormalReq = new TenantMenuListReqDTO();
+            allNormalReq.setStatus(CommonStatusEnum.ENABLE.getStatus());
+            allNormalReq.setDimension(CommonConstants.MenuDimensionEnum.MENU.getCode());
+            List<TenantMenuRespDTO> allMenus = tenantMenuApi.getTenantMenuList(allNormalReq);
+            menuIds = CollUtil.isNotEmpty(allMenus)
+                    ? allMenus.stream().map(TenantMenuRespDTO::getId).collect(Collectors.toCollection(HashSet::new))
+                    : new HashSet<>();
+        } else {
+            var tenantPackage = tenantPackageApi.getTenantPackage(tenant.getPackageId());
+            menuIds = tenantPackage != null && CollUtil.isNotEmpty(tenantPackage.getMenuIds())
+                    ? new HashSet<>(tenantPackage.getMenuIds())
+                    : new HashSet<>();
+        }
+        // 查询当前租户自己已上架且平台正常启用的拥有的插件
         List<Long> plugAppIds = plugTenantMapper.selectListStatusAndEnable()
                 .stream().map(PlugTenantDO::getPlugAppId).collect(Collectors.toList());
         if (CollUtil.isNotEmpty(plugAppIds)) {

@@ -9,7 +9,7 @@ import com.shengyu.framework.bpm.core.model.BpmProcessSetting;
 import com.shengyu.framework.bpm.core.model.NodeModel;
 import com.shengyu.framework.bpm.core.model.ProcessModel;
 import com.shengyu.framework.bpm.core.rule.BpmBuiltinActionExecutor;
-import com.shengyu.framework.bpm.core.spring.adaptive.FlowJacksonHandler;
+import com.shengyu.framework.bpm.core.spring.adaptive.BpmJacksonHandler;
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.module.bpm.dal.dataobject.BpmTriggerLog;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessFormExtMapper;
@@ -33,7 +33,7 @@ class BpmEndToEndHooksAndMatrixTest {
     private BpmInstanceDao instanceDao;
     private BpmProcessFormExtMapper formMapper;
     private BpmTriggerLogMapper triggerLogMapper;
-    private FlowTaskTrigger flowTaskTrigger;
+    private BpmTaskTrigger bpmTaskTrigger;
     private BpmNodeHandlerExecutor nodeHandlerExecutor;
     private BpmLifecycleHookDispatcher lifecycleDispatcher;
     private BpmEngine bpmEngine;
@@ -42,7 +42,7 @@ class BpmEndToEndHooksAndMatrixTest {
 
     @BeforeAll
     static void initBpmJson() {
-        BpmContext.setFlowJsonHandler(new FlowJacksonHandler());
+        BpmContext.setBpmJsonHandler(new BpmJacksonHandler());
     }
 
     @BeforeEach
@@ -76,19 +76,19 @@ class BpmEndToEndHooksAndMatrixTest {
             }
         };
 
-        flowTaskTrigger = new FlowTaskTrigger();
-        ReflectionTestUtils.setField(flowTaskTrigger, "bpmBuiltinActionExecutor", builtinExecutor);
-        ReflectionTestUtils.setField(flowTaskTrigger, "bpmInstanceDao", instanceDao);
-        ReflectionTestUtils.setField(flowTaskTrigger, "bpmProcessFormExtMapper", formMapper);
-        ReflectionTestUtils.setField(flowTaskTrigger, "bpmTriggerLogMapper", triggerLogMapper);
-        ReflectionTestUtils.setField(flowTaskTrigger, "actionHandlers", Collections.singletonList(mockDsHandler));
+        bpmTaskTrigger = new BpmTaskTrigger();
+        ReflectionTestUtils.setField(bpmTaskTrigger, "bpmBuiltinActionExecutor", builtinExecutor);
+        ReflectionTestUtils.setField(bpmTaskTrigger, "bpmInstanceDao", instanceDao);
+        ReflectionTestUtils.setField(bpmTaskTrigger, "bpmProcessFormExtMapper", formMapper);
+        ReflectionTestUtils.setField(bpmTaskTrigger, "bpmTriggerLogMapper", triggerLogMapper);
+        ReflectionTestUtils.setField(bpmTaskTrigger, "actionHandlers", Collections.singletonList(mockDsHandler));
 
         nodeHandlerExecutor = new BpmNodeHandlerExecutor();
-        ReflectionTestUtils.setField(nodeHandlerExecutor, "flowTaskTrigger", flowTaskTrigger);
+        ReflectionTestUtils.setField(nodeHandlerExecutor, "bpmTaskTrigger", bpmTaskTrigger);
         ReflectionTestUtils.setField(nodeHandlerExecutor, "bpmEngine", bpmEngine);
 
         lifecycleDispatcher = new BpmLifecycleHookDispatcher();
-        ReflectionTestUtils.setField(lifecycleDispatcher, "flowTaskTrigger", flowTaskTrigger);
+        ReflectionTestUtils.setField(lifecycleDispatcher, "bpmTaskTrigger", bpmTaskTrigger);
         ReflectionTestUtils.setField(lifecycleDispatcher, "bpmProcessConfigureService", configureService);
         ReflectionTestUtils.setField(lifecycleDispatcher, "bpmEngine", bpmEngine);
     }
@@ -115,7 +115,7 @@ class BpmEndToEndHooksAndMatrixTest {
 
         Map<String, Object> vars = new HashMap<>();
         vars.put("leaveType", "年假");
-        Map<String, Object> skipRes = flowTaskTrigger.executeHookItem(500L, 1L, "n1", "审批", hookAnnual, vars, true);
+        Map<String, Object> skipRes = bpmTaskTrigger.executeHookItem(500L, 1L, "n1", "审批", hookAnnual, vars, true);
         assertEquals(true, skipRes.get("skipped"));
         verify(formMapper, never()).updateById(any(BpmProcessForm.class));
 
@@ -126,7 +126,7 @@ class BpmEndToEndHooksAndMatrixTest {
         hookDs.put("conditions", Collections.singletonList(mapOf("field", "leaveType", "op", "eq", "value", "年假")));
         hookDs.put("outputMapping", Collections.singletonList(outputMap("erpOrderNo", "erpNo")));
 
-        flowTaskTrigger.executeHookItem(500L, 1L, "n1", "审批", hookDs, vars, true);
+        bpmTaskTrigger.executeHookItem(500L, 1L, "n1", "审批", hookDs, vars, true);
         assertEquals("ERP-2026-001", vars.get("erpNo"));
 
         ArgumentCaptor<BpmProcessForm> formCaptor = ArgumentCaptor.forClass(BpmProcessForm.class);
@@ -231,7 +231,7 @@ class BpmEndToEndHooksAndMatrixTest {
 
         Map<String, Object> vars = new HashMap<>();
         vars.put("bizType", "采购");
-        Map<String, Object> dryRes = flowTaskTrigger.testHookItem(hook, vars, false);
+        Map<String, Object> dryRes = bpmTaskTrigger.testHookItem(hook, vars, false);
         assertEquals(true, dryRes.get("conditionMatched"));
         assertEquals(true, dryRes.get("executed"));
         verify(instanceDao, never()).updateById(any());

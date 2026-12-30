@@ -8,7 +8,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-public class FlwCategorySortDTO {
+public class BpmCategorySortDTO {
 
     @Schema(description = "流程分类ID")
     private Long categoryId;

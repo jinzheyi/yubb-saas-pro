@@ -1,5 +1,11 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_form_engine.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
 
 void main() {
   group('BpmMoneyCapitalFormatter', () {
@@ -54,6 +60,125 @@ void main() {
 
       expect(BpmFieldPermissionResolver.maskValue('13812345678'), '138****5678');
       expect(BpmFieldPermissionResolver.maskValue('张三'), '张*');
+    });
+  });
+
+  group('Weaver OA Parity Enhancements', () {
+    test('BpmApprovalDetail parses signatureMode and autoUseDefaultSignature from active node', () {
+      final detail = BpmApprovalDetail.fromJson({
+        'instanceId': '100',
+        'processName': '请休假审批',
+        'renderNodes': {'k_vp': 0},
+        'modelContent': jsonEncode({
+          'nodeKey': 'k_start',
+          'nodeName': '发起人',
+          'type': 0,
+          'childNode': {
+            'nodeKey': 'k_vp',
+            'nodeName': '分管领导',
+            'type': 1,
+            'extendConfig': {
+              'signatureMode': 'required',
+              'autoUseDefaultSignature': true,
+            },
+          },
+        }),
+      });
+      expect(detail.signatureMode, 'required');
+      expect(detail.autoUseDefaultSignature, true);
+    });
+
+    testWidgets('BpmDynamicForm unwraps inline subform, groups mixed-unit summary, skips table staticText and renders approvalOpinion', (tester) async {
+      final schema = jsonEncode({
+        'list': [
+          {
+            'type': 'table',
+            'rows': [
+              {
+                'type': 'tr',
+                'columns': [
+                  {
+                    'type': 'td',
+                    'list': [
+                      {'type': 'staticText', 'id': 'lbl_x', 'options': {'text': '表头标签'}},
+                      {
+                        'type': 'subform',
+                        'id': 'leaveDetails',
+                        'key': 'leaveDetails',
+                        'label': '请假明细',
+                        'list': [
+                          [
+                            {
+                              'type': 'inline',
+                              'columns': [
+                                {'type': 'input', 'id': 'col_lt', 'key': 'leaveType', 'label': '请假类型'},
+                                {
+                                  'type': 'number',
+                                  'id': 'col_dur',
+                                  'key': 'duration',
+                                  'label': '请假时长',
+                                  'options': {
+                                    'enableSummary': true,
+                                    'summaryGroupField': 'leaveType',
+                                    'summaryUnitMap': {'annual': '小时', 'family': '天'},
+                                  },
+                                },
+                              ],
+                            },
+                          ],
+                        ],
+                      },
+                      {
+                        'type': 'approvalOpinion',
+                        'id': 'op_vp',
+                        'label': '分管领导',
+                        'options': {'bindNodeNames': ['分管领导']},
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+
+      final records = [
+        const BpmHistoryRecord(
+          nodeName: '分管领导',
+          operatorName: '赵凯',
+          opinion: '同意休假',
+          operateTime: '2026-12-28 10:00:00',
+          signatureUrl: 'data:image/svg+xml;utf8,<svg><text>赵凯</text></svg>',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: BpmDynamicForm(
+                  formConfigJson: schema,
+                  readOnly: true,
+                  historyRecords: records,
+                  formData: {
+                    'leaveDetails': [
+                      {'leaveType': 'annual', 'duration': 7.0},
+                      {'leaveType': 'family', 'duration': 1.0},
+                    ],
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('表头标签'), findsNothing);
+      expect(find.text('请假时长合计：7 小时 + 1 天'), findsOneWidget);
+      expect(find.text('同意休假'), findsOneWidget);
+      expect(find.text('赵凯'), findsOneWidget);
     });
   });
 }

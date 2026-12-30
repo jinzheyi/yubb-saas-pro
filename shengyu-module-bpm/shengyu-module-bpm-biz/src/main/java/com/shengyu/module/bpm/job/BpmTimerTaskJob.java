@@ -21,7 +21,7 @@ import com.shengyu.module.bpm.dal.dataobject.BpmTriggerLog;
 import com.shengyu.module.bpm.dal.mysql.BpmTaskExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmTriggerLogMapper;
 import com.shengyu.module.bpm.framework.bpm.BpmSystemUserHelper;
-import com.shengyu.module.bpm.framework.bpm.FlowTaskTrigger;
+import com.shengyu.module.bpm.framework.bpm.BpmTaskTrigger;
 import com.shengyu.module.bpm.service.IBpmProcessTaskService;
 import com.shengyu.module.bpm.service.IBpmTransferConfigureService;
 import com.shengyu.module.system.api.notify.NotifyMessageSendApi;
@@ -70,7 +70,7 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
     private BpmTriggerLogMapper bpmTriggerLogMapper;
 
     @Resource
-    private FlowTaskTrigger flowTaskTrigger;
+    private BpmTaskTrigger bpmTaskTrigger;
 
     @Resource
     private BpmTaskActorMapper bpmTaskActorMapper;
@@ -96,7 +96,7 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
     private NotifyMessageSendApi notifyMessageSendApi;
 
     /**
-     * 触发器最大自动重试次数，需与 FlowTaskTrigger 配置保持一致
+     * 触发器最大自动重试次数，需与 BpmTaskTrigger 配置保持一致
      */
     @Value("${shengyu.bpm.trigger.max-retry:5}")
     private int triggerMaxRetry = 5;
@@ -237,7 +237,7 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
                         try {
                             locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
                             if (locked) {
-                                flowTaskTrigger.retryTriggerLog(logRecord);
+                                bpmTaskTrigger.retryTriggerLog(logRecord);
                             }
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
@@ -247,7 +247,7 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
                             }
                         }
                     } else {
-                        flowTaskTrigger.retryTriggerLog(logRecord);
+                        bpmTaskTrigger.retryTriggerLog(logRecord);
                     }
                 });
             } catch (Exception e) {
@@ -283,7 +283,7 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
             if (logRecord.getTenantId() == null) {
                 continue;
             }
-            if (!flowTaskTrigger.isOutboxStale(logRecord, System.currentTimeMillis())) {
+            if (!bpmTaskTrigger.isOutboxStale(logRecord, System.currentTimeMillis())) {
                 continue;
             }
             try {
@@ -294,7 +294,7 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
                         try {
                             locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
                             if (locked) {
-                                flowTaskTrigger.recoverPendingTriggerLog(logRecord);
+                                bpmTaskTrigger.recoverPendingTriggerLog(logRecord);
                             }
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
@@ -304,7 +304,7 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
                             }
                         }
                     } else {
-                        flowTaskTrigger.recoverPendingTriggerLog(logRecord);
+                        bpmTaskTrigger.recoverPendingTriggerLog(logRecord);
                     }
                 });
             } catch (Exception e) {

@@ -1,7 +1,7 @@
 <template>
   <div class="hook-list-panel">
     <div class="mb-2 flex items-center justify-between gap-2">
-      <span class="inline-flex items-center gap-1 text-xs text-slate-500">
+      <span class="inline-flex items-center gap-1 text-xs text-[var(--el-text-color-secondary)]">
         <span>{{ description }}</span>
         <FieldHelpTip :content="$t('bpm.k0730')" />
       </span>
@@ -22,7 +22,7 @@
       </div>
     </div>
 
-    <div v-if="!localList.length" class="rounded-lg border border-dashed border-slate-200 py-4 text-center text-xs text-slate-400">
+    <div v-if="!localList.length" class="rounded-lg border border-dashed border-[var(--el-border-color)] py-4 text-center text-xs text-[var(--el-text-color-placeholder)]">
       {{ $t('bpm.k0808') }}
     </div>
 
@@ -30,13 +30,13 @@
       <div
         v-for="(item, idx) in localList"
         :key="idx"
-        class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 transition-colors hover:border-indigo-200"
+        class="flex items-center justify-between gap-3 rounded-lg border border-[var(--el-border-color-lighter)] bg-[var(--el-fill-color-light)] px-3 py-2.5 transition-colors hover:border-[var(--el-color-primary-light-5)]"
       >
         <div class="min-w-0 flex-1 space-y-1">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-xs font-semibold text-slate-500">#{{ idx + 1 }}</span>
+            <span class="text-xs font-semibold text-[var(--el-text-color-secondary)]">#{{ idx + 1 }}</span>
             <el-tag size="small" type="primary" effect="light">{{ getActionLabel(item.actionCode) }}</el-tag>
-            <span class="truncate text-xs font-medium text-slate-800">
+            <span class="truncate text-xs font-medium text-[var(--el-text-color-primary)]">
               {{ item.label || getTargetSummary(item) }}
             </span>
             <el-tag v-if="showOnAction" size="small" type="info" effect="plain">
@@ -49,7 +49,7 @@
               {{ item.onError === 'ignore' ? $t('bpm.k0405') : $t('bpm.k0406') }}
             </el-tag>
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+          <div class="flex flex-wrap items-center gap-2 text-[11px] text-[var(--el-text-color-secondary)]">
             <span>条件：{{ getConditionSummary(item) }}</span>
             <span v-if="item.paramMappings?.length">· 入参映射 {{ item.paramMappings.length }} 项</span>
             <span v-if="getOutputCount(item) > 0">· 出参回写 {{ getOutputCount(item) }} 项</span>
@@ -66,7 +66,7 @@
       </div>
     </div>
 
-    <div v-if="localList.length" class="mt-2 text-[11px] text-slate-400">
+    <div v-if="localList.length" class="mt-2 text-[11px] text-[var(--el-text-color-secondary)]">
       提示：所有动作执行记录与失败重试均可在「流程监控 -> 详情 -> {{ $t('bpm.k1146') }}
     </div>
 

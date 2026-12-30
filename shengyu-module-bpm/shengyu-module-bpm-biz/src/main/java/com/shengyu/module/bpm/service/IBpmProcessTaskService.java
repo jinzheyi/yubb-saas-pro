@@ -133,20 +133,20 @@ public interface IBpmProcessTaskService {
     /**
      * 收回任务
      */
-    boolean reclaim(TaskReclaimDTO dto, BpmCreator flowCreator, boolean isMonitor);
+    boolean reclaim(TaskReclaimDTO dto, BpmCreator bpmCreator, boolean isMonitor);
 
     /**
      * 认领任务
      *
      * @param taskId      任务ID
-     * @param flowCreator 任务创建人?
+     * @param bpmCreator 任务创建人?
      */
-    boolean claim(Long taskId, BpmCreator flowCreator, boolean isMonitor);
+    boolean claim(Long taskId, BpmCreator bpmCreator, boolean isMonitor);
 
     /**
      * 流程实例撤销（用于错误发起审批申请，发起人主动撤销
      */
-    boolean revoke(ProcessApprovalDTO dto, BpmCreator flowCreator, boolean isMonitor);
+    boolean revoke(ProcessApprovalDTO dto, BpmCreator bpmCreator, boolean isMonitor);
 
     /**
      * 执行流程任务
@@ -269,19 +269,19 @@ public interface IBpmProcessTaskService {
 
     /**
      * 当前节点处理人参与父节点审批通过
-     * @param flwTask 当前任务
+     * @param bpmTask 当前任务
      * @param actorId 参与者?
      * @return true 成功 false 失败
      */
-    boolean approvedCompleteParentNode(BpmTask flwTask, String actorId);
+    boolean approvedCompleteParentNode(BpmTask bpmTask, String actorId);
 
     /**
      * 当前节点处理人参与过历史任务审批
-     * @param flwTask 当前任务
+     * @param bpmTask 当前任务
      * @param actorId 参与者?
      * @return true 成功 false 失败
      */
-    boolean approvedCompleteAllNode(BpmTask flwTask, String actorId);
+    boolean approvedCompleteAllNode(BpmTask bpmTask, String actorId);
 
     /**
      * 流程实例基本信息
@@ -290,10 +290,10 @@ public interface IBpmProcessTaskService {
 
     /**
      * 获取任务处理
-     * @param flwTask 任务
+     * @param bpmTask 任务
      * @return 处理
      */
-    List<BpmTaskActor> getTaskActorList(BpmTask flwTask);
+    List<BpmTaskActor> getTaskActorList(BpmTask bpmTask);
 
     /**
      * 校验当前登录用户对指定流程实例是否具备读取权限（发起人/当前或历史参与者/抄送传阅接收人/监控管理员）

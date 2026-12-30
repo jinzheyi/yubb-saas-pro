@@ -10,3 +10,89 @@
     outline: 1px dashed #ddd;
   }
 }
+
+.er-paper-theme {
+  background: transparent;
+  color: var(--el-text-color-primary);
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 12px 20px 20px;
+
+  .er-paper-title {
+    text-align: center;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: var(--el-text-color-primary);
+    padding: 4px 0 14px;
+    font-family: "SimSun", "Songti SC", "STSong", serif;
+  }
+  .Everright-formEditor-TableLayout {
+    padding: 0 !important;
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    td.Everright-formEditor-TableLayout__area {
+      outline: none !important;
+      border: 1px solid var(--el-text-color-secondary, #64748b) !important;
+      padding: 6px 10px !important;
+      vertical-align: middle;
+      min-height: 40px;
+      height: auto !important;
+    }
+    .Everright-formEditor-DragGable,
+    [data-layout-type="td"] {
+      min-height: 28px !important;
+      height: auto !important;
+    }
+    .Everright-formEditor-selectElement {
+      padding: 2px !important;
+      margin: 0 !important;
+      min-height: 28px !important;
+    }
+    .Everright-formEditor-selectElement__mask {
+      min-height: 24px !important;
+    }
+    .el-form-item {
+      margin-bottom: 0 !important;
+    }
+    .el-form-item__content {
+      line-height: 1.5;
+    }
+  }
+}
+
+.er-paper-readonly {
+  .Everright-formEditor-TableLayout {
+    .el-input__wrapper,
+    .el-textarea__inner,
+    .el-select__wrapper {
+      box-shadow: none !important;
+      background-color: transparent !important;
+      border: none !important;
+    }
+    .el-input.is-disabled .el-input__inner,
+    .el-textarea.is-disabled .el-textarea__inner,
+    .el-select__selected-item {
+      color: var(--el-text-color-primary) !important;
+      -webkit-text-fill-color: var(--el-text-color-primary) !important;
+    }
+    .el-input__suffix,
+    .el-select__suffix {
+      display: none !important;
+    }
+  }
+}
+
+@media print {
+  #printJS-form .er-paper-theme {
+    background: #ffffff !important;
+    color: #111827 !important;
+    --el-text-color-primary: #111827;
+    --el-text-color-regular: #1e293b;
+    --el-text-color-secondary: #334155;
+    td.Everright-formEditor-TableLayout__area {
+      border-color: #333333 !important;
+    }
+  }
+}

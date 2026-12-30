@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.api.model.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import com.shengyu.framework.bpm.common.dto.FlowSettingDTO;
+import com.shengyu.framework.bpm.common.dto.BpmSettingDTO;
 
 import java.util.Date;
 import java.util.List;
@@ -68,7 +68,7 @@ public class ApiTaskApprovalVO {
     private Integer rejectStrategy;
 
     @Schema(description = "流程设置")
-    private FlowSettingDTO processSetting;
+    private BpmSettingDTO processSetting;
 
     @Schema(description = "流程表单模板")
     private ApiFormTemplateVO formTemplate;

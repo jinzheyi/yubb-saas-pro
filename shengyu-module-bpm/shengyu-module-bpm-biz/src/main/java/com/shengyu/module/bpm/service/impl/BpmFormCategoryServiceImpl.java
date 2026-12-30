@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
-import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategoryQueryDTO;
+import com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategoryQueryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formcategory.BpmFormCategoryTreeVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formcategory.BpmFormCategoryVO;
 import com.shengyu.framework.bpm.core.core.BaseServiceImpl;
@@ -34,21 +34,21 @@ public class BpmFormCategoryServiceImpl extends BaseServiceImpl<BpmFormCategoryM
     private IBpmFormTemplateService formTemplateService;
 
     @Override
-    public Page<BpmFormCategoryVO> page(Page<FlwCategoryQueryDTO> page, FlwCategoryQueryDTO flwFormCategory) {
+    public Page<BpmFormCategoryVO> page(Page<BpmCategoryQueryDTO> page, BpmCategoryQueryDTO flwFormCategory) {
         LambdaQueryWrapper<BpmFormCategory> lqw = Wrappers.lambdaQuery(
-          FlowBeanUtils.toBean(flwFormCategory, BpmFormCategory.class));
-        return FlowBeanUtils.copyPage(super.page(FlowBeanUtils.copyPage(page, BpmFormCategory.class), lqw), BpmFormCategoryVO.class);
+          BpmBeanUtils.toBean(flwFormCategory, BpmFormCategory.class));
+        return BpmBeanUtils.copyPage(super.page(BpmBeanUtils.copyPage(page, BpmFormCategory.class), lqw), BpmFormCategoryVO.class);
     }
 
     @Override
-    public List<BpmFormCategoryTreeVO> listTree(FlwCategoryQueryDTO flwFormCategory) {
+    public List<BpmFormCategoryTreeVO> listTree(BpmCategoryQueryDTO flwFormCategory) {
         List<BpmFormCategory> sysDepartmentList = super.list(Wrappers.lambdaQuery(
-          FlowBeanUtils.toBean(flwFormCategory, BpmFormCategory.class)));
+          BpmBeanUtils.toBean(flwFormCategory, BpmFormCategory.class)));
         if (CollUtil.isEmpty(sysDepartmentList)) {
             return Collections.emptyList();
         }
         return sysDepartmentList.stream().filter(e -> Objects.equals(0L, e.getPid())).map(e -> {
-            BpmFormCategoryTreeVO vo = FlowBeanUtils.toBean(e, BpmFormCategoryTreeVO.class);
+            BpmFormCategoryTreeVO vo = BpmBeanUtils.toBean(e, BpmFormCategoryTreeVO.class);
             vo.setChildren(this.getChild(vo.getId(), vo.getName(), sysDepartmentList));
             return vo;
         }).collect(Collectors.toList());
@@ -67,7 +67,7 @@ public class BpmFormCategoryServiceImpl extends BaseServiceImpl<BpmFormCategoryM
         }
         // 递归
         return childList.stream().map(e -> {
-            BpmFormCategoryTreeVO vo = FlowBeanUtils.toBean(e, BpmFormCategoryTreeVO.class);
+            BpmFormCategoryTreeVO vo = BpmBeanUtils.toBean(e, BpmFormCategoryTreeVO.class);
             vo.setParentName(parentName);
             vo.setChildren(this.getChild(vo.getId(), vo.getName(), flwFormCategoryList));
             return vo;
@@ -76,7 +76,7 @@ public class BpmFormCategoryServiceImpl extends BaseServiceImpl<BpmFormCategoryM
 
     @Override
     public List<BpmFormCategoryVO> listAll() {
-        return FlowBeanUtils.toBean(super.list(), BpmFormCategoryVO.class);
+        return BpmBeanUtils.toBean(super.list(), BpmFormCategoryVO.class);
     }
 
     @Override

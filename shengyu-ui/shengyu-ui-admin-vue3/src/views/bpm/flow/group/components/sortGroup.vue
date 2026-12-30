@@ -156,8 +156,8 @@ import { bt } from '@/utils/bpmI18n'
   /*被拖拽对象的样式*/
   .item {
     padding: 6px;
-    background-color: #fdfdfd;
-    border: solid 1px #eee;
+    background-color: var(--el-bg-color);
+    border: solid 1px var(--el-border-color-lighter);
     margin-bottom: 10px;
     cursor: move;
   }

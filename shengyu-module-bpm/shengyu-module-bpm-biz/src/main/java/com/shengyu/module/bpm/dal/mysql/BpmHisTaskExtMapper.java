@@ -9,7 +9,7 @@ import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ProcessTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.BpmHisTaskVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.PendingApprovalTaskVO;
-import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
+import com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils;
 import com.shengyu.framework.bpm.common.enums.PerformType;
 import com.shengyu.framework.bpm.common.enums.TaskState;
 import com.shengyu.framework.bpm.common.enums.TaskType;
@@ -34,7 +34,7 @@ public interface BpmHisTaskExtMapper extends BpmHisTaskMapper {
      * 查询流程实例ID的审批历
      */
     default List<BpmHisTaskVO> selectListHisTaskByInstanceId(Long instanceId) {
-        return FlowBeanUtils.toBean(selectList(new LambdaQueryWrapper<BpmHisTask>()
+        return BpmBeanUtils.toBean(selectList(new LambdaQueryWrapper<BpmHisTask>()
                 .eq(BpmHisTask::getInstanceId, instanceId)
                 .orderByAsc(BpmHisTask::getCreateTime)), BpmHisTaskVO.class);
     }

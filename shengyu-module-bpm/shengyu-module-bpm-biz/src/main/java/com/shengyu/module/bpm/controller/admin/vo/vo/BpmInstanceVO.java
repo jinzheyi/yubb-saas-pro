@@ -1,7 +1,7 @@
 package com.shengyu.module.bpm.controller.admin.vo.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.shengyu.framework.bpm.common.core.FlowApiConstants;
+import com.shengyu.framework.bpm.common.core.BpmApiConstants;
 import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Date;
@@ -55,7 +55,7 @@ public class BpmInstanceVO {
     @Schema(description = "处理耗时")
     protected Long duration;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "创建时间")
     private Date createTime;
 

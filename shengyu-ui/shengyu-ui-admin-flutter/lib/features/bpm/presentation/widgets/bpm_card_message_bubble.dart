@@ -205,6 +205,8 @@ class _BpmCardMessageBubbleState extends ConsumerState<BpmCardMessageBubble> {
   Widget build(BuildContext context) {
     final card = _effectiveCard;
     final accent = _accentColor(card);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = ThemeColors.divider(context).withValues(alpha: 0.6);
 
     return Column(
       crossAxisAlignment: widget.message.isOutgoing
@@ -220,117 +222,129 @@ class _BpmCardMessageBubbleState extends ConsumerState<BpmCardMessageBubble> {
                   ),
           child: InkWell(
             onTap: _openDetail,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             child: Container(
               constraints: BoxConstraints(
                 maxWidth: context.isWideLayout ? 360 : 286,
               ),
               decoration: BoxDecoration(
                 color: ThemeColors.chatBubbleIncoming(context),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: accent.withValues(alpha: 0.35),
+                  color: dividerColor,
+                  width: 0.8,
                 ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 顶部状态头
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 8),
-                    color: accent.withValues(alpha: 0.1),
-                    child: Row(
-                      children: [
-                        Icon(
-                          card.isApprovalCard
-                              ? Icons.fact_check_outlined
-                              : Icons.notifications_active_outlined,
-                          size: 16,
-                          color: accent,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            card.processName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: accent,
-                            ),
-                          ),
-                        ),
-                        if (card.urgent)
-                          Container(
-                            margin: const EdgeInsets.only(right: 4),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: Colors.redAccent,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text(
-                              '加急',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            card.cardStateText,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: accent,
-                            ),
-                          ),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
                         ),
                       ],
-                    ),
-                  ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // 极简企业级左侧状态色条
+                    Container(width: 3, color: accent),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // 顶部单据类型 + 紧凑状态标签
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    card.processName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: ThemeColors.textSecondary(context),
+                                    ),
+                                  ),
+                                ),
+                                if (card.urgent)
+                                  Container(
+                                    margin: const EdgeInsets.only(right: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE5484D),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      '加急',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    card.cardStateText,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Divider(height: 1, thickness: 0.6, color: dividerColor),
 
-                  // 正文摘要
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          card.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (card.applicantName.isNotEmpty ||
-                            card.nodeName.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            [
-                              if (card.applicantName.isNotEmpty)
-                                '发起人：${card.applicantName}',
-                              if (card.nodeName.isNotEmpty)
-                                '节点：${card.nodeName}',
-                            ].join(' · '),
-                            style: const TextStyle(
-                                fontSize: 12, color: Colors.grey),
-                          ),
-                        ],
+                          // 正文摘要
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  card.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: ThemeColors.textPrimary(context),
+                                    height: 1.35,
+                                  ),
+                                ),
+                                if (card.applicantName.isNotEmpty ||
+                                    card.nodeName.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    [
+                                      if (card.applicantName.isNotEmpty)
+                                        '发起人：${card.applicantName}',
+                                      if (card.nodeName.isNotEmpty)
+                                        '当前节点：${card.nodeName}',
+                                    ].join('  ·  '),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: ThemeColors.textSecondary(context),
+                                    ),
+                                  ),
+                                ],
                         if (card.fields.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           ...card.fields.take(4).map(
@@ -486,7 +500,11 @@ class _BpmCardMessageBubbleState extends ConsumerState<BpmCardMessageBubble> {
                         ),
                       ),
                     ),
-                ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

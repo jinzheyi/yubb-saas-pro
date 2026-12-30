@@ -61,16 +61,37 @@ function enhanceDialog(dialog: HTMLElement) {
 
   const syncIcon = () => {
     const isFs = dialog.classList.contains('is-fullscreen')
+    const body = dialog.querySelector<HTMLElement>(':scope > .el-dialog__body')
     fsBtn.innerHTML = isFs ? EXIT_FS_SVG : ENTER_FS_SVG
     fsBtn.title = isFs ? '复原' : '放大'
     if (isFs) {
       dialog.style.setProperty('width', '100vw', 'important')
       dialog.style.setProperty('max-width', '100vw', 'important')
+      dialog.style.setProperty('height', '100vh', 'important')
+      dialog.style.setProperty('max-height', '100vh', 'important')
       dialog.style.setProperty('margin', '0', 'important')
+      dialog.style.setProperty('display', 'flex', 'important')
+      dialog.style.setProperty('flex-direction', 'column', 'important')
+      dialog.style.setProperty('overflow', 'hidden', 'important')
+      if (body) {
+        body.style.setProperty('flex', '1 1 auto', 'important')
+        body.style.setProperty('min-height', '0', 'important')
+        body.style.setProperty('overflow-y', 'auto', 'important')
+      }
     } else {
       dialog.style.width = origWidth
       dialog.style.maxWidth = origMaxWidth
+      dialog.style.removeProperty('height')
+      dialog.style.removeProperty('max-height')
       dialog.style.margin = origMargin
+      dialog.style.removeProperty('display')
+      dialog.style.removeProperty('flex-direction')
+      dialog.style.removeProperty('overflow')
+      if (body) {
+        body.style.removeProperty('flex')
+        body.style.removeProperty('min-height')
+        body.style.removeProperty('overflow-y')
+      }
     }
   }
 
@@ -106,7 +127,15 @@ export function setupDialogFullscreen() {
   const observer = new MutationObserver((mutations) => {
     for (const m of mutations) {
       m.addedNodes.forEach((node) => {
-        if (node instanceof HTMLElement) {
+        if (!(node instanceof HTMLElement)) return
+        // O(1) 过滤：仅处理 el-dialog / el-overlay 或直接包含 el-dialog 的容器，避免全树扫描卡顿
+        if (node.classList.contains('el-dialog')) {
+          enhanceDialog(node)
+        } else if (
+          node.classList.contains('el-overlay') ||
+          node.classList.contains('el-overlay-dialog') ||
+          node.querySelector(':scope > .el-dialog, :scope > .el-overlay-dialog > .el-dialog')
+        ) {
           scan(node)
         }
       })

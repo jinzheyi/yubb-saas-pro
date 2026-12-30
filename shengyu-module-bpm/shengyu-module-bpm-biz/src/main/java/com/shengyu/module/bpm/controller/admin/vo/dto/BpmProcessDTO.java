@@ -78,17 +78,17 @@ public class BpmProcessDTO {
         return this.processName;
     }
 
-    public static BpmProcessDTO of(BpmProcess flwProcess) {
+    public static BpmProcessDTO of(BpmProcess bpmProcess) {
         BpmProcessDTO dto = new BpmProcessDTO();
-        dto.setProcessId(flwProcess.getId());
-        dto.setProcessKey(flwProcess.getProcessKey());
-        dto.setProcessName(flwProcess.getProcessName());
-        dto.setProcessIcon(flwProcess.getProcessIcon());
-        dto.setProcessType(flwProcess.getProcessType());
-        dto.setUseScope(flwProcess.getUseScope());
-        dto.setProcessState(flwProcess.getProcessState());
-        dto.setModelContent(flwProcess.getModelContent());
-        dto.setRemark(flwProcess.getRemark());
+        dto.setProcessId(bpmProcess.getId());
+        dto.setProcessKey(bpmProcess.getProcessKey());
+        dto.setProcessName(bpmProcess.getProcessName());
+        dto.setProcessIcon(bpmProcess.getProcessIcon());
+        dto.setProcessType(bpmProcess.getProcessType());
+        dto.setUseScope(bpmProcess.getUseScope());
+        dto.setProcessState(bpmProcess.getProcessState());
+        dto.setModelContent(bpmProcess.getModelContent());
+        dto.setRemark(bpmProcess.getRemark());
         return dto;
     }
 }

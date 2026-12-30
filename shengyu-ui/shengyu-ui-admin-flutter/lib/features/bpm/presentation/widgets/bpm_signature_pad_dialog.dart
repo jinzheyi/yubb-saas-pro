@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -137,4 +138,94 @@ class _SignaturePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SignaturePainter oldDelegate) => true;
+}
+
+/// 通用电子签章渲染组件：兼容 HTTP URL、Base64 PNG/JPEG 与 SVG 演示签章
+class BpmSignatureImage extends StatelessWidget {
+  const BpmSignatureImage({
+    super.key,
+    required this.url,
+    this.height = 40,
+  });
+
+  final String url;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return const SizedBox.shrink();
+
+    if (trimmed.startsWith('data:image/svg+xml')) {
+      final decoded = _decodeSvgUri(trimmed);
+      final textMatch = RegExp(r'<text[^>]*>([^<]+)</text>').firstMatch(decoded);
+      final label = textMatch?.group(1)?.trim() ?? '已签章';
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          constraints: BoxConstraints(minHeight: height * 0.72),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: (isDark ? Colors.white : const Color(0xFF1E293B))
+                    .withValues(alpha: 0.18),
+                width: 0.8,
+              ),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 18,
+              height: 1.25,
+              fontWeight: FontWeight.w600,
+              fontStyle: FontStyle.italic,
+              fontFamily: 'serif',
+              color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
+              letterSpacing: 2.0,
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (trimmed.startsWith('data:image/')) {
+      final commaIdx = trimmed.indexOf(',');
+      if (commaIdx > 0) {
+        try {
+          final bytes = base64Decode(trimmed.substring(commaIdx + 1));
+          return Image.memory(bytes, height: height, fit: BoxFit.contain);
+        } catch (_) {
+          return const SizedBox.shrink();
+        }
+      }
+    }
+
+    return Image.network(
+      trimmed,
+      height: height,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+  }
+
+  static String _decodeSvgUri(String uri) {
+    final commaIdx = uri.indexOf(',');
+    if (commaIdx < 0) return uri;
+    final body = uri.substring(commaIdx + 1);
+    if (uri.substring(0, commaIdx).contains(';base64')) {
+      try {
+        return utf8.decode(base64Decode(body));
+      } catch (_) {
+        return body;
+      }
+    }
+    try {
+      return Uri.decodeComponent(body);
+    } catch (_) {
+      return body;
+    }
+  }
 }

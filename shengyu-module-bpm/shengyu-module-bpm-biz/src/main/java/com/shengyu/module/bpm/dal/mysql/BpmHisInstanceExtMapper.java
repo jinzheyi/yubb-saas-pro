@@ -1,6 +1,5 @@
 /*
- * Copyright 2023-2025 Licensed under the Dual Licensing
- * website: https://aizuda.com
+ * Copyright 2023-2026 圣钰科技
  */
 package com.shengyu.module.bpm.dal.mysql;
 
@@ -28,10 +27,6 @@ import org.springframework.context.annotation.Primary;
 
 /**
  * 历史流程实例 Mapper
- *
- * <p>
- * <a href="https://aizuda.com">官网</a>尊重知识产权，不允许非法使用，后果自负
- * </p>
  *
  * @author 圣钰科技
  * @since 1.0

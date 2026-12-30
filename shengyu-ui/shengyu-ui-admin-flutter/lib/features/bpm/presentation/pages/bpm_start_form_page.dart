@@ -9,11 +9,12 @@ import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_api_client.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_launch_route_engine.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
-import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_org_picker_helper.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/presentation/providers/workbench_providers.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/presentation/widgets/workbench_ui_kit.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 /// 发起审批表单页（1:1 对齐 Web `ItemDrawer.vue` 全流程：完整表单 Schema + 发起节点字段权限 + 条件分支与全量审批路线 + 自选人/抄送人）
@@ -31,6 +32,7 @@ class BpmStartFormPage extends ConsumerStatefulWidget {
 
 class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
   final Map<String, dynamic> _formData = <String, dynamic>{};
+  final BpmHybridFormController _formController = BpmHybridFormController();
   final Map<String, String> _selectedConditionKeys = <String, String>{};
   final Map<String, List<BpmLaunchPerson>> _userPickedAssignees =
       <String, List<BpmLaunchPerson>>{};
@@ -153,6 +155,13 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
                       final person = candidates[i];
                       final checked = selectedIds.contains(person.id);
                       return ListTile(
+                        leading: AppAvatar(
+                          name: person.name,
+                          avatarUrl: person.avatar,
+                          seed: person.id,
+                          size: 36,
+                          borderRadius: 8,
+                        ),
                         title: Text(
                           person.name,
                           style: TextStyle(
@@ -200,6 +209,96 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
     );
   }
 
+  Future<void> _showTimelineSheet(BuildContext context, String? modelJson) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ThemeColors.surface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final parsed = BpmLaunchRouteEngine.parseModelContent(modelJson);
+          final nodes = BpmLaunchRouteEngine.buildTimeline(
+            rootNode: parsed.rootNode,
+            selectedConditionKeys: _selectedConditionKeys,
+            userPickedAssignees: _userPickedAssignees,
+          );
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.sizeOf(ctx).height * 0.72,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 10, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '审批流程（${nodes.length} 个节点）',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: ThemeColors.textPrimary(ctx),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(
+                    height: 0.6,
+                    thickness: 0.6,
+                    color: ThemeColors.divider(ctx).withValues(alpha: 0.8),
+                  ),
+                  Expanded(
+                    child: nodes.isEmpty
+                        ? Center(
+                            child: Text(
+                              '由流程规则自动流转',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: ThemeColors.textSecondary(ctx),
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: nodes.length,
+                            itemBuilder: (_, index) {
+                              final node = nodes[index];
+                              return _LaunchTimelineItem(
+                                node: node,
+                                isLast: index == nodes.length - 1,
+                                onSelectCondition: (branchKey) {
+                                  setState(() {
+                                    _selectedConditionKeys[node.nodeKey] =
+                                        branchKey;
+                                  });
+                                  setSheetState(() {});
+                                },
+                                onPickAssignee: () async {
+                                  await _pickNodeAssignees(node);
+                                  if (ctx.mounted) setSheetState(() {});
+                                },
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _submit({
     required bool saveAsDraft,
     required String? schemaJson,
@@ -207,10 +306,34 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
     required List<BpmLaunchTimelineNode> timeline,
   }) async {
     if (_submitting) return;
-    if (!saveAsDraft) {
+    Map<String, dynamic> submitFormData = Map<String, dynamic>.from(_formData);
+    if (_formController.isWebViewActive) {
+      if (saveAsDraft) {
+        final exported = await _formController.exportData();
+        if (exported.isNotEmpty) submitFormData = exported;
+      } else {
+        final res = await _formController.validateAndExport();
+        if (!mounted) return;
+        if (!res.valid) {
+          showImSnackBar(context, res.message ?? '请检查表单填写内容');
+          return;
+        }
+        if (res.formData.isNotEmpty) submitFormData = res.formData;
+        final assigneeErr = BpmLaunchRouteEngine.validateBeforeSubmit(
+          processFormJson: null,
+          formData: submitFormData,
+          startFormPermissions: const [],
+          timeline: timeline,
+        );
+        if (assigneeErr != null) {
+          showImSnackBar(context, assigneeErr);
+          return;
+        }
+      }
+    } else if (!saveAsDraft) {
       final validationError = BpmLaunchRouteEngine.validateBeforeSubmit(
         processFormJson: schemaJson,
-        formData: _formData,
+        formData: submitFormData,
         startFormPermissions: parsedModel.startFormPermissions,
         timeline: timeline,
       );
@@ -230,7 +353,7 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
             title: _titleCtrl.text.trim(),
             urgent: _urgent,
             saveAsDraft: saveAsDraft,
-            formData: _formData,
+            formData: submitFormData,
             originalProcessFormJson: schemaJson,
             assigneeMap: assigneeMap.isNotEmpty ? assigneeMap : null,
           );
@@ -308,7 +431,16 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
 
     return Scaffold(
       backgroundColor: ThemeColors.scaffoldBg(context),
-      appBar: ImSubPageAppBar(title: widget.process.name),
+      appBar: ImSubPageAppBar(
+        title: widget.process.name,
+        actions: [
+          TextButton.icon(
+            onPressed: () => _showTimelineSheet(context, modelJson),
+            icon: const Icon(Icons.account_tree_outlined, size: 16),
+            label: Text('审批流程 (${timeline.length})'),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.only(top: 10, bottom: 28),
         children: [
@@ -368,6 +500,17 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
                   onChanged: (v) => setState(() => _urgent = v),
                 ),
               ),
+              ImListRow(
+                title: '审批流程',
+                trailing: Text(
+                  timeline.isEmpty ? '自动流转' : '${timeline.length} 个节点',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: ThemeColors.textSecondary(context),
+                  ),
+                ),
+                onTap: () => _showTimelineSheet(context, modelJson),
+              ),
             ],
           ),
           ImGroupedSection(
@@ -376,7 +519,8 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: BpmDynamicForm(
+                child: BpmHybridFormRenderer(
+                  controller: _formController,
                   formConfigJson: schemaJson,
                   formData: _formData,
                   fieldPermissions: parsedModel.startFormPermissions.isNotEmpty
@@ -386,45 +530,6 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
                     setState(() => _formData[key] = value);
                   },
                 ),
-              ),
-            ],
-          ),
-          ImGroupedSection(
-            header: '审批流程',
-            showDividers: false,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                child: timeline.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            '由流程规则自动流转',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: ThemeColors.textSecondary(context),
-                            ),
-                          ),
-                        ),
-                      )
-                    : Column(
-                        children: List.generate(timeline.length, (index) {
-                          final node = timeline[index];
-                          final isLast = index == timeline.length - 1;
-                          return _LaunchTimelineItem(
-                            node: node,
-                            isLast: isLast,
-                            onSelectCondition: (branchKey) {
-                              setState(() {
-                                _selectedConditionKeys[node.nodeKey] =
-                                    branchKey;
-                              });
-                            },
-                            onPickAssignee: () => _pickNodeAssignees(node),
-                          );
-                        }),
-                      ),
               ),
             ],
           ),
@@ -648,14 +753,22 @@ class _LaunchTimelineItem extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        cfg.assigneeType == 3
-                            ? Icons.badge_outlined
-                            : Icons.person_outline_rounded,
-                        size: 14,
-                        color: ThemeColors.textSecondary(context),
-                      ),
-                      const SizedBox(width: 4),
+                      if (cfg.assigneeType == 3)
+                        Icon(
+                          Icons.badge_outlined,
+                          size: 14,
+                          color: ThemeColors.textSecondary(context),
+                        )
+                      else
+                        AppAvatar(
+                          name: person.name,
+                          avatarUrl: person.avatar,
+                          seed: person.id,
+                          size: 20,
+                          borderRadius: 10,
+                          fontSize: 10,
+                        ),
+                      const SizedBox(width: 6),
                       Text(
                         person.name,
                         style: TextStyle(

@@ -11,7 +11,7 @@ import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
 import com.shengyu.framework.bpm.core.entity.BpmTaskActor;
 import com.shengyu.framework.bpm.core.model.NodeAssignee;
 import com.shengyu.framework.bpm.core.model.NodeModel;
-import com.shengyu.framework.bpm.core.spring.adaptive.FlowJacksonHandler;
+import com.shengyu.framework.bpm.core.spring.adaptive.BpmJacksonHandler;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formtemplate.FormTemplateUsageVO;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessConfigureExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmProcessExtMapper;
@@ -43,18 +43,18 @@ import static org.mockito.Mockito.when;
  */
 class BpmW8FixesTest {
 
-    private FlowTaskActorProvider provider;
+    private BpmTaskActorProvider provider;
     private BpmSystemUserHelper userHelper;
     private AdminUserApi adminUserApi;
 
     @BeforeAll
     static void init() {
-        BpmContext.setFlowJsonHandler(new FlowJacksonHandler());
+        BpmContext.setBpmJsonHandler(new BpmJacksonHandler());
     }
 
     @BeforeEach
     void setUp() {
-        provider = new FlowTaskActorProvider();
+        provider = new BpmTaskActorProvider();
         userHelper = mock(BpmSystemUserHelper.class);
         adminUserApi = mock(AdminUserApi.class);
         ReflectionTestUtils.setField(provider, "bpmSystemUserHelper", userHelper);

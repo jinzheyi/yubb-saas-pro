@@ -5,10 +5,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.validation.groups.Default;
 
 import com.shengyu.framework.common.pojo.CommonResult;
-import com.shengyu.framework.bpm.common.base.core.util.FlowBeanUtils;
-import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategoryDTO;
+import com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategoryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.UpdateGroup;
-import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategoryQueryDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategoryQueryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formcategory.BpmFormCategoryTreeVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formcategory.BpmFormCategoryVO;
 import com.shengyu.framework.bpm.core.core.ApiController;
@@ -44,15 +44,15 @@ public class FormCategoryController extends ApiController {
     //@RequiresPermissions("flw:formCategory:page")
     @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:query','bpm:model:update')")
     @PostMapping("/page")
-    public CommonResult<Page<BpmFormCategoryVO>> getPage(@RequestBody PageParam<FlwCategoryQueryDTO> dto) {
+    public CommonResult<Page<BpmFormCategoryVO>> getPage(@RequestBody PageParam<BpmCategoryQueryDTO> dto) {
         return CommonResult.success(flwFormCategoryService.page(dto.page(), dto.getData()));
     }
     @Operation(summary ="树列表")
 //    @RequiresPermissions("flw:formCategory:listTree")
     @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:query','bpm:model:update')")
     @PostMapping("/list-tree")
-    public CommonResult<List<BpmFormCategoryTreeVO>> listTree(@RequestBody(required = false) FlwCategoryQueryDTO flwFormCategory) {
-        return CommonResult.success(flwFormCategoryService.listTree(flwFormCategory != null ? flwFormCategory : new FlwCategoryQueryDTO()));
+    public CommonResult<List<BpmFormCategoryTreeVO>> listTree(@RequestBody(required = false) BpmCategoryQueryDTO flwFormCategory) {
+        return CommonResult.success(flwFormCategoryService.listTree(flwFormCategory != null ? flwFormCategory : new BpmCategoryQueryDTO()));
     }
     @Operation(summary ="列表（显示所有表单分类）")
 //    @RequiresPermissions("flw:formCategory:listAll")
@@ -66,22 +66,22 @@ public class FormCategoryController extends ApiController {
     @PreAuthorize("@ss.hasAnyPermissions('bpm:form:query','bpm:model:query','bpm:model:update')")
     @GetMapping("/get")
     public CommonResult<BpmFormCategoryVO> get(@RequestParam Long id) {
-        return CommonResult.success(FlowBeanUtils.toBean(flwFormCategoryService.getById(id), BpmFormCategoryVO.class));
+        return CommonResult.success(BpmBeanUtils.toBean(flwFormCategoryService.getById(id), BpmFormCategoryVO.class));
     }
     @Operation(summary ="根据 id 修改信息")
 //    @RequiresPermissions("flw:formCategory:update")
     @PreAuthorize("@ss.hasAnyPermissions('bpm:form:update','bpm:model:update')")
     @PostMapping("/update")
-    public CommonResult<Boolean> update(@Validated({Default.class, UpdateGroup.class}) @RequestBody FlwCategoryDTO flwFormCategory) {
+    public CommonResult<Boolean> update(@Validated({Default.class, UpdateGroup.class}) @RequestBody BpmCategoryDTO flwFormCategory) {
         return CommonResult.success(flwFormCategoryService.updateById(
-          FlowBeanUtils.toBean(flwFormCategory, BpmFormCategory.class)));
+          BpmBeanUtils.toBean(flwFormCategory, BpmFormCategory.class)));
     }
     @Operation(summary ="创建添加")
 //    @RequiresPermissions("flw:formCategory:create")
     @PreAuthorize("@ss.hasAnyPermissions('bpm:form:create','bpm:model:update')")
     @PostMapping("/create")
-    public CommonResult<Boolean> create(@Validated(Default.class) @RequestBody FlwCategoryDTO flwFormCategory) {
-        return CommonResult.success(flwFormCategoryService.save(FlowBeanUtils.toBean(flwFormCategory, BpmFormCategory.class)));
+    public CommonResult<Boolean> create(@Validated(Default.class) @RequestBody BpmCategoryDTO flwFormCategory) {
+        return CommonResult.success(flwFormCategoryService.save(BpmBeanUtils.toBean(flwFormCategory, BpmFormCategory.class)));
     }
     @Operation(summary ="根据 ids 删除")
 //    @RequiresPermissions("flw:formCategory:delete")

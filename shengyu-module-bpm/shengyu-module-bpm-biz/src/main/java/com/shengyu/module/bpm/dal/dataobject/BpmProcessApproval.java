@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shengyu.framework.bpm.common.enums.ApprovalActionType;
 import com.shengyu.framework.bpm.core.entity.BpmBaseDO;
-import com.shengyu.framework.bpm.common.dto.FlowApprovalContent;
+import com.shengyu.framework.bpm.common.dto.BpmApprovalContentDTO;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -50,7 +50,7 @@ public class BpmProcessApproval extends BpmBaseDO {
      * 操作 json 内容
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
-    private FlowApprovalContent content;
+    private BpmApprovalContentDTO content;
 
     /**
      * 附件 json 内容

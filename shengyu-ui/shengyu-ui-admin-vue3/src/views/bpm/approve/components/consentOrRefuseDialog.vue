@@ -62,7 +62,7 @@
               <template v-else>{{ item.nodeName }}</template>
 
               <div v-if="item.selectMode === 1" class="flex flex-wrap gap-[6px]">
-                <FlowNodeAvatar v-for="(childItem, childIndex) in item.nodeAssigneeList" :key="childIndex" :name="childItem.name" />
+                <FlowNodeAvatar v-for="(childItem, childIndex) in item.nodeAssigneeList" :key="childIndex" :id="childItem.id" :name="childItem.name" :avatar="childItem.avatar || ''" />
               </div>
 
               <div v-if="item.selectMode !== 1" class="flex flex-wrap gap-[6px]">
@@ -89,6 +89,19 @@
       <el-form-item prop="fileArgs" :label="$t('ui.attachment')">
         <ApprovalFileUpload v-model="form.fileArgs" />
       </el-form-item>
+
+      <el-form-item v-if="lowSaveFlag" label="电子签章（可选或按节点策略带出）">
+        <div class="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/50 p-2.5">
+          <div v-if="form.signatureUrl" class="flex h-14 min-w-[140px] items-center justify-center rounded border border-slate-200 bg-white px-2">
+            <img :src="form.signatureUrl" alt="签名" class="max-h-12 max-w-[160px] object-contain" />
+          </div>
+          <span v-else class="text-xs text-slate-400">未选择签名</span>
+          <div class="ml-auto flex items-center gap-2">
+            <el-button size="small" @click="openTempSignPad">手写签名</el-button>
+            <el-button v-if="form.signatureUrl" size="small" link type="danger" @click="form.signatureUrl = ''">清除</el-button>
+          </div>
+        </div>
+      </el-form-item>
     </el-form>
     <template #footer>
       <span class="dialog-footer">
@@ -96,6 +109,17 @@
         <el-button type="primary" :loading="btnDisabled" class="dialog-btn" @click="submitForm">{{ $t('bpm.k0997') }}</el-button>
       </span>
     </template>
+
+    <!-- 临时手写签名板 -->
+    <el-dialog v-model="signPadVisible" title="手写电子签名" width="520px" append-to-body destroy-on-close>
+      <div class="w-full rounded-lg border border-slate-300 bg-white">
+        <canvas ref="signCanvasRef" class="h-[190px] w-full cursor-crosshair"></canvas>
+      </div>
+      <template #footer>
+        <el-button @click="clearTempSign">重写</el-button>
+        <el-button type="primary" :loading="signSaving" @click="confirmTempSign">确认签名</el-button>
+      </template>
+    </el-dialog>
 
     <!--  选择人员/角色-->
     <use-select ref="useSelectRef" v-bind="active_selectOpts" @update:selected="updateActive_assigneeMap"/>
@@ -112,6 +136,10 @@
   import { getDictItems } from '@/api/common/api';
   import UseSelect from '@/components/flowComponents/scWorkflow/select.vue';
   import { setTypeOptions_config } from '@/components/flowComponents/scWorkflow/nodes/config';
+  import axios from 'axios';
+  import SignaturePad from 'signature_pad';
+  import { getUploadUrl, getUploadHeaders, parseUploadResponse } from '@/utils/upload';
+  import { getMyDefaultSignatureApi } from '@/api/bpm/signature';
 import { bt } from '@/utils/bpmI18n'
 
   const props = defineProps({
@@ -160,7 +188,52 @@ import { bt } from '@/utils/bpmI18n'
     content: '',
     assigneeMap: null,
     fileArgs: [],
+    signatureUrl: '',
   });
+  const signPadVisible = ref(false);
+  const signSaving = ref(false);
+  const signCanvasRef = ref();
+  let tempSignPad = null;
+
+  const openTempSignPad = () => {
+    signPadVisible.value = true;
+    nextTick(() => {
+      const canvas = signCanvasRef.value;
+      if (!canvas) return;
+      const ratio = Math.max(window.devicePixelRatio || 1, 1);
+      canvas.width = canvas.offsetWidth * ratio;
+      canvas.height = canvas.offsetHeight * ratio;
+      canvas.getContext('2d')?.scale(ratio, ratio);
+      tempSignPad = new SignaturePad(canvas, { penColor: '#111827' });
+    });
+  };
+  const clearTempSign = () => tempSignPad?.clear();
+  const confirmTempSign = async () => {
+    if (!tempSignPad || tempSignPad.isEmpty()) {
+      ElMessage.warning('请先手写签名');
+      return;
+    }
+    signSaving.value = true;
+    try {
+      const dataUrl = tempSignPad.toDataURL('image/png');
+      const arr = dataUrl.split(',');
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) u8arr[n] = bstr.charCodeAt(n);
+      const fd = new FormData();
+      fd.append('file', new File([u8arr], 'approval-sign.png', { type: 'image/png' }));
+      const res = await axios.post(getUploadUrl(), fd, { headers: getUploadHeaders() });
+      const parsed = parseUploadResponse(res?.data, 'approval-sign.png');
+      if (!parsed?.url) throw new Error('签名上传失败');
+      form.signatureUrl = parsed.url;
+      signPadVisible.value = false;
+    } catch (e) {
+      ElMessage.error(e?.message || '签名上传失败');
+    } finally {
+      signSaving.value = false;
+    }
+  };
   const datas = reactive({
     formRef: null,
     uploadLoading: false,
@@ -356,6 +429,13 @@ import { bt } from '@/utils/bpmI18n'
     () => operaVisibleDialog.value,
     async (newVal) => {
       if (newVal) {
+        if (!form.signatureUrl) {
+          getMyDefaultSignatureApi()
+            .then((sig) => {
+              if (sig?.imageUrl) form.signatureUrl = sig.imageUrl;
+            })
+            .catch(() => {});
+        }
         try {
           const dictList = await getDictItems('bpm_quick_reply');
           buttonLabels.value = Array.isArray(dictList) ? [...dictList].reverse().map((e) => e.label || e.text || e.value).filter(Boolean) : [];

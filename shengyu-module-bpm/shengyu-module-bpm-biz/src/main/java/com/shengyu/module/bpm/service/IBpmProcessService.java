@@ -2,7 +2,7 @@ package com.shengyu.module.bpm.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.shengyu.module.bpm.controller.admin.vo.dto.DestroyInstanceDTO;
-import com.shengyu.module.bpm.controller.admin.vo.dto.FlwCategorySortDTO;
+import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategorySortDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessHistoryDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessInstanceDTO;
@@ -73,10 +73,10 @@ public interface IBpmProcessService extends IBaseService<BpmProcess> {
      * 发起流程
      *
      * @param dto         流程发起 DTO
-     * @param flowCreator 流程创建人?
+     * @param bpmCreator 流程创建人?
      * @return 流程实例ID
      */
-    Long launchProcess(ProcessStartDTO dto, BpmCreator flowCreator, boolean isMonitor);
+    Long launchProcess(ProcessStartDTO dto, BpmCreator bpmCreator, boolean isMonitor);
 
     /**
      * 根据实例ID获取流程变量
@@ -163,7 +163,7 @@ public interface IBpmProcessService extends IBaseService<BpmProcess> {
      *
      * @param dtoList 流程分类排序DTO列表
      */
-    boolean sort(List<FlwCategorySortDTO> dtoList);
+    boolean sort(List<BpmCategorySortDTO> dtoList);
 
     /**
      * 根据ID更新流程定义流程状态

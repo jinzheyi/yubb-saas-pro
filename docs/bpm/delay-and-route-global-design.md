@@ -24,7 +24,7 @@ flowchart LR
 
 | 维度 | 文件位置 | 缺陷描述 | 严重度 |
 | :--- | :--- | :--- | :--- |
-| **后端无到期调度器** | `shengyu-module-bpm` 全局 | `TaskServiceImpl.java`（L1587-1588）仅保存了一条 `perform_type = timer` 且带 `expire_time` 的 `BpmTask`，**整个业务模块与引擎层没有任何 Quartz Job / `@Scheduled` / 延迟队列去扫描到期任务并调用 `flowLongEngine.autoCompleteTask(...)` 推进流程**，导致流程永远卡死。 | **P0 致命** |
+| **后端无到期调度器** | `shengyu-module-bpm` 全局 | `TaskServiceImpl.java`（L1587-1588）仅保存了一条 `perform_type = timer` 且带 `expire_time` 的 `BpmTask`，**整个业务模块与引擎层没有任何 Quartz Job / `@Scheduled` / 延迟队列去扫描到期任务并调用 `bpmEngine.autoCompleteTask(...)` 推进流程**，导致流程永远卡死。 | **P0 致命** |
 | **任务类型判断逻辑 Bug** | `BpmProcessTaskServiceImpl.java` (L748) | `if (!(PerformType.timer.eq(performType) && PerformType.trigger.eq(performType)))` 使用了 `&&`（同一字段不可能同时等于两个枚举），导致条件恒为 `true`，定时器任务在待办/流转逻辑中未被正确过滤隔离。 | **P1 严重** |
 | **前端初始化空指针与变量误用** | `delayProcess.vue` (L130, L136) | 1）`this.nodeConfig.extendConfig.time.split(':')` 未做空值保护，新建节点无 `time` 时直接报 JS 异常；<br/>2）L136 误写成 `if (this.form.delayType === '2')`（`mounted` 阶段 `this.form` 为 `{}`），导致时间点模式回显失效。 | **P1 严重** |
 | **时间点语义模糊** | `delayProcess.vue` (L63-66) | `delayType === '2'` 仅选 `HH:mm:ss`（如 `09:00:00`），未明确“当天该时间点（若已过则顺延次日）”还是“指定日期时间”，且缺少「按表单日期字段到期」「跳过节假日/仅工作日计时」等常用业务场景。 | **P2 体验** |
@@ -47,7 +47,7 @@ flowchart LR
 1. **后端调度闭环（P0）**：
    - 在 `shengyu-module-bpm-biz` 新增定时任务 `BpmTimerTaskJob`（或集成现有 `shengyu-spring-boot-starter-job` Quartz Job），扫描 `sy_bpm_task` 中 `perform_type IN (timer, trigger)` 且 `expire_time <= NOW()` 的记录：
      - 按租户分组通过 `TenantUtils.execute(tenantId, ...)` 恢复租户上下文；
-     - 对 `PerformType.timer` 任务：调用 `flowLongEngine.executeTask(taskId, systemCreator, null, TaskState.autoComplete, TaskEventType.autoComplete)` 自动归档并推进下一节点；
+     - 对 `PerformType.timer` 任务：调用 `bpmEngine.executeTask(taskId, systemCreator, null, TaskState.autoComplete, TaskEventType.autoComplete)` 自动归档并推进下一节点；
      - 加分布式锁（`Redisson` 锁 key：`bpm:timer:task:{taskId}`）防止多实例重复推进。
    - 修复 `BpmProcessTaskServiceImpl.java` L748 逻辑为 `if (!PerformType.timer.eq(performType) && !PerformType.trigger.eq(performType))`。
    - 在流程监控接口增加「手动放行延迟节点」能力。

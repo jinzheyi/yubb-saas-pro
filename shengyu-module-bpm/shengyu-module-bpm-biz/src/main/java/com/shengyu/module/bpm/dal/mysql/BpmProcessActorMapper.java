@@ -3,7 +3,7 @@ package com.shengyu.module.bpm.dal.mysql;
 import cn.hutool.core.collection.CollUtil;
 import com.github.yulichang.base.MPJBaseMapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
-import com.shengyu.framework.bpm.common.enums.FlowState;
+import com.shengyu.framework.bpm.common.enums.BpmState;
 import com.shengyu.framework.bpm.core.entity.BpmProcess;
 import com.shengyu.module.bpm.dal.dataobject.BpmProcessActor;
 import java.util.Collections;
@@ -28,7 +28,7 @@ public interface BpmProcessActorMapper extends MPJBaseMapper<BpmProcessActor> {
     return selectJoinList(Long.class, new MPJLambdaWrapper<BpmProcessActor>()
       .distinct()
       .select(BpmProcessActor::getProcessId)
-      .innerJoin(BpmProcess.class, BpmProcess::getId, BpmProcessActor::getProcessId, fp -> fp.eq(BpmProcess::getProcessState, FlowState.active.getValue()))
+      .innerJoin(BpmProcess.class, BpmProcess::getId, BpmProcessActor::getProcessId, fp -> fp.eq(BpmProcess::getProcessState, BpmState.active.getValue()))
       .notIn(CollUtil.isNotEmpty(processIdList), BpmProcessActor::getProcessId, processIdList)
     );
   }

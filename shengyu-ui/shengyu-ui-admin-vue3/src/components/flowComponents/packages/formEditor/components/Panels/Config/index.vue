@@ -184,7 +184,7 @@
         {{ item.node.value === 'placeholder' ? '...' : item.label }}
       </el-breadcrumb-item>
     </el-breadcrumb>
-    <el-form ref="form" :model="target" :rules="rules" label-width="120px" label-position="top">
+    <el-form ref="form" :model="target" :rules="rules" label-width="120px" label-position="top" @submit.prevent>
       <el-scrollbar>
         <div :class="[ns.e('wrap')]">
           <div v-if="isSelectAnyElement">

@@ -150,6 +150,20 @@
       v-bind="utils.addTestId('configPanel:size')"
       @listener="handleTypeListener"
     />
+    <el-form-item v-if="isPc" label="表单主题">
+      <el-radio-group v-model="target.pc.formTheme" size="small">
+        <el-radio-button value="modern">现代卡片</el-radio-button>
+        <el-radio-button value="paper">公文表格</el-radio-button>
+      </el-radio-group>
+    </el-form-item>
+    <template v-if="isPc && target.pc.formTheme === 'paper'">
+      <el-form-item label="公文标题">
+        <el-input v-model="target.pc.paperTitle" placeholder="如：请休假审批表（留空不显示）" clearable />
+      </el-form-item>
+      <el-form-item label="边框颜色">
+        <el-color-picker v-model="target.pc.paperBorderColor" />
+      </el-form-item>
+    </template>
     <PanelsConfigComponentsTypeComponent
       property="labelPosition"
       :label="t('er.config.globalConfig.labelPosition.label')"

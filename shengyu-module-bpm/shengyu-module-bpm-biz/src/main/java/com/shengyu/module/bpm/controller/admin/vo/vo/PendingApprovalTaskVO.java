@@ -1,6 +1,6 @@
 package com.shengyu.module.bpm.controller.admin.vo.vo;
 
-import com.shengyu.framework.bpm.common.core.FlowApiConstants;
+import com.shengyu.framework.bpm.common.core.BpmApiConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.shengyu.framework.bpm.common.enums.PerformType;
@@ -46,14 +46,14 @@ public class PendingApprovalTaskVO {
     @Schema(description = "发起")
     private String launchBy;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "发起时间")
     private Date launchTime;
 
     @Schema(description = "当前任务ID")
     private Long taskId;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "创建时间")
     private Date createTime;
 
@@ -76,11 +76,11 @@ public class PendingApprovalTaskVO {
     @Schema(description = "委托")
     protected String assignor;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "期望任务完成时间")
     protected Date expireTime;
 
-    @JsonFormat(timezone = "GMT+8", pattern = FlowApiConstants.DATE_MM_SS)
+    @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     @Schema(description = "提醒时间")
     protected Date remindTime;
 

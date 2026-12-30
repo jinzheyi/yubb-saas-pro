@@ -15,7 +15,11 @@ import com.shengyu.module.platform.controller.platform.tenant.vo.packages.Tenant
 import com.shengyu.module.platform.dal.dataobject.tenant.TenantDO;
 import com.shengyu.module.platform.dal.dataobject.tenant.TenantPackageDO;
 import com.shengyu.module.platform.dal.mysql.tenant.TenantPackageMapper;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -55,10 +59,12 @@ public class TenantPackageServiceImpl implements TenantPackageService {
         // 更新
         TenantPackageDO updateObj = BeanUtils.toBean(updateReqVO, TenantPackageDO.class);
         tenantPackageMapper.updateById(updateObj);
-        // 如果菜单发生变化，则修改每个租户的菜单
-        if (!CollUtil.isEqualList(tenantPackage.getMenuIds(), updateReqVO.getMenuIds())) {
+        // 如果菜单发生变化，则修改每个租户的菜单（Set 无序，必须使用集合语义比较而非有序 isEqualList）
+        Set<Long> oldMenuIds = tenantPackage.getMenuIds() != null ? new HashSet<>(tenantPackage.getMenuIds()) : Collections.emptySet();
+        Set<Long> newMenuIds = updateReqVO.getMenuIds() != null ? new HashSet<>(updateReqVO.getMenuIds()) : Collections.emptySet();
+        if (!Objects.equals(oldMenuIds, newMenuIds)) {
             List<TenantDO> tenants = platformTenantService.getTenantListByPackageId(tenantPackage.getId());
-            tenants.forEach(tenant -> platformTenantService.updateTenantRoleMenu(tenant.getId(), updateReqVO.getMenuIds()));
+            tenants.forEach(tenant -> platformTenantService.updateTenantRoleMenu(tenant.getId(), newMenuIds));
         }
     }
 

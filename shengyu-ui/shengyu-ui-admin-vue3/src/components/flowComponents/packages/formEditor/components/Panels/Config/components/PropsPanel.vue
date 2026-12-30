@@ -16,7 +16,9 @@
   import PanelsConfigComponentsDataComponent3 from './DataComponent3.vue';
   import PanelsConfigComponentsSubformDefaultValue from './SubformDefaultValue.vue';
   import Icon from '@/components/flowComponents/packages/icon';
-  import { CopyDocument, QuestionFilled, MagicStick } from '@element-plus/icons-vue';
+  import { CopyDocument, QuestionFilled, MagicStick, Refresh } from '@element-plus/icons-vue';
+  import useFlowStore from '@/store/modules/flow';
+  import modelApi from '@/api/bpm/process';
   import { CODE_FIELD_HELP, validateCodeFormat } from '@/components/flowComponents/scWorkflow/utils/codeField.js';
   import { collectAllFields, findFieldKeyDuplicates } from '@/components/flowComponents/packages/utils/fieldRefs.js';
   import { nanoid } from '@/components/flowComponents/packages/utils/nanoid';
@@ -33,6 +35,74 @@ import { bt } from '@/utils/bpmI18n'
   const ER = inject('Everright');
   const ns = hooks.useNamespace('PropsPanel');
   const { t } = hooks.useI18n();
+  const flowStore = useFlowStore();
+  const flowNodeRefreshTick = ref(0);
+  const refreshingFlowNodes = ref(false);
+
+  const extractWorkflowNodes = (rawContent) => {
+    if (!rawContent) return [];
+    let root = rawContent;
+    if (typeof rawContent === 'string') {
+      try {
+        root = JSON.parse(rawContent);
+      } catch {
+        return [];
+      }
+    }
+    if (root?.nodeConfig) root = root.nodeConfig;
+    const list = [];
+    const seen = new Set();
+    const walk = (node) => {
+      if (!node || typeof node !== 'object') return;
+      const tNum = Number(node.type);
+      if ((tNum === 1 || tNum === 2 || tNum === 5) && node.nodeName) {
+        const uniq = `${node.nodeKey || ''}::${node.nodeName}`;
+        if (!seen.has(uniq)) {
+          seen.add(uniq);
+          list.push({
+            nodeKey: node.nodeKey || '',
+            nodeName: node.nodeName,
+            type: tNum,
+          });
+        }
+      }
+      if (Array.isArray(node.conditionNodes)) node.conditionNodes.forEach(walk);
+      if (Array.isArray(node.parallelNodes)) node.parallelNodes.forEach(walk);
+      if (node.childNode) walk(node.childNode);
+    };
+    walk(root);
+    return list;
+  };
+
+  const flowNodeOptions = computed(() => {
+    void flowNodeRefreshTick.value;
+    return extractWorkflowNodes(flowStore?.modelContent);
+  });
+
+  const missingBoundNodes = computed(() => {
+    const selected = target.value?.options?.bindNodeNames;
+    if (!Array.isArray(selected) || !selected.length || !flowNodeOptions.value.length) return [];
+    return selected.filter((name) => !flowNodeOptions.value.some((n) => n.nodeName === name || n.nodeKey === name));
+  });
+
+  const refreshWorkflowNodes = async () => {
+    refreshingFlowNodes.value = true;
+    try {
+      if (flowStore?.processId && !flowStore?.modelContent) {
+        const res = await modelApi.getProcessDetail({ id: flowStore.processId });
+        if (res?.modelContent) {
+          const parsed = JSON.parse(res.modelContent);
+          flowStore.setModelContent(JSON.stringify(parsed?.nodeConfig || parsed));
+        }
+      }
+      flowNodeRefreshTick.value++;
+      ElMessage.success(`已同步最新流程节点（共 ${flowNodeOptions.value.length} 个）`);
+    } catch {
+      flowNodeRefreshTick.value++;
+    } finally {
+      refreshingFlowNodes.value = false;
+    }
+  };
   const { type, state, checkTypeBySelected, target, isSelectField, isSelectGrid, isSelectTabs, isSelectCollapse, isSelectTable, isPc, isSelectSubform } =
     hooks.useTarget();
   defineEmits(['changePanel']);
@@ -77,6 +147,10 @@ import { bt } from '@/utils/bpmI18n'
     let result = [];
     if (checkTypeBySelected(['time'])) {
       result = [
+        {
+          label: 'HH:mm',
+          value: 'HH:mm',
+        },
         {
           label: 'HH:mm:ss',
           value: 'HH:mm:ss',
@@ -742,13 +816,125 @@ import { bt } from '@/utils/bpmI18n'
     </PanelsConfigComponentsTypeComponent>
     <!-- systemField 系统信息类型 -->
     <PanelsConfigComponentsTypeComponent v-if="target.type === 'systemField'" :layout-type="0" :label="$t('bpm.k1043')">
-      <el-select v-model="target.options.sysType" style="width: 100%">
-        <el-option :label="$t('bpm.k0274')" value="userName" />
-        <el-option :label="$t('bpm.k0279')" value="deptName" />
-        <el-option :label="$t('bpm.k0585')" value="currentDate" />
-        <el-option :label="$t('bpm.k0587')" value="currentDateTime" />
-      </el-select>
+      <div class="flex w-full flex-col gap-2">
+        <el-select v-model="target.options.sysType" style="width: 100%">
+          <el-option :label="$t('bpm.k0274')" value="userName" />
+          <el-option :label="$t('bpm.k0279')" value="deptName" />
+          <el-option label="当前人岗位" value="postName" />
+          <el-option label="当前人手机号" value="mobile" />
+          <el-option :label="$t('bpm.k0585')" value="currentDate" />
+          <el-option :label="$t('bpm.k0587')" value="currentDateTime" />
+        </el-select>
+        <el-radio-group v-model="target.options.renderMode" size="small">
+          <el-radio-button value="input">输入框</el-radio-button>
+          <el-radio-button value="text">纯文本(公文)</el-radio-button>
+        </el-radio-group>
+      </div>
     </PanelsConfigComponentsTypeComponent>
+    <!-- staticText 静态标签配置 -->
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'staticText'" :layout-type="0" label="静态标签内容">
+      <div class="flex w-full flex-col gap-2">
+        <el-input v-model="target.options.text" placeholder="请输入标签文本" />
+        <div class="flex items-center gap-2">
+          <el-checkbox v-model="target.options.bold" label="加粗" />
+          <el-input-number v-model="target.options.fontSize" :min="12" :max="24" size="small" style="width: 100px" />
+          <el-color-picker v-model="target.options.color" size="small" />
+        </div>
+        <el-radio-group v-model="target.options.align" size="small">
+          <el-radio-button value="left">居左</el-radio-button>
+          <el-radio-button value="center">居中</el-radio-button>
+          <el-radio-button value="right">居右</el-radio-button>
+        </el-radio-group>
+      </div>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- date 工作日历联动开关 -->
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'date'" :layout-type="0" label="工作日历联动">
+      <div class="flex w-full items-center justify-between">
+        <span class="text-xs text-slate-500">标注法定节假日(休)与调休补班(班)</span>
+        <el-switch v-model="target.options.linkWorkCalendar" />
+      </div>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- approvalOpinion 节点审批意见配置 -->
+    <PanelsConfigComponentsTypeComponent v-if="target.type === 'approvalOpinion'" :layout-type="0" label="节点审批意见配置">
+      <div class="flex w-full flex-col gap-2">
+        <div class="flex items-center gap-1.5">
+          <el-select
+            v-model="target.options.bindNodeNames"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            placeholder="选择或输入绑定节点名称（如：部门负责人）"
+            class="flex-1"
+          >
+            <el-option
+              v-for="item in flowNodeOptions"
+              :key="item.nodeKey || item.nodeName"
+              :label="item.nodeName"
+              :value="item.nodeName"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span>{{ item.nodeName }}</span>
+                <span class="text-xs text-slate-400">{{ item.type === 2 ? '抄送' : '审批' }}</span>
+              </div>
+            </el-option>
+          </el-select>
+          <el-tooltip content="刷新同步流程设计器节点" placement="top">
+            <el-button
+              :icon="Refresh"
+              :loading="refreshingFlowNodes"
+              size="small"
+              circle
+              @click="refreshWorkflowNodes"
+            />
+          </el-tooltip>
+        </div>
+        <div v-if="missingBoundNodes.length" class="text-xs text-amber-500">
+          未在当前流程中找到节点：{{ missingBoundNodes.join('、') }}，请核对或刷新同步
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <el-checkbox v-model="target.options.showOpinion" label="显示意见" />
+          <el-checkbox v-model="target.options.showAttachments" label="显示附件" />
+          <el-checkbox v-model="target.options.showSignature" label="优先签名图" />
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="shrink-0 text-xs text-slate-500">展示策略</span>
+          <el-select v-model="target.options.displayStrategy" size="small" class="flex-1">
+            <el-option label="仅最新一条" value="latest" />
+            <el-option label="展示全部记录" value="all" />
+          </el-select>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="shrink-0 text-xs text-slate-500">对齐方式</span>
+          <el-radio-group v-model="target.options.align" size="small">
+            <el-radio-button value="left">左</el-radio-button>
+            <el-radio-button value="center">中</el-radio-button>
+            <el-radio-button value="right">右</el-radio-button>
+          </el-radio-group>
+        </div>
+      </div>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- subform 表格化配置 -->
+    <PanelsConfigComponentsTypeComponent v-if="isSelectSubform" :layout-type="0" label="明细表样式与交互">
+      <div class="flex w-full flex-col gap-2">
+        <el-radio-group v-model="target.options.displayMode" size="small">
+          <el-radio-button value="card">卡片流</el-radio-button>
+          <el-radio-button value="table">公文网格表</el-radio-button>
+        </el-radio-group>
+        <div v-if="target.options.displayMode === 'table'" class="flex flex-wrap gap-2">
+          <el-checkbox v-model="target.options.showSelection" label="复选框" />
+          <el-checkbox v-model="target.options.showIndex" label="序号列" />
+          <el-checkbox v-model="target.options.allowCopyRow" label="复制行" />
+          <el-checkbox v-model="target.options.showPagination" label="分页条" />
+        </div>
+      </div>
+    </PanelsConfigComponentsTypeComponent>
+    <!-- 明细表列汇总开关 -->
+    <PanelsConfigComponentsCheckboxComponent
+      v-if="checkTypeBySelected(['number', 'formula'], 'enableSummary')"
+      label="明细表列开启合计"
+      field="enableSummary"
+    />
     <!-- serialNo 流水号配置 -->
     <PanelsConfigComponentsTypeComponent v-if="target.type === 'serialNo'" :layout-type="0" :label="$t('bpm.k0235')">
       <div class="flex w-full gap-2">
@@ -1057,6 +1243,20 @@ import { bt } from '@/utils/bpmI18n'
         <PanelsConfigComponentsAllsidesComponent field="padding" />
       </template>
     </PanelsConfigComponentsCollapseComponent>
+    <PanelsConfigComponentsTypeComponent v-if="checkTypeBySelected(['td'], 'tdAlign')" :layout-type="0" label="单元格对齐">
+      <div class="flex w-full flex-col gap-2">
+        <el-radio-group v-model="target.style.textAlign" size="small">
+          <el-radio-button value="left">居左</el-radio-button>
+          <el-radio-button value="center">居中</el-radio-button>
+          <el-radio-button value="right">居右</el-radio-button>
+        </el-radio-group>
+        <el-radio-group v-model="target.style.verticalAlign" size="small">
+          <el-radio-button value="top">顶部</el-radio-button>
+          <el-radio-button value="middle">垂直居中</el-radio-button>
+          <el-radio-button value="bottom">底部</el-radio-button>
+        </el-radio-group>
+      </div>
+    </PanelsConfigComponentsTypeComponent>
     <PanelsConfigComponentsCollapseComponent
       v-if="checkTypeBySelected(['grid', 'col', 'collapse', 'collapseCol', 'tabs', 'tabsCol', 'td', 'table'], 'background')"
       :label="t('er.public.background')"

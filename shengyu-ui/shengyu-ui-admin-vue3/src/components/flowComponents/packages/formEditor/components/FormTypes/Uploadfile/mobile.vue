@@ -16,6 +16,18 @@
   const { t } = hooks.useI18n();
   const props = defineProps(['data', 'params']);
   const fileList = ref(Array.isArray(props.data.options.defaultValue) ? _.cloneDeep(props.data.options.defaultValue) : []);
+  watch(
+    () => props.data.options.defaultValue,
+    (arr) => {
+      const normalized = Array.isArray(arr) ? arr : [];
+      const cur = fileList.value.map((e) => ({ name: e.name, url: e.url }));
+      const next = normalized.map((e) => ({ name: e.name, url: e.url }));
+      if (!_.isEqual(cur, next)) {
+        fileList.value = _.cloneDeep(normalized);
+      }
+    },
+    { deep: true }
+  );
   const afterRead = async (file) => {
     const files = Array.isArray(file) ? file : [file];
     if (!Array.isArray(props.data.options.defaultValue)) {

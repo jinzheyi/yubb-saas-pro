@@ -73,11 +73,11 @@ public class BpmProcessMonitorServiceImpl implements IBpmProcessMonitorService {
   @Resource
   private BpmProcessExtMapper bpmProcessExtMapper;
   @Resource
-  private BpmTaskActorMapper flwTaskActorMapper;
+  private BpmTaskActorMapper bpmTaskActorMapper;
   @Resource
   private BpmTaskExtMapper bpmTaskExtMapper;
   @Resource
-  private IBpmProcessCategoryService flwProcessCategoryService;
+  private IBpmProcessCategoryService bpmProcessCategoryService;
   @Resource
   private BpmAuditLogMapper bpmAuditLogMapper;
   @Resource
@@ -102,28 +102,28 @@ public class BpmProcessMonitorServiceImpl implements IBpmProcessMonitorService {
         return page;
       }
     }
-    Page<BpmInstanceVO> flwInstanceVOPage = bpmQueryMapper.selectPageInstance(page, dto,
+    Page<BpmInstanceVO> bpmInstanceVOPage = bpmQueryMapper.selectPageInstance(page, dto,
       processIdList);
     //当分页有数据的时候根据任务id获取处理者是哪个用户
-    if (CollUtil.isEmpty(flwInstanceVOPage.getRecords())) {
-      return flwInstanceVOPage;
+    if (CollUtil.isEmpty(bpmInstanceVOPage.getRecords())) {
+      return bpmInstanceVOPage;
     }
     
     // 填充processModeName
-    fillProcessModeName(flwInstanceVOPage.getRecords(),
+    fillProcessModeName(bpmInstanceVOPage.getRecords(),
         BpmInstanceVO::getBusinessKey,
         BpmInstanceVO::setProcessModeName);
 
     // 两阶段查询：根据instanceId批量查询BpmTask，回填taskId列表和taskKey
-    List<Long> instanceIdList = flwInstanceVOPage.getRecords().stream()
+    List<Long> instanceIdList = bpmInstanceVOPage.getRecords().stream()
       .map(BpmInstanceVO::getInstanceId)
       .filter(Objects::nonNull)
       .collect(Collectors.toList());
-    List<BpmTask> flwTaskList = bpmTaskExtMapper.selectByInstanceIds(instanceIdList);
-    if (CollUtil.isNotEmpty(flwTaskList)) {
-      Map<Long, List<BpmTask>> tasksByInstanceId = flwTaskList.stream()
+    List<BpmTask> bpmTaskList = bpmTaskExtMapper.selectByInstanceIds(instanceIdList);
+    if (CollUtil.isNotEmpty(bpmTaskList)) {
+      Map<Long, List<BpmTask>> tasksByInstanceId = bpmTaskList.stream()
         .collect(Collectors.groupingBy(BpmTask::getInstanceId));
-      flwInstanceVOPage.getRecords().forEach(item -> {
+      bpmInstanceVOPage.getRecords().forEach(item -> {
         List<BpmTask> tasks = tasksByInstanceId.get(item.getInstanceId());
         if (CollUtil.isNotEmpty(tasks)) {
           item.setTaskId(tasks.stream().map(BpmTask::getId).collect(Collectors.toList()));
@@ -133,36 +133,36 @@ public class BpmProcessMonitorServiceImpl implements IBpmProcessMonitorService {
       });
     }
 
-    List<Long> taskIdList = flwInstanceVOPage.getRecords().stream()
+    List<Long> taskIdList = bpmInstanceVOPage.getRecords().stream()
       .map(BpmInstanceVO::getTaskId)
       .filter(CollUtil::isNotEmpty)
       .flatMap(java.util.Collection::stream)
       .distinct()
       .collect(Collectors.toList());
     if (CollUtil.isEmpty(taskIdList)) {
-      return flwInstanceVOPage;
+      return bpmInstanceVOPage;
     }
     //根据任务id获取处理者是哪个用户
-    List<BpmTaskActor> flwTaskActorList = flwTaskActorMapper.selectListByTaskIds(taskIdList);
+    List<BpmTaskActor> flwTaskActorList = bpmTaskActorMapper.selectListByTaskIds(taskIdList);
     if (CollUtil.isEmpty(flwTaskActorList)) {
-      return flwInstanceVOPage;
+      return bpmInstanceVOPage;
     }
     //根据任务id设置处理者名
-    flwInstanceVOPage.getRecords().forEach(item -> {
+    bpmInstanceVOPage.getRecords().forEach(item -> {
       //如果任务信息不存在的话，跳过本次循环继续下一次循
       if (CollUtil.isEmpty(item.getTaskId())) {
         return;
       }
       //设置处理者名
       item.setTaskActorList(flwTaskActorList.stream()
-        .filter(flwTaskActor -> item.getTaskId().contains(flwTaskActor.getTaskId()))
+        .filter(bpmTaskActor -> item.getTaskId().contains(bpmTaskActor.getTaskId()))
         .collect(Collectors.toList()));
     });
-    return flwInstanceVOPage;
+    return bpmInstanceVOPage;
   }
 
   private List<Long> listCategoryAndChildren(Long categoryId) {
-    List<BpmProcessCategory> categories = flwProcessCategoryService.list();
+    List<BpmProcessCategory> categories = bpmProcessCategoryService.list();
     Map<Long, List<BpmProcessCategory>> childrenMap = categories.stream()
       .filter(item -> Objects.nonNull(item.getParentId()))
       .collect(Collectors.groupingBy(BpmProcessCategory::getParentId));

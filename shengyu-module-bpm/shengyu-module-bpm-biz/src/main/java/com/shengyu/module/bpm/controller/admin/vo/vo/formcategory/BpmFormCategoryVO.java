@@ -1,14 +1,14 @@
 package com.shengyu.module.bpm.controller.admin.vo.vo.formcategory;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import com.shengyu.framework.bpm.common.base.entity.vo.FlowBaseVO;
+import com.shengyu.framework.bpm.common.base.entity.vo.BpmBaseVO;
 
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
-public class BpmFormCategoryVO extends FlowBaseVO {
+public class BpmFormCategoryVO extends BpmBaseVO {
 
     /**
      * 父ID

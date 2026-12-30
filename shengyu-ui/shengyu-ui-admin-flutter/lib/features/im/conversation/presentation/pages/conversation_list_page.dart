@@ -351,7 +351,7 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
           );
 
     return Scaffold(
-      backgroundColor: ThemeColors.scaffoldBg(context),
+      backgroundColor: ThemeColors.surface(context),
       body: Stack(
         children: [
           if (isExpanded)
@@ -641,17 +641,7 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
               ),
             ),
         ],
-        if (normalConversations.isEmpty)
-          SliverToBoxAdapter(
-            child: ColoredBox(
-              color: ThemeColors.surface(context),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: AppEmptyView(message: strings.emptyConversation),
-              ),
-            ),
-          )
-        else
+        if (normalConversations.isNotEmpty)
           SliverList.builder(
             itemCount: normalConversations.length,
             itemBuilder: (context, index) {

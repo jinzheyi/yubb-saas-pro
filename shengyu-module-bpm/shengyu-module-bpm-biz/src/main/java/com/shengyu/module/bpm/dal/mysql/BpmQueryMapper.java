@@ -11,6 +11,7 @@ import com.shengyu.module.bpm.controller.admin.vo.vo.ProcessTaskVO;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface BpmQueryMapper {
@@ -34,6 +35,20 @@ public interface BpmQueryMapper {
      * 查询父节点参与者是否存在
      */
     Integer selectCountByParentTaskIdAndActorId(@Param("parentTaskId") Long parentTaskId, @Param("actorId") String actorId);
+
+    /**
+     * 查询用户所属岗位名称列表
+     */
+    @Select("SELECT p.name FROM system_post p INNER JOIN system_user_post up ON p.id = up.post_id "
+            + "WHERE up.user_id = #{userId} AND up.deleted = 0 AND p.deleted = 0 AND p.status = 0 ORDER BY p.sort ASC")
+    List<String> selectPostNamesByUserId(@Param("userId") Long userId);
+
+    /**
+     * 查询用户所属部门名称列表（优先读取多部门关联表 system_user_dept）
+     */
+    @Select("SELECT d.name FROM system_dept d INNER JOIN system_user_dept ud ON d.id = ud.dept_id "
+            + "WHERE ud.user_id = #{userId} AND ud.deleted = 0 AND d.deleted = 0 AND d.status = 0 ORDER BY ud.id ASC, d.sort ASC")
+    List<String> selectDeptNamesByUserId(@Param("userId") Long userId);
 
     /**
      * 待审批任务分页列表

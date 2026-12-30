@@ -59,8 +59,7 @@ class BpmActionBar extends StatelessWidget {
         _SheetAction('发表评论', Icons.chat_bubble_outline_rounded, onComment),
       if (detail.isRunning &&
           !detail.isReturnedToInitiator &&
-          detail.allowReclaim &&
-          detail.canApprove)
+          detail.allowReclaim)
         _SheetAction('催办', Icons.notifications_active_outlined, onUrge),
       if (detail.isRunning &&
           detail.reclaimTaskId != null &&
@@ -68,8 +67,7 @@ class BpmActionBar extends StatelessWidget {
         _SheetAction('收回任务', Icons.settings_backup_restore_rounded, onReclaim),
       if (detail.isRunning &&
           !detail.isReturnedToInitiator &&
-          detail.allowReclaim &&
-          detail.canApprove)
+          detail.allowReclaim)
         _SheetAction('撤销申请', Icons.cancel_outlined, onRevoke),
     ];
   }
@@ -106,9 +104,7 @@ class BpmActionBar extends StatelessWidget {
                 ),
                 itemBuilder: (_, index) {
                   final item = actions[index];
-                  final color = item.destructive
-                      ? ImBrandColors.danger
-                      : ThemeColors.textPrimary(ctx);
+                  final color = ThemeColors.textPrimary(ctx);
                   return ListTile(
                     leading: Icon(item.icon, size: 20, color: color),
                     title: Text(
@@ -297,12 +293,10 @@ class _SheetAction {
   const _SheetAction(
     this.label,
     this.icon,
-    this.onTap, {
-    this.destructive = false,
-  });
+    this.onTap,
+  );
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final bool destructive;
 }

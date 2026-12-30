@@ -29,7 +29,7 @@ import java.util.*;
 public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
 
     @Resource
-    private FlowTaskTrigger flowTaskTrigger;
+    private BpmTaskTrigger bpmTaskTrigger;
 
     @Lazy
     @Autowired(required = false)
@@ -57,7 +57,7 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
             boolean blockOnErr = "block".equals(h.get("onError"))
                     || ("validate_rule".equals(h.get("actionCode")) && !"ignore".equals(h.get("onError")));
             try {
-                flowTaskTrigger.executeHookItem(
+                bpmTaskTrigger.executeHookItem(
                         task.getInstanceId(), task.getId(),
                         nodeModel.getNodeKey(), "前置处理器:" + nodeModel.getNodeName(),
                         h, vars, blockOnErr);
@@ -117,7 +117,7 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
             boolean isSync = "sync".equals(h.get("syncMode")) || "validate_rule".equals(h.get("actionCode"));
             boolean blockOnErr = isSync && !"ignore".equals(h.get("onError"));
             try {
-                flowTaskTrigger.executeHookItem(
+                bpmTaskTrigger.executeHookItem(
                         instanceId, taskId,
                         nodeModel.getNodeKey(), "后置处理器:" + nodeModel.getNodeName(),
                         h, vars, blockOnErr);
@@ -159,7 +159,7 @@ public class BpmNodeHandlerExecutor implements BpmNodeHandlerSpi {
                                 .eq(BpmProcessForm::getInstanceId, instanceId)
                                 .last("LIMIT 1"));
                 if (form != null && CharSequenceUtil.isNotBlank(form.getContent())) {
-                    Map<String, Object> formVars = FlowForm.convertArgs(form.getContent());
+                    Map<String, Object> formVars = BpmFormHelper.convertArgs(form.getContent());
                     if (formVars != null) {
                         result.putAll(formVars);
                     }

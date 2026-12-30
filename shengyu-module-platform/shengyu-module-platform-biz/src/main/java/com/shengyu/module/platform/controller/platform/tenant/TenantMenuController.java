@@ -71,7 +71,7 @@ public class TenantMenuController {
     @PreAuthorize("@ps.hasPermission('system:tenant-menu:query')")
     public CommonResult<List<TenantMenuRespVO>> getMenuList(TenantMenuListReqVO reqVO) {
         List<TenantMenuDO> list = tenantMenuService.getMenuList(reqVO);
-        list.sort(Comparator.comparing(TenantMenuDO::getSort));
+        list.sort(Comparator.comparing(TenantMenuDO::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
         return success(BeanUtils.toBean(list, TenantMenuRespVO.class));
     }
 
@@ -84,7 +84,7 @@ public class TenantMenuController {
         reqVO.setDimension(CommonConstants.MenuDimensionEnum.MENU.getCode());
         List<TenantMenuDO> list = tenantMenuService.getMenuList(reqVO);
         // 排序后，返回给前端
-        list.sort(Comparator.comparing(TenantMenuDO::getSort));
+        list.sort(Comparator.comparing(TenantMenuDO::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
         return success(BeanUtils.toBean(list, TenantMenuSimpleRespVO.class));
     }
 
@@ -98,7 +98,7 @@ public class TenantMenuController {
         reqVO.setPlugAppSn(plugAppSn);
         List<TenantMenuDO> list = tenantMenuService.getMenuList(reqVO);
         // 排序后，返回给前端
-        list.sort(Comparator.comparing(TenantMenuDO::getSort));
+        list.sort(Comparator.comparing(TenantMenuDO::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
         return success(BeanUtils.toBean(list, TenantMenuSimpleRespVO.class));
     }
 

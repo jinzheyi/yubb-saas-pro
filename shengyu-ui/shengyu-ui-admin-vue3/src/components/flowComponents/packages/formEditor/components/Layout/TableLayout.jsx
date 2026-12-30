@@ -53,6 +53,12 @@ export default defineComponent({
                   <tr key={element.id}>
                     {
                       element.columns.map((element1, index1) => {
+                        const tdStyle = element1.style || {}
+                        const cellCss = {
+                          textAlign: tdStyle.textAlign || undefined,
+                          verticalAlign: tdStyle.verticalAlign || undefined,
+                          backgroundColor: tdStyle.backgroundColor || undefined,
+                        }
                         const node = !element1.options.isMerged && (
                           <Selection
                             tag="td"
@@ -63,6 +69,7 @@ export default defineComponent({
                             hasTableCellOperator
                             colspan={element1.options.colspan}
                             rowspan={element1.options.rowspan}
+                            style={cellCss}
                             onMousedown={(e) => !index0 && unref(isEditModel) && handleMousedown(e, element1)}
                             onMousemove={!index0 && unref(isEditModel) && handleMousemove}
                             width={element1.style && element1.style.width}

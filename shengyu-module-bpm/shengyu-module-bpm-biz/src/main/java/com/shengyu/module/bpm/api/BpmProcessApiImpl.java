@@ -15,7 +15,7 @@ import com.shengyu.module.bpm.controller.admin.vo.dto.ProcessStartDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.TaskApprovalDTO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.TaskApprovalVO;
 import com.shengyu.module.bpm.dal.dataobject.BpmProcessApproval;
-import com.shengyu.module.bpm.framework.bpm.FlowHelper;
+import com.shengyu.module.bpm.framework.bpm.BpmHelper;
 import com.shengyu.module.bpm.service.IBpmProcessApprovalService;
 import com.shengyu.module.bpm.service.IBpmProcessService;
 import com.shengyu.module.bpm.service.IBpmProcessTaskService;
@@ -43,7 +43,7 @@ public class BpmProcessApiImpl implements BpmProcessApi {
     @Override
     public Long launchProcess(ApiProcessStartDTO dto) {
         ProcessStartDTO startDTO = BeanUtil.copyProperties(dto, ProcessStartDTO.class);
-        return bpmProcessService.launchProcess(startDTO, FlowHelper.getBpmCreator(), false);
+        return bpmProcessService.launchProcess(startDTO, BpmHelper.getBpmCreator(), false);
     }
 
     @Override
@@ -92,6 +92,6 @@ public class BpmProcessApiImpl implements BpmProcessApi {
 
     @Override
     public Boolean removeInstances(List<Long> instanceIds) {
-        return bpmProcessService.removeProcessByInstanceIds(instanceIds, FlowHelper.getBpmCreator().getCreateId(), false);
+        return bpmProcessService.removeProcessByInstanceIds(instanceIds, BpmHelper.getBpmCreator().getCreateId(), false);
     }
 }
