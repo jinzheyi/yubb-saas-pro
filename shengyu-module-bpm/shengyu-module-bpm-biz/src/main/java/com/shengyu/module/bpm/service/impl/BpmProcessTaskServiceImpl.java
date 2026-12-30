@@ -158,6 +158,8 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     @Autowired(required = false)
     private com.shengyu.module.bpm.framework.bpm.BpmTaskSubmitGuard taskSubmitGuard;
     @Autowired(required = false)
+    private com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer formPermissionSanitizer;
+    @Autowired(required = false)
     private com.shengyu.module.bpm.service.IBpmUserSignatureService bpmUserSignatureService;
     @Resource
     private AdminUserApi adminUserApi;
@@ -2596,114 +2598,19 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     }
 
     /**
-     * 按当前节点表单字段权限清洗 incoming processForm JSON：
-     * 1. 始终保留数据库原 formStructure，禁止审批人篡改表单结构；
-     * 2. 发起节点/重新提交允许更新 formData；
-     * 3. 普通审批节点仅允许合并 extendConfig.formConfig 中明确标记为可编辑（opera='1'）的字段，
-     *    未配置可编辑权限的只读/隐藏字段一律忽略。
+     * 按当前节点表单字段权限清洗 incoming processForm JSON（委托给 {@link com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer}）。
      */
-    @SuppressWarnings("unchecked")
     private String sanitizeProcessFormForNode(BpmTask bpmTask, String incomingContent, boolean isResubmit) {
         if (bpmTask == null || CharSequenceUtil.isBlank(incomingContent)) {
             return null;
         }
         BpmHisInstance hisInstance = bpmEngine.queryService().getHistInstance(bpmTask.getInstanceId());
         String existingContent = hisInstance != null ? bpmProcessFormService.getFormContentByBpmHisInstance(hisInstance) : null;
-        if (CharSequenceUtil.isBlank(existingContent)) {
-            // 兼容极端无历史表单记录场景
-            return incomingContent;
-        }
-        Map<String, Object> existingMap = parseJsonToMap(existingContent);
-        Map<String, Object> incomingMap = parseJsonToMap(incomingContent);
-        if (existingMap == null || incomingMap == null) {
-            return null;
-        }
-        Object incomingDataObj = incomingMap.get("formData");
-        if (!(incomingDataObj instanceof Map)) {
-            return null;
-        }
-        Map<String, Object> incomingData = (Map<String, Object>) incomingDataObj;
-        Map<String, Object> mergedData = new HashMap<>();
-        Object existingDataObj = existingMap.get("formData");
-        if (existingDataObj instanceof Map) {
-            mergedData.putAll((Map<String, Object>) existingDataObj);
-        }
-        if (bpmTask.startNode() || isResubmit) {
-            mergedData.putAll(incomingData);
-            existingMap.put("formData", mergedData);
-            return BpmJacksonUtils.toJSONString(existingMap);
-        }
-        Set<String> editableFieldKeys = resolveEditableFieldKeys(bpmTask);
-        if (editableFieldKeys.isEmpty()) {
-            // 普通审批节点无任何可编辑字段，忽略客户端提交的表单覆盖
-            return null;
-        }
-        boolean changed = false;
-        for (String fieldKey : editableFieldKeys) {
-            if (incomingData.containsKey(fieldKey)) {
-                mergedData.put(fieldKey, incomingData.get(fieldKey));
-                changed = true;
-            }
-        }
-        if (!changed) {
-            return null;
-        }
-        existingMap.put("formData", mergedData);
-        return BpmJacksonUtils.toJSONString(existingMap);
-    }
-
-    @SuppressWarnings("unchecked")
-    private Set<String> resolveEditableFieldKeys(BpmTask bpmTask) {
-        Set<String> keys = new HashSet<>();
         ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(bpmTask.getInstanceId());
         NodeModel nodeModel = processModel != null ? processModel.getNode(bpmTask.getTaskKey()) : null;
-        Map<String, Object> ext = nodeModel != null ? nodeModel.getExtendConfig() : null;
-        if (ext == null) {
-            return keys;
-        }
-        Object formConfigObj = ext.get("formConfig");
-        if (formConfigObj instanceof List) {
-            for (Object itemObj : (List<?>) formConfigObj) {
-                if (!(itemObj instanceof Map)) {
-                    continue;
-                }
-                Map<String, Object> item = (Map<String, Object>) itemObj;
-                if ("1".equals(String.valueOf(item.get("opera")))) {
-                    Object key = item.get("key") != null ? item.get("key") : item.get("fieldKey");
-                    if (key != null && CharSequenceUtil.isNotBlank(String.valueOf(key))) {
-                        keys.add(String.valueOf(key).trim());
-                    }
-                    Object id = item.get("id");
-                    if (id != null && CharSequenceUtil.isNotBlank(String.valueOf(id))) {
-                        keys.add(String.valueOf(id).trim());
-                    }
-                }
-            }
-        } else if (formConfigObj instanceof Map) {
-            ((Map<Object, Object>) formConfigObj).forEach((k, v) -> {
-                if (k == null) {
-                    return;
-                }
-                if (v instanceof Map) {
-                    if ("1".equals(String.valueOf(((Map<?, ?>) v).get("opera")))) {
-                        keys.add(String.valueOf(k).trim());
-                    }
-                } else if ("1".equals(String.valueOf(v))) {
-                    keys.add(String.valueOf(k).trim());
-                }
-            });
-        }
-        return keys;
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> parseJsonToMap(String json) {
-        try {
-            Object parsed = JsonUtils.parseObject(json, Map.class);
-            return parsed instanceof Map ? (Map<String, Object>) parsed : null;
-        } catch (Exception e) {
-            return null;
-        }
+        com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer sanitizer =
+                formPermissionSanitizer != null ? formPermissionSanitizer : new com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer();
+        return sanitizer.sanitize(existingContent, incomingContent, nodeModel, bpmTask.startNode(), isResubmit);
     }
 
     private IBpmProcessTaskService getSelfProxy() {
