@@ -64,7 +64,7 @@
   }
   .er-subform-grid {
     width: 100%;
-    min-width: 1120px;
+    min-width: 1180px;
     border-collapse: collapse;
     table-layout: auto;
     th,
@@ -73,7 +73,6 @@
       padding: 6px 8px;
       font-size: 13px;
       vertical-align: middle;
-      min-width: 128px;
     }
     th {
       background-color: var(--el-fill-color-light, #f8fafc);
@@ -87,10 +86,20 @@
     td .el-input,
     td .el-input-number {
       width: 100% !important;
-      min-width: 118px;
+      min-width: 0;
+    }
+    td .el-input__wrapper,
+    td .el-select__wrapper {
+      padding-left: 8px;
+      padding-right: 8px;
     }
     td .el-textarea__inner {
-      min-width: 160px;
+      min-width: 196px;
+      min-height: 78px !important;
+      line-height: 1.5;
+      padding: 6px 8px;
+      resize: none;
+      overflow-y: visible;
       color: var(--el-text-color-primary, #1e293b) !important;
       -webkit-text-fill-color: var(--el-text-color-primary, #1e293b) !important;
     }

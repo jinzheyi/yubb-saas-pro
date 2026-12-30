@@ -325,12 +325,27 @@ export default defineComponent({
                       </th>
                     ) : null}
                     {showIndex ? <th style="width: 46px; text-align: center;">序号</th> : null}
-                    {cols.map(col => (
-                      <th key={col.key} style={{ width: col.options?.colWidth || undefined, textAlign: 'center' }}>
-                        {col.label}
-                        {col.options?.required ? <span style="color: #dc2626; margin-left: 2px;">*</span> : null}
-                      </th>
-                    ))}
+                    {cols.map(col => {
+                      const defaultMinWidth =
+                        col.options?.colWidth ||
+                        (col.type === 'textarea'
+                          ? '220px'
+                          : col.type === 'selectDict' || col.type === 'select'
+                          ? '168px'
+                          : col.type === 'date'
+                          ? '150px'
+                          : col.type === 'time'
+                          ? '108px'
+                          : col.type === 'number'
+                          ? '104px'
+                          : '132px')
+                      return (
+                        <th key={col.key} style={{ width: col.options?.colWidth || undefined, minWidth: defaultMinWidth, textAlign: 'center' }}>
+                          {col.label}
+                          {col.options?.required ? <span style="color: #dc2626; margin-left: 2px;">*</span> : null}
+                        </th>
+                      )
+                    })}
                   </tr>
                 </thead>
                 <tbody>
