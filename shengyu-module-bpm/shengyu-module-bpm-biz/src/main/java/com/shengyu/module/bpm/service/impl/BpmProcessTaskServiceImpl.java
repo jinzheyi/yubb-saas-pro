@@ -160,6 +160,10 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     @Autowired(required = false)
     private com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer formPermissionSanitizer;
     @Autowired(required = false)
+    private com.shengyu.module.bpm.service.support.BpmSubFormSupport subFormSupport;
+    @Autowired(required = false)
+    private com.shengyu.module.bpm.service.support.BpmInstanceControlSupport instanceControlSupport;
+    @Autowired(required = false)
     private com.shengyu.module.bpm.service.IBpmUserSignatureService bpmUserSignatureService;
     @Resource
     private AdminUserApi adminUserApi;
@@ -910,7 +914,7 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         // 注意：createId 为 String，需与登录用户 ID 的字符串形式比较（Long.equals(String) 恒为 false）
         boolean isCreator = hisInstance != null
                 && String.valueOf(loginUser.getId()).equals(hisInstance.getCreateId());
-        BpmAssert.isTrue(!(isAdmin || isCreator), "仅流程发起人或管理员可提前放行延迟节点");
+        getInstanceControlSupport().assertCreatorOrAdmin(isAdmin, isCreator, "提前放行延迟节点");
         Map<String, Object> args = new HashMap<>();
         args.put("content", "延迟节点提前放行");
         args.put("earlyRelease", true);
@@ -1797,196 +1801,46 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     }
 
     @SuppressWarnings("unchecked")
+    private com.shengyu.module.bpm.service.support.BpmSubFormSupport getSubFormSupport() {
+        return subFormSupport != null ? subFormSupport : new com.shengyu.module.bpm.service.support.BpmSubFormSupport();
+    }
+
+    private com.shengyu.module.bpm.service.support.BpmInstanceControlSupport getInstanceControlSupport() {
+        return instanceControlSupport != null ? instanceControlSupport : new com.shengyu.module.bpm.service.support.BpmInstanceControlSupport();
+    }
+
     /**
-     * 校验节点附加子表单是否必填（配置 subFormConfig.requiredOnAgree=true 时，同意必须携带子表单数据）
+     * 校验节点附加子表单是否必填（委托给 {@link com.shengyu.module.bpm.service.support.BpmSubFormSupport}）。
      */
     private void validateNodeSubFormRequired(BpmTask bpmTask, String nodeSubFormData) {
         if (bpmTask == null) {
             return;
         }
-        List<Map<String, Object>> configs = resolveNodeSubFormConfigs(bpmEngine.runtimeService()
-                .getProcessModelByInstanceId(bpmTask.getInstanceId()), bpmTask.getTaskKey());
-        if (configs.isEmpty()) {
-            return;
-        }
-        // 解析已填写的子表单数据（新格式 subForms 数组 / 旧格式顶层 formData）
-        java.util.Set<String> filledTemplateIds = new java.util.HashSet<>();
-        Map<String, Object> snapshot = parseSubFormSnapshot(nodeSubFormData);
-        if (snapshot != null) {
-            Object subForms = snapshot.get("subForms");
-            if (subForms instanceof List) {
-                for (Object sf : (List<?>) subForms) {
-                    if (sf instanceof Map && ((Map<?, ?>) sf).get("templateId") != null) {
-                        filledTemplateIds.add(String.valueOf(((Map<?, ?>) sf).get("templateId")));
-                    }
-                }
-            } else if (snapshot.get("templateId") != null) {
-                filledTemplateIds.add(String.valueOf(snapshot.get("templateId")));
-            }
-        }
-        for (Map<String, Object> cfg : configs) {
-            Object required = cfg.get("requiredOnAgree");
-            if (!(Boolean.TRUE.equals(required) || "true".equalsIgnoreCase(String.valueOf(required)))) {
-                continue;
-            }
-            String tplId = cfg.get("templateId") != null ? String.valueOf(cfg.get("templateId")) : "";
-            String tplName = cfg.get("templateName") != null ? String.valueOf(cfg.get("templateName")) : tplId;
-            if (CharSequenceUtil.isBlank(nodeSubFormData) || !filledTemplateIds.contains(tplId)) {
-                BpmAssert.isTrue(true, "当前节点配置了必填子表单「" + tplName + "」，请填写后再提交");
-            }
-        }
+        ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(bpmTask.getInstanceId());
+        getSubFormSupport().validateRequired(processModel, bpmTask.getTaskKey(), nodeSubFormData);
     }
 
-    /**
-     * 解析节点挂载的子表单配置列表：优先 subFormConfigs（多挂载），兼容 subFormConfig（单挂载）与历史 subFormTemplateId。
-     */
-    @SuppressWarnings("unchecked")
     private List<Map<String, Object>> resolveNodeSubFormConfigs(ProcessModel processModel, String taskKey) {
-        List<Map<String, Object>> configs = new java.util.ArrayList<>();
-        NodeModel nodeModel = processModel != null ? processModel.getNode(taskKey) : null;
-        if (nodeModel == null || nodeModel.getExtendConfig() == null) {
-            return configs;
-        }
-        Object multi = nodeModel.getExtendConfig().get("subFormConfigs");
-        if (multi instanceof List) {
-            for (Object o : (List<?>) multi) {
-                if (o instanceof Map) {
-                    configs.add((Map<String, Object>) o);
-                }
-            }
-        }
-        if (configs.isEmpty()) {
-            Object single = nodeModel.getExtendConfig().get("subFormConfig");
-            if (single instanceof Map) {
-                configs.add((Map<String, Object>) single);
-            }
-        }
-        return configs;
+        return getSubFormSupport().resolveConfigs(processModel, taskKey);
     }
 
-    /**
-     * 解析子表单快照 JSON：新格式 {subForms:[{templateId,formData}...]} 或旧格式 {templateId,formData}。
-     */
-    @SuppressWarnings("unchecked")
     private Map<String, Object> parseSubFormSnapshot(String nodeSubFormData) {
-        if (CharSequenceUtil.isBlank(nodeSubFormData)) {
-            return null;
-        }
-        try {
-            return com.shengyu.framework.common.util.json.JsonUtils.parseObject(nodeSubFormData, Map.class);
-        } catch (Exception e) {
-            log.warn("[parseSubFormSnapshot] 解析子表单快照失败", e);
-            return null;
-        }
+        return getSubFormSupport().parseSnapshot(nodeSubFormData);
     }
 
-    /**
-     * 判断节点是否挂载了附加子表单（兼容 subFormConfig.templateId 与历史 subFormTemplateId）
-     */
     private boolean hasNodeSubFormConfig(NodeModel nodeModel) {
-        if (nodeModel == null || nodeModel.getExtendConfig() == null) {
-            return false;
-        }
-        Object multi = nodeModel.getExtendConfig().get("subFormConfigs");
-        if (multi instanceof List) {
-            for (Object o : (List<?>) multi) {
-                if (o instanceof Map) {
-                    Object templateId = ((Map<?, ?>) o).get("templateId");
-                    if (templateId != null && CharSequenceUtil.isNotBlank(String.valueOf(templateId))) {
-                        return true;
-                    }
-                }
-            }
-        }
-        Object cfgObj = nodeModel.getExtendConfig().get("subFormConfig");
-        if (cfgObj instanceof Map) {
-            Object templateId = ((Map<?, ?>) cfgObj).get("templateId");
-            if (templateId != null && CharSequenceUtil.isNotBlank(String.valueOf(templateId))) {
-                return true;
-            }
-        }
-        Object legacy = nodeModel.getExtendConfig().get("subFormTemplateId");
-        return legacy != null && CharSequenceUtil.isNotBlank(String.valueOf(legacy));
+        return getSubFormSupport().hasSubFormConfig(nodeModel);
     }
 
-    @SuppressWarnings("unchecked")
     private Map<String, Object> extractSubFormWriteBackArgs(BpmTask bpmTask, String nodeSubFormData) {
         if (bpmTask == null || CharSequenceUtil.isBlank(nodeSubFormData)) {
             return Collections.emptyMap();
         }
-        try {
-            BpmExtInstance extInstance = bpmEngine.queryService().getExtInstance(bpmTask.getInstanceId());
-            if (extInstance == null) {
-                return Collections.emptyMap();
-            }
-            NodeModel nodeModel = extInstance.model().getNode(bpmTask.getTaskKey());
-            if (nodeModel == null || nodeModel.getExtendConfig() == null) {
-                return Collections.emptyMap();
-            }
-            List<Map<String, Object>> configs = resolveNodeSubFormConfigs(
-                    extInstance.model(), bpmTask.getTaskKey());
-            if (configs.isEmpty()) {
-                return Collections.emptyMap();
-            }
-            Map<String, Object> snapshotMap = parseSubFormSnapshot(nodeSubFormData);
-            if (snapshotMap == null) {
-                return Collections.emptyMap();
-            }
-            // 收集各子表单数据域（按 templateId 隔离，绝不合并，防字段互相覆盖）
-            Map<String, Map<String, Object>> formDataByTemplate = new HashMap<>();
-            Object subForms = snapshotMap.get("subForms");
-            if (subForms instanceof List) {
-                for (Object sf : (List<?>) subForms) {
-                    if (!(sf instanceof Map)) {
-                        continue;
-                    }
-                    Map<String, Object> item = (Map<String, Object>) sf;
-                    String tplId = item.get("templateId") != null ? String.valueOf(item.get("templateId")) : "";
-                    Object rawFormData = item.get("formData");
-                    if (rawFormData instanceof Map) {
-                        formDataByTemplate.put(tplId, (Map<String, Object>) rawFormData);
-                    }
-                }
-            } else if (snapshotMap.get("formData") instanceof Map) {
-                String tplId = snapshotMap.get("templateId") != null ? String.valueOf(snapshotMap.get("templateId")) : "";
-                formDataByTemplate.put(tplId, (Map<String, Object>) snapshotMap.get("formData"));
-            }
-            Map<String, Object> writeBackArgs = new HashMap<>();
-            for (Map<String, Object> cfg : configs) {
-                Object mappingsObj = cfg.get("writeBackMappings");
-                if (!(mappingsObj instanceof List)) {
-                    continue;
-                }
-                String tplId = cfg.get("templateId") != null ? String.valueOf(cfg.get("templateId")) : "";
-                Map<String, Object> subFormValues = formDataByTemplate.get(tplId);
-                if (subFormValues == null && formDataByTemplate.size() == 1 && configs.size() == 1) {
-                    subFormValues = formDataByTemplate.values().iterator().next();
-                }
-                if (subFormValues == null) {
-                    continue;
-                }
-                for (Object rowObj : (List<?>) mappingsObj) {
-                    if (!(rowObj instanceof Map)) {
-                        continue;
-                    }
-                    Map<String, Object> row = (Map<String, Object>) rowObj;
-                    Object subKey = row.get("subFieldKey");
-                    Object targetKey = row.get("targetVarKey");
-                    if (subKey != null && targetKey != null && subFormValues.containsKey(String.valueOf(subKey))) {
-                        String target = String.valueOf(targetKey);
-                        if (writeBackArgs.containsKey(target)) {
-                            log.warn("[extractSubFormWriteBackArgs] 回写目标变量 {} 被多个子表单映射，保留先到值（配置期应已阻断）", target);
-                            continue;
-                        }
-                        writeBackArgs.put(target, subFormValues.get(String.valueOf(subKey)));
-                    }
-                }
-            }
-            return writeBackArgs;
-        } catch (Exception e) {
-            log.warn("[extractSubFormWriteBackArgs] 解析节点子表单回写失败, taskId={}", bpmTask.getId(), e);
+        BpmExtInstance extInstance = bpmEngine.queryService().getExtInstance(bpmTask.getInstanceId());
+        if (extInstance == null) {
             return Collections.emptyMap();
         }
+        return getSubFormSupport().extractWriteBackArgs(extInstance.model(), bpmTask.getTaskKey(), nodeSubFormData);
     }
 
     @Transactional(rollbackFor = Exception.class)
