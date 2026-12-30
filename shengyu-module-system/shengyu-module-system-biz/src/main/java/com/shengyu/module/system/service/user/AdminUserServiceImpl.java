@@ -57,6 +57,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.annotation.Resource;
+import com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder;
+import com.shengyu.framework.datasource.core.enums.DataSourceEnum;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -712,23 +714,31 @@ public class AdminUserServiceImpl implements AdminUserService {
     }
 
     /**
-     * 在当前线程存在活跃租户事务时，挂起该事务再查询控制面 master 库的 system_saas_user，
-     * 避免 dynamic-datasource 因事务连接已绑定而继续路由到租户库。
+     * 在当前线程存在活跃租户事务时，挂起该事务并显式切换至 master 数据源再查询
+     * 控制面全局表 system_saas_user，避免 dynamic-datasource 仍路由到租户库。
      */
     private <T> T executeOnMasterOutsideTx(java.util.function.Supplier<T> action) {
+        java.util.function.Supplier<T> withMasterDs = () -> {
+            DynamicDataSourceContextHolder.push(DataSourceEnum.MASTER);
+            try {
+                return action.get();
+            } finally {
+                DynamicDataSourceContextHolder.poll();
+            }
+        };
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            return action.get();
+            return withMasterDs.get();
         }
         PlatformTransactionManager txManager = transactionManagerProvider != null
                 ? transactionManagerProvider.getIfAvailable()
                 : null;
         if (txManager == null) {
-            return action.get();
+            return withMasterDs.get();
         }
         TransactionTemplate tpl = new TransactionTemplate(txManager);
         tpl.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
         tpl.setReadOnly(true);
-        return tpl.execute(status -> action.get());
+        return tpl.execute(status -> withMasterDs.get());
     }
 
     private UserRespVO assembleUserRespVO(AdminUserDO user) {

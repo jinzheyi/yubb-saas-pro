@@ -179,6 +179,7 @@
   <van-calendar
     v-if="params.type === 'date' && linkCalendar"
     v-model:show="showPicker"
+    :show-confirm="false"
     :min-date="new Date(2000, 0, 1)"
     :max-date="new Date(2100, 11, 31)"
     :formatter="calendarFormatter"
