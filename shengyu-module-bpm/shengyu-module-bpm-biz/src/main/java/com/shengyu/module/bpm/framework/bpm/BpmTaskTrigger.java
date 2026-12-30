@@ -880,7 +880,7 @@ public class BpmTaskTrigger implements TaskTrigger {
             NodeModel mockNode = new NodeModel();
             mockNode.setNodeKey("sandbox_test");
             mockNode.setNodeName("在线试算");
-            Map<String, String> audit = executeHookActionIsolated(matched, mockNode, hookConfig, resolvedParams, throwOnFailure);
+            Map<String, String> audit = matched.executeWithAudit(mockNode, null, hookConfig, resolvedParams);
             out.put("executed", true);
             out.put("result", audit);
         } catch (Exception e) {
