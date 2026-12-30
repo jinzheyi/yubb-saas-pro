@@ -54,6 +54,8 @@
 
 .er-subform-table-wrap {
   width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   .er-subform-toolbar {
     display: flex;
     justify-content: flex-end;
@@ -62,19 +64,35 @@
   }
   .er-subform-grid {
     width: 100%;
+    min-width: 1120px;
     border-collapse: collapse;
-    table-layout: fixed;
+    table-layout: auto;
     th,
     td {
       border: 1px solid var(--el-text-color-secondary, #64748b);
       padding: 6px 8px;
       font-size: 13px;
       vertical-align: middle;
+      min-width: 128px;
     }
     th {
       background-color: var(--el-fill-color-light, #f8fafc);
       font-weight: 600;
       color: var(--el-text-color-primary);
+      white-space: nowrap;
+    }
+    td .el-select,
+    td .el-date-editor.el-input,
+    td .el-date-editor.el-input__wrapper,
+    td .el-input,
+    td .el-input-number {
+      width: 100% !important;
+      min-width: 118px;
+    }
+    td .el-textarea__inner {
+      min-width: 160px;
+      color: var(--el-text-color-primary, #1e293b) !important;
+      -webkit-text-fill-color: var(--el-text-color-primary, #1e293b) !important;
     }
     tfoot td {
       background-color: transparent;

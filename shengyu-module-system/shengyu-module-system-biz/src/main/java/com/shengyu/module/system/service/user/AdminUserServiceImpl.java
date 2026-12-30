@@ -58,6 +58,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.io.InputStream;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -154,6 +158,9 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Resource
     private TenantApi tenantApi;
+
+    @Resource
+    private ObjectProvider<PlatformTransactionManager> transactionManagerProvider;
 
     @Override
     public Long createUser(UserSaveReqVO createReqVO) {
@@ -690,10 +697,44 @@ public class AdminUserServiceImpl implements AdminUserService {
         return assembleUserRespVO(user);
     }
 
+    private SaasUserDO selectSaasUserOnMaster(Long saasUserId) {
+        if (saasUserId == null) {
+            return null;
+        }
+        return executeOnMasterOutsideTx(() -> saasUserMapper.selectById(saasUserId));
+    }
+
+    private List<SaasUserDO> selectSaasUsersOnMaster(Collection<Long> saasUserIds) {
+        if (CollUtil.isEmpty(saasUserIds)) {
+            return Collections.emptyList();
+        }
+        return executeOnMasterOutsideTx(() -> saasUserMapper.selectBatchIds(saasUserIds));
+    }
+
+    /**
+     * 在当前线程存在活跃租户事务时，挂起该事务再查询控制面 master 库的 system_saas_user，
+     * 避免 dynamic-datasource 因事务连接已绑定而继续路由到租户库。
+     */
+    private <T> T executeOnMasterOutsideTx(java.util.function.Supplier<T> action) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            return action.get();
+        }
+        PlatformTransactionManager txManager = transactionManagerProvider != null
+                ? transactionManagerProvider.getIfAvailable()
+                : null;
+        if (txManager == null) {
+            return action.get();
+        }
+        TransactionTemplate tpl = new TransactionTemplate(txManager);
+        tpl.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+        tpl.setReadOnly(true);
+        return tpl.execute(status -> action.get());
+    }
+
     private UserRespVO assembleUserRespVO(AdminUserDO user) {
         UserRespVO vo = BeanUtils.toBean(user, UserRespVO.class);
         if (user.getSaasUserId() != null) {
-            SaasUserDO saasUser = saasUserMapper.selectById(user.getSaasUserId());
+            SaasUserDO saasUser = selectSaasUserOnMaster(user.getSaasUserId());
             if (saasUser != null) {
                 vo.setUsername(saasUser.getUsername());
                 vo.setMobile(saasUser.getMobile());
@@ -711,7 +752,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                 .collect(Collectors.toSet());
         Map<Long, SaasUserDO> saasUserMap = CollUtil.isEmpty(saasUserIds)
                 ? Collections.emptyMap()
-                : saasUserMapper.selectBatchIds(saasUserIds).stream()
+                : selectSaasUsersOnMaster(saasUserIds).stream()
                         .collect(Collectors.toMap(SaasUserDO::getId, item -> item, (a, b) -> a));
         return users.stream().map(user -> {
             UserRespVO vo = BeanUtils.toBean(user, UserRespVO.class);

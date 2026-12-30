@@ -77,7 +77,7 @@
         </el-timeline>
       </el-form-item>
 
-      <el-form-item v-if="currentType !== 'refuse' &&currentType !== 'reject' && lowSaveFlag" :label="$t('bpm.k0689')" class="reply" style="row-gap: 10px;">
+      <el-form-item v-if="currentType !== 'refuse' && currentType !== 'reject' && lowSaveFlag && buttonLabels && buttonLabels.length > 0" :label="$t('bpm.k0689')" class="reply" style="row-gap: 10px;">
         <el-tag v-for="(label, index) in buttonLabels" :key="index" type="info" class="ml-2 cursor-pointer" @click="appendToApprovalComments(label)">
           {{ label }}
         </el-tag>

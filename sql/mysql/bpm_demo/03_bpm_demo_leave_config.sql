@@ -72,3 +72,14 @@ ON DUPLICATE KEY UPDATE
   `name` = VALUES(`name`),
   `remark` = VALUES(`remark`),
   `deleted` = b'0';
+
+-- 7. 待办站内信通知模板（防止演示租户缺失 bpm-task-created 触发告警）
+INSERT INTO `system_notify_template`
+  (`id`, `name`, `code`, `nickname`, `content`, `type`, `params`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`)
+VALUES
+  (2038793695446552579, '新待办任务提醒', 'bpm-task-created', '工作流中心',
+   '{startUserName} 发起的审批「{processName}」已到达节点「{nodeName}」，请您及时处理。',
+   2, '["processName","nodeName","startUserName"]', 0, 'BPM新待办任务站内信模板',
+   '1', NOW(), '1', NOW(), b'0', 2038793695253614593)
+ON DUPLICATE KEY UPDATE
+  `status` = VALUES(`status`), `deleted` = b'0', `update_time` = NOW();
