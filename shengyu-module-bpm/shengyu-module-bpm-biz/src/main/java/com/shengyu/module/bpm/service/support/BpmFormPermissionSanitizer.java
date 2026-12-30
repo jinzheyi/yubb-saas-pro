@@ -76,6 +76,19 @@ public class BpmFormPermissionSanitizer {
         if (editableFieldKeys.isEmpty()) {
             return null;
         }
+        // 兼容流程设计器仅保存字段 id（未保存 key）的 formConfig：
+        // 从原 formStructure 中递归建立 id -> key 映射，确保 formData 按 key 提交的可编辑字段不会丢失。
+        Map<String, String> idToKeyMap = buildFieldIdToKeyMap(existingMap.get("formStructure"));
+        if (!idToKeyMap.isEmpty()) {
+            Set<String> expandedKeys = new HashSet<>(editableFieldKeys);
+            for (String editable : editableFieldKeys) {
+                String mappedKey = idToKeyMap.get(editable);
+                if (CharSequenceUtil.isNotBlank(mappedKey)) {
+                    expandedKeys.add(mappedKey.trim());
+                }
+            }
+            editableFieldKeys = expandedKeys;
+        }
         boolean changed = false;
         for (String fieldKey : editableFieldKeys) {
             if (incomingData.containsKey(fieldKey)) {
@@ -136,6 +149,47 @@ public class BpmFormPermissionSanitizer {
             });
         }
         return keys;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, String> buildFieldIdToKeyMap(Object formStructureObj) {
+        if (!(formStructureObj instanceof Map)) {
+            return Collections.emptyMap();
+        }
+        Map<String, String> idToKey = new HashMap<>();
+        Map<String, Object> structure = (Map<String, Object>) formStructureObj;
+        collectFieldIdToKey(structure.get("fields"), idToKey, 0);
+        collectFieldIdToKey(structure.get("list"), idToKey, 0);
+        return idToKey;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void collectFieldIdToKey(Object nodeObj, Map<String, String> idToKey, int depth) {
+        if (nodeObj == null || depth > 12) {
+            return;
+        }
+        if (nodeObj instanceof List) {
+            for (Object item : (List<?>) nodeObj) {
+                collectFieldIdToKey(item, idToKey, depth + 1);
+            }
+            return;
+        }
+        if (!(nodeObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> node = (Map<String, Object>) nodeObj;
+        Object idObj = node.get("id");
+        Object keyObj = node.get("key");
+        if (idObj != null && keyObj != null) {
+            String id = String.valueOf(idObj).trim();
+            String key = String.valueOf(keyObj).trim();
+            if (CharSequenceUtil.isNotBlank(id) && CharSequenceUtil.isNotBlank(key)) {
+                idToKey.put(id, key);
+            }
+        }
+        collectFieldIdToKey(node.get("list"), idToKey, depth + 1);
+        collectFieldIdToKey(node.get("columns"), idToKey, depth + 1);
+        collectFieldIdToKey(node.get("rows"), idToKey, depth + 1);
     }
 
     @SuppressWarnings("unchecked")

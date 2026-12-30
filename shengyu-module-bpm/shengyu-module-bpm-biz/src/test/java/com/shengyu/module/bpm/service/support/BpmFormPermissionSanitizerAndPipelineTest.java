@@ -74,6 +74,29 @@ class BpmFormPermissionSanitizerAndPipelineTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void sanitize_shouldResolveFieldKeyFromStructureWhenFormConfigOnlyHasId() {
+        String existing = "{\"formStructure\":{\"fields\":[{\"id\":\"f_reason\",\"key\":\"reason\"},{\"id\":\"f_actual_taken\",\"key\":\"actualTaken\"}]},\"formData\":{\"reason\":\"leave\",\"actualTaken\":\"\"}}";
+        String incoming = "{\"formStructure\":{\"fields\":[]},\"formData\":{\"reason\":\"tampered\",\"actualTaken\":\"1\"}}";
+
+        NodeModel node = new NodeModel();
+        Map<String, Object> ext = new HashMap<>();
+        ext.put("formConfig", Arrays.asList(
+                Map.of("id", "f_reason", "opera", "0"),
+                Map.of("id", "f_actual_taken", "opera", "1")
+        ));
+        node.setExtendConfig(ext);
+
+        String result = sanitizer.sanitize(existing, incoming, node, false, false);
+        assertNotNull(result);
+        Map<String, Object> parsed = JsonUtils.parseObject(result, Map.class);
+        Map<String, Object> data = (Map<String, Object>) parsed.get("formData");
+
+        assertEquals("leave", data.get("reason"), "只读字段不得被修改");
+        assertEquals("1", data.get("actualTaken"), "仅配置 id 的可编辑字段应通过 formStructure 映射到 key 并保留值");
+    }
+
+    @Test
     void pipeline_shouldAlwaysReleaseGuardEvenWhenCommandThrows() {
         BpmTaskSubmitGuard guard = mock(BpmTaskSubmitGuard.class);
         BpmTaskCommandPipeline pipeline = new BpmTaskCommandPipeline();
