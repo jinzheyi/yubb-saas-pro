@@ -47,6 +47,14 @@ class BpmHybridWebViewPool {
     _activeListener = onMessage;
     if (_controller != null && _loadedUrl == targetUrl && !_inUse) {
       _inUse = true;
+      if (!_bridgeReady) {
+        // 若此前预热已完成挂载但消息在无监听期间发出，主动探测 __BPM_HOST__
+        unawaited(
+          _controller!.runJavaScript(
+            'if (window.__BPM_HOST__) { window.BpmFormBridge?.postMessage?.(JSON.stringify({type:"ready"})); }',
+          ).catchError((_) {}),
+        );
+      }
       return _controller!;
     }
     if (_controller == null || _loadedUrl != targetUrl) {
@@ -305,9 +313,14 @@ class _BpmHybridFormRendererState extends ConsumerState<BpmHybridFormRenderer> {
     }
 
     _bootTimeout?.cancel();
-    _bootTimeout = Timer(const Duration(seconds: 12), () {
+    _bootTimeout = Timer(const Duration(seconds: 22), () {
       if (mounted && !_bridgeReady) {
         debugPrint('[BpmHybridForm] WebView boot timeout, fallback to native');
+        final current = _webController;
+        if (current != null) {
+          BpmHybridWebViewPool.instance.invalidate(current);
+          _webController = null;
+        }
         setState(() => _fallbackToNative = true);
       }
     });
