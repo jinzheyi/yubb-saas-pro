@@ -130,6 +130,7 @@ class BpmW8FixesTest {
         process.setProcessName("请假流程");
         process.setProcessVersion(2);
         process.setProcessState(1);
+        process.setProcessType("business");
         process.setModelContent(
           "{\"nodeConfig\":{\"nodeName\":\"发起人\",\"type\":0,\"nodeKey\":\"start\",\"childNode\":"
             + "{\"nodeName\":\"审批人\",\"type\":1,\"nodeKey\":\"n1\",\"actionUrl\":\"200:请假明细子表单\","
