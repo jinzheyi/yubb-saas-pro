@@ -899,11 +899,12 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         this.checkOperateApproval(id);
         this.checkNotPreset(id);
 
-        // 删除流程前校验是否存在在途或历史实例，禁止级联销毁生产单据
+        // 删除流程前校验所有版本是否存在在途或历史实例，禁止级联销毁生产单据
         BpmProcess bpmProcess = this.checkById(id);
-        List<BpmProcess> targetProcesses = Objects.equals(1, bpmProcess.getProcessVersion())
-                ? Collections.singletonList(bpmProcess)
-                : baseMapper.selectListByProcessKey(null, bpmProcess.getProcessKey());
+        List<BpmProcess> targetProcesses = baseMapper.selectListByProcessKey(null, bpmProcess.getProcessKey());
+        if (CollUtil.isEmpty(targetProcesses)) {
+            targetProcesses = Collections.singletonList(bpmProcess);
+        }
         List<Long> targetProcessIds = targetProcesses.stream()
                 .map(BpmProcess::getId)
                 .filter(Objects::nonNull)
@@ -1054,12 +1055,14 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         this.checkOperateApproval(id);
         this.checkNotPreset(id);
 
-        // 检出历史流程?
+        // 检出历史流程
         BpmProcess bpmProcess = this.checkById(id);
+        BpmAssert.isTrue(!BpmState.history.eq(bpmProcess.getProcessState()), "仅历史版本允许检出");
         final int hisVersion = bpmProcess.getProcessVersion();
         BpmProcess currentProcess = lambdaQuery().eq(BpmProcess::getProcessKey, bpmProcess.getProcessKey())
           .ne(BpmProcess::getProcessState, BpmState.history.getValue()).one();
         if (null != currentProcess) {
+            this.checkNotPreset(currentProcess.getId());
             // 启用历史流程，设置为当前版本
             BpmProcess temp = new BpmProcess();
             temp.setId(bpmProcess.getId());

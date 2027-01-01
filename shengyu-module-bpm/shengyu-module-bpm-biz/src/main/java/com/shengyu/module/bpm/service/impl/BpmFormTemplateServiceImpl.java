@@ -234,10 +234,12 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
 
     private void collectReferences(BpmProcess process, BpmProcessConfigure configure, Set<Long> templateIds,
         Map<Long, Integer> counter, List<FormTemplateUsageVO.Reference> references, Set<String> seen) {
-        // 1. 主表单 / 业务表单（process_form JSON 中的 formId）
-        Long mainFormId = extractMainFormId(configure.getProcessForm());
-        if (mainFormId != null && templateIds.contains(mainFormId)) {
-            recordReference(mainFormId, process, "主表单", counter, references, seen);
+        // 1. 主表单 / 业务表单（仅业务关联流程 processType=business 才绑定表单模板 formId；自主审批使用内嵌 formStructure）
+        if (com.shengyu.framework.bpm.common.enums.ProcessType.business.eq(process.getProcessType())) {
+            Long mainFormId = extractMainFormId(configure.getProcessForm());
+            if (mainFormId != null && templateIds.contains(mainFormId)) {
+                recordReference(mainFormId, process, "主表单", counter, references, seen);
+            }
         }
         // 2. 流程模型节点上的附加子表单（actionUrl / subFormConfig.templateId）
         Map<String, Object> model = readJsonMap(process.getModelContent());

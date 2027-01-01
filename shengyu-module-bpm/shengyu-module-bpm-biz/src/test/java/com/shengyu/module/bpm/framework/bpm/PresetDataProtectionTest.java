@@ -1,14 +1,23 @@
 package com.shengyu.module.bpm.framework.bpm;
 
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.shengyu.framework.bpm.common.enums.ProcessType;
+import com.shengyu.framework.bpm.core.entity.BpmProcess;
+import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmWorkCalendarSaveDTO;
 import com.shengyu.module.bpm.dal.dataobject.BpmDataSourceDO;
 import com.shengyu.module.bpm.dal.dataobject.BpmWorkCalendar;
 import com.shengyu.module.bpm.dal.mysql.BpmDataSourceMapper;
+import com.shengyu.module.bpm.dal.mysql.BpmProcessConfigureExtMapper;
+import com.shengyu.module.bpm.dal.mysql.BpmProcessExtMapper;
 import com.shengyu.module.bpm.dal.mysql.BpmWorkCalendarMapper;
 import com.shengyu.module.bpm.service.impl.BpmDataSourceServiceImpl;
+import com.shengyu.module.bpm.service.impl.BpmFormTemplateServiceImpl;
 import com.shengyu.module.bpm.service.impl.BpmWorkCalendarServiceImpl;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Map;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
@@ -120,5 +129,41 @@ class PresetDataProtectionTest {
 
         assertDoesNotThrow(() -> service.delete(99100101L));
         verify(mapper).deleteById(99100101L);
+    }
+
+    @Test
+    void testFormTemplateCountReferencesOnlyCountsMainFormForBusinessProcess() {
+        BpmProcessConfigureExtMapper configureMapper = mock(BpmProcessConfigureExtMapper.class);
+        BpmProcessExtMapper processMapper = mock(BpmProcessExtMapper.class);
+        BpmFormTemplateServiceImpl service = new BpmFormTemplateServiceImpl();
+        ReflectionTestUtils.setField(service, "flwProcessConfigureExtMapper", configureMapper);
+        ReflectionTestUtils.setField(service, "flwProcessExtMapper", processMapper);
+
+        BpmProcess mainProc = new BpmProcess();
+        mainProc.setId(1L);
+        mainProc.setProcessName("自主审批流程");
+        mainProc.setProcessType(ProcessType.main.name());
+        mainProc.setProcessVersion(1);
+
+        BpmProcess bizProc = new BpmProcess();
+        bizProc.setId(2L);
+        bizProc.setProcessName("业务关联流程");
+        bizProc.setProcessType(ProcessType.business.name());
+        bizProc.setProcessVersion(1);
+
+        BpmProcessConfigure mainCfg = new BpmProcessConfigure();
+        mainCfg.setProcessId(1L);
+        mainCfg.setProcessForm("{\"formId\":99300101,\"formStructure\":{}}");
+
+        BpmProcessConfigure bizCfg = new BpmProcessConfigure();
+        bizCfg.setProcessId(2L);
+        bizCfg.setProcessForm("{\"formId\":99300102}");
+
+        when(configureMapper.selectList(any())).thenReturn(Arrays.asList(mainCfg, bizCfg));
+        when(processMapper.selectBatchIds(any())).thenReturn(Arrays.asList(mainProc, bizProc));
+
+        Map<Long, Integer> counts = service.countReferences(Arrays.asList(99300101L, 99300102L));
+        assertEquals(0, counts.getOrDefault(99300101L, 0));
+        assertEquals(1, counts.getOrDefault(99300102L, 0));
     }
 }
