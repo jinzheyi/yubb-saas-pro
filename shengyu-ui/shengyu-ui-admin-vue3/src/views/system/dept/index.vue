@@ -58,7 +58,14 @@
       :default-expand-all="isExpandAll"
       v-if="refreshTable"
     >
-      <el-table-column prop="name" :label="$t('ui.deptName')" />
+      <el-table-column prop="name" :label="$t('ui.deptName')">
+        <template #default="scope">
+          <span>{{ scope.row.name }}</span>
+          <el-tag v-if="scope.row.isPreset" size="small" type="warning" effect="plain" class="ml-1">
+            官方示例
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column prop="leader" :label="$t('v.k0745')">
         <template #default="scope">
           {{ userList.find((user) => user.id === scope.row.leaderUserId)?.nickname }}
@@ -82,6 +89,7 @@
           <el-button
             link
             type="primary"
+            :disabled="Boolean(scope.row.isPreset)"
             @click="openForm('update', scope.row.id)"
             v-hasPermi="['system:dept:update']"
           >
@@ -90,6 +98,7 @@
           <el-button
             link
             type="danger"
+            :disabled="Boolean(scope.row.isPreset)"
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['system:dept:delete']"
           >

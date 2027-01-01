@@ -55,6 +55,9 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
         lqw.orderByDesc(BpmFormTemplate::getCreateTime);
         Page<BpmFormTemplateVO> result = BpmBeanUtils.copyPage(
           super.page(BpmBeanUtils.copyPage(page, BpmFormTemplate.class), lqw), BpmFormTemplateVO.class);
+        if (!demoProtectionEnabled && result != null && result.getRecords() != null) {
+            result.getRecords().forEach(item -> item.setIsPreset(false));
+        }
         fillRefCount(result);
         return result;
     }
@@ -75,14 +78,27 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
         return BpmBeanUtils.copyPage(super.page(BpmBeanUtils.copyPage(page, BpmFormTemplate.class), lqw), BpmFormTemplateVO.class);
     }
 
+    @org.springframework.beans.factory.annotation.Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
     @Override
     public boolean updateById(BpmFormTemplate flwFormTemplate) {
         BpmAssert.isTrue(null == flwFormTemplate.getId(), "主键不存在无法更新");
+        if (demoProtectionEnabled) {
+            BpmFormTemplate existing = super.getById(flwFormTemplate.getId());
+            BpmAssert.isTrue(existing != null && Boolean.TRUE.equals(existing.getIsPreset()),
+                    "演示基线数据受保护，请复制或新建自己的数据进行测试");
+        }
         return super.updateById(flwFormTemplate);
     }
 
     @Override
     public boolean removeNotBindByIds(List<Long> ids) {
+        if (demoProtectionEnabled && ids != null && !ids.isEmpty()) {
+            List<BpmFormTemplate> list = super.listByIds(ids);
+            boolean hasPreset = list.stream().anyMatch(item -> Boolean.TRUE.equals(item.getIsPreset()));
+            BpmAssert.isTrue(hasPreset, "演示基线数据受保护，请复制或新建自己的数据进行测试");
+        }
         return super.remove(Wrappers.<BpmFormTemplate>lambdaQuery().in(BpmFormTemplate::getId, ids)
                 .ne(BpmFormTemplate::getStatus, 3));
     }
@@ -121,6 +137,10 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
     public boolean updateStatusById(Long id, Integer status) {
         BpmFormTemplate existing = super.getById(id);
         BpmAssert.isTrue(existing == null, "表单模板不存在");
+        if (demoProtectionEnabled) {
+            BpmAssert.isTrue(Boolean.TRUE.equals(existing.getIsPreset()),
+                    "演示基线数据受保护，请复制或新建自己的数据进行测试");
+        }
         BpmAssert.isTrue(Objects.equals(3, existing.getStatus()), "已绑定流程的表单模板不允许修改状态");
         BpmFormTemplate flwFormTemplate = new BpmFormTemplate();
         flwFormTemplate.setId(id);

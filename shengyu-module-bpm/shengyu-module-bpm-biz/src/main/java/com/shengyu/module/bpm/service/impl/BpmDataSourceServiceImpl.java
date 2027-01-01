@@ -82,10 +82,19 @@ public class BpmDataSourceServiceImpl implements BpmDataSourceService {
         return dataSource.getId();
     }
 
+    @org.springframework.beans.factory.annotation.Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
     @Override
     public void update(BpmDataSourceDO dataSource) {
         if (dataSource.getId() == null) {
             throw new ServiceException(400, "数据源ID不能为空");
+        }
+        if (demoProtectionEnabled) {
+            BpmDataSourceDO existing = bpmDataSourceMapper.selectById(dataSource.getId());
+            if (existing != null && Boolean.TRUE.equals(existing.getIsPreset())) {
+                throw new ServiceException(403, "演示基线数据受保护，请复制或新建自己的数据进行测试");
+            }
         }
         validateUniqueCode(dataSource.getDsCode(), dataSource.getId());
         bpmDataSourceMapper.updateById(dataSource);
@@ -97,6 +106,9 @@ public class BpmDataSourceServiceImpl implements BpmDataSourceService {
         BpmDataSourceDO ds = bpmDataSourceMapper.selectById(id);
         if (ds == null) {
             return;
+        }
+        if (demoProtectionEnabled && Boolean.TRUE.equals(ds.getIsPreset())) {
+            throw new ServiceException(403, "演示基线数据受保护，请复制或新建自己的数据进行测试");
         }
         // 唯一键为 uk(tenant_id, ds_code, deleted)：逻辑删除会把 deleted 置 1，
         // 若同租户同编码「删了再建再删」，第二条 deleted=1 会与历史删除行冲突报错。

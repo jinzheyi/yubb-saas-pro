@@ -93,6 +93,9 @@
                     <div class="process-info">
                       <div class="process-name" :title="element.processName">
                         {{ element.processName }}
+                        <el-tag v-if="element.isPreset" size="small" type="warning" effect="plain" class="ml-1.5">
+                          官方示例
+                        </el-tag>
                       </div>
                       <div class="process-intro" :title="element.title || $t('bpm.k0800')">
                         {{ element.title || $t('bpm.k0800') }}
@@ -124,15 +127,23 @@
 
                   <!-- 右侧：设计流程主按钮 + 辅助操作 -->
                   <div class="process-row__ops">
-                    <el-button
-                      type="primary"
-                      plain
-                      size="small"
-                      class="design-btn"
-                      @click="$emit('update', element)"
+                    <el-tooltip
+                      :disabled="!element.isPreset"
+                      effect="dark"
+                      content="官方示例只读，请点击克隆按钮创建可编辑副本"
+                      placement="top"
                     >
-                      {{ $t('bpm.k1165') }}
-                    </el-button>
+                      <el-button
+                        type="primary"
+                        plain
+                        size="small"
+                        class="design-btn"
+                        :disabled="Boolean(element.isPreset)"
+                        @click="$emit('update', element)"
+                      >
+                        {{ $t('bpm.k1165') }}
+                      </el-button>
+                    </el-tooltip>
 
                     <div class="ops-icon-group">
                       <el-tooltip v-if="element.processVersion > 1" effect="dark" :content="$t('bpm.k0962')" placement="top">
@@ -154,7 +165,7 @@
                       </el-tooltip>
 
                       <el-tooltip
-                        v-if="element.processState === 1"
+                        v-if="!element.isPreset && element.processState === 1"
                         effect="dark"
                         :content="$t('bpm.k0152')"
                         placement="top"
@@ -165,7 +176,7 @@
                       </el-tooltip>
 
                       <el-tooltip
-                        v-if="element.processState === 0"
+                        v-if="!element.isPreset && element.processState === 0"
                         effect="dark"
                         :content="$t('bpm.k0350')"
                         placement="top"
@@ -175,7 +186,7 @@
                         </button>
                       </el-tooltip>
 
-                      <el-tooltip effect="dark" :content="$t('bpm.k0230')" placement="top">
+                      <el-tooltip v-if="!element.isPreset" effect="dark" :content="$t('bpm.k0230')" placement="top">
                         <button type="button" class="op-icon-btn is-danger" @click="$emit('stop', element)">
                           <LeIcon icon-class="icon-processInfo-iconoir--trash" />
                         </button>

@@ -49,6 +49,9 @@ public class DeptRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "时间戳格式")
     private LocalDateTime createTime;
 
+    @Schema(description = "是否官方预置基线数据（只读保护）", example = "false")
+    private Boolean isPreset;
+
     @Schema(description = "子部门集合")
     private List<DeptRespVO> children;
 

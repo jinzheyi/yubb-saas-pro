@@ -312,6 +312,9 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
             }
         }
         boolean voIsNotEmpty = CollUtil.isNotEmpty(flwProcessVOList);
+        if (voIsNotEmpty && !demoProtectionEnabled) {
+            flwProcessVOList.forEach(vo -> vo.setIsPreset(false));
+        }
         if (voIsNotEmpty) {
             boolean needSort = true;
             if (launch) {
@@ -819,6 +822,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         // 检查流程定义操作权
         if (null != dto.getProcessId()) {
             this.checkOperateApproval(dto.getProcessId());
+            this.checkNotPreset(dto.getProcessId());
         }
 
         // 检查流程定义KEY唯一
@@ -893,6 +897,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     public boolean removeProcessInfo(Long id) {
         // 检查流程定义操作权
         this.checkOperateApproval(id);
+        this.checkNotPreset(id);
 
         // 删除流程前校验是否存在在途或历史实例，禁止级联销毁生产单据
         BpmProcess bpmProcess = this.checkById(id);
@@ -926,6 +931,18 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         bpmProcessConfigureService.removeByProcessId(id);
         // 级联删除相关信息
         bpmEngine.processService().cascadeRemove(id);
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
+    private void checkNotPreset(Long processId) {
+        if (!demoProtectionEnabled || processId == null) {
+            return;
+        }
+        BpmProcess process = super.getById(processId);
+        BpmAssert.isTrue(process != null && Boolean.TRUE.equals(process.getIsPreset()),
+                "演示基线数据受保护，请复制或新建自己的数据进行测试");
     }
 
     private void checkOperateApproval(Long processId) {
@@ -994,6 +1011,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     public boolean updateSateById(Long id, Integer state) {
         // 检查流程定义操作权
         this.checkOperateApproval(id);
+        this.checkNotPreset(id);
 
         BpmProcess existing = this.checkById(id);
         // 启用或停用均需失效流程模型缓存（必须使用包含 processKey 与 tenantId 的完整实体）
@@ -1034,6 +1052,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     public boolean checkoutById(Long id) {
         // 检查流程定义操作权
         this.checkOperateApproval(id);
+        this.checkNotPreset(id);
 
         // 检出历史流程?
         BpmProcess bpmProcess = this.checkById(id);
@@ -1147,6 +1166,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         BpmAssert.isTrue(extInstance == null || extInstance.getProcessId() == null,
             "流程实例未找到或未关联流程模型");
         BpmProcess process = this.checkById(extInstance.getProcessId());
+        this.checkNotPreset(process.getId());
         BpmProcess update = new BpmProcess();
         update.setId(process.getId());
         boolean changed = false;

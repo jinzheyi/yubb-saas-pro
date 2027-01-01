@@ -6,6 +6,7 @@ import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import org.springframework.beans.factory.annotation.Value;
 import com.google.common.annotations.VisibleForTesting;
 import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.common.enums.UserTypeEnum;
@@ -51,6 +52,7 @@ import com.shengyu.framework.websocket.core.protocol.MessageType;
 import com.shengyu.framework.websocket.core.protocol.TextMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -441,6 +443,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Transactional(rollbackFor = Exception.class)
     public void updateUser(UserUpdateReqVO updateReqVO) {
         // 校验正确性
+        validateNotPresetUser(updateReqVO.getId());
         validateUserForUpdate(updateReqVO.getId(), updateReqVO.getDeptIdList(), updateReqVO.getPostIds());
         // 更新用户
         AdminUserDO updateObj = BeanUtils.toBean(updateReqVO, AdminUserDO.class);
@@ -501,6 +504,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     public void updateUserProfile(Long id, UserProfileUpdateReqVO reqVO) {
         // 校验正确性
         AdminUserDO adminUserDO = validateAdminUserExists(id);
+        validateNotPresetUser(adminUserDO);
         // 执行更新
         userMapper.updateById(BeanUtils.toBean(reqVO, AdminUserDO.class).setId(id));
         // 执行更新
@@ -515,6 +519,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     public void updateUserPassword(Long id, UserProfileUpdatePasswordReqVO reqVO) {
         AdminUserDO adminUserDO = validateAdminUserExists(id);
+        validateNotPresetUser(adminUserDO);
         // 校验旧密码密码
         validateOldPassword(adminUserDO.getSaasUserId(), reqVO.getOldPassword());
         // 执行更新
@@ -587,6 +592,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         // 校验用户存在
         validateUserExists(id);
         AdminUserDO user = userMapper.selectById(id);
+        validateNotPresetUser(user);
         // 更新密码
         SaasUserDO updateObj = new SaasUserDO();
         updateObj.setId(user.getSaasUserId());
@@ -596,6 +602,7 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     public void updateUserStatus(Long id, Integer status) {
+        validateNotPresetUser(id);
         // 校验用户存在
         if (CommonStatusEnum.DISABLE.getStatus().equals(status)) {
             updateUserValidateTenantAdmin(id);
@@ -621,6 +628,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
         }
+        validateNotPresetUser(user);
         // 更新当前定位部门（使用 LambdaUpdateWrapper 以支持置空 dept_id）
         userMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers.<AdminUserDO>lambdaUpdate()
                 .eq(AdminUserDO::getId, id)
@@ -631,6 +639,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteUser(Long id) {
+        validateNotPresetUser(id);
         // 校验用户存在
         updateUserValidateTenantAdmin(id);
         // 删除用户
@@ -642,6 +651,22 @@ public class AdminUserServiceImpl implements AdminUserService {
         // 删除用户部门关联
         userDeptMapper.deleteListByUserId(id);
         imCacheService.evictUserCache(id);
+    }
+
+    @Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
+    private void validateNotPresetUser(Long id) {
+        if (!demoProtectionEnabled || id == null) {
+            return;
+        }
+        validateNotPresetUser(userMapper.selectById(id));
+    }
+
+    private void validateNotPresetUser(AdminUserDO user) {
+        if (demoProtectionEnabled && user != null && Boolean.TRUE.equals(user.getIsPreset())) {
+            throw exception(PRESET_DATA_PROTECTED);
+        }
     }
 
     @Override
@@ -679,6 +704,9 @@ public class AdminUserServiceImpl implements AdminUserService {
         Map<Long, List<UserPostRespVO>> userPostMap = postService.getUserPostMap(
                 respList.stream().map(UserRespVO::getId).collect(Collectors.toSet()));
         respList.forEach(userRespVO -> {
+            if (!demoProtectionEnabled) {
+                userRespVO.setIsPreset(false);
+            }
             List<UserPostRespVO> userPostRespVOList = userPostMap.get(userRespVO.getId());
             if (CollUtil.isNotEmpty(userPostRespVOList)) {
                 userRespVO.setPostIds(userPostRespVOList.stream().map(UserPostRespVO::getPostId).collect(Collectors.toSet()));

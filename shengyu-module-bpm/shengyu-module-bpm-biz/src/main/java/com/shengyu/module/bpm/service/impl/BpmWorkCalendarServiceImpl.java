@@ -33,6 +33,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, WorkCalendarService {
 
+    @org.springframework.beans.factory.annotation.Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
     /** 配置缓存有效期（毫秒） */
     private static final long CACHE_TTL_MS = 60_000L;
 
@@ -68,6 +71,9 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
                 .eq(BpmWorkCalendar::getCalendarDate, dto.getCalendarDate())
                 .last("LIMIT 1"));
         if (existing != null) {
+            if (demoProtectionEnabled && Boolean.TRUE.equals(existing.getIsPreset())) {
+                throw new ServiceException(403, "演示基线数据受保护，请复制或新建自己的数据进行测试");
+            }
             existing.setDayType(dayType);
             existing.setName(dto.getName());
             existing.setRemark(dto.getRemark());
@@ -135,6 +141,12 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
 
     @Override
     public void delete(Long id) {
+        if (demoProtectionEnabled) {
+            BpmWorkCalendar existing = bpmWorkCalendarMapper.selectById(id);
+            if (existing != null && Boolean.TRUE.equals(existing.getIsPreset())) {
+                throw new ServiceException(403, "演示基线数据受保护，请复制或新建自己的数据进行测试");
+            }
+        }
         bpmWorkCalendarMapper.deleteById(id);
         evictCache();
     }

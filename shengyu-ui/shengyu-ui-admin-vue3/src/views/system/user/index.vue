@@ -106,7 +106,14 @@
             align="center"
             prop="nickname"
             :show-overflow-tooltip="true"
-          />
+          >
+            <template #default="scope">
+              <span>{{ scope.row.nickname }}</span>
+              <el-tag v-if="scope.row.isPreset" size="small" type="warning" effect="plain" class="ml-1">
+                官方示例
+              </el-tag>
+            </template>
+          </el-table-column>
           <el-table-column
             :label="$t('ui.department')"
             align="center"
@@ -123,6 +130,7 @@
               <template v-else>
                 <el-switch
                   v-model="scope.row.status"
+                  :disabled="Boolean(scope.row.isPreset)"
                   :active-value="0"
                   :inactive-value="1"
                   @change="handleStatusChange(scope.row)"
@@ -143,6 +151,7 @@
                 <el-button
                   type="primary"
                   link
+                  :disabled="Boolean(scope.row.isPreset)"
                   @click="openForm('update', scope.row.id)"
                   v-hasPermi="['system:user:update']"
                 >
@@ -168,6 +177,7 @@
                       </el-dropdown-item>
                       <el-dropdown-item
                         command="handleDelete"
+                        :disabled="Boolean(scope.row.isPreset)"
                         v-if="checkPermi(['system:user:delete'])"
                       >
                         <Icon icon="ep:delete" />{{ $t('v.k0146') }}

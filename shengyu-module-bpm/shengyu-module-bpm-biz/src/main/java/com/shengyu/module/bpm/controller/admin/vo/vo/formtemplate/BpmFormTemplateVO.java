@@ -82,4 +82,10 @@ public class BpmFormTemplateVO extends BpmBaseVO {
 	@Schema(description = "被流程引用次数")
 	private Integer refCount;
 
+	/**
+	 * 是否官方预置基线数据（只读保护）
+	 */
+	@Schema(description = "是否官方预置基线数据（只读保护）")
+	private Boolean isPreset;
+
 }

@@ -72,7 +72,7 @@
         <template #statusSlot="scope">
           <template v-if="scope?.row?.id !== undefined">
             <el-tag v-if="scope.row.status === 3">{{ $t('bpm.k0529') }}</el-tag>
-            <el-switch v-else v-model="scope.row.status" :active-value="1" :inactive-value="0" @change="handleStatusChange(scope.row)"/>
+            <el-switch v-else v-model="scope.row.status" :disabled="Boolean(scope.row.isPreset)" :active-value="1" :inactive-value="0" @change="handleStatusChange(scope.row)"/>
           </template>
         </template>
 
@@ -102,14 +102,17 @@
               </el-tooltip>
             </template>
 
+            <el-tag v-if="scope.row.isPreset" size="small" type="warning" effect="plain">官方示例</el-tag>
+
             <LeIcon
+              v-if="!scope.row.isPreset"
               class="shrink-0 text-lg text-icon-color cursor-pointer icon-mage--edit"
               icon-class="icon-processInfo-mage--edit"
               @click="tableTemplateEdit(scope.row)"
             />
 
             <LeIcon
-              v-if="scope.row.status !== 3"
+              v-if="!scope.row.isPreset && scope.row.status !== 3"
               class="shrink-0 text-lg text-rose-700 cursor-pointer"
               icon-class="icon-processInfo-iconoir--trash"
               @click="table_del1(scope.row)"
