@@ -19,9 +19,9 @@
 - 每次生产端更新或移动端发布，必须打包最新的生产 Release APK 并替换 `/Users/zsy/IdeaProjects/shengyu/yubb-saas-pro/sql/apk/app-release.apk`。
 
 ## 4. Cloudflare Pages、Flutter Web 与容器部署（macOS -> Linux）
-- **前端双端同步发布**：`saas.shengyukj.top`（`shengyu-admin-vue3`）与 `saasadmin.shengyukj.top`（`shengyu-platform-vue3`）DNS 均 CNAME 指向 **Cloudflare Pages**。发布前端时，除按需更新阿里云 Nginx 容器外，**必须**加载本机 `~/.cloudflare.env` 并执行 `wrangler pages deploy` 同步发布到 Cloudflare Pages：
-  - 租户端（`shengyu-ui/shengyu-ui-admin-vue3`）：`pnpm build:prod`（产物 `dist-admin`）→ `source "$HOME/.cloudflare.env" && wrangler pages deploy dist-admin --project-name=shengyu-admin-vue3 --branch=main`
-  - 平台端（`shengyu-ui/shengyu-ui-platform-vue3`）：`pnpm build:prod`（产物 `dist-platform`）→ `source "$HOME/.cloudflare.env" && wrangler pages deploy dist-platform --project-name=shengyu-platform-vue3 --branch=main`
+- **前端双端同步发布（Production 分支必须为 `master`）**：`saas.shengyukj.top`（`shengyu-admin-vue3`）与 `saasadmin.shengyukj.top`（`shengyu-platform-vue3`）DNS 均 CNAME 指向 **Cloudflare Pages**，且两个项目的 Cloudflare Production 分支均为 **`master`**（`main` 只是 Preview，不会更新正式域名！）。发布前端时，除更新阿里云 Nginx 容器外，**必须**加载本机 `~/.cloudflare.env` 并使用 `--branch=master` 发布到 Cloudflare Pages，并在发布后核对 `curl -s https://saas.shengyukj.top/` 与 `dist-admin/index.html` 的入口 JS hash 完全一致：
+  - 租户端（`shengyu-ui/shengyu-ui-admin-vue3`）：`pnpm build:prod`（产物 `dist-admin`）→ `source "$HOME/.cloudflare.env" && wrangler pages deploy dist-admin --project-name=shengyu-admin-vue3 --branch=master --commit-dirty=true`
+  - 平台端（`shengyu-ui/shengyu-ui-platform-vue3`）：`pnpm build:prod`（产物 `dist-platform`）→ `source "$HOME/.cloudflare.env" && wrangler pages deploy dist-platform --project-name=shengyu-platform-vue3 --branch=master --commit-dirty=true`
 - `shengyu-ui-admin-flutter` 已配置本地 `web/flutter_bootstrap.js`（`canvasKitBaseUrl: '/canvaskit/'`），构建生产 Web 包时**禁止使用外网 gstatic CDN 加载 CanvasKit**，上线后需验证 `https://im.shengyukj.top/canvaskit/canvaskit.wasm` 返回 `HTTP 200`。
 - 打包静态资源或制品上传到 Linux Docker 容器前，必须使用 `COPYFILE_DISABLE=1 tar --no-xattrs -czf ...` 避免 macOS `._*` AppleDouble 隐藏文件污染容器。
 
