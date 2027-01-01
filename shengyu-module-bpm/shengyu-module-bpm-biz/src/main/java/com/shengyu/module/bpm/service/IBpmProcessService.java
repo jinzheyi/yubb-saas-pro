@@ -143,6 +143,8 @@ public interface IBpmProcessService extends IBaseService<BpmProcess> {
      */
     BpmProcessDTO getDtoByKey(String key);
 
+    BpmProcessDTO getLaunchDtoByKey(String key);
+
     /**
      * 创建添加流程定义配置
      *

@@ -48,7 +48,17 @@ const saveDesign = () => {
 
 const updateCompInfo = (data) => {
   businessForm.value = data?.businessForm;
-  processForm.value = data?.formContent || data?.processForm;
+  const rawForm = data?.formContent || data?.processForm;
+  if (typeof rawForm === 'string' && rawForm.trim()) {
+    try {
+      const parsedForm = JSON.parse(rawForm);
+      processForm.value = parsedForm?.formStructure || parsedForm;
+    } catch {
+      processForm.value = undefined;
+    }
+  } else {
+    processForm.value = rawForm?.formStructure || rawForm;
+  }
 
   const cachedData = flowStore.getPageData("流程设计");
   if (cachedData) {

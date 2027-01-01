@@ -21,6 +21,9 @@ public class ProcessStartDTO {
     @Schema(description = "流程模型ID")
     private Long processId;
 
+    @Schema(description = "草稿/既有流程实例ID（编辑草稿或草稿发起时传入，避免重复建单）")
+    private Long instanceId;
+
     @Schema(description = "流程名称")
     private String processName;
 

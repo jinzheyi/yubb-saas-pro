@@ -368,7 +368,7 @@
                   </template>
                 </el-table-column>
                 <el-table-column prop="instanceId" :label="$t('bpm.k0911')" min-width="180" show-overflow-tooltip />
-                <el-table-column :label="$t('bpm.k0598')" min-width="150" show-overflow-tooltip>
+                <el-table-column :label="$t('bpm.k0598')" min-width="180" show-overflow-tooltip>
                   <template #default="{ row }">
                     <span>{{ row.currentNodeName === 'complete' ? '已完结' : (row.currentNodeName || row.taskName || '-') }}</span>
                     <el-tag v-if="row.performType === 2" size="small" type="info" class="ml-1">{{ $t('ui.countersign') }}</el-tag>
@@ -1907,13 +1907,23 @@ import { bt } from '@/utils/bpmI18n'
     z-index: 3 !important;
   }
 
+  :deep(.el-table th.el-table-fixed-column--right) {
+    background-color: #f8fafc !important;
+    z-index: 5 !important;
+  }
+
   :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table-fixed-column--right) {
-    background-color: var(--el-fill-color-lighter) !important;
+    background-color: #f8fafc !important;
     z-index: 3 !important;
   }
 
   :deep(.el-table__body tr:hover > td.el-table-fixed-column--right) {
     background-color: #f1f5f9 !important;
+  }
+
+  :deep(.el-table th.el-table-fixed-column--right .cell),
+  :deep(.el-table td.el-table-fixed-column--right .cell) {
+    background: transparent;
   }
 
   .sidebar-model-tree {

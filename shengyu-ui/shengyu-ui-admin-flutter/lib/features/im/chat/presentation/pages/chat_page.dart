@@ -268,8 +268,22 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // 激活当前会话（告知 Tab 栏需要扣除的未读数）
     _activeConversationService.activateChat(chatId, unreadCount: unreadAtEntry);
 
+    // 免打扰会话未计入 totalUnreadCount，清零时不得误扣其他正常会话未读数
+    final conversations = ref.read(
+      conversationListControllerProvider.select((s) => s.conversations),
+    );
+    var isMuted = false;
+    for (final c in conversations) {
+      if (c.chatId == chatId) {
+        isMuted = c.isMuted;
+        break;
+      }
+    }
+
     // 清除该会话的角标（用户已在聊天页，消息应视为已读）
-    ref.read(badgeServiceProvider.notifier).clearConversationBadge(chatId);
+    ref
+        .read(badgeServiceProvider.notifier)
+        .clearConversationBadge(chatId, isMuted: isMuted);
   }
 
   @override
@@ -335,8 +349,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // 立即移除 lifecycle observer，避免已 disposed 的页面仍收到回前台事件
     WidgetsBinding.instance.removeObserver(this);
 
-    // 延迟注销当前对话，避免在 widget tree finalizing 期间修改 provider 状态
-    Future.microtask(() => _activeConversationService.deactivateChat());
+    // 延迟注销当前对话，避免在 widget tree finalizing 期间修改 provider 状态；
+    // 传入当前 chatId 防止快速切聊（A→B）时旧页面 dispose 误注销新会话。
+    final disposedChatId = widget.args.chatId;
+    Future.microtask(
+      () => _activeConversationService.deactivateChat(disposedChatId),
+    );
 
     // 不在 dispose 中手动 invalidate provider
     // 原因：多层同名 chatId 导航时（如名片分享链），dispose 会 invalidate

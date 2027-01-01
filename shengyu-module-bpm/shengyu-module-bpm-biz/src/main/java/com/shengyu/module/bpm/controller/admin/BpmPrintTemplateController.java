@@ -28,7 +28,7 @@ public class BpmPrintTemplateController extends ApiController {
     private IBpmPrintTemplateService printTemplateService;
 
     @Operation(summary = "套打模板分页列表")
-    @PreAuthorize("@ss.hasPermission('bpm:model:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:print-template:query','bpm:model:query')")
     @PostMapping("/page")
     public CommonResult<Page<BpmPrintTemplate>> page(@RequestParam(value = "formTemplateId", required = false) Long formTemplateId,
                                                      @RequestParam(value = "name", required = false) String name,
@@ -45,6 +45,7 @@ public class BpmPrintTemplateController extends ApiController {
     }
 
     @Operation(summary = "获取套打模板详情")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:print-template:query','bpm:model:query','bpm:model:update')")
     @GetMapping("/get")
     @Parameter(name = "id", description = "模板ID", required = true)
     public CommonResult<BpmPrintTemplate> get(@RequestParam("id") Long id) {

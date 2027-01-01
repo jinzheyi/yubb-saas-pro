@@ -72,19 +72,30 @@
         <template #statusSlot="scope">
           <template v-if="scope?.row?.id !== undefined">
             <el-tag v-if="scope.row.status === 3">{{ $t('bpm.k0529') }}</el-tag>
-            <el-switch v-else v-model="scope.row.status" :active-value="1" :inactive-value="0" @change="handleStatusChange(scope.row)"/>
+            <el-switch v-else v-model="scope.row.status" :disabled="Boolean(scope.row.isPreset)" :active-value="1" :inactive-value="0" @change="handleStatusChange(scope.row)"/>
           </template>
         </template>
 
         <template #refSlot="scope">
           <el-tag
             v-if="scope?.row"
-            :type="scope.row.refCount > 0 ? 'warning' : 'info'"
+            :type="(scope.row.activeRefCount ?? scope.row.refCount) > 0 ? 'warning' : 'info'"
             :effect="scope.row.refCount > 0 ? 'light' : 'plain'"
             class="cursor-pointer"
             @click="openUsage(scope.row)"
           >
-            {{ scope.row.refCount > 0 ? `被引用 ${scope.row.refCount} 处` : $t('bpm.k0829') }}
+            <template v-if="(scope.row.activeRefCount ?? 0) > 0 && (scope.row.historyRefCount ?? 0) > 0">
+              当前 {{ scope.row.activeRefCount }} / 历史 {{ scope.row.historyRefCount }}
+            </template>
+            <template v-else-if="(scope.row.activeRefCount ?? 0) > 0">
+              被引用 {{ scope.row.activeRefCount }} 处
+            </template>
+            <template v-else-if="(scope.row.historyRefCount ?? 0) > 0">
+              仅历史引用 {{ scope.row.historyRefCount }} 处
+            </template>
+            <template v-else>
+              {{ scope.row.refCount > 0 ? `被引用 ${scope.row.refCount} 处` : $t('bpm.k0829') }}
+            </template>
           </el-tag>
         </template>
 
@@ -102,14 +113,17 @@
               </el-tooltip>
             </template>
 
+            <el-tag v-if="scope.row.isPreset" size="small" type="warning" effect="plain">官方示例</el-tag>
+
             <LeIcon
+              v-if="!scope.row.isPreset"
               class="shrink-0 text-lg text-icon-color cursor-pointer icon-mage--edit"
               icon-class="icon-processInfo-mage--edit"
               @click="tableTemplateEdit(scope.row)"
             />
 
             <LeIcon
-              v-if="scope.row.status !== 3"
+              v-if="!scope.row.isPreset && scope.row.status !== 3"
               class="shrink-0 text-lg text-rose-700 cursor-pointer"
               icon-class="icon-processInfo-iconoir--trash"
               @click="table_del1(scope.row)"
@@ -148,16 +162,45 @@
     <form-detail v-if="visiblePreview" v-model="visiblePreview" :template-id="String(previewTemplateId)" />
 
     <!-- 表单模板引用位置 -->
-    <el-dialog v-model="usageVisible" :title="`引用位置 - ${usageTemplateName}`" width="720px" append-to-body>
+    <el-dialog v-model="usageVisible" :title="`引用位置 - ${usageTemplateName}`" width="760px" append-to-body>
       <div v-loading="usageLoading">
         <el-empty v-if="!usageLoading && usageList.length === 0" :description="$t('bpm.k1181')" />
-        <el-table v-else :data="usageList" size="small" border>
-          <el-table-column prop="processName" :label="$t('ui.processName')" min-width="160" />
-          <el-table-column prop="processVersion" :label="$t('bpm.k0960')" width="80">
-            <template #default="{ row }">V{{ row.processVersion ?? '-' }}</template>
-          </el-table-column>
-          <el-table-column prop="location" :label="$t('bpm.k0567')" min-width="200" />
-        </el-table>
+        <template v-else>
+          <el-alert
+            v-if="!usageLoading && usageList.length > 0"
+            :type="usageSummary.activeCount === 0 ? 'info' : 'warning'"
+            :closable="false"
+            show-icon
+            class="mb-3"
+          >
+            <template #title>
+              当前版本引用 {{ usageSummary.activeCount }} 处 · 历史版本引用 {{ usageSummary.historyCount }} 处
+              <span v-if="usageSummary.activeCount === 0" class="ml-1 text-xs opacity-80">
+                （当前仅被历史归档版本引用，用于保证历史审批单据回显）
+              </span>
+            </template>
+          </el-alert>
+          <el-table :data="usageList" size="small" border>
+            <el-table-column prop="processName" :label="$t('ui.processName')" min-width="180" />
+            <el-table-column prop="processVersion" :label="$t('bpm.k0960')" width="155">
+              <template #default="{ row }">
+                <div class="flex items-center gap-1.5">
+                  <span>V{{ row.processVersion ?? '-' }}</span>
+                  <el-tag v-if="row.isHistory || row.processState === 2" size="small" type="info" effect="plain">
+                    历史版本
+                  </el-tag>
+                  <el-tag v-else-if="row.processState === 1" size="small" type="success" effect="plain">
+                    当前启用
+                  </el-tag>
+                  <el-tag v-else size="small" type="warning" effect="plain">
+                    当前停用
+                  </el-tag>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column prop="location" :label="$t('bpm.k0567')" min-width="200" />
+          </el-table>
+        </template>
       </div>
     </el-dialog>
   </div>
@@ -192,17 +235,28 @@ import { bt } from '@/utils/bpmI18n'
   const usageVisible = ref(false);
   const usageLoading = ref(false);
   const usageList = ref<any[]>([]);
+  const usageSummary = ref({ activeCount: 0, historyCount: 0 });
   const usageTemplateName = ref('');
   const openUsage = async (row: any) => {
     usageTemplateName.value = row?.name || '';
     usageList.value = [];
+    usageSummary.value = { activeCount: 0, historyCount: 0 };
     usageVisible.value = true;
     usageLoading.value = true;
     try {
       const res = await formtemplate.formTemplateUsageApi(row.id);
-      usageList.value = Array.isArray(res?.references) ? res.references : [];
+      const refs = Array.isArray(res?.references) ? res.references : [];
+      usageList.value = refs;
+      const activeCount = typeof res?.activeCount === 'number'
+        ? res.activeCount
+        : refs.filter((r: any) => !(r.isHistory || r.processState === 2)).length;
+      const historyCount = typeof res?.historyCount === 'number'
+        ? res.historyCount
+        : refs.length - activeCount;
+      usageSummary.value = { activeCount, historyCount };
     } catch {
       usageList.value = [];
+      usageSummary.value = { activeCount: 0, historyCount: 0 };
     } finally {
       usageLoading.value = false;
     }

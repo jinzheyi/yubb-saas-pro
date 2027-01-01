@@ -10,6 +10,7 @@ import 'package:shengyu_ui_admin_im/app/router/route_names.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session.dart';
 import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/auth/session_cleanup_service.dart';
+import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/profile/domain/entities/user_profile.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
@@ -86,6 +87,7 @@ class ProfilePage extends ConsumerWidget {
                   icon: AppIconKind.sync,
                   iconColor: const Color(0xFFFFB96E),
                   title: strings.profileSectionSettings,
+                  showDot: ref.watch(effectiveProfileTabBadgeDisplayProvider).isDot,
                   onTap: () => context.pushNamed(RouteNames.settings),
                 ),
               ],
@@ -396,6 +398,7 @@ class ProfilePage extends ConsumerWidget {
                   icon: AppIconKind.sync,
                   iconColor: const Color(0xFFFFB96E),
                   title: strings.profileSectionSettings,
+                  showDot: ref.watch(effectiveProfileTabBadgeDisplayProvider).isDot,
                   onTap: () => context.pushNamed(RouteNames.settings),
                 ),
               ],

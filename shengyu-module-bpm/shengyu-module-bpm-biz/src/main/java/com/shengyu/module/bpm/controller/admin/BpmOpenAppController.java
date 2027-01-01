@@ -30,7 +30,7 @@ public class BpmOpenAppController extends ApiController {
     private IBpmOpenAppService openAppService;
 
     @Operation(summary = "应用分页列表")
-    @PreAuthorize("@ss.hasPermission('bpm:model:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('bpm:open-app:query','bpm:model:query')")
     @PostMapping("/page")
     public CommonResult<Page<BpmOpenApp>> page(@RequestParam(value = "name", required = false) String name,
                                                @RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo,

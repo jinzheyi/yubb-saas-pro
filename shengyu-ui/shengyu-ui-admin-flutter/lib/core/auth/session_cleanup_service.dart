@@ -21,6 +21,9 @@ import 'package:shengyu_ui_admin_im/features/im/device/presentation/providers/de
 import 'package:shengyu_ui_admin_im/features/im/favorite/presentation/providers/favorite_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_realtime_binding.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
+import 'package:shengyu_ui_admin_im/features/workbench/presentation/providers/workbench_providers.dart';
 import 'package:shengyu_ui_admin_im/features/profile/domain/services/tenant_switch_service.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
 import 'package:shengyu_ui_admin_im/features/update/presentation/providers/update_providers.dart';
@@ -100,10 +103,15 @@ class SessionCleanupService {
       // 队列尚未初始化时无需处理。
     }
     _ref.read(activeConversationServiceProvider.notifier).deactivateChat();
+    try {
+      _ref.read(badgeServiceProvider.notifier).reset();
+    } catch (_) {}
     resetGlobalBadgeCooldown();
     clearChatRealtimeEphemeralState();
     clearConversationRealtimeEphemeralState();
     ConversationPreviewCache.instance.evictAll();
+    // 登出/切换账号时强制销毁全局 BPM WebView 预热池，防止跨租户/跨账号认证态与表单缓存残留
+    BpmHybridWebViewPool.instance.disposeAll();
 
     // 会话数据源会在创建时读取当前用户编号，因此要先重建其依赖图。
     _ref.invalidate(conversationRepositoryProvider);
@@ -151,6 +159,8 @@ class SessionCleanupService {
     _ref.invalidate(groupSettingsRealtimeBindingProvider);
     _ref.invalidate(groupMemberRemovedSignalProvider);
     _ref.invalidate(tenantSwitchServiceProvider);
+    _ref.invalidate(workbenchHomeProvider);
+    _ref.invalidate(bpmPendingCountProvider);
     _ref.invalidate(updateControllerProvider);
     _ref.invalidate(updateDownloadProgressProvider);
     _ref.invalidate(badgeServiceProvider);

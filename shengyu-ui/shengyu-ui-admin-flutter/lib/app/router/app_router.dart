@@ -343,10 +343,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.bpmStartForm,
         name: RouteNames.bpmStartForm,
         pageBuilder: (context, state) {
-          final proc = state.extra! as BpmProcessItem;
+          final proc = state.extra is BpmProcessItem
+              ? state.extra as BpmProcessItem
+              : null;
           return _buildRoutePage(
             state: state,
-            child: BpmStartFormPage(process: proc),
+            child: proc != null
+                ? BpmStartFormPage(process: proc)
+                : const BpmStartListPage(),
           );
         },
       ),
@@ -354,13 +358,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.bpmDetail,
         name: RouteNames.bpmDetail,
         pageBuilder: (context, state) {
-          final args = state.extra! as ({String instanceId, String? taskId});
+          final extra = state.extra;
+          if (extra is ({String instanceId, String? taskId})) {
+            return _buildRoutePage(
+              state: state,
+              child: BpmDetailPage(
+                instanceId: extra.instanceId,
+                taskId: extra.taskId,
+              ),
+            );
+          }
+          final qId = state.uri.queryParameters['instanceId']?.trim();
+          final qTaskId = state.uri.queryParameters['taskId']?.trim();
+          if (qId != null && qId.isNotEmpty) {
+            return _buildRoutePage(
+              state: state,
+              child: BpmDetailPage(instanceId: qId, taskId: qTaskId),
+            );
+          }
           return _buildRoutePage(
             state: state,
-            child: BpmDetailPage(
-              instanceId: args.instanceId,
-              taskId: args.taskId,
-            ),
+            child: const BpmCenterPage(),
           );
         },
       ),

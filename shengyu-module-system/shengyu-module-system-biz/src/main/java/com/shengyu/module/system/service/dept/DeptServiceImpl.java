@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import org.springframework.beans.factory.annotation.Value;
 import com.google.common.annotations.VisibleForTesting;
 import com.shengyu.framework.common.enums.CommonStatusEnum;
 import com.shengyu.framework.common.enums.dept.DeptIdEnum;
@@ -86,6 +87,7 @@ public class DeptServiceImpl implements DeptService {
         }
         // 校验自己存在
         validateDeptExists(updateReqVO.getId());
+        validateNotPresetDept(updateReqVO.getId());
         // 校验父部门的有效性
         validateParentDept(updateReqVO.getId(), updateReqVO.getParentId());
         // 校验部门名的唯一性
@@ -102,6 +104,7 @@ public class DeptServiceImpl implements DeptService {
     public void deleteDept(Long id) {
         // 校验是否存在
         validateDeptExists(id);
+        validateNotPresetDept(id);
         // 校验是否有子部门
         if (deptMapper.selectCountByParentId(id) > 0) {
             throw exception(DEPT_EXITS_CHILDREN);
@@ -118,6 +121,19 @@ public class DeptServiceImpl implements DeptService {
         DeptDO dept = deptMapper.selectById(id);
         if (dept == null) {
             throw exception(DEPT_NOT_FOUND);
+        }
+    }
+
+    @Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
+    private void validateNotPresetDept(Long id) {
+        if (!demoProtectionEnabled || id == null) {
+            return;
+        }
+        DeptDO dept = deptMapper.selectById(id);
+        if (dept != null && Boolean.TRUE.equals(dept.getIsPreset())) {
+            throw exception(PRESET_DATA_PROTECTED);
         }
     }
 
@@ -187,6 +203,9 @@ public class DeptServiceImpl implements DeptService {
     @Override
     public List<DeptDO> getDeptList(DeptListReqVO reqVO) {
         List<DeptDO> list = deptMapper.selectList(reqVO);
+        if (!demoProtectionEnabled) {
+            list.forEach(item -> item.setIsPreset(false));
+        }
         list.sort(Comparator.comparing(DeptDO::getSort));
         return list;
     }
@@ -196,6 +215,9 @@ public class DeptServiceImpl implements DeptService {
         List<DeptDO> sysDepartmentList = deptMapper.selectList(reqVO);
         if (CollectionUtils.isEmpty(sysDepartmentList)) {
             return null;
+        }
+        if (!demoProtectionEnabled) {
+            sysDepartmentList.forEach(item -> item.setIsPreset(false));
         }
         return sysDepartmentList.stream().filter(e -> Objects.equals(0L, e.getParentId())).map(e -> {
             DeptRespVO vo = BeanUtils.toBean(e, DeptRespVO.class);

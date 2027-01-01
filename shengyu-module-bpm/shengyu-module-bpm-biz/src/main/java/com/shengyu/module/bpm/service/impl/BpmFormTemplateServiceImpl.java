@@ -55,6 +55,9 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
         lqw.orderByDesc(BpmFormTemplate::getCreateTime);
         Page<BpmFormTemplateVO> result = BpmBeanUtils.copyPage(
           super.page(BpmBeanUtils.copyPage(page, BpmFormTemplate.class), lqw), BpmFormTemplateVO.class);
+        if (!demoProtectionEnabled && result != null && result.getRecords() != null) {
+            result.getRecords().forEach(item -> item.setIsPreset(false));
+        }
         fillRefCount(result);
         return result;
     }
@@ -75,14 +78,27 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
         return BpmBeanUtils.copyPage(super.page(BpmBeanUtils.copyPage(page, BpmFormTemplate.class), lqw), BpmFormTemplateVO.class);
     }
 
+    @org.springframework.beans.factory.annotation.Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
     @Override
     public boolean updateById(BpmFormTemplate flwFormTemplate) {
         BpmAssert.isTrue(null == flwFormTemplate.getId(), "主键不存在无法更新");
+        if (demoProtectionEnabled) {
+            BpmFormTemplate existing = super.getById(flwFormTemplate.getId());
+            BpmAssert.isTrue(existing != null && Boolean.TRUE.equals(existing.getIsPreset()),
+                    "演示基线数据受保护，请复制或新建自己的数据进行测试");
+        }
         return super.updateById(flwFormTemplate);
     }
 
     @Override
     public boolean removeNotBindByIds(List<Long> ids) {
+        if (demoProtectionEnabled && ids != null && !ids.isEmpty()) {
+            List<BpmFormTemplate> list = super.listByIds(ids);
+            boolean hasPreset = list.stream().anyMatch(item -> Boolean.TRUE.equals(item.getIsPreset()));
+            BpmAssert.isTrue(hasPreset, "演示基线数据受保护，请复制或新建自己的数据进行测试");
+        }
         return super.remove(Wrappers.<BpmFormTemplate>lambdaQuery().in(BpmFormTemplate::getId, ids)
                 .ne(BpmFormTemplate::getStatus, 3));
     }
@@ -121,6 +137,10 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
     public boolean updateStatusById(Long id, Integer status) {
         BpmFormTemplate existing = super.getById(id);
         BpmAssert.isTrue(existing == null, "表单模板不存在");
+        if (demoProtectionEnabled) {
+            BpmAssert.isTrue(Boolean.TRUE.equals(existing.getIsPreset()),
+                    "演示基线数据受保护，请复制或新建自己的数据进行测试");
+        }
         BpmAssert.isTrue(Objects.equals(3, existing.getStatus()), "已绑定流程的表单模板不允许修改状态");
         BpmFormTemplate flwFormTemplate = new BpmFormTemplate();
         flwFormTemplate.setId(id);
@@ -148,8 +168,21 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
             }
             collectReferences(process, configure, idSet, null, references, seen);
         }
+        references.sort((a, b) -> {
+            int histCmp = Boolean.compare(Boolean.TRUE.equals(a.getIsHistory()), Boolean.TRUE.equals(b.getIsHistory()));
+            if (histCmp != 0) {
+                return histCmp;
+            }
+            int verA = a.getProcessVersion() == null ? 0 : a.getProcessVersion();
+            int verB = b.getProcessVersion() == null ? 0 : b.getProcessVersion();
+            return Integer.compare(verB, verA);
+        });
+        int activeCount = (int) references.stream().filter(r -> !Boolean.TRUE.equals(r.getIsHistory())).count();
+        int historyCount = references.size() - activeCount;
         vo.setReferences(references);
         vo.setCount(references.size());
+        vo.setActiveCount(activeCount);
+        vo.setHistoryCount(historyCount);
         return vo;
     }
 
@@ -188,7 +221,28 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
             return;
         }
         Map<Long, Integer> counts = countReferences(ids);
-        page.getRecords().forEach(vo -> vo.setRefCount(counts.getOrDefault(vo.getId(), 0)));
+        Map<Long, Integer> activeCounts = new HashMap<>();
+        Map<Long, Integer> historyCounts = new HashMap<>();
+        List<BpmProcessConfigure> configures = flwProcessConfigureExtMapper.selectList(new LambdaQueryWrapper<>());
+        if (!configures.isEmpty()) {
+            Map<Long, BpmProcess> processMap = loadProcessMap(configures);
+            Set<Long> idSet = new HashSet<>(ids);
+            Set<String> seen = new HashSet<>();
+            for (BpmProcessConfigure configure : configures) {
+                BpmProcess process = processMap.get(configure.getProcessId());
+                if (process == null) {
+                    continue;
+                }
+                Map<Long, Integer> targetCounter = Objects.equals(2, process.getProcessState())
+                        ? historyCounts : activeCounts;
+                collectReferences(process, configure, idSet, targetCounter, null, seen);
+            }
+        }
+        page.getRecords().forEach(vo -> {
+            vo.setRefCount(counts.getOrDefault(vo.getId(), 0));
+            vo.setActiveRefCount(activeCounts.getOrDefault(vo.getId(), 0));
+            vo.setHistoryRefCount(historyCounts.getOrDefault(vo.getId(), 0));
+        });
     }
 
     private Map<Long, BpmProcess> loadProcessMap(List<BpmProcessConfigure> configures) {
@@ -214,10 +268,12 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
 
     private void collectReferences(BpmProcess process, BpmProcessConfigure configure, Set<Long> templateIds,
         Map<Long, Integer> counter, List<FormTemplateUsageVO.Reference> references, Set<String> seen) {
-        // 1. 主表单 / 业务表单（process_form JSON 中的 formId）
-        Long mainFormId = extractMainFormId(configure.getProcessForm());
-        if (mainFormId != null && templateIds.contains(mainFormId)) {
-            recordReference(mainFormId, process, "主表单", counter, references, seen);
+        // 1. 主表单 / 业务表单（仅业务关联流程 processType=business 才绑定表单模板 formId；自主审批使用内嵌 formStructure）
+        if (com.shengyu.framework.bpm.common.enums.ProcessType.business.eq(process.getProcessType())) {
+            Long mainFormId = extractMainFormId(configure.getProcessForm());
+            if (mainFormId != null && templateIds.contains(mainFormId)) {
+                recordReference(mainFormId, process, "主表单", counter, references, seen);
+            }
         }
         // 2. 流程模型节点上的附加子表单（actionUrl / subFormConfig.templateId）
         Map<String, Object> model = readJsonMap(process.getModelContent());
@@ -358,6 +414,7 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
             ref.setProcessKey(process.getProcessKey());
             ref.setProcessVersion(process.getProcessVersion());
             ref.setProcessState(process.getProcessState());
+            ref.setIsHistory(Objects.equals(2, process.getProcessState()));
             ref.setLocation(location);
             references.add(ref);
         }

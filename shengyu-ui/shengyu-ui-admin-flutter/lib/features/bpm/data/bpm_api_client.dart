@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import 'package:shengyu_ui_admin_im/core/network/api_result.dart';
 import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_launch_route_engine.dart';
 
 final bpmApiClientProvider = Provider<BpmApiClient>((ref) {
   return BpmApiClient(ref.watch(dioProvider));
@@ -98,15 +99,44 @@ class BpmApiClient {
     return result.requireData();
   }
 
+  Future<List<BpmLaunchPerson>> fetchSimpleRoles() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/bpm/role/simple-list',
+    );
+    final result = ApiResult.fromJson<List<BpmLaunchPerson>>(
+      response.data ?? const {},
+      dataParser: (raw) {
+        if (raw is! List) return const [];
+        return raw
+            .whereType<Map>()
+            .map(
+              (e) => BpmLaunchPerson(
+                id: '${e['id'] ?? ''}',
+                name: '${e['name'] ?? e['code'] ?? ''}',
+              ),
+            )
+            .where((p) => p.id.isNotEmpty)
+            .toList();
+      },
+    );
+    return result.requireData();
+  }
+
   Future<List<BpmNextNodePreview>> fetchNextNodes({
-    required String processId,
+    String? processId,
+    String? instanceId,
     required Map<String, dynamic> formData,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/bpm/next-nodes',
       data: {
-        'processId': int.tryParse(processId) ?? processId,
-        'processForm': jsonEncode(formData),
+        if (processId != null && processId.isNotEmpty)
+          'processId': int.tryParse(processId) ?? processId,
+        if (instanceId != null && instanceId.isNotEmpty)
+          'instanceId': int.tryParse(instanceId) ?? instanceId,
+        'args': formData,
+        if (processId != null && processId.isNotEmpty)
+          'processForm': jsonEncode({'formData': formData}),
       },
     );
     final result = ApiResult.fromJson<List<BpmNextNodePreview>>(
@@ -715,14 +745,15 @@ class BpmApiClient {
       '/bpm/signature/save',
       data: {
         'name': name,
-        'signType': 'handwriting',
+        'signType': 1,
         'imageUrl': imageUrl,
         'isDefault': isDefault,
       },
     );
     final result = ApiResult.fromJson<int>(
       response.data ?? const {},
-      dataParser: (raw) => (raw as num?)?.toInt() ?? 0,
+      dataParser: (raw) =>
+          raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '') ?? 0,
     );
     return result.requireData();
   }

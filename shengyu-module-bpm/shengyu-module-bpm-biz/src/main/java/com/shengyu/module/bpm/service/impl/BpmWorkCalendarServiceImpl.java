@@ -2,7 +2,7 @@ package com.shengyu.module.bpm.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.shengyu.framework.bpm.core.WorkCalendarService;
-import com.shengyu.framework.bpm.core.impl.DefaultWorkCalendarService;
+import com.shengyu.framework.bpm.kernel.support.SyBpmWorkCalendarService;
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.framework.tenant.core.context.TenantContextHolder;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmWorkCalendarSaveDTO;
@@ -33,6 +33,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, WorkCalendarService {
 
+    @org.springframework.beans.factory.annotation.Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
     /** 配置缓存有效期（毫秒） */
     private static final long CACHE_TTL_MS = 60_000L;
 
@@ -40,7 +43,7 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
     private BpmWorkCalendarMapper bpmWorkCalendarMapper;
 
     /** core 默认周末规则，用于未配置日期或异常兜底 */
-    private final DefaultWorkCalendarService fallback = new DefaultWorkCalendarService();
+    private final SyBpmWorkCalendarService fallback = new SyBpmWorkCalendarService();
 
     /** tenantId -> 日期类型映射缓存 */
     private final ConcurrentHashMap<Long, CalendarCache> cache = new ConcurrentHashMap<>();
@@ -68,6 +71,9 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
                 .eq(BpmWorkCalendar::getCalendarDate, dto.getCalendarDate())
                 .last("LIMIT 1"));
         if (existing != null) {
+            if (demoProtectionEnabled && Boolean.TRUE.equals(existing.getIsPreset())) {
+                throw new ServiceException(403, "演示基线数据受保护，请复制或新建自己的数据进行测试");
+            }
             existing.setDayType(dayType);
             existing.setName(dto.getName());
             existing.setRemark(dto.getRemark());
@@ -135,6 +141,12 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
 
     @Override
     public void delete(Long id) {
+        if (demoProtectionEnabled) {
+            BpmWorkCalendar existing = bpmWorkCalendarMapper.selectById(id);
+            if (existing != null && Boolean.TRUE.equals(existing.getIsPreset())) {
+                throw new ServiceException(403, "演示基线数据受保护，请复制或新建自己的数据进行测试");
+            }
+        }
         bpmWorkCalendarMapper.deleteById(id);
         evictCache();
     }
@@ -181,7 +193,8 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
     }
 
     private void evictCache() {
-        cache.clear();
+        Long tenantId = TenantContextHolder.getTenantId();
+        cache.remove(tenantId != null ? tenantId : 0L);
     }
 
     private static class CalendarCache {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_launch_route_engine.dart';
 
 /// 对齐 Web 端 `center/index.vue` 的 5 大审批办理列表（待我认领已归纳于待我审批）
 enum BpmTabKind {
@@ -535,6 +536,7 @@ class BpmSubFormMount {
 class BpmApprovalDetail {
   const BpmApprovalDetail({
     required this.instanceId,
+    this.processId,
     this.taskId,
     required this.processName,
     this.title,
@@ -577,6 +579,7 @@ class BpmApprovalDetail {
   });
 
   final String instanceId;
+  final String? processId;
   final String? taskId;
   final String processName;
   final String? title;
@@ -758,8 +761,10 @@ class BpmApprovalDetail {
         dynamic mc = json['modelContent'];
         if (mc is String && mc.trim().isNotEmpty) mc = jsonDecode(mc);
         if (mc is Map && mc['nodeConfig'] != null) mc = mc['nodeConfig'];
+        // 仅检查当前正在审批的节点（renderNodes 值 == 1），绝不纳入已执行节点（0），
+        // 避免上游节点的 none 配置覆盖当前节点的 required 强制签章。
         final activeKeys = renderNodes.entries
-            .where((e) => e.value == 0 || e.value == 1)
+            .where((e) => e.value == 1)
             .map((e) => e.key)
             .toSet();
         void walkNode(dynamic node) {
@@ -774,14 +779,16 @@ class BpmApprovalDetail {
               autoDefaultSig = true;
             }
           }
-          if (node['conditionNodes'] is List) {
-            for (final c in node['conditionNodes'] as List) {
-              walkNode(c);
-            }
-          }
-          if (node['parallelNodes'] is List) {
-            for (final p in node['parallelNodes'] as List) {
-              walkNode(p);
+          for (final branchField in const [
+            'conditionNodes',
+            'parallelNodes',
+            'inclusiveNodes',
+            'routeNodes',
+          ]) {
+            if (node[branchField] is List) {
+              for (final b in node[branchField] as List) {
+                walkNode(b);
+              }
             }
           }
           if (node['childNode'] != null) walkNode(node['childNode']);
@@ -794,6 +801,7 @@ class BpmApprovalDetail {
     final rawState = json['instanceState'] ?? json['status'];
     return BpmApprovalDetail(
       instanceId: (json['instanceId'] ?? json['id'] ?? '').toString(),
+      processId: json['processId']?.toString(),
       taskId: json['taskId']?.toString(),
       processName: (json['processName'] ?? '审批详情').toString(),
       title: json['title']?.toString(),
@@ -939,34 +947,46 @@ class BpmNextNodePreview {
     required this.nodeKey,
     required this.nodeName,
     this.setType,
+    this.selectMode,
     this.assigneeNames = const [],
+    this.candidates = const [],
     this.needSelfSelect = false,
   });
 
   final String nodeKey;
   final String nodeName;
   final int? setType;
+  final int? selectMode;
   final List<String> assigneeNames;
+  final List<BpmLaunchPerson> candidates;
   final bool needSelfSelect;
 
   factory BpmNextNodePreview.fromJson(Map<String, dynamic> json) {
     final setType = (json['setType'] as num?)?.toInt();
+    final selectMode = (json['selectMode'] as num?)?.toInt();
     final rawAssignees = json['nodeAssigneeList'] ?? json['assignees'];
     final names = <String>[];
+    final candidates = <BpmLaunchPerson>[];
     if (rawAssignees is List) {
       for (final a in rawAssignees) {
         if (a is Map) {
+          final id = (a['id'] ?? a['actorId'] ?? '').toString();
           final n = (a['name'] ?? a['actorName'] ?? a['id'] ?? '').toString();
           if (n.isNotEmpty) names.add(n);
+          if (id.isNotEmpty) {
+            candidates.add(BpmLaunchPerson(id: id, name: n.isEmpty ? id : n));
+          }
         }
       }
     }
-    // setType == 4 表示发起人自选
+    // setType == 4 表示发起人/审批人自选
     return BpmNextNodePreview(
       nodeKey: (json['nodeKey'] ?? '').toString(),
       nodeName: (json['nodeName'] ?? '审批节点').toString(),
       setType: setType,
+      selectMode: selectMode,
       assigneeNames: names,
+      candidates: candidates,
       needSelfSelect: setType == 4,
     );
   }

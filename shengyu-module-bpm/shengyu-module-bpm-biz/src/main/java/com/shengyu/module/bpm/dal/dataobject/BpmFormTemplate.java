@@ -69,4 +69,9 @@ public class BpmFormTemplate extends BpmBaseDO {
 	 */
 	private Integer sort;
 
+	/**
+	 * 是否官方预置基线数据（只读保护）
+	 */
+	private Boolean isPreset;
+
 }

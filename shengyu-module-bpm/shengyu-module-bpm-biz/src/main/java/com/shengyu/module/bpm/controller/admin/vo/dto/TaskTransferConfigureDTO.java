@@ -32,13 +32,11 @@ public class TaskTransferConfigureDTO implements BeanConvert {
     @NotBlank(message = "转交人用户ID不能为空", groups = {Default.class, Default.class})
     private String userId;
 
-    @Schema(description = "转办开始时间（传递则必须符合格式）")
-    @NotNull(message = "转办开始时不能为空", groups = {Default.class, Default.class})
+    @Schema(description = "转办开始时间（为空表示立即生效）")
     @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     private Date beginTime;
 
-    @Schema(description = "转办结束时间（传递则必须符合格式）")
-    @NotNull(message = "转办结束时间不能为空", groups = {Default.class, Default.class})
+    @Schema(description = "转办结束时间（为空表示长期有效）")
     @JsonFormat(timezone = "GMT+8", pattern = BpmApiConstants.DATE_MM_SS)
     private Date endTime;
 

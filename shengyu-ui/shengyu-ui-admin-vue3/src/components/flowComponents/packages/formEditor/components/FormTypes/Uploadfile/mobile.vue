@@ -15,7 +15,16 @@
 <script setup>
   const { t } = hooks.useI18n();
   const props = defineProps(['data', 'params']);
-  const fileList = ref(Array.isArray(props.data.options.defaultValue) ? _.cloneDeep(props.data.options.defaultValue) : []);
+  const IMAGE_EXT_REG = /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i;
+  const normalizeFileItems = (arr) =>
+    arr.map((item) => {
+      if (!item || typeof item !== 'object') return item;
+      const url = String(item.url || '');
+      const name = String(item.name || '');
+      const isImg = item.isImage === true || IMAGE_EXT_REG.test(url) || IMAGE_EXT_REG.test(name);
+      return isImg ? { ...item, isImage: true } : { ...item };
+    });
+  const fileList = ref(Array.isArray(props.data.options.defaultValue) ? normalizeFileItems(_.cloneDeep(props.data.options.defaultValue)) : []);
   watch(
     () => props.data.options.defaultValue,
     (arr) => {
@@ -23,7 +32,7 @@
       const cur = fileList.value.map((e) => ({ name: e.name, url: e.url }));
       const next = normalized.map((e) => ({ name: e.name, url: e.url }));
       if (!_.isEqual(cur, next)) {
-        fileList.value = _.cloneDeep(normalized);
+        fileList.value = normalizeFileItems(_.cloneDeep(normalized));
       }
     },
     { deep: true }

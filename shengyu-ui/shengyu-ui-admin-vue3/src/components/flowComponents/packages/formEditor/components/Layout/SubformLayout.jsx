@@ -325,12 +325,27 @@ export default defineComponent({
                       </th>
                     ) : null}
                     {showIndex ? <th style="width: 46px; text-align: center;">序号</th> : null}
-                    {cols.map(col => (
-                      <th key={col.key} style={{ width: col.options?.colWidth || undefined, textAlign: 'center' }}>
-                        {col.label}
-                        {col.options?.required ? <span style="color: #dc2626; margin-left: 2px;">*</span> : null}
-                      </th>
-                    ))}
+                    {cols.map(col => {
+                      const defaultMinWidth =
+                        col.options?.colWidth ||
+                        (col.type === 'textarea'
+                          ? '220px'
+                          : col.type === 'selectDict' || col.type === 'select'
+                          ? '168px'
+                          : col.type === 'date'
+                          ? '150px'
+                          : col.type === 'time'
+                          ? '108px'
+                          : col.type === 'number'
+                          ? '104px'
+                          : '132px')
+                      return (
+                        <th key={col.key} style={{ width: col.options?.colWidth || undefined, minWidth: defaultMinWidth, textAlign: 'center' }}>
+                          {col.label}
+                          {col.options?.required ? <span style="color: #dc2626; margin-left: 2px;">*</span> : null}
+                        </th>
+                      )
+                    })}
                   </tr>
                 </thead>
                 <tbody>
@@ -449,6 +464,26 @@ export default defineComponent({
                             </el-button>
                           )}
                         </div>
+                        {
+                          (() => {
+                            // 移动端卡片式渲染无 PC 表头：强制显示子表字段 label，避免出现无标题空白输入框
+                            if (!unref(isPc)) {
+                              const showLabelsRecursive = (items) => {
+                                if (!Array.isArray(items)) return
+                                items.forEach((item) => {
+                                  if (!item || typeof item !== 'object') return
+                                  if (item.label && item.options && item.options.isShowLabel === false) {
+                                    item.options.isShowLabel = true
+                                  }
+                                  if (Array.isArray(item.columns)) showLabelsRecursive(item.columns)
+                                  if (Array.isArray(item.list)) showLabelsRecursive(item.list)
+                                })
+                              }
+                              showLabelsRecursive(node)
+                            }
+                            return null
+                          })()
+                        }
                         <LayoutDragGable
                           data-layout-type={'subform'}
                           data={node}

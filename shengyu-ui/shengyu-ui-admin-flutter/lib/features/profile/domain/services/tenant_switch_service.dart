@@ -11,6 +11,7 @@ import 'package:shengyu_ui_admin_im/core/auth/tenant_list_item_dto.dart';
 import 'package:shengyu_ui_admin_im/core/storage/storage_key_registry.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/active_conversation_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
@@ -333,6 +334,7 @@ class TenantSwitchService extends StateNotifier<TenantSwitchState> {
     ref.invalidate(directConversationProvider);
 
     // ========== 群组设置 / 收藏 / 设备 / 工作台 / BPM ==========
+    BpmHybridWebViewPool.instance.disposeAll();
     ref.invalidate(groupSettingsRepositoryProvider);
     ref.invalidate(groupSettingsControllerProvider);
     ref.invalidate(groupMembersControllerProvider);

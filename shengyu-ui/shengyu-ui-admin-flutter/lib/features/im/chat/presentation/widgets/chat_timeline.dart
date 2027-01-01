@@ -382,14 +382,7 @@ class _ChatMessageItem extends StatelessWidget {
     // 直接使用预计算的引用链，无需在 build 中遍历引用链
     final senderDisplayName = _senderDisplayName(message);
 
-    final senderIdTrim = message.senderId.trim();
-    final senderNameTrim = message.senderName.trim();
-    final isOaAssistantMsg = senderIdTrim == '0' ||
-        senderIdTrim == 'oa_assistant' ||
-        senderNameTrim == '办公助手' ||
-        message.chatId.trim() == 'oa_assistant' ||
-        (message.type == MessageType.custom &&
-            message.content.contains('BPM_APPROVAL_CARD'));
+    final isOaAssistantMsg = _isOaAssistantMessage(message);
 
     // 头像区域独立 RepaintBoundary，避免气泡变化触发头像重绘
     // 使用 senderId 作为 seed 确保头像颜色稳定，使用 senderDisplayName 作为 name 显示文字头像
@@ -928,17 +921,32 @@ class _TimeDivider extends StatelessWidget {
   }
 }
 
+bool _isOaAssistantMessage(Message message) {
+  final senderId = message.senderId.trim();
+  final senderName = message.senderName.trim();
+  if (senderId == '0' ||
+      senderId == 'oa_assistant' ||
+      senderName == '办公助手' ||
+      message.chatId.trim() == 'oa_assistant') {
+    return true;
+  }
+  if (message.type == MessageType.custom) {
+    final c = message.content;
+    return c.contains('BPM_APPROVAL_CARD') ||
+        c.contains('BPM_NOTICE_CARD') ||
+        c.contains('BPM_SHARE_CARD') ||
+        c.contains('"cardType":"BPM_');
+  }
+  return false;
+}
+
 String _senderDisplayName(Message message) {
   final senderName = message.senderName.trim();
   if (senderName.isNotEmpty) {
     return senderName;
   }
   final senderId = message.senderId.trim();
-  if (senderId == '0' ||
-      senderId == 'oa_assistant' ||
-      message.chatId.trim() == 'oa_assistant' ||
-      (message.type == MessageType.custom &&
-          message.content.contains('BPM_APPROVAL_CARD'))) {
+  if (_isOaAssistantMessage(message)) {
     return '办公助手';
   }
   if (senderId.isNotEmpty && !RegExp(r'^\d+$').hasMatch(senderId)) {

@@ -1075,14 +1075,23 @@ class ConversationListController extends StateNotifier<ConversationListState> {
     _schedulePersistCache();
   }
 
-  void applyBadgeSnapshot(Map<String, int> conversationBadges) {
-    if (conversationBadges.isEmpty || state.conversations.isEmpty) {
+  void applyBadgeSnapshot(
+    Map<String, int> conversationBadges, {
+    bool incremental = false,
+  }) {
+    if (state.conversations.isEmpty) {
+      return;
+    }
+    if (incremental && conversationBadges.isEmpty) {
       return;
     }
     var changed = false;
     final items = [...state.conversations];
     for (var index = 0; index < items.length; index++) {
       final item = items[index];
+      if (incremental && !conversationBadges.containsKey(item.chatId)) {
+        continue;
+      }
       final serverUnread = conversationBadges[item.chatId] ?? 0;
       if (serverUnread > 0) {
         // 对正在查看的对话，强制清零角标

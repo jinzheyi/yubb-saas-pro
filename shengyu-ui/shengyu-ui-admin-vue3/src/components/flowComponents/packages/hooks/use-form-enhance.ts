@@ -135,7 +135,10 @@ const buildSafeContext = (state: any) => {
     if (key === lastMsgKey && now - lastMsgAt < 1500) return;
     lastMsgKey = key;
     lastMsgAt = now;
-    (ElMessage[level] || ElMessage.info)(msg);
+    (ElMessage[level] || ElMessage.info)({
+      message: String(text),
+      dangerouslyUseHTMLString: false,
+    });
   };
 
   return {
@@ -430,10 +433,15 @@ const applySandboxOps = (ops: any[], ctx: any) => {
       } else if (op.op === 'setRowCellState') {
         ctx.setRowCellState(op.subformKey, op.rowIndex, op.colKey, op.patch || {});
       } else if (op.op === 'message') {
-        const method = op.type || 'info';
-        const fn = (ElMessage as any)[method] || ElMessage;
-        if (typeof fn === 'function') {
-          fn(...(op.args || []));
+        const method = ['info', 'warning', 'success', 'error'].includes(op.type) ? op.type : 'info';
+        const fn = (ElMessage as any)[method] || ElMessage.info;
+        const firstArg = Array.isArray(op.args) && op.args.length > 0 ? op.args[0] : '';
+        const text = typeof firstArg === 'string'
+          ? firstArg
+          : (firstArg && typeof firstArg === 'object' ? String(firstArg.message ?? '') : String(firstArg ?? ''));
+        if (typeof fn === 'function' && text.trim()) {
+          // 强制禁用 dangerouslyUseHTMLString，防止 Web Worker 沙箱逃逸引发主线程 Stored XSS
+          fn({ message: text, dangerouslyUseHTMLString: false });
         }
       }
     } catch (e) {

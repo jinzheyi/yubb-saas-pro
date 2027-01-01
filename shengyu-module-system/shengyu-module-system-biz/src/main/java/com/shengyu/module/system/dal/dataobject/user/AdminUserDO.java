@@ -70,5 +70,9 @@ public class AdminUserDO extends TenantBaseDO {
      * 最后登录时间
      */
     private LocalDateTime loginDate;
+    /**
+     * 是否官方预置基线数据（只读保护）
+     */
+    private Boolean isPreset;
 
 }

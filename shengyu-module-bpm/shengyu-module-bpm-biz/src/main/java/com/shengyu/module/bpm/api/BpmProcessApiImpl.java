@@ -64,6 +64,10 @@ public class BpmProcessApiImpl implements BpmProcessApi {
 
     @Override
     public List<ApiProcessApprovalVO> getProcessApprovals(ApiProcessInfoDTO dto) {
+        if (com.shengyu.framework.security.core.util.SecurityFrameworkUtils.getLoginUser() != null
+                && bpmProcessTaskService instanceof com.shengyu.module.bpm.service.impl.BpmProcessTaskServiceImpl impl) {
+            impl.assertInstanceReadable(dto.getInstanceId());
+        }
         List<BpmProcessApproval> list = bpmProcessApprovalService.listByInstanceId(dto.getInstanceId());
         return list.stream()
                 .map(a -> BeanUtil.copyProperties(a, ApiProcessApprovalVO.class))

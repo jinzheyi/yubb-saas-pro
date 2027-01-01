@@ -52,4 +52,9 @@ public class BpmDataSourceDO extends BpmBaseDO {
      * 备注说明
      */
     private String remark;
+
+    /**
+     * 是否官方预置基线数据（只读保护）
+     */
+    private Boolean isPreset;
 }

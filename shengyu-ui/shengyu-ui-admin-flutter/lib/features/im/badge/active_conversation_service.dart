@@ -50,21 +50,28 @@ class ActiveConversationState {
 class ActiveConversationService extends StateNotifier<ActiveConversationState> {
   ActiveConversationService() : super(const ActiveConversationState());
 
-  /// 当前活跃对话的未读数（用于Tab角标计算时扣除）
-  int _activeChatUnreadCount = 0;
-
   /// 激活对话（进入对话页时调用）
   void activateChat(String chatId, {int unreadCount = 0}) {
-    _activeChatUnreadCount = unreadCount;
+    final normalized = chatId.trim();
+    if (normalized.isEmpty) return;
+    if (state.isViewing && state.currentChatId == normalized) return;
     state = ActiveConversationState(
-      currentChatId: chatId,
+      currentChatId: normalized,
       isViewing: true,
     );
   }
 
-  /// 注销对话（离开对话页时调用）
-  void deactivateChat() {
-    _activeChatUnreadCount = 0;
+  /// 注销对话（离开对话页或退出登录时调用）
+  ///
+  /// 若传入 [chatId]，仅当当前活跃会话仍为该 [chatId] 时才注销，
+  /// 防止快速切聊（A→B）或宽屏双栏切换时，旧页面 dispose 误注销新会话。
+  void deactivateChat([String? chatId]) {
+    if (!state.isViewing && state.currentChatId == null) return;
+    if (chatId != null && chatId.trim().isNotEmpty) {
+      if (state.currentChatId != chatId.trim()) {
+        return;
+      }
+    }
     state = const ActiveConversationState(
       currentChatId: null,
       isViewing: false,
@@ -74,16 +81,6 @@ class ActiveConversationService extends StateNotifier<ActiveConversationState> {
   /// 检查指定对话是否正在被查看
   bool isActive(String chatId) {
     return state.isViewing && state.currentChatId == chatId;
-  }
-
-  /// 获取当前活跃对话的未读数（用于Tab角标计算）
-  int get activeChatUnreadCount => _activeChatUnreadCount;
-
-  /// 更新活跃对话的未读数（当收到新消息时调用）
-  void updateActiveChatUnreadCount(int unreadCount) {
-    if (state.isViewing) {
-      _activeChatUnreadCount = unreadCount;
-    }
   }
 }
 

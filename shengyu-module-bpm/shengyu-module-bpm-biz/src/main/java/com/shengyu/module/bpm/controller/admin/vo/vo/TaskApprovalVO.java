@@ -23,6 +23,9 @@ public class TaskApprovalVO {
     @Schema(description = "流程实例ID")
     private Long instanceId;
 
+    @Schema(description = "流程定义ID")
+    private Long processId;
+
     @Schema(description = "流程实例状态-1，暂存待0，审批中 1，审批通过 2，审批拒绝 3，撤销审批 4，超时结束 5，强制终止")
     private Integer instanceState;
 
@@ -148,5 +151,11 @@ public class TaskApprovalVO {
 
     @Schema(description = "是否加急")
     private Boolean urgent;
+
+    @Schema(description = "当前节点电子签章策略：none / optional / required")
+    private String signatureMode;
+
+    @Schema(description = "是否自动带出用户默认电子签章")
+    private Boolean autoUseDefaultSignature;
 }
 

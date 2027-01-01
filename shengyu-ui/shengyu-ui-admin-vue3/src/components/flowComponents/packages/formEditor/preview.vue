@@ -167,11 +167,11 @@
       });
     }
   };
-  const setData = props.layoutType === 1 ? setData1 : setData2;
+  const setData = (...args) => (props.layoutType === 1 ? setData1(...args) : setData2(...args));
 
   // 获取整个表单的校验方式
   const getSelfFormRef = () => {
-    return CanvesPanelRef.value.getFormValidateRef();
+    return CanvesPanelRef.value?.getFormValidateRef?.() ?? null;
   };
 
   const validateLogic = () => {

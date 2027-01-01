@@ -63,7 +63,18 @@
 }
 
 .er-paper-readonly {
-  .Everright-formEditor-TableLayout {
+  .el-input.is-disabled .el-input__inner,
+  .el-textarea.is-disabled .el-textarea__inner,
+  .el-select.is-disabled .el-select__selected-item,
+  .el-select__selected-item,
+  .el-date-editor .el-input__inner,
+  .el-input-number.is-disabled .el-input__inner {
+    color: var(--el-text-color-primary, #1e293b) !important;
+    -webkit-text-fill-color: var(--el-text-color-primary, #1e293b) !important;
+    opacity: 1 !important;
+  }
+  .Everright-formEditor-TableLayout,
+  .er-subform-grid {
     .el-input__wrapper,
     .el-textarea__inner,
     .el-select__wrapper {
@@ -73,9 +84,13 @@
     }
     .el-input.is-disabled .el-input__inner,
     .el-textarea.is-disabled .el-textarea__inner,
-    .el-select__selected-item {
-      color: var(--el-text-color-primary) !important;
-      -webkit-text-fill-color: var(--el-text-color-primary) !important;
+    .el-select.is-disabled .el-select__selected-item,
+    .el-select__selected-item,
+    .el-date-editor .el-input__inner,
+    .el-input-number.is-disabled .el-input__inner {
+      color: var(--el-text-color-primary, #1e293b) !important;
+      -webkit-text-fill-color: var(--el-text-color-primary, #1e293b) !important;
+      opacity: 1 !important;
     }
     .el-input__suffix,
     .el-select__suffix {

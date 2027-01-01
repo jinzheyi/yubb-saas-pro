@@ -144,6 +144,11 @@ class _BpmCenterPageState extends ConsumerState<BpmCenterPage>
           final page = await api.fetchTaskPage(tab, pageNum: 1, pageSize: 1);
           if (mounted) {
             setState(() => _tabCounts[tab] = page.total);
+            if (tab == BpmTabKind.pending) {
+              ref
+                  .read(badgeServiceProvider.notifier)
+                  .syncBpmPendingCount(page.total);
+            }
           }
         } catch (_) {}
       }),
@@ -217,11 +222,22 @@ class _BpmCenterPageState extends ConsumerState<BpmCenterPage>
     }
   }
 
+  void _invalidateOtherTabsCache() {
+    for (final entry in _tabStates.entries) {
+      if (entry.key != _currentTab) {
+        entry.value.loadedOnce = false;
+      }
+    }
+  }
+
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
-      setState(() => _keyword = value.trim());
+      setState(() {
+        _keyword = value.trim();
+        _invalidateOtherTabsCache();
+      });
       _loadTab(_currentTab, refresh: true);
     });
   }
@@ -381,6 +397,7 @@ class _BpmCenterPageState extends ConsumerState<BpmCenterPage>
     }
     context.push(RoutePaths.bpmDetail, extra: args).then((changed) {
       if (changed == true && mounted) {
+        _invalidateOtherTabsCache();
         _loadTab(_currentTab, refresh: true);
         unawaited(_refreshAllTabCounts());
       }
@@ -579,6 +596,7 @@ class _BpmCenterPageState extends ConsumerState<BpmCenterPage>
         _beginDate = draftBegin;
         _endDate = draftEnd;
         _timeoutOnly = draftTimeout;
+        _invalidateOtherTabsCache();
       });
       _loadTab(_currentTab, refresh: true);
     }
@@ -1049,7 +1067,9 @@ class _BpmCenterPageState extends ConsumerState<BpmCenterPage>
                           taskId: _selectedDetail!.taskId,
                           embedded: true,
                           onActionCompleted: () {
+                            _invalidateOtherTabsCache();
                             _loadTab(_currentTab, refresh: true);
+                            _refreshAllTabCounts();
                           },
                         ),
                 ),

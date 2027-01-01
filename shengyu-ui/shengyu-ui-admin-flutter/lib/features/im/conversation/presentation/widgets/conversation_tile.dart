@@ -68,13 +68,19 @@ class ConversationTile extends ConsumerWidget {
             conversation.isGroupLeft ||
             conversation.isGroupDisbanded);
 
-    // 精确订阅当前会话角标（单一数据源），避免其他会话未读数变化触发全列表重建
-    final badgeUnread = ref.watch(
+    // 精确订阅当前会话角标（单一数据源），避免其他会话未读数变化触发全列表重建；
+    // 一旦已收到服务端权威全量快照，Map 中不存在的会话必须视为 0，禁止回退到陈旧的 conversation.unreadCount。
+    final badgeSnapshot = ref.watch(
       badgeServiceProvider.select(
-        (state) => state.conversationBadges[conversation.chatId],
+        (state) => (
+          hasServerSnapshot: state.hasServerSnapshot,
+          unread: state.conversationBadges[conversation.chatId],
+        ),
       ),
     );
-    final unreadCount = badgeUnread ?? conversation.unreadCount;
+    final unreadCount = badgeSnapshot.hasServerSnapshot
+        ? (badgeSnapshot.unread ?? 0)
+        : (badgeSnapshot.unread ?? conversation.unreadCount);
 
     return Material(
       color: selected

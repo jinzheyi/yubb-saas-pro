@@ -36,4 +36,9 @@ public class BpmWorkCalendar extends BpmBaseDO {
      * 备注
      */
     private String remark;
+
+    /**
+     * 是否官方预置基线数据（只读保护）
+     */
+    private Boolean isPreset;
 }

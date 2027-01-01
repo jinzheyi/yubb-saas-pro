@@ -158,6 +158,12 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     @Autowired(required = false)
     private com.shengyu.module.bpm.framework.bpm.BpmTaskSubmitGuard taskSubmitGuard;
     @Autowired(required = false)
+    private com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer formPermissionSanitizer;
+    @Autowired(required = false)
+    private com.shengyu.module.bpm.service.support.BpmSubFormSupport subFormSupport;
+    @Autowired(required = false)
+    private com.shengyu.module.bpm.service.support.BpmInstanceControlSupport instanceControlSupport;
+    @Autowired(required = false)
     private com.shengyu.module.bpm.service.IBpmUserSignatureService bpmUserSignatureService;
     @Resource
     private AdminUserApi adminUserApi;
@@ -670,6 +676,7 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         BpmAssert.isTrue(ObjectUtil.isEmpty(hisInstance), BpmApiErrorCode.PROCESS_NOT_FOUND.getMsg());
         TaskApprovalVO vo = new TaskApprovalVO();
         vo.setInstanceId(hisInstance.getId());
+        vo.setProcessId(hisInstance.getProcessId());
         vo.setInstanceState(hisInstance.getInstanceState());
         vo.setCreateId(hisInstance.getCreateId());
         vo.setCreateBy(hisInstance.getCreateBy());
@@ -717,6 +724,7 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
             }
         }
         // 表单配置权限
+        NodeModel currentNodeModel = null;
         if (null != vo.getTaskId()) {
             BpmTask bpmTask = null;
             try {
@@ -726,12 +734,22 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
             }
             if (Objects.nonNull(bpmTask)) {
                 NodeModel nodeModel = processModel.getNode(bpmTask.getTaskKey());
+                currentNodeModel = nodeModel;
                 Map<String, Object> extendConfig = nodeModel.getExtendConfig();
                 if (null != extendConfig) {
                     // 表单配置内容
                     Object formConfig = extendConfig.get("formConfig");
                     if (null != formConfig) {
                         vo.setFormConfig(formConfig);
+                    }
+                    Object sigModeObj = extendConfig.get("signatureMode");
+                    if (sigModeObj != null && CharSequenceUtil.isNotBlank(String.valueOf(sigModeObj))) {
+                        vo.setSignatureMode(String.valueOf(sigModeObj).trim());
+                    }
+                    Object autoSigObj = extendConfig.get("autoUseDefaultSignature");
+                    if (autoSigObj != null) {
+                        vo.setAutoUseDefaultSignature(Boolean.TRUE.equals(autoSigObj)
+                                || "true".equalsIgnoreCase(String.valueOf(autoSigObj)));
                     }
                 }
                 vo.setTaskType(bpmTask.getTaskType());
@@ -811,14 +829,51 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 }
             }
 
-            // 表单内容
+            // 表单内容（先按原始数据计算流程图条件参数，再按当前节点隐藏字段策略服务端脱敏返回给客户端）
+            // 若当前用户无待办任务（如审批人已办后重看、抄送/传阅人查看、AI审单/套打复用），
+            // 非运维且非发起人时回查该用户最近参与的历史节点或抄送节点权限策略，防止隐藏字段明文泄露。
             if (searchFormContent) {
-                vo.setFormContent(bpmProcessFormService.getFormContentByBpmHisInstance(hisInstance));
+                String rawFormContent = bpmProcessFormService.getFormContentByBpmHisInstance(hisInstance);
+                boolean isMonitorUser = UserSession.hasMonitorPermission();
+                boolean isInitiator = loginUser != null && hisInstance != null
+                        && Objects.equals(String.valueOf(loginUser.getId()), hisInstance.getCreateId());
+                NodeModel sanitizeNode = currentNodeModel;
+                if (sanitizeNode == null && !isMonitorUser && !isInitiator && loginUser != null && processModel != null) {
+                    List<BpmHisTask> userHisTasks = bpmHisTaskExtMapper.selectApprovedListByInstanceIdAndUserId(
+                            instanceId, String.valueOf(loginUser.getId()));
+                    if (CollUtil.isNotEmpty(userHisTasks)) {
+                        BpmHisTask latestHis = userHisTasks.get(0);
+                        if (latestHis != null && CharSequenceUtil.isNotBlank(latestHis.getTaskKey())) {
+                            sanitizeNode = processModel.getNode(latestHis.getTaskKey());
+                        }
+                    }
+                    if (sanitizeNode == null) {
+                        // 抄送人/传阅人等未审批过的参与者：查找该实例抄送历史任务对应节点权限
+                        Optional<List<BpmHisTaskActor>> ccActorsOpt = bpmEngine.queryService().getCcTaskActorsByInstanceId(instanceId);
+                        if (ccActorsOpt.isPresent()) {
+                            String uidStr = String.valueOf(loginUser.getId());
+                            for (BpmHisTaskActor ccActor : ccActorsOpt.get()) {
+                                if (Objects.equals(uidStr, ccActor.getActorId()) && ccActor.getTaskId() != null) {
+                                    BpmHisTask ccHisTask = bpmEngine.queryService().getHistTask(ccActor.getTaskId());
+                                    if (ccHisTask != null && CharSequenceUtil.isNotBlank(ccHisTask.getTaskKey())) {
+                                        sanitizeNode = processModel.getNode(ccHisTask.getTaskKey());
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                vo.setFormContent(formPermissionSanitizer != null
+                        ? formPermissionSanitizer.sanitizeForRead(rawFormContent, sanitizeNode, isMonitorUser)
+                        : rawFormContent);
             }
         }
 
-        // 渲染节点列表
-        Map<String, Object> formArgs = BpmFormHelper.convertArgs(vo.getFormContent());
+        // 渲染节点列表（条件分支路由评估仍使用完整原始变量，防止隐藏字段影响流程图预测）
+        String rawFormForArgs = bpmProcessFormService.getFormContentByBpmHisInstance(hisInstance);
+        Map<String, Object> formArgs = BpmFormHelper.convertArgs(
+                CharSequenceUtil.isNotBlank(rawFormForArgs) ? rawFormForArgs : vo.getFormContent());
         processApprovals(dto, vo, processModel, instanceId, hisInstance, formArgs);
         // 填充父子流程穿透关联信息
         if (hisInstance.getParentInstanceId() != null) {
@@ -897,25 +952,26 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     @Override
     public boolean earlyReleaseTimerTask(Long taskId) {
         BpmAssert.isNull(taskId, "任务ID不能为空");
-        BpmTask task = this.getBpmTask(taskId);
-        BpmAssert.isNull(task, "定时任务不存在");
-        BpmAssert.isTrue(!TaskType.timer.eq(task.getTaskType()), "仅定时/延迟节点任务支持提前放行");
-        // 权限：发起人或管理员
-        LoginUser loginUser = UserSession.getLoginUser();
-        BpmAssert.isNull(loginUser, "未获取到登录用户");
-        boolean isAdmin = UserSession.isAdmin(String.valueOf(loginUser.getId()));
-        BpmHisInstance hisInstance = bpmEngine.queryService().getHistInstance(task.getInstanceId());
-        // 注意：createId 为 String，需与登录用户 ID 的字符串形式比较（Long.equals(String) 恒为 false）
-        boolean isCreator = hisInstance != null
-                && String.valueOf(loginUser.getId()).equals(hisInstance.getCreateId());
-        BpmAssert.isTrue(!(isAdmin || isCreator), "仅流程发起人或管理员可提前放行延迟节点");
-        Map<String, Object> args = new HashMap<>();
-        args.put("content", "延迟节点提前放行");
-        args.put("earlyRelease", true);
-        BpmCreator operatorCreator = BpmHelper.getBpmCreator();
-        boolean ok = bpmEngine.autoCompleteTask(taskId, args, operatorCreator, false);
-        log.info("[earlyReleaseTimerTask] 定时任务提前放行 taskId={}, operator={}, ok={}", taskId, loginUser.getId(), ok);
-        return ok;
+        guardTaskSubmit(taskId);
+        try {
+            BpmTask task = this.getBpmTask(taskId);
+            BpmAssert.isNull(task, "定时任务不存在");
+            BpmAssert.isTrue(!TaskType.timer.eq(task.getTaskType()), "仅定时/延迟节点任务支持提前放行");
+            // 安全收口：仅允许管理员或具备监控运维权限的人员提前放行延迟节点，禁止发起人跳过冷静期/风控等待
+            LoginUser loginUser = UserSession.getLoginUser();
+            BpmAssert.isNull(loginUser, "未获取到登录用户");
+            boolean isAdmin = UserSession.isAdmin(String.valueOf(loginUser.getId())) || UserSession.hasMonitorPermission();
+            BpmAssert.isTrue(!isAdmin, "仅流程管理员允许提前放行延迟节点");
+            Map<String, Object> args = new HashMap<>();
+            args.put("content", "延迟节点提前放行");
+            args.put("earlyRelease", true);
+            BpmCreator operatorCreator = BpmHelper.getBpmCreator();
+            boolean ok = bpmEngine.autoCompleteTask(taskId, args, operatorCreator, false);
+            log.info("[earlyReleaseTimerTask] 定时任务提前放行 taskId={}, operator={}, ok={}", taskId, loginUser.getId(), ok);
+            return ok;
+        } finally {
+            releaseTaskSubmit(taskId);
+        }
     }
 
     private List<BpmPendingTimerTaskVO> buildPendingTimerTasks(Long instanceId) {
@@ -1164,6 +1220,7 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
 
     @Override
     public List<Map<String, String>> listApprovedNodes(Long instanceId) {
+        assertInstanceReadable(instanceId);
         // 根据流程实例ID查询已审批过的节点（发起人+审批节点）
         List<BpmHisTask> hisTasks = bpmHisTaskExtMapper.selectApprovedNodesByInstanceId(instanceId);
         if (CollUtil.isEmpty(hisTasks)) {
@@ -1364,14 +1421,31 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     @Override
     public boolean reclaim(TaskReclaimDTO dto, BpmCreator bpmCreator, boolean isMonitor) {
         log.info("[reclaim] 入参: {}", BpmJacksonUtils.toJSONString(dto));
-        if (StrUtil.isNotBlank(dto.getOpinion())) {
-            ApprovalContent approvalContent = new ApprovalContent();
-            approvalContent.setOpinion(dto.getOpinion());
-            approvalContent.setFileArgs(dto.getFileArgs());
-            BpmHelper.setProcessApprovalOpinion(approvalContent);
+        guardTaskSubmit(dto.getTaskId());
+        try {
+            if (StrUtil.isNotBlank(dto.getOpinion())) {
+                ApprovalContent approvalContent = new ApprovalContent();
+                approvalContent.setOpinion(dto.getOpinion());
+                approvalContent.setFileArgs(dto.getFileArgs());
+                BpmHelper.setProcessApprovalOpinion(approvalContent);
+            }
+            if (!isMonitor) {
+                BpmHisTask hisTask = bpmEngine.queryService().getHistTask(dto.getTaskId());
+                if (hisTask != null && hisTask.getInstanceId() != null) {
+                    BpmExtInstance extInstance = bpmEngine.queryService().getExtInstance(hisTask.getInstanceId());
+                    BpmProcessSetting processSetting = extInstance != null && CharSequenceUtil.isNotBlank(extInstance.getProcessSetting())
+                            ? BpmContext.fromJson(extInstance.getProcessSetting(), BpmProcessSetting.class) : null;
+                    if (processSetting != null) {
+                        BpmAssert.isTrue(!Objects.equals(true, processSetting.getAllowRevocationNextNode()),
+                                "该审批流程不允许拿回已审批任务");
+                    }
+                }
+            }
+            TaskService taskService = bpmEngine.taskService();
+            return taskService.reclaimTask(dto.getTaskId(), bpmCreator, isMonitor).isPresent();
+        } finally {
+            releaseTaskSubmit(dto.getTaskId());
         }
-        TaskService taskService = bpmEngine.taskService();
-        return taskService.reclaimTask(dto.getTaskId(), bpmCreator, isMonitor).isPresent();
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -1401,33 +1475,49 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         // 发起人撤回任务
         BpmHisTask fht = bpmEngine.queryService().getStartTaskByInstanceId(dto.getInstanceId());
         BpmAssert.isTrue(null == fht, "没有走过发起人节点的流程不允许继续撤");
-        TaskService taskService = bpmEngine.taskService();
         BpmAssert.isTrue(bpmInstance.getCurrentNodeKey().equals(extInstance.getTaskKey()), "发起人节点不允许继续撤回");
-        String revokeNodeKey = bpmInstance.getCurrentNodeKey();
-        boolean result = taskService.withdrawTask(fht.getId(), bpmCreator, isMonitor).isPresent();
-        BpmAssert.isTrue(!result, "撤回失败,请联系管理员");
-        if (result && bpmNodeHandlerExecutor != null) {
-            bpmNodeHandlerExecutor.executePostHandlers(dto.getInstanceId(), revokeNodeKey, fht.getId(), "revoke");
+        guardTaskSubmit(fht.getId());
+        try {
+            String revokeNodeKey = bpmInstance.getCurrentNodeKey();
+            TaskService taskService = bpmEngine.taskService();
+            boolean result = taskService.withdrawTask(fht.getId(), bpmCreator, isMonitor).isPresent();
+            BpmAssert.isTrue(!result, "撤回失败,请联系管理员");
+            if (result && bpmNodeHandlerExecutor != null) {
+                bpmNodeHandlerExecutor.executePostHandlers(dto.getInstanceId(), revokeNodeKey, fht.getId(), "revoke");
+            }
+            if (result && dto.isTermination()) {
+                // 发起人撤回终
+                return bpmEngine.runtimeService().revoke(dto.getInstanceId(), bpmCreator, isMonitor);
+            }
+            return result;
+        } finally {
+            releaseTaskSubmit(fht.getId());
         }
-        if (result && dto.isTermination()) {
-            // 发起人撤回终
-            return bpmEngine.runtimeService().revoke(dto.getInstanceId(), bpmCreator, isMonitor);
-        }
-        return result;
     }
 
     /**
      * 同一任务提交并发防护：并发重复提交直接返回明确提示，避免流程被二次推进
+     * 同时开启 BpmDataTransfer 可重入作用域，确保前置校验异常时也能在 finally 中清理 ThreadLocal
      */
     private void guardTaskSubmit(Long taskId) {
-        if (taskSubmitGuard != null) {
-            taskSubmitGuard.acquire(taskId);
+        BpmDataTransfer.enter();
+        try {
+            if (taskSubmitGuard != null) {
+                taskSubmitGuard.acquire(taskId);
+            }
+        } catch (RuntimeException | Error e) {
+            BpmDataTransfer.exit();
+            throw e;
         }
     }
 
     private void releaseTaskSubmit(Long taskId) {
-        if (taskSubmitGuard != null) {
-            taskSubmitGuard.releaseIfNoTransaction(taskId);
+        try {
+            if (taskSubmitGuard != null) {
+                taskSubmitGuard.releaseIfNoTransaction(taskId);
+            }
+        } finally {
+            BpmDataTransfer.exit();
         }
     }
 
@@ -1436,16 +1526,26 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     public boolean execute(ExecuteTaskDTO dto, boolean isMonitor) {
         guardTaskSubmit(dto.getTaskId());
         try {
+            BpmCreator creator = BpmHelper.getBpmCreator();
+            this.claimTask(dto.getTaskId(), creator, isMonitor);
             BpmTask bpmTask = bpmEngine.queryService().getTask(dto.getTaskId());
             BpmAssert.isEmpty(bpmTask, "此流程已被处理，请勿重复提交");
-            assertNotStartNode(bpmTask, "回退");
-            assertNodeSwitchEnabled(bpmTask, isMonitor, NodeModel::getAllowRollback, "回退");
+            assertTaskAssignee(bpmTask, isMonitor);
+            String resolvedSignatureUrl = null;
+            if (!isMonitor) {
+                validateNodeSubFormRequired(bpmTask, null);
+                resolvedSignatureUrl = resolveAndValidateSignature(bpmTask, null, creator);
+            }
             ApprovalContent approvalContent = new ApprovalContent();
             approvalContent.setOpinion(dto.getOpinion());
             approvalContent.setFileArgs(dto.getFileArgs());
+            if (CharSequenceUtil.isNotBlank(resolvedSignatureUrl)) {
+                approvalContent.setSignatureUrl(resolvedSignatureUrl);
+            }
             BpmHelper.setProcessApprovalOpinion(approvalContent);
-            boolean result = bpmEngine.executeTask(dto.getTaskId(), BpmHelper.getBpmCreator(), dto.getArgs(), isMonitor);
-            if (result && bpmTask != null && bpmNodeHandlerExecutor != null) {
+            Map<String, Object> safeArgs = sanitizeArgsForNode(bpmTask, dto.getArgs(), isMonitor);
+            boolean result = bpmEngine.executeTask(dto.getTaskId(), creator, safeArgs, isMonitor);
+            if (result && bpmNodeHandlerExecutor != null) {
                 bpmNodeHandlerExecutor.executePostHandlers(bpmTask, "approve");
             }
             return result;
@@ -1495,13 +1595,21 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         log.info("[reject] 入参: {}", BpmJacksonUtils.toJSONString(dto));
         guardTaskSubmit(dto.getTaskId());
         try {
+            BpmCreator creator = BpmHelper.getBpmCreator();
+            this.claimTask(dto.getTaskId(), creator, isMonitor);
             BpmTask bpmTask = this.checkBpmTaskById(dto.getTaskId());
             assertNotStartNode(bpmTask, "驳回");
+            assertTaskAssignee(bpmTask, isMonitor);
+            assertNodeSwitchEnabled(bpmTask, isMonitor, NodeModel::getAllowRejection, "驳回");
+            if (!isMonitor) {
+                resolveAndValidateSignature(bpmTask, null, creator);
+            }
             ApprovalContent approvalContent = new ApprovalContent();
             approvalContent.setOpinion(dto.getReason());
             approvalContent.setFileArgs(dto.getFileArgs());
             BpmHelper.setProcessApprovalOpinion(approvalContent);
-            boolean result = bpmEngine.executeRejectTask(bpmTask, dto.getNodeKey(), BpmHelper.getBpmCreator(), dto.getArgs(), isMonitor).isPresent();
+            Map<String, Object> safeArgs = sanitizeArgsForNode(bpmTask, dto.getArgs(), isMonitor);
+            boolean result = bpmEngine.executeRejectTask(bpmTask, dto.getNodeKey(), creator, safeArgs, isMonitor).isPresent();
             if (result && bpmNodeHandlerExecutor != null) {
                 bpmNodeHandlerExecutor.executePostHandlers(bpmTask, "reject");
             }
@@ -1521,88 +1629,113 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     @Transactional(rollbackFor = Exception.class)
     public boolean carbonCopy(TaskCarbonCopyDTO dto, boolean isMonitor) {
         log.info("[carbonCopy] 入参: {}", BpmJacksonUtils.toJSONString(dto));
-        if (!isMonitor) {
-            assertInstanceReadable(dto.getInstanceId());
-        }
         BpmTask bpmTask = null;
         if (Objects.nonNull(dto.getTaskId())) {
             bpmTask = this.checkBpmTaskById(dto.getTaskId());
+            BpmAssert.isTrue(!Objects.equals(bpmTask.getInstanceId(), dto.getInstanceId()), "任务与流程实例不匹配");
         }
         BpmHisInstance hisInstance = bpmEngine.queryService().getHistInstance(dto.getInstanceId());
         BpmAssert.isTrue(ObjectUtil.isEmpty(hisInstance), BpmApiErrorCode.PROCESS_NOT_FOUND.getMsg());
+        if (!isMonitor) {
+            assertInstanceHandlerOrInitiator(dto.getInstanceId(), hisInstance, bpmTask, "抄送");
+            if (!InstanceState.active.eq(hisInstance.getInstanceState())) {
+                BpmExtInstance extInstance = bpmEngine.queryService().getExtInstance(dto.getInstanceId());
+                BpmProcessSetting processSetting = extInstance != null && CharSequenceUtil.isNotBlank(extInstance.getProcessSetting())
+                        ? BpmContext.fromJson(extInstance.getProcessSetting(), BpmProcessSetting.class) : null;
+                BpmAssert.isTrue(processSetting == null || !BooleanUtil.isTrue(processSetting.getAllowCcAfterEnd()),
+                        "当前流程已结束且未开启结束后抄送");
+            }
+            if (bpmTask != null) {
+                assertNodeSwitchEnabled(bpmTask, false, NodeModel::getAllowCc, "抄送");
+            }
+        }
         return carbon(dto.getUserIds(), dto.getInstanceId(), bpmTask, dto.getContent(), dto.getFileArgs(), dto.getCcSubmit(), isMonitor);
     }
 
     private boolean carbon(List<String> userIds, Long instanceId, BpmTask bpmTask, String content,
       List<FileArgs> fileArgs, Boolean ccSubmit, boolean isMonitor) {
-        List<AdminUserRespDTO> sysUsers = bpmSystemUserHelper.getUserList(userIds);
-        BpmAssert.isTrue(CollUtil.isEmpty(sysUsers), "指定用户不存在");
-        bpmEngine.queryService().getCcTaskActorsByInstanceId(instanceId)
-          .ifPresent(t -> t.forEach(actor -> sysUsers.forEach(user -> {
-              if (Objects.equals(actor.getActorId(), String.valueOf(user.getId()))) {
-                  BpmAssert.isTrue(true, "用户【" + user.getNickname() + "】已抄送，请勿重复操作");
-              }
-          })));
+        BpmDataTransfer.enter();
+        try {
+            List<AdminUserRespDTO> sysUsers = bpmSystemUserHelper.getUserList(userIds);
+            BpmAssert.isTrue(CollUtil.isEmpty(sysUsers), "指定用户不存在");
+            bpmEngine.queryService().getCcTaskActorsByInstanceId(instanceId)
+              .ifPresent(t -> t.forEach(actor -> sysUsers.forEach(user -> {
+                  if (Objects.equals(actor.getActorId(), String.valueOf(user.getId()))) {
+                      BpmAssert.isTrue(true, "用户【" + user.getNickname() + "】已抄送，请勿重复操作");
+                  }
+              })));
 
-        // 传阅抄送意见
-        ApprovalContent approvalContent = new ApprovalContent();
-        approvalContent.setOpinion(content);
-        approvalContent.setFileArgs(fileArgs);
-        BpmHelper.setProcessApprovalOpinion(approvalContent);
-        //抄送的扩展参数传阅到每个抄送人
-        CcArgs args = CcArgs.of(ccSubmit);
-        // 创建抄送任务
-        return bpmEngine.createCcTask(bpmTask, instanceId, sysUsers.stream().map(t -> {
-            NodeAssignee nodeAssignee = new NodeAssignee();
-            nodeAssignee.setId(String.valueOf(t.getId()));
-            nodeAssignee.setName(t.getNickname());
-            nodeAssignee.setExtendConfig(BpmContext.obj2map(args));
-            return nodeAssignee;
-        }).collect(Collectors.toList()), BpmHelper.getBpmCreator(), isMonitor);
+            // 传阅抄送意见
+            ApprovalContent approvalContent = new ApprovalContent();
+            approvalContent.setOpinion(content);
+            approvalContent.setFileArgs(fileArgs);
+            BpmHelper.setProcessApprovalOpinion(approvalContent);
+            //抄送的扩展参数传阅到每个抄送人
+            CcArgs args = CcArgs.of(ccSubmit);
+            // 创建抄送任务
+            return bpmEngine.createCcTask(bpmTask, instanceId, sysUsers.stream().map(t -> {
+                NodeAssignee nodeAssignee = new NodeAssignee();
+                nodeAssignee.setId(String.valueOf(t.getId()));
+                nodeAssignee.setName(t.getNickname());
+                nodeAssignee.setExtendConfig(BpmContext.obj2map(args));
+                return nodeAssignee;
+            }).collect(Collectors.toList()), BpmHelper.getBpmCreator(), isMonitor);
+        } finally {
+            BpmDataTransfer.exit();
+        }
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean manualCirculate(ManualCirculateDTO dto, boolean isMonitor) {
         log.info("[manualCirculate] 入参: {}", BpmJacksonUtils.toJSONString(dto));
-        if (!isMonitor) {
-            assertInstanceReadable(dto.getInstanceId());
-        }
-        BpmTask bpmTask = null;
-        BpmHisTask bpmHisTask = null;
-        if (Objects.nonNull(dto.getTaskId())) {
-            bpmTask = bpmEngine.queryService().getTask(dto.getTaskId());
-            BpmAssert.isEmpty(bpmTask, "当前ID执行任务不存在");
-        }
-        if (Objects.nonNull(dto.getHisTaskId())) {
-            bpmHisTask = bpmEngine.queryService().getHistTask(dto.getHisTaskId());
-            BpmAssert.isEmpty(bpmHisTask, "当前ID执行历史任务不存在");
-        }
-        //查询需要传阅的用户
-        List<AdminUserRespDTO> sysUsers = bpmSystemUserHelper.getUserList(dto.getUserIdList());
-        BpmAssert.isTrue(CollUtil.isEmpty(sysUsers), "指定用户不存在");
-        bpmEngine.queryService().getCirculateTaskActorsByInstanceId(dto.getInstanceId())
-          .ifPresent(t -> t.forEach(actor -> sysUsers.forEach(user -> {
-              if (Objects.equals(actor.getActorId(), String.valueOf(user.getId()))) {
-                  BpmAssert.isTrue(true, "用户【" + user.getNickname() + "】已传阅，请勿重复操作");
-              }
-          })));
+        BpmDataTransfer.enter();
+        try {
+            BpmTask bpmTask = null;
+            BpmHisTask bpmHisTask = null;
+            if (Objects.nonNull(dto.getTaskId())) {
+                bpmTask = bpmEngine.queryService().getTask(dto.getTaskId());
+                BpmAssert.isEmpty(bpmTask, "当前ID执行任务不存在");
+                BpmAssert.isTrue(!Objects.equals(bpmTask.getInstanceId(), dto.getInstanceId()), "任务与流程实例不匹配");
+            }
+            if (Objects.nonNull(dto.getHisTaskId())) {
+                bpmHisTask = bpmEngine.queryService().getHistTask(dto.getHisTaskId());
+                BpmAssert.isEmpty(bpmHisTask, "当前ID执行历史任务不存在");
+                BpmAssert.isTrue(!Objects.equals(bpmHisTask.getInstanceId(), dto.getInstanceId()), "历史任务与流程实例不匹配");
+            }
+            if (!isMonitor) {
+                BpmHisInstance hisInstance = bpmEngine.queryService().getHistInstance(dto.getInstanceId());
+                BpmAssert.isTrue(ObjectUtil.isEmpty(hisInstance), BpmApiErrorCode.PROCESS_NOT_FOUND.getMsg());
+                assertInstanceHandlerOrInitiator(dto.getInstanceId(), hisInstance, bpmTask, "传阅");
+            }
+            //查询需要传阅的用户
+            List<AdminUserRespDTO> sysUsers = bpmSystemUserHelper.getUserList(dto.getUserIdList());
+            BpmAssert.isTrue(CollUtil.isEmpty(sysUsers), "指定用户不存在");
+            bpmEngine.queryService().getCirculateTaskActorsByInstanceId(dto.getInstanceId())
+              .ifPresent(t -> t.forEach(actor -> sysUsers.forEach(user -> {
+                  if (Objects.equals(actor.getActorId(), String.valueOf(user.getId()))) {
+                      BpmAssert.isTrue(true, "用户【" + user.getNickname() + "】已传阅，请勿重复操作");
+                  }
+              })));
 
-        // 传阅传阅意见
-        ApprovalContent approvalContent = new ApprovalContent();
-        approvalContent.setOpinion(dto.getContent());
-        approvalContent.setFileArgs(dto.getFileArgs());
-        BpmHelper.setProcessApprovalOpinion(approvalContent);
-        // 传阅的特殊配置
-        CirculateArgs args = CirculateArgs.of(dto.getAllowOpinion(), dto.getAllowCirculate(), dto.getNotifyMe());
-        // 创建传阅任务
-        return bpmEngine.createCirculateTask(bpmTask, bpmHisTask, dto.getInstanceId(), sysUsers.stream().map(t -> {
-            NodeAssignee nodeAssignee = new NodeAssignee();
-            nodeAssignee.setId(String.valueOf(t.getId()));
-            nodeAssignee.setName(t.getNickname());
-            nodeAssignee.setExtendConfig(BpmContext.obj2map(args));
-            return nodeAssignee;
-        }).collect(Collectors.toList()), BpmHelper.getBpmCreator(), isMonitor);
+            // 传阅传阅意见
+            ApprovalContent approvalContent = new ApprovalContent();
+            approvalContent.setOpinion(dto.getContent());
+            approvalContent.setFileArgs(dto.getFileArgs());
+            BpmHelper.setProcessApprovalOpinion(approvalContent);
+            // 传阅的特殊配置
+            CirculateArgs args = CirculateArgs.of(dto.getAllowOpinion(), dto.getAllowCirculate(), dto.getNotifyMe());
+            // 创建传阅任务
+            return bpmEngine.createCirculateTask(bpmTask, bpmHisTask, dto.getInstanceId(), sysUsers.stream().map(t -> {
+                NodeAssignee nodeAssignee = new NodeAssignee();
+                nodeAssignee.setId(String.valueOf(t.getId()));
+                nodeAssignee.setName(t.getNickname());
+                nodeAssignee.setExtendConfig(BpmContext.obj2map(args));
+                return nodeAssignee;
+            }).collect(Collectors.toList()), BpmHelper.getBpmCreator(), isMonitor);
+        } finally {
+            BpmDataTransfer.exit();
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -1614,6 +1747,7 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
             BpmTask transferTask = bpmEngine.queryService().getTask(dto.getTaskId());
             BpmAssert.isEmpty(transferTask, "此流程已被处理，请勿重复提交");
             assertNotStartNode(transferTask, "转交");
+            assertTaskAssignee(transferTask, isMonitor);
             assertNodeSwitchEnabled(transferTask, isMonitor, NodeModel::getAllowTransfer, "转交");
             LoginUser userSession = UserSession.getLoginUser();
             // 定时任务/系统调度场景没有登录态（如超时自动升级/自动转办），使用系统身份作为操作人
@@ -1694,8 +1828,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 BpmDataTransfer.dynamicAssignee(Collections.unmodifiableMap(dto.getAssigneeMap()));
             }
 
-            // 获取任务，保存表单
+            // 获取任务，先校验当前处理人归属（防止非处理人探测子表单/签章策略），再保存表单
             BpmTask bpmTask = this.getBpmTask(dto.getTaskId());
+            assertTaskAssignee(bpmTask, bpmCreator, isMonitor);
             // 节点附加子表单必填校验（同意时强制填写，后端兜底防绕过）
             validateNodeSubFormRequired(bpmTask, dto.getNodeSubFormData());
             String resolvedSignatureUrl = resolveAndValidateSignature(bpmTask, dto.getSignatureUrl(), bpmCreator);
@@ -1709,8 +1844,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 approvalContent.setSubFormSnapshot(dto.getNodeSubFormData());
             }
             BpmHelper.setProcessApprovalOpinion(approvalContent);
+            boolean isStartResubmit = dto.isResubmit() && bpmTask.startNode();
             if (CharSequenceUtil.isNotBlank(dto.getProcessForm())) {
-                String sanitizedForm = sanitizeProcessFormForNode(bpmTask, dto.getProcessForm(), dto.isResubmit());
+                String sanitizedForm = sanitizeProcessFormForNode(bpmTask, dto.getProcessForm(), isStartResubmit);
                 if (CharSequenceUtil.isNotBlank(sanitizedForm)) {
                     BpmAssert.isTrue(!bpmProcessFormService.saveForm(bpmTask.getInstanceId(), sanitizedForm), "保存表单内容失败");
                     BpmFormHelper.argsTransfer(sanitizedForm);
@@ -1725,8 +1861,8 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 }
                 return resolved;
             }
-            // 重新提交
-            if (dto.isResubmit()) {
+            // 重新提交（仅发起人节点允许标记 resubmit）
+            if (isStartResubmit) {
                 List<BpmHisTaskActor> bpmHisTaskActorList = bpmHisTaskActorMapper.selectListByInstanceId(
                   bpmTask.getInstanceId());
                 bpmHisTaskActorList.forEach(t -> {
@@ -1734,10 +1870,11 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                     bpmHisTaskActorMapper.updateById(t);
                 });
             }
-            // 普通审批：合并 OpenAPI/调用方 args 与节点子表单回写映射变量
+            // 普通审批：按节点可编辑字段过滤客户端 args，再合并节点子表单回写映射变量
             Map<String, Object> mergedArgs = new HashMap<>();
-            if (MapUtil.isNotEmpty(dto.getArgs())) {
-                mergedArgs.putAll(dto.getArgs());
+            Map<String, Object> safeClientArgs = sanitizeArgsForNode(bpmTask, dto.getArgs(), isMonitor);
+            if (MapUtil.isNotEmpty(safeClientArgs)) {
+                mergedArgs.putAll(safeClientArgs);
             }
             Map<String, Object> writeBackArgs = extractSubFormWriteBackArgs(bpmTask, dto.getNodeSubFormData());
             if (CollUtil.isNotEmpty(writeBackArgs)) {
@@ -1795,196 +1932,46 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     }
 
     @SuppressWarnings("unchecked")
+    private com.shengyu.module.bpm.service.support.BpmSubFormSupport getSubFormSupport() {
+        return subFormSupport != null ? subFormSupport : new com.shengyu.module.bpm.service.support.BpmSubFormSupport();
+    }
+
+    private com.shengyu.module.bpm.service.support.BpmInstanceControlSupport getInstanceControlSupport() {
+        return instanceControlSupport != null ? instanceControlSupport : new com.shengyu.module.bpm.service.support.BpmInstanceControlSupport();
+    }
+
     /**
-     * 校验节点附加子表单是否必填（配置 subFormConfig.requiredOnAgree=true 时，同意必须携带子表单数据）
+     * 校验节点附加子表单是否必填（委托给 {@link com.shengyu.module.bpm.service.support.BpmSubFormSupport}）。
      */
     private void validateNodeSubFormRequired(BpmTask bpmTask, String nodeSubFormData) {
         if (bpmTask == null) {
             return;
         }
-        List<Map<String, Object>> configs = resolveNodeSubFormConfigs(bpmEngine.runtimeService()
-                .getProcessModelByInstanceId(bpmTask.getInstanceId()), bpmTask.getTaskKey());
-        if (configs.isEmpty()) {
-            return;
-        }
-        // 解析已填写的子表单数据（新格式 subForms 数组 / 旧格式顶层 formData）
-        java.util.Set<String> filledTemplateIds = new java.util.HashSet<>();
-        Map<String, Object> snapshot = parseSubFormSnapshot(nodeSubFormData);
-        if (snapshot != null) {
-            Object subForms = snapshot.get("subForms");
-            if (subForms instanceof List) {
-                for (Object sf : (List<?>) subForms) {
-                    if (sf instanceof Map && ((Map<?, ?>) sf).get("templateId") != null) {
-                        filledTemplateIds.add(String.valueOf(((Map<?, ?>) sf).get("templateId")));
-                    }
-                }
-            } else if (snapshot.get("templateId") != null) {
-                filledTemplateIds.add(String.valueOf(snapshot.get("templateId")));
-            }
-        }
-        for (Map<String, Object> cfg : configs) {
-            Object required = cfg.get("requiredOnAgree");
-            if (!(Boolean.TRUE.equals(required) || "true".equalsIgnoreCase(String.valueOf(required)))) {
-                continue;
-            }
-            String tplId = cfg.get("templateId") != null ? String.valueOf(cfg.get("templateId")) : "";
-            String tplName = cfg.get("templateName") != null ? String.valueOf(cfg.get("templateName")) : tplId;
-            if (CharSequenceUtil.isBlank(nodeSubFormData) || !filledTemplateIds.contains(tplId)) {
-                BpmAssert.isTrue(true, "当前节点配置了必填子表单「" + tplName + "」，请填写后再提交");
-            }
-        }
+        ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(bpmTask.getInstanceId());
+        getSubFormSupport().validateRequired(processModel, bpmTask.getTaskKey(), nodeSubFormData);
     }
 
-    /**
-     * 解析节点挂载的子表单配置列表：优先 subFormConfigs（多挂载），兼容 subFormConfig（单挂载）与历史 subFormTemplateId。
-     */
-    @SuppressWarnings("unchecked")
     private List<Map<String, Object>> resolveNodeSubFormConfigs(ProcessModel processModel, String taskKey) {
-        List<Map<String, Object>> configs = new java.util.ArrayList<>();
-        NodeModel nodeModel = processModel != null ? processModel.getNode(taskKey) : null;
-        if (nodeModel == null || nodeModel.getExtendConfig() == null) {
-            return configs;
-        }
-        Object multi = nodeModel.getExtendConfig().get("subFormConfigs");
-        if (multi instanceof List) {
-            for (Object o : (List<?>) multi) {
-                if (o instanceof Map) {
-                    configs.add((Map<String, Object>) o);
-                }
-            }
-        }
-        if (configs.isEmpty()) {
-            Object single = nodeModel.getExtendConfig().get("subFormConfig");
-            if (single instanceof Map) {
-                configs.add((Map<String, Object>) single);
-            }
-        }
-        return configs;
+        return getSubFormSupport().resolveConfigs(processModel, taskKey);
     }
 
-    /**
-     * 解析子表单快照 JSON：新格式 {subForms:[{templateId,formData}...]} 或旧格式 {templateId,formData}。
-     */
-    @SuppressWarnings("unchecked")
     private Map<String, Object> parseSubFormSnapshot(String nodeSubFormData) {
-        if (CharSequenceUtil.isBlank(nodeSubFormData)) {
-            return null;
-        }
-        try {
-            return com.shengyu.framework.common.util.json.JsonUtils.parseObject(nodeSubFormData, Map.class);
-        } catch (Exception e) {
-            log.warn("[parseSubFormSnapshot] 解析子表单快照失败", e);
-            return null;
-        }
+        return getSubFormSupport().parseSnapshot(nodeSubFormData);
     }
 
-    /**
-     * 判断节点是否挂载了附加子表单（兼容 subFormConfig.templateId 与历史 subFormTemplateId）
-     */
     private boolean hasNodeSubFormConfig(NodeModel nodeModel) {
-        if (nodeModel == null || nodeModel.getExtendConfig() == null) {
-            return false;
-        }
-        Object multi = nodeModel.getExtendConfig().get("subFormConfigs");
-        if (multi instanceof List) {
-            for (Object o : (List<?>) multi) {
-                if (o instanceof Map) {
-                    Object templateId = ((Map<?, ?>) o).get("templateId");
-                    if (templateId != null && CharSequenceUtil.isNotBlank(String.valueOf(templateId))) {
-                        return true;
-                    }
-                }
-            }
-        }
-        Object cfgObj = nodeModel.getExtendConfig().get("subFormConfig");
-        if (cfgObj instanceof Map) {
-            Object templateId = ((Map<?, ?>) cfgObj).get("templateId");
-            if (templateId != null && CharSequenceUtil.isNotBlank(String.valueOf(templateId))) {
-                return true;
-            }
-        }
-        Object legacy = nodeModel.getExtendConfig().get("subFormTemplateId");
-        return legacy != null && CharSequenceUtil.isNotBlank(String.valueOf(legacy));
+        return getSubFormSupport().hasSubFormConfig(nodeModel);
     }
 
-    @SuppressWarnings("unchecked")
     private Map<String, Object> extractSubFormWriteBackArgs(BpmTask bpmTask, String nodeSubFormData) {
         if (bpmTask == null || CharSequenceUtil.isBlank(nodeSubFormData)) {
             return Collections.emptyMap();
         }
-        try {
-            BpmExtInstance extInstance = bpmEngine.queryService().getExtInstance(bpmTask.getInstanceId());
-            if (extInstance == null) {
-                return Collections.emptyMap();
-            }
-            NodeModel nodeModel = extInstance.model().getNode(bpmTask.getTaskKey());
-            if (nodeModel == null || nodeModel.getExtendConfig() == null) {
-                return Collections.emptyMap();
-            }
-            List<Map<String, Object>> configs = resolveNodeSubFormConfigs(
-                    extInstance.model(), bpmTask.getTaskKey());
-            if (configs.isEmpty()) {
-                return Collections.emptyMap();
-            }
-            Map<String, Object> snapshotMap = parseSubFormSnapshot(nodeSubFormData);
-            if (snapshotMap == null) {
-                return Collections.emptyMap();
-            }
-            // 收集各子表单数据域（按 templateId 隔离，绝不合并，防字段互相覆盖）
-            Map<String, Map<String, Object>> formDataByTemplate = new HashMap<>();
-            Object subForms = snapshotMap.get("subForms");
-            if (subForms instanceof List) {
-                for (Object sf : (List<?>) subForms) {
-                    if (!(sf instanceof Map)) {
-                        continue;
-                    }
-                    Map<String, Object> item = (Map<String, Object>) sf;
-                    String tplId = item.get("templateId") != null ? String.valueOf(item.get("templateId")) : "";
-                    Object rawFormData = item.get("formData");
-                    if (rawFormData instanceof Map) {
-                        formDataByTemplate.put(tplId, (Map<String, Object>) rawFormData);
-                    }
-                }
-            } else if (snapshotMap.get("formData") instanceof Map) {
-                String tplId = snapshotMap.get("templateId") != null ? String.valueOf(snapshotMap.get("templateId")) : "";
-                formDataByTemplate.put(tplId, (Map<String, Object>) snapshotMap.get("formData"));
-            }
-            Map<String, Object> writeBackArgs = new HashMap<>();
-            for (Map<String, Object> cfg : configs) {
-                Object mappingsObj = cfg.get("writeBackMappings");
-                if (!(mappingsObj instanceof List)) {
-                    continue;
-                }
-                String tplId = cfg.get("templateId") != null ? String.valueOf(cfg.get("templateId")) : "";
-                Map<String, Object> subFormValues = formDataByTemplate.get(tplId);
-                if (subFormValues == null && formDataByTemplate.size() == 1 && configs.size() == 1) {
-                    subFormValues = formDataByTemplate.values().iterator().next();
-                }
-                if (subFormValues == null) {
-                    continue;
-                }
-                for (Object rowObj : (List<?>) mappingsObj) {
-                    if (!(rowObj instanceof Map)) {
-                        continue;
-                    }
-                    Map<String, Object> row = (Map<String, Object>) rowObj;
-                    Object subKey = row.get("subFieldKey");
-                    Object targetKey = row.get("targetVarKey");
-                    if (subKey != null && targetKey != null && subFormValues.containsKey(String.valueOf(subKey))) {
-                        String target = String.valueOf(targetKey);
-                        if (writeBackArgs.containsKey(target)) {
-                            log.warn("[extractSubFormWriteBackArgs] 回写目标变量 {} 被多个子表单映射，保留先到值（配置期应已阻断）", target);
-                            continue;
-                        }
-                        writeBackArgs.put(target, subFormValues.get(String.valueOf(subKey)));
-                    }
-                }
-            }
-            return writeBackArgs;
-        } catch (Exception e) {
-            log.warn("[extractSubFormWriteBackArgs] 解析节点子表单回写失败, taskId={}", bpmTask.getId(), e);
+        BpmExtInstance extInstance = bpmEngine.queryService().getExtInstance(bpmTask.getInstanceId());
+        if (extInstance == null) {
             return Collections.emptyMap();
         }
+        return getSubFormSupport().extractWriteBackArgs(extInstance.model(), bpmTask.getTaskKey(), nodeSubFormData);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -2022,7 +2009,8 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 }
             }
 
-            boolean result = bpmEngine.executeRejectTask(bpmTask, dto.getNodeKey(), creator, dto.getArgs(), dto.isTermination(), isMonitor).isPresent();
+            boolean result = bpmEngine.executeRejectTask(bpmTask, dto.getNodeKey(), creator,
+                    sanitizeArgsForNode(bpmTask, dto.getArgs(), isMonitor), dto.isTermination(), isMonitor).isPresent();
             if (result && bpmNodeHandlerExecutor != null) {
                 bpmNodeHandlerExecutor.executePostHandlers(bpmTask, "reject");
             }
@@ -2043,7 +2031,7 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
             this.claimTask(dto.getTaskId(), creator, isMonitor);
             BpmTask bpmTask = this.getBpmTask(dto.getTaskId());
             assertNotStartNode(bpmTask, "拒绝（终止）");
-            assertTaskAssignee(bpmTask, isMonitor);
+            assertTaskAssignee(bpmTask, creator, isMonitor);
             assertNodeSwitchEnabled(bpmTask, isMonitor, NodeModel::getAllowRefuse, "拒绝（终止）");
             String resolvedSignatureUrl = resolveAndValidateSignature(bpmTask, dto.getSignatureUrl(), creator);
             ApprovalContent approvalContent = new ApprovalContent();
@@ -2053,7 +2041,8 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 approvalContent.setSignatureUrl(resolvedSignatureUrl);
             }
             BpmHelper.setProcessApprovalOpinion(approvalContent);
-            boolean result = bpmEngine.rejectTerminate(bpmTask, creator, dto.getArgs(), isMonitor).isPresent();
+            boolean result = bpmEngine.rejectTerminate(bpmTask, creator,
+                    sanitizeArgsForNode(bpmTask, dto.getArgs(), isMonitor), isMonitor).isPresent();
             if (result && bpmNodeHandlerExecutor != null) {
                 bpmNodeHandlerExecutor.executePostHandlers(bpmTask, "reject");
             }
@@ -2127,6 +2116,7 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         if (bpmTask == null) {
             return Collections.emptyList();
         }
+        assertInstanceReadable(bpmTask.getInstanceId());
         List<BpmTaskActor> actors = bpmTaskActorMapper.selectListByTaskId(taskId);
         return actors != null ? actors : Collections.emptyList();
     }
@@ -2144,8 +2134,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 LoginUser loginUser = UserSession.getLoginUser();
                 String currentUserId = loginUser != null && loginUser.getId() != null
                         ? String.valueOf(loginUser.getId()) : null;
-                boolean isCurrentHandler = currentUserId != null && taskActorList.stream()
-                        .anyMatch(t -> Objects.equals(t.getActorId(), currentUserId));
+                boolean isCurrentHandler = currentUserId != null && (taskActorList.stream()
+                        .anyMatch(t -> Objects.equals(t.getActorId(), currentUserId))
+                        || bpmEngine.taskService().isAllowed(bpmTask, currentUserId, false) != null);
                 BpmAssert.isTrue(!isCurrentHandler, "仅当前任务审批人可执行减签操作");
                 ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(bpmTask.getInstanceId());
                 NodeModel nodeModel = processModel != null ? processModel.getNode(bpmTask.getTaskKey()) : null;
@@ -2249,13 +2240,24 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     }
 
     private void assertTaskAssignee(BpmTask bpmTask, boolean isMonitor) {
+        assertTaskAssignee(bpmTask, null, isMonitor);
+    }
+
+    private void assertTaskAssignee(BpmTask bpmTask, BpmCreator creator, boolean isMonitor) {
         if (isMonitor || bpmTask == null) {
             return;
         }
-        LoginUser loginUser = UserSession.getLoginUser();
+        String operatorId = (creator != null && CharSequenceUtil.isNotBlank(creator.getCreateId()))
+                ? creator.getCreateId()
+                : null;
+        if (operatorId == null) {
+            LoginUser loginUser = UserSession.getLoginUser();
+            operatorId = loginUser != null && loginUser.getId() != null ? String.valueOf(loginUser.getId()) : null;
+        }
         List<BpmTaskActor> taskActorList = this.getTaskActorList(bpmTask);
-        boolean isCurrentHandler = loginUser != null && taskActorList.stream()
-                .anyMatch(t -> Objects.equals(t.getActorId(), String.valueOf(loginUser.getId())));
+        final String targetUserId = operatorId;
+        boolean isCurrentHandler = targetUserId != null && taskActorList.stream()
+                .anyMatch(t -> Objects.equals(t.getActorId(), targetUserId));
         BpmAssert.isTrue(!isCurrentHandler, "仅当前节点审批人可执行该操作");
     }
 
@@ -2450,9 +2452,35 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
         if (CollUtil.isEmpty(records)) {
             return;
         }
+        Set<Long> processIds = new HashSet<>();
+        Set<String> businessKeys = new HashSet<>();
+        for (T record : records) {
+            Long pid = processIdGetter != null ? processIdGetter.apply(record) : null;
+            if (pid != null) {
+                processIds.add(pid);
+            }
+            String bk = businessKeyGetter != null ? businessKeyGetter.apply(record) : null;
+            if (CharSequenceUtil.isNotBlank(bk)) {
+                businessKeys.add(bk);
+            }
+        }
+        if (processIds.isEmpty() && businessKeys.isEmpty()) {
+            return;
+        }
         List<BpmProcess> processList = bpmProcessExtMapper.selectList(
                 Wrappers.<BpmProcess>lambdaQuery()
-                        .select(BpmProcess::getId, BpmProcess::getProcessKey, BpmProcess::getProcessName));
+                        .select(BpmProcess::getId, BpmProcess::getProcessKey, BpmProcess::getProcessName)
+                        .and(w -> {
+                            boolean hasPid = !processIds.isEmpty();
+                            boolean hasBk = !businessKeys.isEmpty();
+                            if (hasPid && hasBk) {
+                                w.in(BpmProcess::getId, processIds).or().in(BpmProcess::getProcessKey, businessKeys);
+                            } else if (hasPid) {
+                                w.in(BpmProcess::getId, processIds);
+                            } else {
+                                w.in(BpmProcess::getProcessKey, businessKeys);
+                            }
+                        }));
         if (CollUtil.isEmpty(processList)) {
             return;
         }
@@ -2552,6 +2580,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                 continue;
             }
             try {
+                BpmCreator creator = BpmHelper.getBpmCreator();
+                // 先校验任务归属权，防止非处理人探测子表单或签章配置
+                BpmAssert.isNull(bpmEngine.taskService().isAllowed(task, creator.getCreateId(), false), "无权操作当前审批任务");
                 ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(task.getInstanceId());
                 NodeModel nodeModel = processModel != null ? processModel.getNode(task.getTaskKey()) : null;
                 boolean hasSubForm = StrUtil.isNotBlank(task.getActionUrl()) || hasNodeSubFormConfig(nodeModel);
@@ -2572,10 +2603,9 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
                     refuseDTO.setContent(opinion);
                     self.refuse(refuseDTO, false);
                 } else {
-                    // 批量同意同样必须校验节点签章策略，防止绕过必填手写签章
-                    BpmCreator creator = BpmHelper.getBpmCreator();
+                    // 批量同意同样必须校验节点签章策略，防止绕过必填手写签章；
+                    // 不在外层拆分 self.claim 事务，由 self.execute 内部在同一事务中原子认领并推进，避免失败留半认领脏状态。
                     resolveAndValidateSignature(task, null, creator);
-                    self.claim(taskId, creator, false);
                     ExecuteTaskDTO execDTO = new ExecuteTaskDTO();
                     execDTO.setTaskId(taskId);
                     execDTO.setOpinion(opinion);
@@ -2596,114 +2626,53 @@ public class BpmProcessTaskServiceImpl implements IBpmProcessTaskService {
     }
 
     /**
-     * 按当前节点表单字段权限清洗 incoming processForm JSON：
-     * 1. 始终保留数据库原 formStructure，禁止审批人篡改表单结构；
-     * 2. 发起节点/重新提交允许更新 formData；
-     * 3. 普通审批节点仅允许合并 extendConfig.formConfig 中明确标记为可编辑（opera='1'）的字段，
-     *    未配置可编辑权限的只读/隐藏字段一律忽略。
+     * 按当前节点表单字段权限清洗 incoming processForm JSON（委托给 {@link com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer}）。
      */
-    @SuppressWarnings("unchecked")
+    private Map<String, Object> sanitizeArgsForNode(BpmTask bpmTask, Map<String, Object> incomingArgs, boolean isMonitor) {
+        if (isMonitor || incomingArgs == null || incomingArgs.isEmpty() || bpmTask == null || bpmTask.startNode()) {
+            return incomingArgs;
+        }
+        ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(bpmTask.getInstanceId());
+        NodeModel nodeModel = processModel != null ? processModel.getNode(bpmTask.getTaskKey()) : null;
+        com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer sanitizer =
+                formPermissionSanitizer != null ? formPermissionSanitizer : new com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer();
+        return sanitizer.sanitizeArgs(incomingArgs, nodeModel, false);
+    }
+
+    private void assertInstanceHandlerOrInitiator(Long instanceId, BpmHisInstance hisInstance, BpmTask targetTask, String actionName) {
+        LoginUser loginUser = UserSession.getLoginUser();
+        String uid = loginUser != null && loginUser.getId() != null ? String.valueOf(loginUser.getId()) : null;
+        if (uid == null) {
+            BpmAssert.isTrue(true, "未登录，无权执行" + actionName);
+        }
+        if (hisInstance != null && Objects.equals(uid, hisInstance.getCreateId())) {
+            return;
+        }
+        if (targetTask != null && bpmEngine.taskService().isAllowed(targetTask, uid, false) != null) {
+            return;
+        }
+        Optional<List<BpmTask>> activeTasksOpt = bpmEngine.queryService().getActiveTasksByInstanceId(instanceId);
+        if (activeTasksOpt.isPresent()) {
+            for (BpmTask active : activeTasksOpt.get()) {
+                if (bpmEngine.taskService().isAllowed(active, uid, false) != null) {
+                    return;
+                }
+            }
+        }
+        BpmAssert.isTrue(true, "仅流程发起人或当前待办处理人可执行" + actionName);
+    }
+
     private String sanitizeProcessFormForNode(BpmTask bpmTask, String incomingContent, boolean isResubmit) {
         if (bpmTask == null || CharSequenceUtil.isBlank(incomingContent)) {
             return null;
         }
         BpmHisInstance hisInstance = bpmEngine.queryService().getHistInstance(bpmTask.getInstanceId());
         String existingContent = hisInstance != null ? bpmProcessFormService.getFormContentByBpmHisInstance(hisInstance) : null;
-        if (CharSequenceUtil.isBlank(existingContent)) {
-            // 兼容极端无历史表单记录场景
-            return incomingContent;
-        }
-        Map<String, Object> existingMap = parseJsonToMap(existingContent);
-        Map<String, Object> incomingMap = parseJsonToMap(incomingContent);
-        if (existingMap == null || incomingMap == null) {
-            return null;
-        }
-        Object incomingDataObj = incomingMap.get("formData");
-        if (!(incomingDataObj instanceof Map)) {
-            return null;
-        }
-        Map<String, Object> incomingData = (Map<String, Object>) incomingDataObj;
-        Map<String, Object> mergedData = new HashMap<>();
-        Object existingDataObj = existingMap.get("formData");
-        if (existingDataObj instanceof Map) {
-            mergedData.putAll((Map<String, Object>) existingDataObj);
-        }
-        if (bpmTask.startNode() || isResubmit) {
-            mergedData.putAll(incomingData);
-            existingMap.put("formData", mergedData);
-            return BpmJacksonUtils.toJSONString(existingMap);
-        }
-        Set<String> editableFieldKeys = resolveEditableFieldKeys(bpmTask);
-        if (editableFieldKeys.isEmpty()) {
-            // 普通审批节点无任何可编辑字段，忽略客户端提交的表单覆盖
-            return null;
-        }
-        boolean changed = false;
-        for (String fieldKey : editableFieldKeys) {
-            if (incomingData.containsKey(fieldKey)) {
-                mergedData.put(fieldKey, incomingData.get(fieldKey));
-                changed = true;
-            }
-        }
-        if (!changed) {
-            return null;
-        }
-        existingMap.put("formData", mergedData);
-        return BpmJacksonUtils.toJSONString(existingMap);
-    }
-
-    @SuppressWarnings("unchecked")
-    private Set<String> resolveEditableFieldKeys(BpmTask bpmTask) {
-        Set<String> keys = new HashSet<>();
         ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(bpmTask.getInstanceId());
         NodeModel nodeModel = processModel != null ? processModel.getNode(bpmTask.getTaskKey()) : null;
-        Map<String, Object> ext = nodeModel != null ? nodeModel.getExtendConfig() : null;
-        if (ext == null) {
-            return keys;
-        }
-        Object formConfigObj = ext.get("formConfig");
-        if (formConfigObj instanceof List) {
-            for (Object itemObj : (List<?>) formConfigObj) {
-                if (!(itemObj instanceof Map)) {
-                    continue;
-                }
-                Map<String, Object> item = (Map<String, Object>) itemObj;
-                if ("1".equals(String.valueOf(item.get("opera")))) {
-                    Object key = item.get("key") != null ? item.get("key") : item.get("fieldKey");
-                    if (key != null && CharSequenceUtil.isNotBlank(String.valueOf(key))) {
-                        keys.add(String.valueOf(key).trim());
-                    }
-                    Object id = item.get("id");
-                    if (id != null && CharSequenceUtil.isNotBlank(String.valueOf(id))) {
-                        keys.add(String.valueOf(id).trim());
-                    }
-                }
-            }
-        } else if (formConfigObj instanceof Map) {
-            ((Map<Object, Object>) formConfigObj).forEach((k, v) -> {
-                if (k == null) {
-                    return;
-                }
-                if (v instanceof Map) {
-                    if ("1".equals(String.valueOf(((Map<?, ?>) v).get("opera")))) {
-                        keys.add(String.valueOf(k).trim());
-                    }
-                } else if ("1".equals(String.valueOf(v))) {
-                    keys.add(String.valueOf(k).trim());
-                }
-            });
-        }
-        return keys;
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> parseJsonToMap(String json) {
-        try {
-            Object parsed = JsonUtils.parseObject(json, Map.class);
-            return parsed instanceof Map ? (Map<String, Object>) parsed : null;
-        } catch (Exception e) {
-            return null;
-        }
+        com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer sanitizer =
+                formPermissionSanitizer != null ? formPermissionSanitizer : new com.shengyu.module.bpm.service.support.BpmFormPermissionSanitizer();
+        return sanitizer.sanitize(existingContent, incomingContent, nodeModel, bpmTask.startNode(), isResubmit);
     }
 
     private IBpmProcessTaskService getSelfProxy() {

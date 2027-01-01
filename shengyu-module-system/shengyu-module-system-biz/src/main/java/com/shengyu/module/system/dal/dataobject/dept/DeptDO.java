@@ -60,5 +60,9 @@ public class DeptDO extends TenantBaseDO {
      * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
+    /**
+     * 是否官方预置基线数据（只读保护）
+     */
+    private Boolean isPreset;
 
 }

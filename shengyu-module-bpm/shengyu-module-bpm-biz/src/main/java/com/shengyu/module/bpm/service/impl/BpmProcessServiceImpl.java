@@ -312,6 +312,9 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
             }
         }
         boolean voIsNotEmpty = CollUtil.isNotEmpty(flwProcessVOList);
+        if (voIsNotEmpty && !demoProtectionEnabled) {
+            flwProcessVOList.forEach(vo -> vo.setIsPreset(false));
+        }
         if (voIsNotEmpty) {
             boolean needSort = true;
             if (launch) {
@@ -518,45 +521,73 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
                 }
             });
         }
-        // 传阅动态分配处理人
-        if (null != assigneeMap) {
-            BpmDataTransfer.dynamicAssignee(Collections.unmodifiableMap(assigneeMap));
-        }
-
-        // 传阅表单参
-        BpmFormHelper.argsTransfer(dto.getProcessForm());
-
-        // 发起前同步校验全局生命周期钩子（beforeSubmit），并合并提交前赋值的变量
-        if (!dto.isSaveAsDraft() && bpmLifecycleHookDispatcher != null) {
-            Map<String, Object> preSubmitUpdates = new HashMap<>();
-            bpmLifecycleHookDispatcher.executeBeforeSubmit(dto.getProcessId(), dto.getProcessForm(), preSubmitUpdates);
-            if (!preSubmitUpdates.isEmpty()) {
-                Map<String, Object> existingArgs = com.shengyu.framework.bpm.core.BpmDataTransfer.get("bpmFormArgs");
-                Map<String, Object> merged = existingArgs != null ? new HashMap<>(existingArgs) : new HashMap<>();
-                merged.putAll(preSubmitUpdates);
-                com.shengyu.framework.bpm.core.BpmDataTransfer.put("bpmFormArgs", merged);
+        BpmDataTransfer.enter();
+        try {
+            // 传阅动态分配处理人
+            if (null != assigneeMap) {
+                BpmDataTransfer.dynamicAssignee(Collections.unmodifiableMap(assigneeMap));
             }
-        }
 
-        // 启动流程
-        Optional<BpmInstance> opt = bpmEngine.startInstanceById(dto.getProcessId(), bpmCreator, null, dto.isSaveAsDraft(), () -> {
-            BpmInstance bpmInstance = new BpmInstance();
-            bpmInstance.setBusinessKey(dto.getBusinessKey());
-            return bpmInstance;
-        }, dto.getProcessName(), dto.getBusinessId(), dto.getBusinessAppId(), isMonitor);
-        // 保存表单
-        BpmInstance bpmInstance = opt.orElseThrow(() -> new ApiException("流程启动失败"));
-        BpmAssert.isTrue(!bpmProcessFormService.saveForm(bpmInstance.getId(), dto.getProcessForm()), "保存保单失败");
-        // 保存流程标题 / 紧急程度（未指定自定义业务名称时，默认按「流程模型名称-发起者-发起时间」生成）
-        String resolvedTitle = CharSequenceUtil.isNotBlank(dto.getTitle())
-                ? dto.getTitle().trim()
-                : buildDefaultProcessTitle(dto.getProcessId(), dto.getProcessName(), bpmCreator);
-        bpmInstanceExtInfoService.saveInfo(bpmInstance.getId(), resolvedTitle, dto.getUrgent());
-        // 表单落库后再同步执行 onStart 生命周期钩子：保证钩子能读到表单字段，block 模式失败可回滚发起
-        if (!dto.isSaveAsDraft() && bpmLifecycleHookDispatcher != null) {
-            bpmLifecycleHookDispatcher.executeOnStart(bpmInstance.getId());
+            // 传阅表单参
+            BpmFormHelper.argsTransfer(dto.getProcessForm());
+
+            // 发起前同步校验全局生命周期钩子（beforeSubmit），并合并提交前赋值的变量
+            if (!dto.isSaveAsDraft() && bpmLifecycleHookDispatcher != null) {
+                Map<String, Object> preSubmitUpdates = new HashMap<>();
+                bpmLifecycleHookDispatcher.executeBeforeSubmit(dto.getProcessId(), dto.getProcessForm(), preSubmitUpdates);
+                if (!preSubmitUpdates.isEmpty()) {
+                    Map<String, Object> existingArgs = com.shengyu.framework.bpm.core.BpmDataTransfer.get("bpmFormArgs");
+                    Map<String, Object> merged = existingArgs != null ? new HashMap<>(existingArgs) : new HashMap<>();
+                    merged.putAll(preSubmitUpdates);
+                    com.shengyu.framework.bpm.core.BpmDataTransfer.put("bpmFormArgs", merged);
+                }
+            }
+
+            // 启动流程（提前将 title / urgent 写入启动变量，确保首节点 IM 审批卡片能立即读取自定义标题与加急标记）
+            String resolvedTitle = CharSequenceUtil.isNotBlank(dto.getTitle())
+                    ? dto.getTitle().trim()
+                    : buildDefaultProcessTitle(dto.getProcessId(), dto.getProcessName(), bpmCreator);
+            Map<String, Object> launchArgs = new HashMap<>();
+            if (CharSequenceUtil.isNotBlank(resolvedTitle)) {
+                launchArgs.put("title", resolvedTitle);
+            }
+            if (Boolean.TRUE.equals(dto.getUrgent())) {
+                launchArgs.put("urgent", true);
+            }
+            Optional<BpmInstance> opt = bpmEngine.startInstanceById(dto.getProcessId(), bpmCreator,
+                    launchArgs.isEmpty() ? null : launchArgs, dto.isSaveAsDraft(), () -> {
+                BpmInstance bpmInstance = new BpmInstance();
+                bpmInstance.setBusinessKey(dto.getBusinessKey());
+                return bpmInstance;
+            }, dto.getProcessName(), dto.getBusinessId(), dto.getBusinessAppId(), isMonitor);
+            // 保存表单
+            BpmInstance bpmInstance = opt.orElseThrow(() -> new ApiException("流程启动失败"));
+            BpmAssert.isTrue(!bpmProcessFormService.saveForm(bpmInstance.getId(), dto.getProcessForm()), "保存保单失败");
+            // 保存流程标题 / 紧急程度（未指定自定义业务名称时，默认按「流程模型名称-发起者-发起时间」生成）
+            bpmInstanceExtInfoService.saveInfo(bpmInstance.getId(), resolvedTitle, dto.getUrgent());
+            // 表单落库后再同步执行 onStart 生命周期钩子：保证钩子能读到表单字段，block 模式失败可回滚发起
+            if (!dto.isSaveAsDraft() && bpmLifecycleHookDispatcher != null) {
+                bpmLifecycleHookDispatcher.executeOnStart(bpmInstance.getId());
+            }
+            // 若从草稿箱恢复编辑/重新发起，清理旧草稿实例，防止草稿箱残留重复记录
+            if (dto.getInstanceId() != null && !Objects.equals(dto.getInstanceId(), bpmInstance.getId())) {
+                BpmHisInstance oldDraft = bpmEngine.queryService().getHistInstance(dto.getInstanceId());
+                if (oldDraft != null
+                        && com.shengyu.framework.bpm.common.enums.InstanceState.saveAsDraft.eq(oldDraft.getInstanceState())
+                        && (bpmCreator == null || Objects.equals(oldDraft.getCreateId(), bpmCreator.getCreateId()))) {
+                    Map<String, Object> destroyArgs = new HashMap<>(4);
+                    if (bpmCreator != null) {
+                        destroyArgs.put("operatorId", bpmCreator.getCreateId());
+                        destroyArgs.put("operatorName", bpmCreator.getCreateBy());
+                    }
+                    bpmEngine.runtimeService().destroyByInstanceId(oldDraft.getId(), destroyArgs);
+                    bpmHisInstanceExtMapper.deleteById(oldDraft.getId());
+                }
+            }
+            return bpmInstance.getId();
+        } finally {
+            BpmDataTransfer.exit();
         }
-        return bpmInstance.getId();
     }
 
     /**
@@ -706,7 +737,19 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
 
     @Override
     public BpmProcessDTO getLaunchDtoById(Long id) {
-        BpmProcess bpmProcess = this.checkById(id);
+        return validateLaunchAccess(this.checkById(id));
+    }
+
+    @Override
+    public BpmProcessDTO getLaunchDtoByKey(String key) {
+        BpmProcess bpmProcess = baseMapper.selectOne(Wrappers.<BpmProcess>lambdaQuery()
+                .eq(BpmProcess::getProcessKey, key)
+                .eq(BpmProcess::getProcessState, BpmState.active.getValue()));
+        BpmAssert.isEmpty(bpmProcess, "未发现指定流程模");
+        return validateLaunchAccess(bpmProcess);
+    }
+
+    private BpmProcessDTO validateLaunchAccess(BpmProcess bpmProcess) {
         LoginUser loginUser = UserSession.getLoginUser();
         boolean isAdmin = loginUser != null && UserSession.isAdmin(String.valueOf(loginUser.getId()));
         if (!isAdmin) {
@@ -714,7 +757,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
             BpmAssert.isTrue(Objects.equals(2, bpmProcess.getUseScope()), "该流程已设置为禁止发起");
             List<BpmProcessActor> processActors = flwProcessActorMapper.selectList(
                     Wrappers.<BpmProcessActor>lambdaQuery()
-                            .eq(BpmProcessActor::getProcessId, id)
+                            .eq(BpmProcessActor::getProcessId, bpmProcess.getId())
                             .eq(BpmProcessActor::getActorType, 0));
             if (CollUtil.isNotEmpty(processActors) && loginUser != null && loginUser.getId() != null) {
                 List<Long> userRoleIds = bpmSystemUserHelper.getUserRoleIds(loginUser.getId());
@@ -779,6 +822,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         // 检查流程定义操作权
         if (null != dto.getProcessId()) {
             this.checkOperateApproval(dto.getProcessId());
+            this.checkNotPreset(dto.getProcessId());
         }
 
         // 检查流程定义KEY唯一
@@ -853,16 +897,31 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     public boolean removeProcessInfo(Long id) {
         // 检查流程定义操作权
         this.checkOperateApproval(id);
+        this.checkNotPreset(id);
 
-        // 删除流程
+        // 删除流程前校验所有版本是否存在在途或历史实例，禁止级联销毁生产单据
         BpmProcess bpmProcess = this.checkById(id);
-        if (Objects.equals(1, bpmProcess.getProcessVersion())) {
-            this.cascadeRemoveById(bpmProcess.getId());
-        } else {
-            // 存在历史全部删除
-            baseMapper.selectListByProcessKey(null,
-              bpmProcess.getProcessKey()).forEach(t -> this.cascadeRemoveById(t.getId()));
+        List<BpmProcess> targetProcesses = baseMapper.selectListByProcessKey(null, bpmProcess.getProcessKey());
+        if (CollUtil.isEmpty(targetProcesses)) {
+            targetProcesses = Collections.singletonList(bpmProcess);
         }
+        List<Long> targetProcessIds = targetProcesses.stream()
+                .map(BpmProcess::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (CollUtil.isNotEmpty(targetProcessIds)) {
+            Long activeCount = flwInstanceMapper.selectCount(
+                    com.baomidou.mybatisplus.core.toolkit.Wrappers.<BpmInstance>lambdaQuery()
+                            .in(BpmInstance::getProcessId, targetProcessIds));
+            BpmAssert.isTrue(activeCount != null && activeCount > 0,
+                    "该流程存在 " + activeCount + " 条审批中的在途实例，禁止删除流程定义（请先停用或等待审批结束）");
+            Long hisCount = bpmHisInstanceExtMapper.selectCount(
+                    com.baomidou.mybatisplus.core.toolkit.Wrappers.<BpmHisInstance>lambdaQuery()
+                            .in(BpmHisInstance::getProcessId, targetProcessIds));
+            BpmAssert.isTrue(hisCount != null && hisCount > 0,
+                    "该流程存在 " + hisCount + " 条历史审批记录，禁止物理删除（请通过停用保留审计数据）");
+        }
+        targetProcesses.forEach(t -> this.cascadeRemoveById(t.getId()));
         return true;
     }
 
@@ -873,6 +932,18 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         bpmProcessConfigureService.removeByProcessId(id);
         // 级联删除相关信息
         bpmEngine.processService().cascadeRemove(id);
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${shengyu.demo.protection-enabled:false}")
+    private boolean demoProtectionEnabled;
+
+    private void checkNotPreset(Long processId) {
+        if (!demoProtectionEnabled || processId == null) {
+            return;
+        }
+        BpmProcess process = super.getById(processId);
+        BpmAssert.isTrue(process != null && Boolean.TRUE.equals(process.getIsPreset()),
+                "演示基线数据受保护，请复制或新建自己的数据进行测试");
     }
 
     private void checkOperateApproval(Long processId) {
@@ -941,13 +1012,15 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     public boolean updateSateById(Long id, Integer state) {
         // 检查流程定义操作权
         this.checkOperateApproval(id);
+        this.checkNotPreset(id);
 
-        // 更新流程定义排序
+        BpmProcess existing = this.checkById(id);
+        // 启用或停用均需失效流程模型缓存（必须使用包含 processKey 与 tenantId 的完整实体）
+        BpmContext.invalidateProcessModel(existing.modelCacheKey());
+
         BpmProcess bpmProcess = new BpmProcess();
         bpmProcess.setId(id);
         int dbState = Objects.equals(1, state) ? 1 : 0;
-        // 启用或停用均需失效流程模型缓存
-        BpmContext.invalidateProcessModel(bpmProcess.modelCacheKey());
         bpmProcess.setProcessState(dbState);
         return super.updateById(bpmProcess);
     }
@@ -980,25 +1053,33 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
     public boolean checkoutById(Long id) {
         // 检查流程定义操作权
         this.checkOperateApproval(id);
+        this.checkNotPreset(id);
 
-        // 检出历史流程?
+        // 检出历史流程
         BpmProcess bpmProcess = this.checkById(id);
+        BpmAssert.isTrue(!BpmState.history.eq(bpmProcess.getProcessState()), "仅历史版本允许检出");
         final int hisVersion = bpmProcess.getProcessVersion();
         BpmProcess currentProcess = lambdaQuery().eq(BpmProcess::getProcessKey, bpmProcess.getProcessKey())
           .ne(BpmProcess::getProcessState, BpmState.history.getValue()).one();
         if (null != currentProcess) {
+            this.checkNotPreset(currentProcess.getId());
             // 启用历史流程，设置为当前版本
             BpmProcess temp = new BpmProcess();
             temp.setId(bpmProcess.getId());
             temp.setProcessVersion(currentProcess.getProcessVersion());
             temp.setProcessState(currentProcess.getProcessState());
             if (super.updateById(temp)) {
-                // 当前流程归档为历史状态?
+                // 当前流程归档为历史状态，并失效流程模型缓存防止签出后命中旧版本
                 BpmProcess his = new BpmProcess();
                 his.setId(currentProcess.getId());
                 his.setProcessVersion(hisVersion);
                 his.setFlowState(BpmState.history);
-                return super.updateById(his);
+                boolean ok = super.updateById(his);
+                if (ok) {
+                    BpmContext.invalidateProcessModel(bpmProcess.modelCacheKey());
+                    BpmContext.invalidateProcessModel(currentProcess.modelCacheKey());
+                }
+                return ok;
             }
         }
         return false;
@@ -1022,11 +1103,16 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         BpmAssert.isTrue(null == bpmInstance, "流程实例未找到或已结束");
         // 传阅动态分配处理人
         if (null != dto.getAssigneeMap()) {
-            BpmDataTransfer.dynamicAssignee(Collections.unmodifiableMap(dto.getAssigneeMap()));
-            ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(bpmInstance.getId());
+            BpmDataTransfer.enter();
+            try {
+                BpmDataTransfer.dynamicAssignee(Collections.unmodifiableMap(dto.getAssigneeMap()));
+                ProcessModel processModel = bpmEngine.runtimeService().getProcessModelByInstanceId(bpmInstance.getId());
 
-            // 重新加载流程模型内容
-            ModelHelper.reloadProcessModel(bpmEngine.getContext(), bpmInstance.getId(), processModel);
+                // 重新加载流程模型内容
+                ModelHelper.reloadProcessModel(bpmEngine.getContext(), bpmInstance.getId(), processModel);
+            } finally {
+                BpmDataTransfer.exit();
+            }
         }
         return true;
     }
@@ -1083,6 +1169,7 @@ public class BpmProcessServiceImpl extends ServiceImpl<BpmProcessMapper, BpmProc
         BpmAssert.isTrue(extInstance == null || extInstance.getProcessId() == null,
             "流程实例未找到或未关联流程模型");
         BpmProcess process = this.checkById(extInstance.getProcessId());
+        this.checkNotPreset(process.getId());
         BpmProcess update = new BpmProcess();
         update.setId(process.getId());
         boolean changed = false;

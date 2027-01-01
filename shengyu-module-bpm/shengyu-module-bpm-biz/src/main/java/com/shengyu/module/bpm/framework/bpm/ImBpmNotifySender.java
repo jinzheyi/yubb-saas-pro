@@ -89,12 +89,17 @@ public class ImBpmNotifySender implements BpmNotifySender {
         String processName = resolveProcessName(ext, message.getInstanceId());
         Map<String, Object> variables = parseVariables(his);
         String title = resolveTitle(message.getInstanceId(), variables, processName);
-        String applicantName = CharSequenceUtil.isNotBlank(message.getStartUserName())
-                ? message.getStartUserName()
-                : (his != null && CharSequenceUtil.isNotBlank(his.getCreateBy()) ? his.getCreateBy() : "申请人");
+        // 优先使用流程实例主表记录的真实发起人（sy_bpm_his_instance.create_by），
+        // 避免任务创建事件中上游节点操作人覆盖“发起人”展示文案。
+        String applicantName = (his != null && CharSequenceUtil.isNotBlank(his.getCreateBy()))
+                ? his.getCreateBy()
+                : (CharSequenceUtil.isNotBlank(message.getStartUserName()) ? message.getStartUserName() : "申请人");
         String nodeName = CharSequenceUtil.isNotBlank(message.getTaskName()) ? message.getTaskName() : "审批节点";
         boolean urgent = isUrgent(variables);
         boolean hasRequiredSubForm = checkHasRequiredSubForm(message.getInstanceId(), message.getTaskKey());
+        boolean hasRequiredEditableField = checkHasRequiredEditableField(message.getInstanceId(), message.getTaskKey());
+        boolean allowQuickApprove = checkAllowQuickApprove(message.getInstanceId(), message.getTaskKey(),
+                hasRequiredSubForm, hasRequiredEditableField);
         List<Map<String, String>> summaryFields = extractSummaryFields(variables, his);
 
         ImBpmCardPushReqDTO reqDTO = ImBpmCardPushReqDTO.builder()
@@ -110,9 +115,9 @@ public class ImBpmNotifySender implements BpmNotifySender {
                 .fields(summaryFields)
                 .cardState("PENDING")
                 .cardStateText("待审批")
-                .allowQuickApprove(!hasRequiredSubForm)
+                .allowQuickApprove(allowQuickApprove)
                 .hasRequiredSubForm(hasRequiredSubForm)
-                .hasRequiredEditableField(false)
+                .hasRequiredEditableField(hasRequiredEditableField)
                 .summaryPreview("[待审批] " + title)
                 .build();
 
@@ -235,6 +240,9 @@ public class ImBpmNotifySender implements BpmNotifySender {
                         : (eventType == TaskEventType.delegateResolve
                         ? (actorName + " 已完成委派处理，请继续审批")
                         : (actorName + " 转办给您审批"));
+                boolean hasRequiredEditableField = checkHasRequiredEditableField(instanceId, bpmTask.getTaskKey());
+                boolean allowQuickApprove = checkAllowQuickApprove(instanceId, bpmTask.getTaskKey(),
+                        hasRequiredSubForm, hasRequiredEditableField);
                 newAssigneeCard = ImBpmCardPushReqDTO.builder()
                         .targetUserIds(nextTargets)
                         .cardType("BPM_APPROVAL_CARD")
@@ -248,9 +256,9 @@ public class ImBpmNotifySender implements BpmNotifySender {
                         .fields(extractSummaryFields(variables, his))
                         .cardState("PENDING")
                         .cardStateText("待审批")
-                        .allowQuickApprove(!hasRequiredSubForm)
+                        .allowQuickApprove(allowQuickApprove)
                         .hasRequiredSubForm(hasRequiredSubForm)
-                        .hasRequiredEditableField(false)
+                        .hasRequiredEditableField(hasRequiredEditableField)
                         .summaryPreview("[待审批] " + title)
                         .remark(actionDesc)
                         .build();
@@ -404,6 +412,76 @@ public class ImBpmNotifySender implements BpmNotifySender {
         } catch (Exception ignore) {
         }
         return false;
+    }
+
+    /**
+     * 检查当前节点是否配置了必填的可编辑表单字段（opera='1' 且 required=true）。
+     */
+    private boolean checkHasRequiredEditableField(Long instanceId, String taskKey) {
+        if (bpmEngine == null || instanceId == null || CharSequenceUtil.isBlank(taskKey)) {
+            return false;
+        }
+        try {
+            ProcessModel model = bpmEngine.runtimeService().getProcessModelByInstanceId(instanceId);
+            NodeModel node = model != null ? model.getNode(taskKey) : null;
+            if (node == null || node.getExtendConfig() == null) {
+                return false;
+            }
+            Object formConfig = node.getExtendConfig().get("formConfig");
+            if (formConfig instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> m
+                            && "1".equals(String.valueOf(m.get("opera")))
+                            && (Boolean.TRUE.equals(m.get("required"))
+                            || "true".equalsIgnoreCase(String.valueOf(m.get("required"))))) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        return false;
+    }
+
+    /**
+     * 综合判定当前待办节点是否允许在 IM 卡片内快捷同意/拒绝：
+     * 存在必填子表单、必填可编辑字段、强制手写签章、下一节点需自选审批人、或未开启拒绝权限时，
+     * 均关闭卡片快捷按钮，引导用户进入审批详情页完成完整校验。
+     */
+    private boolean checkAllowQuickApprove(Long instanceId, String taskKey,
+                                           boolean hasRequiredSubForm,
+                                           boolean hasRequiredEditableField) {
+        if (hasRequiredSubForm || hasRequiredEditableField) {
+            return false;
+        }
+        if (bpmEngine == null || instanceId == null || CharSequenceUtil.isBlank(taskKey)) {
+            return true;
+        }
+        try {
+            ProcessModel model = bpmEngine.runtimeService().getProcessModelByInstanceId(instanceId);
+            NodeModel node = model != null ? model.getNode(taskKey) : null;
+            if (node == null) {
+                return true;
+            }
+            // 1. 强制电子签章不允许卡片快捷跳过
+            if (node.getExtendConfig() != null) {
+                Object sigMode = node.getExtendConfig().get("signatureMode");
+                if (sigMode != null && "required".equalsIgnoreCase(String.valueOf(sigMode).trim())) {
+                    return false;
+                }
+            }
+            // 2. 卡片同时提供快捷同意/拒绝，若当前节点未开启允许拒绝则不开放快捷操作
+            if (Boolean.FALSE.equals(node.getAllowRefuse())) {
+                return false;
+            }
+            // 3. 若下一节点为“发起人/上一节点自选审批人(setType=4)”，需进详情页选人
+            NodeModel next = node.getChildNode();
+            if (next != null && Integer.valueOf(4).equals(next.getSetType())) {
+                return false;
+            }
+        } catch (Exception ignore) {
+        }
+        return true;
     }
 
     private Map<String, Object> parseVariables(BpmHisInstance his) {

@@ -163,6 +163,7 @@ public interface ErrorCodeConstants {
     ErrorCode TENANT_WEBSITE_DUPLICATE = new ErrorCode(1_002_015_005, "域名为【{}】的租户已存在");
     ErrorCode TENANT_EXPIRE_TIME_INVALID = new ErrorCode(1_002_015_006, "租户过期时间必须晚于当前时间");
     ErrorCode TENANT_CREATE_USERNAME_REQUIRED = new ErrorCode(1_002_015_007, "创建租户时邮箱登录账号不能为空");
+    ErrorCode PRESET_DATA_PROTECTED = new ErrorCode(1_002_015_008, "演示基线数据受保护，请复制或新建自己的数据进行测试");
 
     // ========== 租户套餐 1-002-016-000 ==========
     ErrorCode TENANT_PACKAGE_NOT_EXISTS = new ErrorCode(1_002_016_000, "租户套餐不存在");

@@ -18,6 +18,8 @@ import com.shengyu.module.system.service.user.SaasUserService;
 import com.shengyu.framework.common.enums.UserTypeEnum;
 import com.shengyu.framework.web.core.util.WebFrameworkUtils;
 import com.shengyu.module.platform.api.mail.MailSendApi;
+import com.shengyu.module.system.api.tenant.event.TrialTenantCreatedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.RandomUtil;
 import java.time.format.DateTimeParseException;
@@ -57,6 +59,8 @@ public class AppRegisterServiceImpl implements AppRegisterService {
     private SaasUserService saasUserService;
     @Resource
     private TenantApi tenantApi;
+    @Resource
+    private ApplicationEventPublisher eventPublisher;
     @Resource
     private AppEmailVerificationService appEmailVerificationService;
     @Resource
@@ -132,6 +136,7 @@ public class AppRegisterServiceImpl implements AppRegisterService {
         createReqDTO.setAccountCount(getEffectiveAccountCount());
         Long tenantId = tenantApi.createTrialTenant(createReqDTO);
         saasUserService.updateUserDefaultTenant(saasUser.getId(), tenantId);
+        eventPublisher.publishEvent(new TrialTenantCreatedEvent(this, tenantId, saasUser.getId()));
         if (newUser) {
             sendInitialPassword(email, initialPassword, createReqDTO.getName());
         }

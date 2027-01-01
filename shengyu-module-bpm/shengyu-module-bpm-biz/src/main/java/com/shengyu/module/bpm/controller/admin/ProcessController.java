@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.validation.groups.Default;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.module.bpm.framework.bpm.BpmHelper;
+import com.shengyu.module.bpm.framework.bpm.BpmIdempotencyGuard;
+import jakarta.servlet.http.HttpServletRequest;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmCategorySortDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmProcessHistoryDTO;
@@ -41,6 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/bpm/process")
 public class ProcessController extends ApiController {
     private IBpmProcessService flwProcessService;
+    private BpmIdempotencyGuard bpmIdempotencyGuard;
     @Operation(summary ="历史分页列表")
     //@RequiresPermissions("flw:process:page")
     @PreAuthorize("@ss.hasAnyPermissions('bpm:model:query','bpm:model:update')")
@@ -77,7 +80,10 @@ public class ProcessController extends ApiController {
     @Operation(summary ="发起流程")
     //@RequiresPermissions("flw:process:launch")
     @PostMapping("/launch")
-    public CommonResult<Boolean> launchProcess(@RequestBody @Validated ProcessStartDTO dto) {
+    public CommonResult<Boolean> launchProcess(@RequestBody @Validated ProcessStartDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "launch");
+        }
         return CommonResult.success(flwProcessService.launchProcess(dto, BpmHelper.getBpmCreator(), false) != null);
     }
     @Operation(summary ="根据 id 获取模型")
@@ -99,11 +105,11 @@ public class ProcessController extends ApiController {
     public CommonResult<BpmProcessDTO> launchDetail(@RequestParam @Parameter(description = "id", name = "流程ID") Long id) {
         return CommonResult.success(flwProcessService.getLaunchDtoById(id));
     }
-    @Operation(summary ="查询 key 业务流程信息")
+    @Operation(summary ="查询 key 业务流程信息（校验发起范围权限）")
     //@RequiresPermissions("flw:process:business")
     @GetMapping("/business")
     public CommonResult<BpmProcessDTO> business(@RequestParam @Parameter(description = "key", name = "流程KEY") String key) {
-        return CommonResult.success(flwProcessService.getDtoByKey(key));
+        return CommonResult.success(flwProcessService.getLaunchDtoByKey(key));
     }
     @Operation(summary ="查询 id 克隆流程定义信息")
     //@RequiresPermissions("flw:process:clone")

@@ -85,6 +85,10 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
                 }
             },
             rollupOptions: {
+                input: {
+                    main: pathResolve('index.html'),
+                    mobileRender: pathResolve('mobile-render.html'),
+                },
                 output: {
                     manualChunks: {
                       echarts: ['echarts'], // 将 echarts 单独打包，参考 https://gitee.com/yudaocode/yudao-ui-admin-vue3/issues/IAB1SX 讨论

@@ -81,4 +81,7 @@ public class UserRespVO{
     @Schema(description = "所属多租户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long tenantId;
 
+    @Schema(description = "是否官方预置基线数据（只读保护）", example = "false")
+    private Boolean isPreset;
+
 }

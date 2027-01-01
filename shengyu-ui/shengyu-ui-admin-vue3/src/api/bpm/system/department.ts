@@ -10,7 +10,8 @@ import { listToTree } from '@/utils/tree';
  * 部门管理 - 树形列表
  */
 async function departmentPageApi(_data?: any) {
-  const list: any = await request.get({ url: '/system/dept/simple-list' });
+  const url = (window as any).__BPM_MOBILE_AUTH__ ? '/system/dept/org-tree' : '/system/dept/simple-list';
+  const list: any = await request.get({ url });
   const normalized = (Array.isArray(list) ? list : []).map((item: any) => ({
     ...item,
     title: item.name,
@@ -38,7 +39,8 @@ function departmentDeleteApi(id: any) {
 }
 
 function departmentListAllApi() {
-  return request.get({ url: '/system/dept/simple-list' });
+  const url = (window as any).__BPM_MOBILE_AUTH__ ? '/system/dept/org-tree' : '/system/dept/simple-list';
+  return request.get({ url });
 }
 
 function departmentStatusApi(data: any) {

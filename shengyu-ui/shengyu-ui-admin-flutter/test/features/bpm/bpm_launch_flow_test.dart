@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_form_engine.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_launch_route_engine.dart';
-import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 
 void main() {
   group('BpmLaunchRouteEngine & formStructure', () {
@@ -104,17 +104,13 @@ void main() {
       expect(err, contains('自选审批人'));
     });
 
-    testWidgets('BpmDynamicForm unwraps Web formStructure.layout.mobile and renders fields', (tester) async {
+    testWidgets('BpmHybridFormRenderer renders graceful placeholder when WebViewPlatform is unavailable', (tester) async {
       const processFormJson = '''
       {
         "formStructure": {
           "fields": [
-            {"id": "id_1", "key": "reason", "type": "input", "label": "申请事由", "options": {"required": true}},
-            {"id": "id_2", "key": "amount", "type": "number", "label": "报销金额", "options": {"required": true}}
-          ],
-          "layout": {
-            "mobile": ["id_1", "id_2"]
-          }
+            {"id": "id_1", "key": "reason", "type": "input", "label": "申请事由"}
+          ]
         }
       }
       ''';
@@ -124,7 +120,7 @@ void main() {
           child: MaterialApp(
             home: Scaffold(
               body: SingleChildScrollView(
-                child: BpmDynamicForm(
+                child: BpmHybridFormRenderer(
                   formConfigJson: processFormJson,
                   formData: {},
                 ),
@@ -134,9 +130,7 @@ void main() {
         ),
       );
 
-      expect(find.text('申请事由 *'), findsOneWidget);
-      expect(find.text('报销金额 *'), findsOneWidget);
-      expect(find.text('暂无表单数据'), findsNothing);
+      expect(find.text('当前环境不支持 WebView 表单渲染'), findsOneWidget);
     });
   });
 }

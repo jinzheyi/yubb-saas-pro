@@ -60,8 +60,9 @@ export function processTaskPageMyReceivedApi(data: any) {
 
 // 我的申请任务分页列表
 export function processTaskPageMyApplicationApi(data: any) {
+  const isMobileHost = Boolean((window as any).__BPM_MOBILE_AUTH__);
   return defHttp.request({
-    url: api.pageMyApplication,
+    url: isMobileHost ? '/bpm/my-application/page' : api.pageMyApplication,
     method: 'post',
     data,
   });
@@ -69,8 +70,9 @@ export function processTaskPageMyApplicationApi(data: any) {
 
 // 已审批任务分页列表
 export function processTaskPageApprovedApi(data: any) {
+  const isMobileHost = Boolean((window as any).__BPM_MOBILE_AUTH__);
   return defHttp.request({
-    url: api.pageApproved,
+    url: isMobileHost ? '/bpm/approved/page' : api.pageApproved,
     method: 'post',
     data,
   });
@@ -92,12 +94,20 @@ export function processTaskListHisTaskApi(instanceId: string) {
   });
 }
 
+const createIdempotencyHeaders = () => {
+  const key = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return { 'X-Idempotency-Key': key };
+};
+
 // 审批同意
 export function processConsentTaskApi(data: any) {
   return defHttp.request({
     url: api.consentTask,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 
@@ -107,6 +117,7 @@ export function processRejectionTaskApi(data: any) {
     url: api.rejectionTask,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 // 审批拒绝
@@ -115,6 +126,7 @@ export function processRefuseTaskTaskApi(data: any) {
     url: api.refuseTask,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 
@@ -133,6 +145,7 @@ export function reclaim(data: any) {
     url: api.reclaim,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 
@@ -142,6 +155,7 @@ export function processAppendNodeApi(data: any) {
     url: api.appendNode,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 
@@ -164,6 +178,7 @@ export function processRemoveActorApi(data: {
     url: api.removeActor,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 
@@ -173,6 +188,7 @@ export function processTransferApi(data: any) {
     url: api.transfer,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 
@@ -215,6 +231,7 @@ export function processRevokeTaskApi(data: any) {
     url: `${api.revokeProcess}`,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 
@@ -232,6 +249,7 @@ export function processTaskJumpApi(data: any) {
     url: `${api.processTaskJump}`,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 
@@ -254,6 +272,7 @@ export function batchExecuteTaskApi(data: { taskIds: any[]; action: 'agree' | 'r
   return defHttp.post({
     url: '/bpm/process-task/batch-execute',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
 

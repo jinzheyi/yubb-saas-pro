@@ -329,7 +329,8 @@
             <!-- <el-button v-if="currentTaskType === 'pendingClaim'" :icon="Close" @click="claimTaskEv">认领</el-button> -->
 
             <template v-if="isDraftInstance">
-              <el-button :icon="Check" type="primary" @click="handleFormValid('launch')">{{ $t('ui.startApproval') }}</el-button>
+              <el-button :loading="resubmitLoading" :icon="Check" type="primary" @click="handleFormValid('launch')">{{ $t('ui.startApproval') }}</el-button>
+              <el-button :loading="resubmitLoading" type="info" @click="handleFormValid('saveDraft')">{{ $t('ui.saveDraft') }}</el-button>
               <el-button type="danger" icon="Delete" @click="handleDelete">{{ $t('ui.delete') }}</el-button>
             </template>
 
@@ -500,6 +501,7 @@
   import { reviewSummaryApi } from '@/api/bpm/ai';
   import { processTaskApprovalInfo, processClaimTaskApi, progressUrgeApi } from '@/api/bpm/processTask';
   import { processInstanceRemoveApi } from '@/api/bpm/processInstance';
+  import { processLaunchApi } from '@/api/bpm/process';
   import { formatTimestamp } from '@/utils/datetime';
   import dayjs from 'dayjs';
   import ReviewDialog from './reviewDialog.vue';
@@ -656,6 +658,8 @@
         if (node?.id != null && hiddenIds.has(String(node.id))) return false;
         if (Array.isArray(node?.list)) node.list = filterLayoutNodes(node.list);
         if (Array.isArray(node?.columns)) node.columns = filterLayoutNodes(node.columns);
+        if (Array.isArray(node?.rows)) node.rows = filterLayoutNodes(node.rows);
+        if (Array.isArray(node?.children)) node.children = filterLayoutNodes(node.children);
         return true;
       });
     const permById: Record<string, any> = {};
@@ -674,6 +678,8 @@
       }
       if (Array.isArray(node.list)) node.list.forEach(applyNode);
       if (Array.isArray(node.columns)) node.columns.forEach(applyNode);
+      if (Array.isArray(node.rows)) node.rows.forEach(applyNode);
+      if (Array.isArray(node.children)) node.children.forEach(applyNode);
     };
     (structure.fields || []).forEach(applyNode);
     return {
@@ -900,60 +906,123 @@ import { bt } from '@/utils/bpmI18n'
   const relatedResources = computed(() => {
     const list: any[] = [];
     const seenUrls = new Set<string>();
+    const parseMaybeJson = (val: any) => {
+      if (typeof val !== 'string') return val;
+      const trimmed = val.trim();
+      if (!trimmed || (!trimmed.startsWith('{') && !trimmed.startsWith('['))) return val;
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        return val;
+      }
+    };
+    const isFileUrl = (val: any) => {
+      if (typeof val !== 'string') return false;
+      const trimmed = val.trim();
+      if (!trimmed || trimmed.startsWith('data:image/svg+xml')) return false;
+      return /^(https?:\/\/|\/)/.test(trimmed);
+    };
     const pushFile = (f: any, source: string, uploader: string, timeText: string) => {
-      if (!f || typeof f !== 'object') return;
-      let url = f.url || f.fileUrl || '';
-      let fileName = f.name || f.fileName || '';
+      if (!f) return;
+      if (typeof f === 'string') {
+        if (!isFileUrl(f) || seenUrls.has(f.trim())) return;
+        const url = f.trim();
+        seenUrls.add(url);
+        const fileName = decodeURIComponent(url.split('/').pop()?.split('?')[0] || '表单附件');
+        list.push({ fileName, url, source, uploader, timeText });
+        return;
+      }
+      if (typeof f !== 'object') return;
+      let url = f.url || f.fileUrl || f.downloadUrl || f.filePath || f.path || f.src || '';
+      let fileName = f.name || f.fileName || f.originalName || f.title || '';
       if (!url && f.response) {
-        const res = f.response;
+        const res = parseMaybeJson(f.response);
         if (typeof res?.data === 'string') url = res.data;
         else if (res?.data?.url) url = res.data.url;
+        else if (res?.data?.fileUrl) url = res.data.fileUrl;
         else if (res?.result?.url) url = res.result.url;
+        if (!fileName) fileName = res?.data?.name || res?.data?.fileName || res?.result?.name || '';
       }
-      if (!url || typeof url !== 'string' || seenUrls.has(url)) return;
+      if (!url || typeof url !== 'string' || url.startsWith('data:image/svg+xml') || seenUrls.has(url)) return;
       seenUrls.add(url);
-      if (!fileName) fileName = url.split('/').pop()?.split('?')[0] || '表单附件';
+      if (!fileName) fileName = decodeURIComponent(url.split('/').pop()?.split('?')[0] || '表单附件');
       list.push({ fileName, url, source, uploader, timeText });
     };
-    const scanFormValue = (val: any, source: string, uploader: string, timeText: string) => {
-      let cur = val;
-      if (typeof cur === 'string' && cur.trim().startsWith('[')) {
-        try {
-          cur = JSON.parse(cur);
-        } catch {}
+    const hasFileShape = (obj: any) =>
+      Boolean(obj && typeof obj === 'object' && (obj.url || obj.fileUrl || obj.downloadUrl || obj.filePath || obj.response));
+    const scanFormValue = (val: any, source: string, uploader: string, timeText: string, allowPlainUrl = false, depth = 0) => {
+      if (val == null || depth > 8) return;
+      const cur = parseMaybeJson(val);
+      if (typeof cur === 'string') {
+        if (allowPlainUrl) pushFile(cur, source, uploader, timeText);
+        return;
       }
       if (Array.isArray(cur)) {
         cur.forEach((item: any) => {
-          if (item && typeof item === 'object') {
-            if (item.url || item.fileUrl || item.response) {
-              pushFile(item, source, uploader, timeText);
-            } else {
-              // 明细表（subform）行对象内的附件列
-              Object.values(item).forEach((subVal) => scanFormValue(subVal, source, uploader, timeText));
-            }
+          if (typeof item === 'string') {
+            if (allowPlainUrl) pushFile(item, source, uploader, timeText);
+          } else if (hasFileShape(item)) {
+            pushFile(item, source, uploader, timeText);
+          } else if (item && typeof item === 'object') {
+            Object.entries(item).forEach(([k, subVal]) =>
+              scanFormValue(subVal, source, uploader, timeText, /file|attach|img|image|photo|pic|doc|pdf/i.test(k), depth + 1)
+            );
           }
         });
+      } else if (hasFileShape(cur)) {
+        pushFile(cur, source, uploader, timeText);
+      } else if (typeof cur === 'object') {
+        Object.entries(cur).forEach(([k, subVal]) =>
+          scanFormValue(subVal, source, uploader, timeText, /file|attach|img|image|photo|pic|doc|pdf/i.test(k), depth + 1)
+        );
       }
+    };
+    const scanStructureFields = (nodes: any, source: string, uploader: string, timeText: string, depth = 0) => {
+      if (!Array.isArray(nodes) || depth > 10) return;
+      nodes.forEach((node: any) => {
+        if (!node || typeof node !== 'object') return;
+        if ((node.type === 'uploadfile' || node.type === 'uploadimg') && node.options?.defaultValue) {
+          scanFormValue(node.options.defaultValue, source, uploader, timeText, true, 0);
+        }
+        if (Array.isArray(node.list)) scanStructureFields(node.list, source, uploader, timeText, depth + 1);
+        if (Array.isArray(node.columns)) scanStructureFields(node.columns, source, uploader, timeText, depth + 1);
+        if (Array.isArray(node.rows)) {
+          node.rows.forEach((row: any) => {
+            if (Array.isArray(row?.columns)) scanStructureFields(row.columns, source, uploader, timeText, depth + 1);
+          });
+        }
+      });
     };
 
     const applicant = currentDataDetail.value?.createBy || '-';
     const submitTime = formatBeginTime(currentDataDetail.value?.createTime);
+    // 兼容业务表单（type=1 提前 return 未写入 localProcessForm）
+    const fallbackForm =
+      !localProcessForm.value?.formData && currentDataDetail.value?.formContent
+        ? parseMaybeJson(currentDataDetail.value.formContent)
+        : null;
+    const effectiveForm = localProcessForm.value?.formData ? localProcessForm.value : fallbackForm || localProcessForm.value || {};
     // 1. 主表单 & 明细表内上传文件
-    const fData = localProcessForm.value?.formData || {};
-    Object.values(fData).forEach((val: any) => scanFormValue(val, '申请表单', applicant, submitTime));
-    // 兜底：若结构字段 options.defaultValue 保留了上传附件但 formData 未同步，一并提取
-    const fields = localProcessForm.value?.formStructure?.fields || [];
-    fields.forEach((field: any) => {
-      if (field?.type === 'uploadfile' && field?.options?.defaultValue) {
-        scanFormValue(field.options.defaultValue, '申请表单', applicant, submitTime);
-      }
-    });
-    // 2. 各审批节点附件
+    const fData = effectiveForm?.formData || {};
+    Object.entries(fData).forEach(([k, val]: [string, any]) =>
+      scanFormValue(val, '申请表单', applicant, submitTime, /file|attach|img|image|photo|pic|doc|pdf/i.test(k), 0)
+    );
+    // 兜底：递归扫描结构树（覆盖 table/grid/tabs/collapse 等容器布局内的 uploadfile/uploadimg）
+    const structure = effectiveForm?.formStructure || {};
+    scanStructureFields(structure?.fields, '申请表单', applicant, submitTime, 0);
+    scanStructureFields(structure?.list, '申请表单', applicant, submitTime, 0);
+    // 2. 各审批节点附件 & 附加子表单快照附件
     (activeData.value || []).forEach((item: any) => {
-      const files = item?.content?.fileArgs;
-      if (Array.isArray(files)) {
-        const t = item.createTime ? dayjs(Number(item.createTime) || item.createTime).format('YYYY-MM-DD HH:mm:ss') : '-';
-        files.forEach((f: any) => pushFile(f, item.taskName || '审批节点', item.createBy || '-', t));
+      const content = parseMaybeJson(item?.content) || {};
+      const t = item?.createTime ? dayjs(Number(item.createTime) || item.createTime).format('YYYY-MM-DD HH:mm:ss') : '-';
+      const source = item?.taskName || '审批节点';
+      const uploader = item?.createBy || '-';
+      const files = content?.fileArgs ?? item?.fileArgs;
+      if (files) {
+        scanFormValue(files, source, uploader, t, true, 0);
+      }
+      if (content?.subFormSnapshot) {
+        scanFormValue(content.subFormSnapshot, `${source}·补充表单`, uploader, t, false, 0);
       }
     });
     return list;
@@ -1021,31 +1090,34 @@ import { bt } from '@/utils/bpmI18n'
     try {
       const { processType } = currentDataDetail.value || {};
       const isSystemForm = processType === 'business' && currentObj.value?.formTemplate?.type === 1;
-      if (item == 'launch') {
+      if (item == 'launch' || item == 'saveDraft') {
+        const isSaveDraftOnly = item === 'saveDraft';
         resubmitLoading.value = true;
         resubmit.value = true;
         let processFormPayload: any;
         if (isSystemForm) {
-          const formDataC = await dyVueComponentRef.value.validateForm(true);
+          const formDataC = await dyVueComponentRef.value.validateForm(!isSaveDraftOnly);
           processFormPayload = { formData: formDataC };
         } else {
-          if (EReditorRef.value?.validateLogic) {
+          if (!isSaveDraftOnly && EReditorRef.value?.validateLogic) {
             const logicRes = EReditorRef.value.validateLogic();
             if (!logicRes.valid) {
               ElMessage.error(logicRes.messages?.[0] || '表单逻辑校验未通过');
               return;
             }
           }
-          if (EReditorRef.value?.validateEnhance) {
+          if (!isSaveDraftOnly && EReditorRef.value?.validateEnhance) {
             const enhanceRes = await EReditorRef.value.validateEnhance();
             if (!enhanceRes.valid) {
               ElMessage.error(enhanceRes.message || '自定义提交前校验未通过');
               return;
             }
           }
-          const form = EReditorRef.value?.getSelfFormRef?.();
-          if (form?.validate) {
-            await form.validate();
+          if (!isSaveDraftOnly) {
+            const form = EReditorRef.value?.getSelfFormRef?.();
+            if (form?.validate) {
+              await form.validate();
+            }
           }
           const formData = EReditorRef.value?.getData?.() || {};
           let parsedForm: any = {};
@@ -1056,11 +1128,24 @@ import { bt } from '@/utils/bpmI18n'
           }
           processFormPayload = { ...parsedForm, formData };
         }
-        await processConsentTaskApi({
-          resubmit: true,
-          taskId: currentDataDetail.value?.taskId,
-          processForm: JSON.stringify(processFormPayload),
-        });
+        if (isDraftInstance.value || isSaveDraftOnly) {
+          await processLaunchApi({
+            processId: currentDataDetail.value?.processId,
+            instanceId: props.instanceId,
+            processName: currentDataDetail.value?.processName,
+            title: currentDataDetail.value?.title,
+            urgent: currentDataDetail.value?.urgent,
+            processForm: JSON.stringify(processFormPayload),
+            saveAsDraft: isSaveDraftOnly,
+          });
+          ElMessage.success(isSaveDraftOnly ? '已暂存至草稿箱' : '提交成功');
+        } else {
+          await processConsentTaskApi({
+            resubmit: true,
+            taskId: currentDataDetail.value?.taskId,
+            processForm: JSON.stringify(processFormPayload),
+          });
+        }
         closeDetailEv();
       } else {
         if (isSystemForm) {
@@ -1128,8 +1213,9 @@ import { bt } from '@/utils/bpmI18n'
     // 根据不同的弹窗类型执行不同的逻辑
     switch (visibleType) {
       case 'TakeBack':
-        //收回弹窗
-      takeBackVisible.value = !takeBackVisible.value
+        //收回弹窗：重置 currentType 避免受上次评论/抄送状态残留影响
+        currentType.value = '';
+        takeBackVisible.value = !takeBackVisible.value
         break;
       // 打开评论弹窗
       case 'reviewVisible':
@@ -1140,6 +1226,7 @@ import { bt } from '@/utils/bpmI18n'
         break;
       // 打开加签弹窗
       case 'addSignVisible':
+        currentType.value = '';
         // 切换加签弹窗的显示状态
         addSignVisible.value = !addSignVisible.value;
         break;
@@ -1197,11 +1284,13 @@ import { bt } from '@/utils/bpmI18n'
         break;
       // 打开转交审批弹窗
       case 'deliverToReviewVisible':
+        currentType.value = '';
         // 切换转交审批弹窗的显示状态
         deliverToReviewVisible.value = !deliverToReviewVisible.value;
         break;
       // 打开减签弹窗
       case 'loseSignVisible':
+        currentType.value = '';
         // 切换减签弹窗的显示状态
         loseSignVisible.value = !loseSignVisible.value;
         break;
@@ -1458,10 +1547,16 @@ import { bt } from '@/utils/bpmI18n'
   };
 
   //删除流程
+  const deletingFlow = ref(false);
   const onDeleteFLow = async () => {
-    await deleteFlow([currentDataDetail.value.instanceId]).then((res) => {
-      closeDetailEv()
-    })
+    if (deletingFlow.value) return;
+    deletingFlow.value = true;
+    try {
+      await deleteFlow([currentDataDetail.value.instanceId]);
+      closeDetailEv();
+    } finally {
+      deletingFlow.value = false;
+    }
   }
 
   /**

@@ -77,7 +77,7 @@
         </el-timeline>
       </el-form-item>
 
-      <el-form-item v-if="currentType !== 'refuse' &&currentType !== 'reject' && lowSaveFlag" :label="$t('bpm.k0689')" class="reply" style="row-gap: 10px;">
+      <el-form-item v-if="currentType !== 'refuse' && currentType !== 'reject' && lowSaveFlag && buttonLabels && buttonLabels.length > 0" :label="$t('bpm.k0689')" class="reply" style="row-gap: 10px;">
         <el-tag v-for="(label, index) in buttonLabels" :key="index" type="info" class="ml-2 cursor-pointer" @click="appendToApprovalComments(label)">
           {{ label }}
         </el-tag>
@@ -332,7 +332,8 @@ import { bt } from '@/utils/bpmI18n'
   };
 
   const validateNodeAssigneeLists = () => {
-    return (nodeModelsData.value || []).every((node) => node.nodeAssigneeList && node.nodeAssigneeList.length > 0);
+    const selfSelectNodes = (nodeModelsData.value || []).filter((node) => node.setType === 4);
+    return selfSelectNodes.every((node) => node.nodeAssigneeList && node.nodeAssigneeList.length > 0);
   };
 
   const updateActive_assigneeMap = (assignees) => {
@@ -375,7 +376,9 @@ import { bt } from '@/utils/bpmI18n'
       if (isAgree) {
         // 同意
         formData.termination = false;
-        const validNodes = nodeModelsData.value.filter((node) => node.selectMode);
+        const validNodes = nodeModelsData.value.filter(
+          (node) => node.setType === 4 && Array.isArray(node.nodeAssigneeList) && node.nodeAssigneeList.length > 0
+        );
         if (validNodes.length) {
           formData.assigneeMap = validNodes.reduce((acc, node) => {
             acc[node.nodeKey] = {
@@ -412,11 +415,10 @@ import { bt } from '@/utils/bpmI18n'
     }
   });
 
-  // 驳回 && rejectStrategy === 3
   watch(
-    () => props.rejectStrategy,
-    (item) => {
-      if (item && Number(item) === 3 && props.currentType !== 'agree') {
+    () => [props.rejectStrategy, props.taskId, operaVisibleDialog.value],
+    ([item, , visible]) => {
+      if (visible && item && Number(item) === 3 && props.currentType !== 'agree') {
         getProcessPreviousNodeNameApi();
       }
     },
@@ -445,12 +447,16 @@ import { bt } from '@/utils/bpmI18n'
       }
       
       if (newVal && props.currentType === 'agree') {
-        const t = JSON.parse(props.formData.processForm || '{}')?.formData;
-        const _param = {
-          instanceId: props.instanceId,
-          args: t,
-        };
-        getNextNodesEv(_param);
+        try {
+          const t = JSON.parse(props.formData.processForm || '{}')?.formData;
+          const _param = {
+            instanceId: props.instanceId,
+            args: t,
+          };
+          await getNextNodesEv(_param);
+        } catch {
+          nodeModelsData.value = [];
+        }
       }
     },
     { immediate: true }

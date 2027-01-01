@@ -35,12 +35,17 @@ import com.shengyu.framework.bpm.core.hook.BpmTriggerActionHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.ReflectionUtils;
 
 import jakarta.annotation.PostConstruct;
@@ -92,6 +97,9 @@ public class BpmTaskTrigger implements TaskTrigger {
 
     @Autowired(required = false)
     private BpmProcessFormExtMapper bpmProcessFormExtMapper;
+
+    @Autowired(required = false)
+    private ObjectProvider<PlatformTransactionManager> transactionManagerProvider;
 
     /**
      * 外呼域名白名单（逗号分隔，支持 *.example.com）；为空时默认禁止内网/回环/保留地址
@@ -778,7 +786,7 @@ public class BpmTaskTrigger implements TaskTrigger {
             if (matched == null) {
                 throw new IllegalStateException("未找到动作处理器 actionCode=" + actionCode);
             }
-            Map<String, String> audit = matched.executeWithAudit(mockNode, null, hookConfig, resolvedParams);
+            Map<String, String> audit = executeHookActionIsolated(matched, mockNode, hookConfig, resolvedParams, throwOnFailure);
             markLogSuccess(logRecord, audit, startMs);
             String body = audit != null ? audit.get("body") : null;
             Map<String, Object> respMap = Collections.emptyMap();
@@ -798,6 +806,30 @@ public class BpmTaskTrigger implements TaskTrigger {
             log.warn("[BpmTaskTrigger] Hook 执行失败(已记入重试台账): nodeKey={}, actionCode={}, err={}", nodeKey, actionCode, e.getMessage());
             return Collections.emptyMap();
         }
+    }
+
+    /**
+     * 非强拦截（throwOnFailure=false）模式下使用 REQUIRES_NEW 独立事务执行 Hook：
+     * 避免内层 @Transactional 动作抛出异常将外层流程主事务标记为 rollback-only，
+     * 导致外层捕获异常后仍报 UnexpectedRollbackException（“系统异常”）。
+     */
+    private Map<String, String> executeHookActionIsolated(BpmTriggerActionHandler handler,
+                                                          NodeModel mockNode,
+                                                          Map<String, Object> hookConfig,
+                                                          Map<String, Object> resolvedParams,
+                                                          boolean throwOnFailure) {
+        if (throwOnFailure || !TransactionSynchronizationManager.isActualTransactionActive()) {
+            return handler.executeWithAudit(mockNode, null, hookConfig, resolvedParams);
+        }
+        PlatformTransactionManager txManager = transactionManagerProvider != null
+                ? transactionManagerProvider.getIfAvailable()
+                : null;
+        if (txManager == null) {
+            return handler.executeWithAudit(mockNode, null, hookConfig, resolvedParams);
+        }
+        TransactionTemplate tpl = new TransactionTemplate(txManager);
+        tpl.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return tpl.execute(status -> handler.executeWithAudit(mockNode, null, hookConfig, resolvedParams));
     }
 
     /**

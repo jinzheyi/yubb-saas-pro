@@ -3,6 +3,8 @@ package com.shengyu.module.bpm.controller.admin;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.shengyu.framework.common.pojo.CommonResult;
 import com.shengyu.module.bpm.framework.bpm.BpmHelper;
+import com.shengyu.module.bpm.framework.bpm.BpmIdempotencyGuard;
+import jakarta.servlet.http.HttpServletRequest;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BatchExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ExecuteTaskDTO;
 import com.shengyu.module.bpm.controller.admin.vo.dto.ManualCirculateDTO;
@@ -59,6 +61,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/bpm/process-task")
 public class ProcessTaskController extends ApiController {
     private IBpmProcessTaskService processTaskService;
+    private BpmIdempotencyGuard bpmIdempotencyGuard;
     @Operation(summary ="待认领任务分页列表（表示审核者是具备某个角色或属于某个部门的情况，待认领这个审批任务）")
     //@RequiresPermissions("flw:processTask:pagePendingClaim")
     @PostMapping("/page-pending-claim")
@@ -146,19 +149,28 @@ public class ProcessTaskController extends ApiController {
     @Operation(summary ="审批同意")
     //@RequiresPermissions("flw:processTask:approval")
     @PostMapping("/consent")
-    public CommonResult<Boolean> consent(@Validated @RequestBody TaskApprovalDTO dto) {
+    public CommonResult<Boolean> consent(@Validated @RequestBody TaskApprovalDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "consent");
+        }
         return CommonResult.success(processTaskService.consent(dto, false));
     }
     @Operation(summary ="审批驳回")
     //@RequiresPermissions("flw:processTask:approval")
     @PostMapping("/rejection")
-    public CommonResult<Boolean> rejection(@Validated @RequestBody TaskApprovalDTO dto) {
+    public CommonResult<Boolean> rejection(@Validated @RequestBody TaskApprovalDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "rejection");
+        }
         return CommonResult.success(processTaskService.rejection(dto, false));
     }
     @Operation(summary ="审批拒绝,直接就是终止流程")
     //@RequiresPermissions("flw:processTask:refuse")
     @PostMapping("/refuse")
-    public CommonResult<Boolean> refuse(@Validated @RequestBody TaskRefuseDTO dto) {
+    public CommonResult<Boolean> refuse(@Validated @RequestBody TaskRefuseDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "refuse");
+        }
         return CommonResult.success(processTaskService.refuse(dto, false));
     }
     @Operation(summary ="设置已阅读-任务本身的已读未读")
@@ -182,7 +194,10 @@ public class ProcessTaskController extends ApiController {
     @Operation(summary ="收回任务")
     //@RequiresPermissions("flw:processTask:reclaim")
     @PostMapping("/reclaim")
-    public CommonResult<Boolean> reclaim(@Validated @RequestBody TaskReclaimDTO dto) {
+    public CommonResult<Boolean> reclaim(@Validated @RequestBody TaskReclaimDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "reclaim");
+        }
         return CommonResult.success(processTaskService.reclaim(dto, BpmHelper.getBpmCreator(), false));
     }
     @Operation(summary ="认领任务")
@@ -194,25 +209,37 @@ public class ProcessTaskController extends ApiController {
     @Operation(summary ="流程实例撤销（用于错误发起审批申请，发起人主动撤销）")
     //@RequiresPermissions("flw:processTask:revoke")
     @PostMapping("/revoke")
-    public CommonResult<Boolean> revoke(@Validated @RequestBody ProcessApprovalDTO dto) {
+    public CommonResult<Boolean> revoke(@Validated @RequestBody ProcessApprovalDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "revoke");
+        }
         return CommonResult.success(processTaskService.revoke(dto, BpmHelper.getBpmCreator(), false));
     }
     @Operation(summary ="转交任务")
     //@RequiresPermissions("flw:processTask:transfer")
     @PostMapping("/transfer")
-    public CommonResult<Boolean> transfer(@Validated @RequestBody TaskTransferDTO dto) {
+    public CommonResult<Boolean> transfer(@Validated @RequestBody TaskTransferDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "transfer");
+        }
         return CommonResult.success(processTaskService.transfer(dto, false));
     }
     @Operation(summary ="执行任务")
     //@RequiresPermissions("flw:processTask:execute")
     @PostMapping("/execute")
-    public CommonResult<Boolean> execute(@Validated @RequestBody ExecuteTaskDTO dto) {
+    public CommonResult<Boolean> execute(@Validated @RequestBody ExecuteTaskDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "execute");
+        }
         return CommonResult.success(processTaskService.execute(dto, false));
     }
     @Operation(summary ="驳回至上一步任务")
     //@RequiresPermissions("flw:processTask:reject")
     @PostMapping("/reject")
-    public CommonResult<Boolean> reject(@Validated @RequestBody RejectTaskDTO dto) {
+    public CommonResult<Boolean> reject(@Validated @RequestBody RejectTaskDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "reject");
+        }
         return CommonResult.success(processTaskService.reject(dto, false));
     }
     @Operation(summary ="手动抄送任务")
@@ -230,7 +257,10 @@ public class ProcessTaskController extends ApiController {
     @Operation(summary ="审批加签")
     //@RequiresPermissions("flw:processTask:appendNode")
     @PostMapping("/append-node")
-    public CommonResult<Boolean> appendNode(@Validated @RequestBody TaskAppendNodeDTO dto) {
+    public CommonResult<Boolean> appendNode(@Validated @RequestBody TaskAppendNodeDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "append-node");
+        }
         return CommonResult.success(processTaskService.appendNode(dto, false));
     }
     @Operation(summary ="查询当前任务可减签审批人列表")
@@ -240,13 +270,19 @@ public class ProcessTaskController extends ApiController {
     }
     @Operation(summary ="审批减签（移除部分审批人，至少保留一位）")
     @PostMapping("/remove-actor")
-    public CommonResult<Boolean> removeTaskActor(@Validated @RequestBody TaskRemoveActorDTO dto) {
+    public CommonResult<Boolean> removeTaskActor(@Validated @RequestBody TaskRemoveActorDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "remove-actor");
+        }
         return CommonResult.success(processTaskService.removeTaskActor(dto, false));
     }
     @Operation(summary ="跳到指定节点任务")
     //@RequiresPermissions("flw:processTask:jump")
     @PostMapping("/jump")
-    public CommonResult<Boolean> jump(@Validated @RequestBody TaskJumpDTO dto) {
+    public CommonResult<Boolean> jump(@Validated @RequestBody TaskJumpDTO dto, HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "jump");
+        }
         return CommonResult.success(processTaskService.jump(dto, false));
     }
     @Operation(summary ="当前用户待办任务数量")
@@ -276,7 +312,11 @@ public class ProcessTaskController extends ApiController {
 
     @Operation(summary ="批量审批任务")
     @PostMapping("/batch-execute")
-    public CommonResult<BatchExecuteResultVO> batchExecute(@Validated @RequestBody BatchExecuteTaskDTO dto) {
+    public CommonResult<BatchExecuteResultVO> batchExecute(@Validated @RequestBody BatchExecuteTaskDTO dto,
+                                                           HttpServletRequest request) {
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, "batch-execute");
+        }
         return CommonResult.success(processTaskService.batchExecuteTasks(dto));
     }
 

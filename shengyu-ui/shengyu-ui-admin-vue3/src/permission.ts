@@ -59,6 +59,12 @@ const whiteList = [
 
 // 路由加载前
 router.beforeEach(async (to, from, next) => {
+  // 移动端 WebView 表单渲染容器完全由宿主通过 JSBridge 注入内存态鉴权，
+  // 无论 localStorage 中是否存在旧 Token，均直接放行，避免触发管理端用户信息/菜单路由拉取导致卡死或跳转登录页
+  if (to.path === '/bpm-mobile-render') {
+    next()
+    return
+  }
   if (getAccessToken()) {
     start()
     loadStart()

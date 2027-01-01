@@ -9,12 +9,14 @@ import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/core/widgets/connection_status_notice_bar.dart';
 import 'package:shengyu_ui_admin_im/core/widgets/network_status_notice_bar.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/providers/profile_providers.dart';
 import 'package:shengyu_ui_admin_im/features/update/presentation/widgets/update_check_binding.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/badge_widgets.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({
@@ -33,6 +35,14 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      BpmHybridWebViewPool.instance.prewarm();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final isPrimaryTab = _isPrimaryTabLocation(widget.currentLocation);
@@ -90,11 +100,19 @@ class _AppSideNavigationRail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final badgeState = ref.watch(badgeServiceProvider);
-    final messagesTabBadge = ref.watch(effectiveMessagesTabBadgeProvider);
+    final messagesBadge = ref.watch(effectiveMessagesTabBadgeDisplayProvider);
+    final contactsBadge = ref.watch(effectiveContactsTabBadgeDisplayProvider);
+    final workbenchBadge = ref.watch(effectiveWorkbenchTabBadgeDisplayProvider);
+    final profileBadge = ref.watch(effectiveProfileTabBadgeDisplayProvider);
     final session = ref.watch(authSessionProvider);
     final profile = ref.watch(currentUserProfileProvider).valueOrNull;
-    final items = _buildNavItems(strings, badgeState, messagesTabBadge);
+    final items = _buildNavItems(
+      strings,
+      messagesBadge: messagesBadge,
+      contactsBadge: contactsBadge,
+      workbenchBadge: workbenchBadge,
+      profileBadge: profileBadge,
+    );
     final resolvedName = (profile?.nickname.trim().isNotEmpty == true)
         ? profile!.nickname.trim()
         : '我';
@@ -232,11 +250,17 @@ class _SideRailButton extends StatelessWidget {
                   size: 23,
                   color: color,
                 ),
-                if (item.badgeCount > 0)
+                if (item.badge.isCount)
                   Positioned(
                     top: 4,
                     right: 3,
-                    child: _Badge(count: item.badgeCount),
+                    child: BadgeCount(count: item.badge.count),
+                  )
+                else if (item.badge.isDot)
+                  const Positioned(
+                    top: 6,
+                    right: 6,
+                    child: BadgeDot(size: 8),
                   ),
               ],
             ),
@@ -284,10 +308,12 @@ class _SideRailUtilityButton extends StatelessWidget {
 }
 
 List<_ShellNavItem> _buildNavItems(
-  AppLocalizations strings,
-  dynamic badgeState,
-  int messagesTabBadge,
-) {
+  AppLocalizations strings, {
+  required TabBadgeDisplay messagesBadge,
+  required TabBadgeDisplay contactsBadge,
+  required TabBadgeDisplay workbenchBadge,
+  required TabBadgeDisplay profileBadge,
+}) {
   return <_ShellNavItem>[
     _ShellNavItem(
       location: RoutePaths.conversations,
@@ -295,7 +321,7 @@ List<_ShellNavItem> _buildNavItems(
       icon: AppIconKind.chatOutline,
       activeIcon: AppIconKind.chatFill,
       label: strings.tabConversations,
-      badgeCount: messagesTabBadge,
+      badge: messagesBadge,
     ),
     _ShellNavItem(
       location: RoutePaths.contacts,
@@ -303,7 +329,7 @@ List<_ShellNavItem> _buildNavItems(
       icon: AppIconKind.contactsOutline,
       activeIcon: AppIconKind.contactsFill,
       label: strings.tabContacts,
-      badgeCount: badgeState.contactsTabBadge as int,
+      badge: contactsBadge,
     ),
     _ShellNavItem(
       location: RoutePaths.workbench,
@@ -311,7 +337,7 @@ List<_ShellNavItem> _buildNavItems(
       icon: AppIconKind.widgetsOutline,
       activeIcon: AppIconKind.widgetsFill,
       label: strings.tabWorkbench,
-      badgeCount: badgeState.workbenchTabBadge as int,
+      badge: workbenchBadge,
     ),
     _ShellNavItem(
       location: RoutePaths.profile,
@@ -319,7 +345,7 @@ List<_ShellNavItem> _buildNavItems(
       icon: AppIconKind.personOutline,
       activeIcon: AppIconKind.personFill,
       label: strings.tabProfile,
-      badgeCount: 0,
+      badge: profileBadge,
     ),
   ];
 }
@@ -335,10 +361,18 @@ class _AppBottomNavigationBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final badgeState = ref.watch(badgeServiceProvider);
-    final messagesTabBadge = ref.watch(effectiveMessagesTabBadgeProvider);
+    final messagesBadge = ref.watch(effectiveMessagesTabBadgeDisplayProvider);
+    final contactsBadge = ref.watch(effectiveContactsTabBadgeDisplayProvider);
+    final workbenchBadge = ref.watch(effectiveWorkbenchTabBadgeDisplayProvider);
+    final profileBadge = ref.watch(effectiveProfileTabBadgeDisplayProvider);
 
-    final items = _buildNavItems(strings, badgeState, messagesTabBadge);
+    final items = _buildNavItems(
+      strings,
+      messagesBadge: messagesBadge,
+      contactsBadge: contactsBadge,
+      workbenchBadge: workbenchBadge,
+      profileBadge: profileBadge,
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -394,11 +428,17 @@ class _BottomNavButton extends StatelessWidget {
                 size: 24,
                 color: color,
               ),
-              if (item.badgeCount > 0)
+              if (item.badge.isCount)
                 Positioned(
                   top: -6,
                   right: -10,
-                  child: _Badge(count: item.badgeCount),
+                  child: BadgeCount(count: item.badge.count),
+                )
+              else if (item.badge.isDot)
+                const Positioned(
+                  top: -2,
+                  right: -4,
+                  child: BadgeDot(size: 8),
                 ),
             ],
           ),
@@ -419,38 +459,6 @@ class _BottomNavButton extends StatelessWidget {
   }
 }
 
-/// Tab 角标组件，参考微信样式
-class _Badge extends StatelessWidget {
-  const _Badge({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final displayText = count > 99 ? '99+' : '$count';
-    return Container(
-      constraints: const BoxConstraints(minWidth: 16),
-      height: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF54A45),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        displayText,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          height: 1.0,
-        ),
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
-}
-
 class _ShellNavItem {
   const _ShellNavItem({
     required this.location,
@@ -458,7 +466,7 @@ class _ShellNavItem {
     required this.icon,
     required this.activeIcon,
     required this.label,
-    this.badgeCount = 0,
+    this.badge = const TabBadgeDisplay.none(),
   });
 
   final String location;
@@ -466,5 +474,5 @@ class _ShellNavItem {
   final AppIconKind icon;
   final AppIconKind activeIcon;
   final String label;
-  final int badgeCount;
+  final TabBadgeDisplay badge;
 }

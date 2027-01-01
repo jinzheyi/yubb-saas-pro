@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_form_engine.dart';
-import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 
 void main() {
   group('BpmMoneyCapitalFormatter', () {
@@ -88,86 +88,16 @@ void main() {
       expect(detail.autoUseDefaultSignature, true);
     });
 
-    testWidgets('BpmDynamicForm unwraps inline subform, groups mixed-unit summary, skips table staticText and renders approvalOpinion', (tester) async {
-      final schema = jsonEncode({
-        'list': [
-          {
-            'type': 'table',
-            'rows': [
-              {
-                'type': 'tr',
-                'columns': [
-                  {
-                    'type': 'td',
-                    'list': [
-                      {'type': 'staticText', 'id': 'lbl_x', 'options': {'text': '表头标签'}},
-                      {
-                        'type': 'subform',
-                        'id': 'leaveDetails',
-                        'key': 'leaveDetails',
-                        'label': '请假明细',
-                        'list': [
-                          [
-                            {
-                              'type': 'inline',
-                              'columns': [
-                                {'type': 'input', 'id': 'col_lt', 'key': 'leaveType', 'label': '请假类型'},
-                                {
-                                  'type': 'number',
-                                  'id': 'col_dur',
-                                  'key': 'duration',
-                                  'label': '请假时长',
-                                  'options': {
-                                    'enableSummary': true,
-                                    'summaryGroupField': 'leaveType',
-                                    'summaryUnitMap': {'annual': '小时', 'family': '天'},
-                                  },
-                                },
-                              ],
-                            },
-                          ],
-                        ],
-                      },
-                      {
-                        'type': 'approvalOpinion',
-                        'id': 'op_vp',
-                        'label': '分管领导',
-                        'options': {'bindNodeNames': ['分管领导']},
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      });
-
-      final records = [
-        const BpmHistoryRecord(
-          nodeName: '分管领导',
-          operatorName: '赵凯',
-          opinion: '同意休假',
-          operateTime: '2026-12-28 10:00:00',
-          signatureUrl: 'data:image/svg+xml;utf8,<svg><text>赵凯</text></svg>',
-        ),
-      ];
-
+    testWidgets('BpmHybridFormRenderer shows empty placeholder when schema is blank', (tester) async {
       await tester.pumpWidget(
-        ProviderScope(
+        const ProviderScope(
           child: MaterialApp(
             home: Scaffold(
               body: SingleChildScrollView(
-                child: BpmDynamicForm(
-                  formConfigJson: schema,
+                child: BpmHybridFormRenderer(
+                  formConfigJson: '   ',
                   readOnly: true,
-                  historyRecords: records,
-                  formData: {
-                    'leaveDetails': [
-                      {'leaveType': 'annual', 'duration': 7.0},
-                      {'leaveType': 'family', 'duration': 1.0},
-                    ],
-                  },
+                  formData: {},
                 ),
               ),
             ),
@@ -175,10 +105,7 @@ void main() {
         ),
       );
 
-      expect(find.text('表头标签'), findsNothing);
-      expect(find.text('请假时长合计：7 小时 + 1 天'), findsOneWidget);
-      expect(find.text('同意休假'), findsOneWidget);
-      expect(find.text('赵凯'), findsOneWidget);
+      expect(find.text('暂无表单内容'), findsOneWidget);
     });
   });
 }

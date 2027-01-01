@@ -515,7 +515,12 @@ class _NoticeStripSection extends ConsumerWidget {
               ),
             ),
             GestureDetector(
-              onTap: () => context.push(RoutePaths.noticeList),
+              onTap: () async {
+                await context.push(RoutePaths.noticeList);
+                if (context.mounted) {
+                  ref.read(workbenchHomeProvider.notifier).refresh();
+                }
+              },
               child: Padding(
                 padding: const EdgeInsets.only(left: 8),
                 child: Row(

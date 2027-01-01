@@ -13,9 +13,9 @@ import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_api_client.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/domain/bpm_launch_route_engine.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_action_bar.dart';
-import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_org_picker_helper.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_signature_pad_dialog.dart';
@@ -125,39 +125,46 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
     String hint = '请输入审批意见',
   }) async {
     final ctrl = TextEditingController(text: initialValue ?? '');
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 3,
-          decoration: InputDecoration(
-            hintText: hint,
-            border: const OutlineInputBorder(),
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 3,
+            decoration: InputDecoration(
+              hintText: hint,
+              border: const OutlineInputBorder(),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final text = ctrl.text.trim();
+                if (required && text.isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('请填写原因或意见')),
+                  );
+                  return;
+                }
+                Navigator.of(ctx).pop(text);
+              },
+              child: const Text('确定'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final text = ctrl.text.trim();
-              if (required && text.isEmpty) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('请填写原因或意见')),
-                );
-                return;
-              }
-              Navigator.of(ctx).pop(text);
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      // 等待对话框关闭动画完全结束后再释放控制器，防止触发 '_dependents.isEmpty' 断言崩溃
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 350), ctrl.dispose),
+      );
+    }
   }
 
   Future<void> _runBusy(Future<void> Function() action) async {
@@ -203,33 +210,34 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
     bool autoUseDefaultSignature = false,
   }) async {
     final ctrl = TextEditingController(text: initialValue ?? '');
-    final uploadedFiles = <Map<String, dynamic>>[];
-    String? selectedNodeKey =
-        rollbackNodes.isNotEmpty ? rollbackNodes.first.nodeKey : null;
-    int selectedRejectStart = initialRejectStart ?? 1;
-    bool uploading = false;
-    final enableSignature =
-        (mode == 'agree' || mode == 'refuse') && signatureMode != 'none';
-    String? signatureUrl;
-    if (enableSignature && (autoUseDefaultSignature || signatureMode == 'required')) {
-      try {
-        final defSig = await ref.read(bpmApiClientProvider).fetchDefaultSignature();
-        final url = defSig?['imageUrl']?.toString().trim();
-        if (url != null && url.isNotEmpty) {
-          signatureUrl = url;
-        }
-      } catch (_) {}
-    }
-    if (!mounted) return null;
+    try {
+      final uploadedFiles = <Map<String, dynamic>>[];
+      String? selectedNodeKey =
+          rollbackNodes.isNotEmpty ? rollbackNodes.first.nodeKey : null;
+      int selectedRejectStart = initialRejectStart ?? 1;
+      bool uploading = false;
+      final enableSignature =
+          (mode == 'agree' || mode == 'refuse') && signatureMode != 'none';
+      String? signatureUrl;
+      if (enableSignature && (autoUseDefaultSignature || signatureMode == 'required')) {
+        try {
+          final defSig = await ref.read(bpmApiClientProvider).fetchDefaultSignature();
+          final url = defSig?['imageUrl']?.toString().trim();
+          if (url != null && url.isNotEmpty) {
+            signatureUrl = url;
+          }
+        } catch (_) {}
+      }
+      if (!mounted) return null;
 
-    return showDialog<
-        ({
-          String content,
-          List<Map<String, dynamic>> fileArgs,
-          String? nodeKey,
-          int? customRejectStart,
-          String? signatureUrl,
-        })>(
+      return await showDialog<
+          ({
+            String content,
+            List<Map<String, dynamic>> fileArgs,
+            String? nodeKey,
+            int? customRejectStart,
+            String? signatureUrl,
+          })>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
@@ -330,7 +338,7 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                                     (f.path != null
                                         ? await File(f.path!).readAsBytes()
                                         : null);
-                                if (bytes == null) return;
+                                if (bytes == null || !ctx.mounted) return;
                                 setDialogState(() => uploading = true);
                                 try {
                                   final url = await ref
@@ -339,6 +347,7 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                                         bytes: bytes,
                                         fileName: f.name,
                                       );
+                                  if (!ctx.mounted) return;
                                   setDialogState(() {
                                     uploadedFiles.add({
                                       'fileName': f.name,
@@ -346,8 +355,16 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                                       'fileSize': f.size / 1024.0,
                                     });
                                   });
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('附件上传失败：$e')),
+                                    );
+                                  }
                                 } finally {
-                                  setDialogState(() => uploading = false);
+                                  if (ctx.mounted) {
+                                    setDialogState(() => uploading = false);
+                                  }
                                 }
                               },
                         icon: uploading
@@ -399,33 +416,46 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                         ),
                         const Spacer(),
                         TextButton.icon(
-                          onPressed: () async {
-                            final pngBytes =
-                                await BpmSignaturePadDialog.show(ctx);
-                            if (pngBytes == null) return;
-                            setDialogState(() => uploading = true);
-                            try {
-                              final url = await ref
-                                  .read(bpmApiClientProvider)
-                                  .uploadFileBytes(
-                                    bytes: pngBytes,
-                                    fileName:
-                                        'sig_${DateTime.now().millisecondsSinceEpoch}.png',
-                                  );
-                              if (url.isNotEmpty) {
-                                await ref
-                                    .read(bpmApiClientProvider)
-                                    .saveUserSignature(
-                                      name: '手写签名',
-                                      imageUrl: url,
-                                      isDefault: true,
-                                    );
-                                setDialogState(() => signatureUrl = url);
-                              }
-                            } finally {
-                              setDialogState(() => uploading = false);
-                            }
-                          },
+                          onPressed: uploading
+                              ? null
+                              : () async {
+                                  final pngBytes =
+                                      await BpmSignaturePadDialog.show(ctx);
+                                  if (pngBytes == null || !ctx.mounted) return;
+                                  setDialogState(() => uploading = true);
+                                  try {
+                                    final url = await ref
+                                        .read(bpmApiClientProvider)
+                                        .uploadFileBytes(
+                                          bytes: pngBytes,
+                                          fileName:
+                                              'sig_${DateTime.now().millisecondsSinceEpoch}.png',
+                                        );
+                                    if (url.isNotEmpty) {
+                                      await ref
+                                          .read(bpmApiClientProvider)
+                                          .saveUserSignature(
+                                            name: '手写签名',
+                                            imageUrl: url,
+                                            isDefault: true,
+                                          );
+                                      if (ctx.mounted) {
+                                        setDialogState(() => signatureUrl = url);
+                                      }
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(content: Text('签章上传失败：$e')),
+                                      );
+                                    }
+                                  } finally {
+                                    if (ctx.mounted) {
+                                      setDialogState(() => uploading = false);
+                                    }
+                                  }
+                                },
                           icon: const Icon(Icons.draw_outlined, size: 16),
                           label: Text(
                             signatureUrl == null ? '手写签章' : '重新签章',
@@ -489,31 +519,113 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
         ),
       ),
     );
+    } finally {
+      // 等待对话框关闭动画完全结束后再释放控制器，防止触发 '_dependents.isEmpty' 断言崩溃
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 350), ctrl.dispose),
+      );
+    }
   }
 
   // ==================== 审批动作全集 ====================
 
+  Future<void> _handleSaveDraft(BpmApprovalDetail detail) async {
+    if (_busy) return;
+    final processId = detail.processId;
+    if (processId == null || processId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('缺少流程定义ID，无法保存草稿')),
+      );
+      return;
+    }
+    final exported = await _mainFormController.exportData();
+    if (!mounted) return;
+    if (exported.isNotEmpty) {
+      _editableFormData.addAll(exported);
+    }
+    await _runBusy(() async {
+      await ref.read(bpmApiClientProvider).launchProcess(
+            processId: processId,
+            instanceId: detail.instanceId,
+            processName: detail.processName,
+            title: detail.title,
+            urgent: detail.urgent,
+            saveAsDraft: true,
+            formData: _editableFormData,
+            originalProcessFormJson: detail.rawFormContent,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已保存到草稿箱')),
+        );
+      }
+      _refreshAfterMutation(popOnMobile: true);
+    });
+  }
+
   Future<void> _handleConsent(BpmApprovalDetail detail,
       {bool resubmit = false}) async {
+    if (_busy) return;
     final taskId = detail.taskId;
-    if (taskId == null || taskId.isEmpty) return;
+    // 草稿实例（instanceState == -1）在引擎状态机中不允许通过 /bpm/consent 推进，
+    // 必须统一走 /bpm/launch（传 instanceId，后端自动替换旧草稿）。
+    final isDraftLaunch =
+        detail.isDraft || (resubmit && (taskId == null || taskId.isEmpty));
+    if (!isDraftLaunch && (taskId == null || taskId.isEmpty)) return;
 
-    if (_mainFormController.isWebViewActive) {
-      final latestMain = await _mainFormController.exportData();
+    final formEditable =
+        detail.canApprove || detail.allowReSubmit || detail.isDraft;
+    if (formEditable) {
+      final mainRes = await _mainFormController.validateAndExport();
       if (!mounted) return;
-      if (latestMain.isNotEmpty) {
-        _editableFormData.addAll(latestMain);
+      if (!mainRes.valid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(mainRes.message ?? '请检查并完善必填表单项')),
+        );
+        return;
       }
+      if (mainRes.formData.isNotEmpty) {
+        _editableFormData.addAll(mainRes.formData);
+      }
+    }
+
+    if (isDraftLaunch) {
+      final processId = detail.processId;
+      if (processId == null || processId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('缺少流程定义ID，无法发起草稿')),
+        );
+        return;
+      }
+      await _runBusy(() async {
+        await ref.read(bpmApiClientProvider).launchProcess(
+              processId: processId,
+              instanceId: detail.instanceId,
+              processName: detail.processName,
+              title: detail.title,
+              urgent: detail.urgent,
+              saveAsDraft: false,
+              formData: _editableFormData,
+              originalProcessFormJson: detail.rawFormContent,
+            );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('已提交审批')),
+          );
+        }
+        _refreshAfterMutation(popOnMobile: true);
+      });
+      return;
     }
 
     // 校验节点必填子表单
     if (!resubmit) {
       for (final mount in detail.subFormMounts) {
         final subCtrl = _subFormControllers[mount.id];
-        if (subCtrl != null && subCtrl.isWebViewActive) {
+        if (subCtrl != null && mount.requiredOnAgree) {
           final res = await subCtrl.validateAndExport();
           if (!mounted) return;
-          if (mount.requiredOnAgree && !res.valid) {
+          if (!res.valid) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(res.message ?? '请先填写必填子表单「${mount.name}」')),
             );
@@ -521,6 +633,12 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
           }
           if (res.formData.isNotEmpty) {
             _subFormDataMap[mount.id] = res.formData;
+          }
+        } else if (subCtrl != null && subCtrl.isWebViewActive) {
+          final exported = await subCtrl.exportData();
+          if (!mounted) return;
+          if (exported.isNotEmpty) {
+            _subFormDataMap[mount.id] = exported;
           }
         }
         if (mount.requiredOnAgree) {
@@ -581,15 +699,67 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
       }
     }
 
+    final assigneeMap = <String, dynamic>{};
+    if (!resubmit) {
+      try {
+        final nextNodes = await ref.read(bpmApiClientProvider).fetchNextNodes(
+              instanceId: detail.instanceId,
+              formData: _editableFormData,
+            );
+        if (!mounted) return;
+        for (final next in nextNodes) {
+          if (!next.needSelfSelect) continue;
+          List<BpmLaunchPerson> picked;
+          if (next.candidates.isNotEmpty || next.selectMode == 3) {
+            final candidates = next.candidates.isNotEmpty
+                ? next.candidates
+                : await ref.read(bpmApiClientProvider).fetchSimpleRoles();
+            if (!mounted) return;
+            final chosen = await _pickCandidatesFromSheet(
+              title: next.nodeName,
+              candidates: candidates,
+              singleSelect: next.selectMode == 1,
+            );
+            if (!mounted) return;
+            if (chosen == null || chosen.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('请先为下一节点「${next.nodeName}」选择处理人')),
+              );
+              return;
+            }
+            picked = chosen;
+          } else {
+            picked = (await pickOrgContacts(context, ref))
+                .map((e) => BpmLaunchPerson(id: e.id, name: e.name))
+                .toList();
+            if (!mounted) return;
+            if (picked.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('请先为下一节点「${next.nodeName}」选择处理人')),
+              );
+              return;
+            }
+          }
+          assigneeMap[next.nodeKey] = {
+            'assigneeList': picked.map((e) => e.toJson()).toList(),
+            'type': next.selectMode == 3 ? 1 : 0,
+          };
+        }
+      } catch (_) {
+        // 预览接口异常时不阻断主审批流程
+      }
+    }
+
     await _runBusy(() async {
       await ref.read(bpmApiClientProvider).consentTask(
-            taskId: taskId,
+            taskId: taskId!,
             content: opinion,
             formData: _editableFormData,
             originalProcessFormJson: detail.rawFormContent,
             nodeSubFormData: nodeSubFormJson,
             fileArgs: fileArgs,
             signatureUrl: signatureUrl,
+            assigneeMap: assigneeMap.isNotEmpty ? assigneeMap : null,
             resubmit: resubmit,
           );
       if (mounted) {
@@ -599,6 +769,85 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
       }
       _refreshAfterMutation(popOnMobile: true);
     });
+  }
+
+  Future<List<BpmLaunchPerson>?> _pickCandidatesFromSheet({
+    required String title,
+    required List<BpmLaunchPerson> candidates,
+    bool singleSelect = false,
+  }) {
+    final selectedIds = <String>{};
+    return showModalBottomSheet<List<BpmLaunchPerson>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ThemeColors.surface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(ctx).height * 0.55,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 10, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '选择「$title」处理人',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: ThemeColors.textPrimary(ctx),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          final chosen = candidates
+                              .where((c) => selectedIds.contains(c.id))
+                              .toList();
+                          Navigator.of(ctx).pop(chosen);
+                        },
+                        child: const Text('确定'),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: candidates.length,
+                    itemBuilder: (ctx, idx) {
+                      final item = candidates[idx];
+                      final checked = selectedIds.contains(item.id);
+                      return CheckboxListTile(
+                        value: checked,
+                        title: Text(item.name),
+                        onChanged: (v) {
+                          setModalState(() {
+                            if (v == true) {
+                              if (singleSelect) {
+                                selectedIds.clear();
+                              }
+                              selectedIds.add(item.id);
+                            } else {
+                              selectedIds.remove(item.id);
+                            }
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _handleRefuse(BpmApprovalDetail detail) async {
@@ -1313,7 +1562,7 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                                   ],
                                 ),
                                 const SizedBox(height: 14),
-                                BpmDynamicForm(
+                                BpmHybridFormRenderer(
                                   formConfigJson: detail.formConfigJson,
                                   formData: _editableFormData,
                                   readOnly: true,
@@ -1362,6 +1611,8 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
     final detailAsync = ref.watch(bpmApprovalDetailProvider(_args));
 
     return detailAsync.when(
+      skipLoadingOnRefresh: true,
+      skipLoadingOnReload: true,
       loading: () => Scaffold(
         backgroundColor: ThemeColors.scaffoldBg(context),
         appBar: widget.embedded
@@ -1530,6 +1781,9 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                     onChanged: (k, v) {
                       setState(() => _editableFormData[k] = v);
                     },
+                    onFormDataChanged: (data) {
+                      _editableFormData.addAll(data);
+                    },
                   ),
                   // 节点附加子表单
                   if (detail.canApprove && detail.subFormMounts.isNotEmpty) ...[
@@ -1600,6 +1854,11 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
                                   processInstanceId: detail.instanceId,
                                   onChanged: (k, v) =>
                                       setState(() => data[k] = v),
+                                  onFormDataChanged: (updated) {
+                                    data
+                                      ..clear()
+                                      ..addAll(updated);
+                                  },
                                 ),
                             ],
                           ),
@@ -1643,6 +1902,8 @@ class _BpmDetailPageState extends ConsumerState<BpmDetailPage>
             onRevoke: () => _handleRevoke(detail),
             onReclaim: () => _handleReclaim(detail),
             onDelete: () => _handleDelete(detail),
+            onSaveDraft:
+                detail.isDraft ? () => _handleSaveDraft(detail) : null,
           ),
         );
       },

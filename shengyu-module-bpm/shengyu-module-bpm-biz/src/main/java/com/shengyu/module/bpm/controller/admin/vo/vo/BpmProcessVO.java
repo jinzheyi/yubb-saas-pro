@@ -70,5 +70,8 @@ public class BpmProcessVO {
     @Schema(description = "流程表单模板")
     private BpmFormTemplate formTemplate;
 
+    @Schema(description = "是否官方预置基线数据（只读保护）")
+    private Boolean isPreset;
+
 }
 

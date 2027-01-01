@@ -338,7 +338,11 @@ class _TenantSwitchPageState extends ConsumerState<TenantSwitchPage> {
         ),
       ),
     );
-    codeController.dispose();
+    // 等待 Dialog 退场动画结束再释放控制器，避免 TextField 仍持有监听导致红屏
+    Future<void>.delayed(
+      const Duration(milliseconds: 350),
+      codeController.dispose,
+    );
   }
 
   Future<void> _handleTenantSwitch(

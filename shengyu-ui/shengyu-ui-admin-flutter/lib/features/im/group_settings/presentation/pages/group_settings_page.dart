@@ -13,6 +13,7 @@ import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/controllers/group_settings_controller.dart';
+import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_realtime_binding.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/states/group_settings_state.dart';
@@ -456,7 +457,18 @@ class _GroupSettingsPageState extends ConsumerState<GroupSettingsPage> {
                         successMessage: value
                             ? strings.chatSettingsNotifyDisabled
                             : strings.chatSettingsNotifyEnabled,
-                        action: () => controller.updateNoDisturb(value),
+                        action: () async {
+                          await controller.updateNoDisturb(value);
+                          final chatId = state.chatId.trim();
+                          if (chatId.isNotEmpty) {
+                            ref
+                                .read(badgeServiceProvider.notifier)
+                                .toggleConversationMuted(
+                                  chatId,
+                                  isMuted: value,
+                                );
+                          }
+                        },
                       ),
               ),
               _SwitchSettingTile(

@@ -437,3 +437,17 @@ cat /tmp/upload-check-response.txt
 - 修复：Web 端直接将文件服务签发的 HTTPS 预签名地址交给播放器；Android/iOS/HarmonyOS 等原生端继续走本地缓存文件播放。聊天页与聊天记录页均已同步处理。
 - 群聊规则：创建群聊总人数必须不少于 3 人（创建者加至少两名其他成员）。客户端在创建页提前拦截，服务端按去重并补齐创建者后的实际人数强制校验，直接调用接口也无法绕过；单聊不受影响。
 - 发布：本次同时替换 `shengyu-server` 的 Jar 和 `shengyu-im-flutter-web` 静态资源。后端替换前 Jar 与 Web 旧目录均保存在 `/opt/shengyu/backups/` 或容器 `html.bak.<timestamp>`；发布后以 `http://127.0.0.1:48080/actuator/health` 和 `https://im.example.com/` 验证。
+
+### 2027-01-01 演示基线保护、试用企业自动克隆示例流程与生产规范固化
+
+- **演示基线只读保护（`is_preset`）与商业交付开关**：
+  - `system_users`、`system_dept`、`sy_bpm_process`、`sy_bpm_form_template`、`sy_bpm_datasource`、`sy_bpm_work_calendar` 新增 `is_preset bit(1) NOT NULL DEFAULT b'0'`。
+  - 所有保护与自动克隆逻辑均受默认关闭的配置开关控制（`shengyu.demo.protection-enabled=false`、`shengyu.demo.auto-seed-enabled=false`），确保商业交付给付费客户时零干扰；仅在官方 SaaS 演示站 `/opt/shengyu/saas-deploy/docker.prod.env` 中显式开启 `SHENGYU_DEMO_PROTECTION_ENABLED=true` 与 `SHENGYU_DEMO_AUTO_SEED_ENABLED=true`。
+- **Cloudflare Pages 双端同步发布**：
+  - `saas.shengyukj.top`（`shengyu-admin-vue3`）与 `saasadmin.shengyukj.top`（`shengyu-platform-vue3`）实际托管在 Cloudflare Pages，更新前端时需加载 `~/.cloudflare.env` 执行 `wrangler pages deploy` 同步发布。
+- **试用企业自助创建自动克隆示例流程**：
+  - App 自助创建企业（`AppRegisterServiceImpl.registerTenant`）发布 `TrialTenantCreatedEvent`，由 `TrialTenantDemoSeedListener` 在事务提交后自动将官方示例 `demo_leave_approval`（`请休假审批（公文示范）`）及其表单模板 `demo_leave_paper_form`、数据源、工作日历克隆到新企业（`is_preset = false`），并将审批节点占位人重写为新企业创建人。
+- **Flutter Web CanvasKit 本地化与制品规范**：
+  - `shengyu-ui-admin-flutter/web/flutter_bootstrap.js` 显式配置 `canvasKitBaseUrl: '/canvaskit/'`，避免国内环境访问外网 CDN 超时；上线后需校验 `https://im.shengyukj.top/canvaskit/canvaskit.wasm` 返回 `HTTP 200`。
+  - 测试环境基准 SQL 统一维护在 `sql/mysql/shengyu-saas.sql`；最新生产 APK 统一维护在 `sql/apk/app-release.apk`。
+  - 已将上述上线规范同步写入 `.agent/rules/prod-deploy-checklist.md`，确保后续新对话自动遵守。

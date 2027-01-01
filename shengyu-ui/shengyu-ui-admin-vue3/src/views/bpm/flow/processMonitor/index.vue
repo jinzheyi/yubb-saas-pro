@@ -135,15 +135,15 @@
             </el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="cc">{{ $t('ui.cc') }}</el-dropdown-item>
-                <el-dropdown-item command="variable">{{ $t('bpm.k0886') }}</el-dropdown-item>
-                <el-dropdown-item command="audit">{{ $t('bpm.k0535') }}</el-dropdown-item>
-                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="urge">{{ $t('bpm.k0991') }}</el-dropdown-item>
-                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="forceArchive">{{ $t('bpm.k0569') }}</el-dropdown-item>
-                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="terminate" divided>{{ $t('bpm.k1051') }}</el-dropdown-item>
-                <el-dropdown-item v-if="Number(record.instanceState) === 0" command="destroy">{{ $t('bpm.k0126') }}</el-dropdown-item>
-                <el-dropdown-item v-if="[2, 3, 4, 5].includes(Number(record.instanceState))" command="resume" divided>{{ $t('bpm.k0355') }}</el-dropdown-item>
-                <el-dropdown-item command="remove" divided style="color: #dc2626">{{ $t('bpm.k0223') }}</el-dropdown-item>
+                <el-dropdown-item v-hasPermi="['bpm:monitor:operate']" command="cc">{{ $t('ui.cc') }}</el-dropdown-item>
+                <el-dropdown-item v-hasPermi="['bpm:monitor:query']" command="variable">{{ $t('bpm.k0886') }}</el-dropdown-item>
+                <el-dropdown-item v-hasPermi="['bpm:monitor:query']" command="audit">{{ $t('bpm.k0535') }}</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" v-hasPermi="['bpm:monitor:operate']" command="urge">{{ $t('bpm.k0991') }}</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" v-hasPermi="['bpm:monitor:operate']" command="forceArchive">{{ $t('bpm.k0569') }}</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" v-hasPermi="['bpm:monitor:operate']" command="terminate" divided>{{ $t('bpm.k1051') }}</el-dropdown-item>
+                <el-dropdown-item v-if="Number(record.instanceState) === 0" v-hasPermi="['bpm:monitor:operate']" command="destroy">{{ $t('bpm.k0126') }}</el-dropdown-item>
+                <el-dropdown-item v-if="[2, 3, 4, 5].includes(Number(record.instanceState))" v-hasPermi="['bpm:monitor:operate']" command="resume" divided>{{ $t('bpm.k0355') }}</el-dropdown-item>
+                <el-dropdown-item v-hasPermi="['bpm:monitor:delete']" command="remove" divided style="color: #dc2626">{{ $t('bpm.k0223') }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>

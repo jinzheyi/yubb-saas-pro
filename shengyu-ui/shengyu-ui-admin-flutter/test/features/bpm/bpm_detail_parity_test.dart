@@ -1,25 +1,9 @@
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_api_client.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_action_bar.dart';
-import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
-
-class _FakeBpmApiClient extends BpmApiClient {
-  _FakeBpmApiClient() : super(Dio());
-
-  @override
-  Future<List<Map<String, dynamic>>> fetchDeptTree() async {
-    return [
-      {'id': 100, 'parentId': 0, 'name': '总部'},
-      {'id': 101, 'parentId': 100, 'name': '研发部'},
-    ];
-  }
-}
 
 void main() {
   group('BpmHistoryRecord 1:1 Web TypeMap & fields', () {
@@ -107,61 +91,6 @@ void main() {
       expect(detail.formData['snap_field'], 'hello');
       expect(detail.renderNodes['node_1'], 0);
       expect(detail.renderNodes['node_2'], 1);
-    });
-  });
-
-  group('BpmDynamicForm read-only dept & option resolution', () {
-    testWidgets('resolves selectDepart cascader IDs to department names',
-        (tester) async {
-      final schema = jsonEncode({
-        'list': [
-          {
-            'id': 'deptField',
-            'key': 'deptField',
-            'type': 'selectDepart',
-            'label': '所属部门',
-          },
-          {
-            'id': 'leaveType',
-            'key': 'leaveType',
-            'type': 'select',
-            'label': '请假类型',
-            'options': {
-              'options': [
-                {'label': '年假', 'value': 'annual'},
-                {'label': '事假', 'value': 'personal'},
-              ],
-            },
-          },
-        ],
-      });
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            bpmApiClientProvider.overrideWithValue(_FakeBpmApiClient()),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: BpmDynamicForm(
-                  formConfigJson: schema,
-                  formData: const {
-                    'deptField': ['100', '101'],
-                    'leaveType': 'annual',
-                  },
-                  readOnly: true,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('总部 / 研发部'), findsOneWidget);
-      expect(find.text('年假'), findsOneWidget);
-      expect(find.text('100 / 101'), findsNothing);
     });
   });
 

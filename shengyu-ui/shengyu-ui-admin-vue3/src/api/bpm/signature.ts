@@ -24,6 +24,11 @@ export interface BpmUserContextVO {
 let cachedUserContext: BpmUserContextVO | null = null;
 let pendingContextPromise: Promise<BpmUserContextVO> | null = null;
 
+export const clearUserContextCache = () => {
+  cachedUserContext = null;
+  pendingContextPromise = null;
+};
+
 export const getMySignaturesApi = (): Promise<BpmUserSignatureVO[]> => {
   return request.get({ url: '/bpm/signature/my-list' });
 };

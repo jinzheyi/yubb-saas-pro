@@ -549,7 +549,7 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
       case 'html':
         result.type = 'textarea';
         result.rows = 4;
-        result.action = (typeof options.action === 'string' && options.action) || ExtraParams?.fileUploadURI || getUploadUrl();
+        result.action = ExtraParams?.fileUploadURI || (typeof options.action === 'string' && options.action) || getUploadUrl();
         result.maxSize = options.size * 1024 * 1024;
         result.config = {
           placeholder: options.placeholder,
@@ -580,7 +580,7 @@ export const useProps = (state, data, isPc = true, isRoot = false, specialHandli
         break;
       case 'uploadfile':
         result.multiple = options.multiple;
-        result.action = (typeof options.action === 'string' && options.action) || ExtraParams?.fileUploadURI || getUploadUrl();
+        result.action = ExtraParams?.fileUploadURI || (typeof options.action === 'string' && options.action) || getUploadUrl();
         // result.size = options.size
         result.accept = options.accept;
         result.maxSize = options.size * 1024 * 1024;

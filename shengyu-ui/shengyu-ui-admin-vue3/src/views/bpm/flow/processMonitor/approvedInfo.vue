@@ -13,7 +13,7 @@
           <div class="summary-info">
             <div class="title">{{ flowInfo?.processName }}</div>
             <FlowStatusTag :status="flowInfo?.instanceState" />
-            <el-button link type="primary" size="small" class="ml-2" @click="openBasicInfoEdit">{{ $t('bpm.k0144') }}</el-button>
+            <el-button v-hasPermi="['bpm:monitor:update']" link type="primary" size="small" class="ml-2" @click="openBasicInfoEdit">{{ $t('bpm.k0144') }}</el-button>
           </div>
           <div class="initiator-info">
             <FlowNodeAvatar :name="flowInfo?.createBy" />
@@ -48,7 +48,7 @@
             <el-empty v-if="!validateForm.loading && !validateForm.rule.length" :description="$t('bpm.k0804')" />
           </div>
           <div class="mt-4 flex justify-end">
-            <el-button type="primary" @click="onSaveFormInfo" :loading="saveLoading">{{ $t('bpm.k0139') }}</el-button>
+            <el-button v-hasPermi="['bpm:monitor:update']" type="primary" @click="onSaveFormInfo" :loading="saveLoading">{{ $t('bpm.k0139') }}</el-button>
           </div>
         </div>
         <!-- 流程图 -->
@@ -63,7 +63,7 @@
             >
               <span>{{ item.label }}</span>
             </div>
-            <el-button type="primary" @click="onSaveFormModel" :loading="saveModelLoading" class="save-btn">{{ $t('bpm.k0141') }}</el-button>
+            <el-button v-hasPermi="['bpm:monitor:update']" type="primary" @click="onSaveFormModel" :loading="saveModelLoading" class="save-btn">{{ $t('bpm.k0141') }}</el-button>
           </div>
           <div class="create-approval-main" style="padding-top: 70px">
             <component :is="item.component" v-for="(item, idx) in componentsArr" v-show="item.value === activeTab" ref="compRefs" :key="idx" from="business" />
@@ -390,8 +390,12 @@ const onSaveFormInfo = async () => {
 //保存表单模型
 const onSaveFormModel = async () => {
   saveModelLoading.value = true
-  
+
   try {
+    // 先校验流程模型合法性，防止非法模型热写入运行中实例
+    if (compRefs.value[0]?.validate) {
+      await compRefs.value[0].validate();
+    }
     // 先保存当前页面的数据到store
     await saveCurrentPageData(activeTab.value);
     // 从store获取所有页面的数据
@@ -401,14 +405,13 @@ const onSaveFormModel = async () => {
     if (!modelContent && compRefs.value[0]) {
       modelContent = await compRefs.value[0].saveDesign();
     }
-    
+
     // 获取扩展设置数据（优先用缓存，没有就用当前组件的数据）
     let processSetting = allPageData['扩展设置'];
     if (!processSetting && compRefs.value[1]) {
       processSetting = await compRefs.value[1].getData();
     }
 
-    
     const content = JSON.parse(flowInfo.value.modelContent)
     const params = {
       instanceId: flowInfo.value.instanceId,
@@ -419,17 +422,17 @@ const onSaveFormModel = async () => {
       }),
       processSetting
     }
-    
-    
+
     const res = await updateProcessModel(params)
-    if(res) {
+    if (res) {
       message.success(bt('bpm.k0726'))
-    }else {
+    } else {
       message.error(bt('bpm.k0725'))
     }
-  } catch (error) {
-    
-    saveModelLoading.value = false
+  } catch (error: any) {
+    if (!Array.isArray(error)) {
+      message.error(error?.message || bt('bpm.k0725'))
+    }
   } finally {
     saveModelLoading.value = false
   }
