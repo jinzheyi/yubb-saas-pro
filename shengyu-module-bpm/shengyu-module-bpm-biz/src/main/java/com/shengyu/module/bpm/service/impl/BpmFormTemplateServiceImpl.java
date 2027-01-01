@@ -168,8 +168,21 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
             }
             collectReferences(process, configure, idSet, null, references, seen);
         }
+        references.sort((a, b) -> {
+            int histCmp = Boolean.compare(Boolean.TRUE.equals(a.getIsHistory()), Boolean.TRUE.equals(b.getIsHistory()));
+            if (histCmp != 0) {
+                return histCmp;
+            }
+            int verA = a.getProcessVersion() == null ? 0 : a.getProcessVersion();
+            int verB = b.getProcessVersion() == null ? 0 : b.getProcessVersion();
+            return Integer.compare(verB, verA);
+        });
+        int activeCount = (int) references.stream().filter(r -> !Boolean.TRUE.equals(r.getIsHistory())).count();
+        int historyCount = references.size() - activeCount;
         vo.setReferences(references);
         vo.setCount(references.size());
+        vo.setActiveCount(activeCount);
+        vo.setHistoryCount(historyCount);
         return vo;
     }
 
@@ -208,7 +221,28 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
             return;
         }
         Map<Long, Integer> counts = countReferences(ids);
-        page.getRecords().forEach(vo -> vo.setRefCount(counts.getOrDefault(vo.getId(), 0)));
+        Map<Long, Integer> activeCounts = new HashMap<>();
+        Map<Long, Integer> historyCounts = new HashMap<>();
+        List<BpmProcessConfigure> configures = flwProcessConfigureExtMapper.selectList(new LambdaQueryWrapper<>());
+        if (!configures.isEmpty()) {
+            Map<Long, BpmProcess> processMap = loadProcessMap(configures);
+            Set<Long> idSet = new HashSet<>(ids);
+            Set<String> seen = new HashSet<>();
+            for (BpmProcessConfigure configure : configures) {
+                BpmProcess process = processMap.get(configure.getProcessId());
+                if (process == null) {
+                    continue;
+                }
+                Map<Long, Integer> targetCounter = Objects.equals(2, process.getProcessState())
+                        ? historyCounts : activeCounts;
+                collectReferences(process, configure, idSet, targetCounter, null, seen);
+            }
+        }
+        page.getRecords().forEach(vo -> {
+            vo.setRefCount(counts.getOrDefault(vo.getId(), 0));
+            vo.setActiveRefCount(activeCounts.getOrDefault(vo.getId(), 0));
+            vo.setHistoryRefCount(historyCounts.getOrDefault(vo.getId(), 0));
+        });
     }
 
     private Map<Long, BpmProcess> loadProcessMap(List<BpmProcessConfigure> configures) {
@@ -380,6 +414,7 @@ public class BpmFormTemplateServiceImpl extends BaseServiceImpl<BpmFormTemplateM
             ref.setProcessKey(process.getProcessKey());
             ref.setProcessVersion(process.getProcessVersion());
             ref.setProcessState(process.getProcessState());
+            ref.setIsHistory(Objects.equals(2, process.getProcessState()));
             ref.setLocation(location);
             references.add(ref);
         }

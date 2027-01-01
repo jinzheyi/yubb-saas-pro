@@ -6,6 +6,7 @@ import com.shengyu.framework.bpm.core.entity.BpmProcess;
 import com.shengyu.framework.bpm.core.entity.BpmProcessConfigure;
 import com.shengyu.framework.common.exception.ServiceException;
 import com.shengyu.module.bpm.controller.admin.vo.dto.BpmWorkCalendarSaveDTO;
+import com.shengyu.module.bpm.controller.admin.vo.vo.formtemplate.FormTemplateUsageVO;
 import com.shengyu.module.bpm.dal.dataobject.BpmDataSourceDO;
 import com.shengyu.module.bpm.dal.dataobject.BpmWorkCalendar;
 import com.shengyu.module.bpm.dal.mysql.BpmDataSourceMapper;
@@ -165,5 +166,49 @@ class PresetDataProtectionTest {
         Map<Long, Integer> counts = service.countReferences(Arrays.asList(99300101L, 99300102L));
         assertEquals(0, counts.getOrDefault(99300101L, 0));
         assertEquals(1, counts.getOrDefault(99300102L, 0));
+    }
+
+    @Test
+    void testGetUsageSeparatesActiveAndHistoryAndSortsCurrentFirst() {
+        BpmProcessConfigureExtMapper configureMapper = mock(BpmProcessConfigureExtMapper.class);
+        BpmProcessExtMapper processMapper = mock(BpmProcessExtMapper.class);
+        BpmFormTemplateServiceImpl service = new BpmFormTemplateServiceImpl();
+        ReflectionTestUtils.setField(service, "flwProcessConfigureExtMapper", configureMapper);
+        ReflectionTestUtils.setField(service, "flwProcessExtMapper", processMapper);
+
+        BpmProcess hisProc = new BpmProcess();
+        hisProc.setId(10L);
+        hisProc.setProcessName("请假业务流程");
+        hisProc.setProcessType(ProcessType.business.name());
+        hisProc.setProcessVersion(1);
+        hisProc.setProcessState(2); // history
+
+        BpmProcess activeProc = new BpmProcess();
+        activeProc.setId(11L);
+        activeProc.setProcessName("请假业务流程");
+        activeProc.setProcessType(ProcessType.business.name());
+        activeProc.setProcessVersion(2);
+        activeProc.setProcessState(1); // active
+
+        BpmProcessConfigure cfg1 = new BpmProcessConfigure();
+        cfg1.setProcessId(10L);
+        cfg1.setProcessForm("{\"formId\":99300102}");
+
+        BpmProcessConfigure cfg2 = new BpmProcessConfigure();
+        cfg2.setProcessId(11L);
+        cfg2.setProcessForm("{\"formId\":99300102}");
+
+        when(configureMapper.selectList(any())).thenReturn(Arrays.asList(cfg1, cfg2));
+        when(processMapper.selectBatchIds(any())).thenReturn(Arrays.asList(hisProc, activeProc));
+
+        FormTemplateUsageVO usage = service.getUsage(99300102L);
+        assertEquals(2, usage.getCount());
+        assertEquals(1, usage.getActiveCount());
+        assertEquals(1, usage.getHistoryCount());
+        assertEquals(2, usage.getReferences().size());
+        assertFalse(Boolean.TRUE.equals(usage.getReferences().get(0).getIsHistory()));
+        assertEquals(2, usage.getReferences().get(0).getProcessVersion());
+        assertTrue(Boolean.TRUE.equals(usage.getReferences().get(1).getIsHistory()));
+        assertEquals(1, usage.getReferences().get(1).getProcessVersion());
     }
 }
