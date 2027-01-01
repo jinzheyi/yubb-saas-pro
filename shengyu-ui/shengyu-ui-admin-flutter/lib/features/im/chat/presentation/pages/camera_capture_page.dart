@@ -195,9 +195,13 @@ class _CameraCapturePageState extends State<CameraCapturePage>
     // 判断是否是URL（http:// 或 https://）
     final isUrl = rawValue.startsWith('http://') || rawValue.startsWith('https://');
 
-    // 兼容 Web 端 BPM 打印单据二维码：*/bpm/center?instanceId=xxx
-    final bpmInstanceId = (uri != null &&
-            uri.path.contains('/bpm/center') &&
+    // 兼容 Web 端打印单据二维码 (*/bpm/center?instanceId=xxx) 及 App 打印预览二维码 (shengyu://bpm/detail?instanceId=xxx)
+    final isWebBpmQr = uri != null && uri.path.contains('/bpm/center');
+    final isAppBpmQr = uri != null &&
+        uri.scheme == 'shengyu' &&
+        uri.host == 'bpm' &&
+        uri.path.contains('/detail');
+    final bpmInstanceId = ((isWebBpmQr || isAppBpmQr) &&
             (uri.queryParameters['instanceId']?.trim().isNotEmpty ?? false))
         ? uri.queryParameters['instanceId']!.trim()
         : null;

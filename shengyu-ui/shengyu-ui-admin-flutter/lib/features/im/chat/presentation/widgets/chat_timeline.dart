@@ -933,10 +933,8 @@ bool _isOaAssistantMessage(Message message) {
   if (message.type == MessageType.custom) {
     final c = message.content;
     return c.contains('BPM_APPROVAL_CARD') ||
-        c.contains('BPM_RESULT_CARD') ||
-        c.contains('BPM_NOTIFY_CARD') ||
-        c.contains('BPM_CC_CARD') ||
-        c.contains('BPM_URGE_CARD') ||
+        c.contains('BPM_NOTICE_CARD') ||
+        c.contains('BPM_SHARE_CARD') ||
         c.contains('"cardType":"BPM_');
   }
   return false;

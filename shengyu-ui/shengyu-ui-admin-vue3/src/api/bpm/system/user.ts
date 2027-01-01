@@ -4,6 +4,30 @@ import request from '@/config/axios';
  * 用户管理 - 分页列表
  */
 async function userPageApi(data?: any) {
+  if ((window as any).__BPM_MOBILE_AUTH__) {
+    const keyword = (data?.data?.realName || data?.data?.username || '').trim();
+    const res: any = await request.get({
+      url: '/system/user/list',
+      params: {
+        deptId: data?.data?.departmentId || undefined,
+      },
+    });
+    const all = (Array.isArray(res) ? res : res?.list || []).map((item: any) => ({
+      ...item,
+      realName: item.nickname || item.username,
+      name: item.nickname || item.username,
+    }));
+    const filtered = keyword
+      ? all.filter((u: any) => String(u.realName || '').includes(keyword) || String(u.username || '').includes(keyword))
+      : all;
+    const page = Number(data?.page || 1);
+    const pageSize = Math.min(Number(data?.pageSize || 10), 100);
+    const start = (page - 1) * pageSize;
+    return {
+      records: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+    };
+  }
   const res: any = await request.get({
     url: '/system/user/page',
     params: {

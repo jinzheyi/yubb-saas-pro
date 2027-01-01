@@ -85,6 +85,22 @@ public class MyBatisSyBpmTokenStore implements SyBpmTokenStore {
         return updated == 1;
     }
 
+    @Override
+    public boolean compareAndSwapNodeAndStatus(String tokenId,
+                                               long expectedVersion,
+                                               String nextNodeKey,
+                                               SyBpmExecutionToken.TokenStatus nextStatus) {
+        LambdaUpdateWrapper<SyBpmExecutionTokenDO> wrapper = new LambdaUpdateWrapper<SyBpmExecutionTokenDO>()
+                .eq(SyBpmExecutionTokenDO::getTokenId, tokenId)
+                .eq(SyBpmExecutionTokenDO::getVersion, expectedVersion)
+                .set(SyBpmExecutionTokenDO::getStatus, nextStatus.name())
+                .set(SyBpmExecutionTokenDO::getVersion, expectedVersion + 1);
+        if (nextNodeKey != null) {
+            wrapper.set(SyBpmExecutionTokenDO::getNodeKey, nextNodeKey);
+        }
+        return tokenMapper.update(null, wrapper) == 1;
+    }
+
     private SyBpmExecutionTokenDO toDO(SyBpmExecutionToken token) {
         SyBpmExecutionTokenDO entity = new SyBpmExecutionTokenDO();
         entity.setTokenId(token.getTokenId());

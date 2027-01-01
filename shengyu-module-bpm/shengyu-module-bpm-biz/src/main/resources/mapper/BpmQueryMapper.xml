@@ -233,9 +233,14 @@
       <if test="dto.instanceId != null">
           AND fhi.id = #{dto.instanceId}
       </if>
-      <if test="dto.instanceState != null">
-          AND fhi.instance_state = #{dto.instanceState}
-      </if>
+      <choose>
+          <when test="dto.instanceState != null">
+              AND fhi.instance_state = #{dto.instanceState}
+          </when>
+          <otherwise>
+              AND fhi.instance_state &lt;&gt; -1
+          </otherwise>
+      </choose>
       <if test="dto.businessKeyList != null and dto.businessKeyList.size() > 0">
           AND fhi.business_key IN
           <foreach collection="dto.businessKeyList" item="businessKey" separator="," open="(" close=")">
@@ -457,9 +462,14 @@
           #{pid}
         </foreach>
       </if>
-      <if test="dto.instanceState != null">
-        AND fhi.instance_state = #{dto.instanceState}
-      </if>
+      <choose>
+        <when test="dto.instanceState != null">
+          AND fhi.instance_state = #{dto.instanceState}
+        </when>
+        <otherwise>
+          AND fhi.instance_state &lt;&gt; -1
+        </otherwise>
+      </choose>
       <if test="dto.timeout != null and dto.timeout">
         AND (fhi.instance_state = 4 OR (fhi.instance_state = 0 AND fhi.expire_time IS NOT NULL AND fhi.expire_time &lt; NOW()))
       </if>
@@ -525,9 +535,14 @@
           #{pid}
         </foreach>
       </if>
-      <if test="dto.instanceState != null">
-        AND fhi.instance_state = #{dto.instanceState}
-      </if>
+      <choose>
+        <when test="dto.instanceState != null">
+          AND fhi.instance_state = #{dto.instanceState}
+        </when>
+        <otherwise>
+          AND fhi.instance_state &lt;&gt; -1
+        </otherwise>
+      </choose>
       <if test="dto.timeout != null and dto.timeout">
         AND (fhi.instance_state = 4 OR (fhi.instance_state = 0 AND fhi.expire_time IS NOT NULL AND fhi.expire_time &lt; NOW()))
       </if>

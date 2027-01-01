@@ -203,6 +203,7 @@ shengyu:
       enable: true
       redis-key-prefix: "im:sec:"
       exclude-urls:
+        - /open-api/bpm/** # 流程 OpenAPI 使用独立 HMAC-SHA256 签名鉴权
         - /app-api/system/security/**
         - /admin-api/system/security/**
         - /actuator/**

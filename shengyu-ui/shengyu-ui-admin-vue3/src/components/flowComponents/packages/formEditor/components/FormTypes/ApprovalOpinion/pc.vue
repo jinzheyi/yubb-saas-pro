@@ -8,6 +8,7 @@
 <script setup>
   import { inject, computed } from 'vue';
   import dayjs from 'dayjs';
+  import { normalizeFileAssetUrl } from '@/utils/upload';
 
   const props = defineProps(['data', 'params']);
   const ER = inject('Everright', null);
@@ -100,7 +101,7 @@
         <div class="mt-1 flex flex-wrap items-center gap-2" :style="{ justifyContent: opts.align === 'left' ? 'flex-start' : opts.align === 'right' ? 'flex-end' : 'center' }">
           <img
             v-if="opts.showSignature !== false && rec.content?.signatureUrl"
-            :src="rec.content.signatureUrl"
+            :src="normalizeFileAssetUrl(rec.content.signatureUrl)"
             :alt="rec.createBy || '签名'"
             :style="{ height: (opts.signatureHeight || 40) + 'px', objectFit: 'contain' }"
           />

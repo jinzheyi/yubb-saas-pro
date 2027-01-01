@@ -43,6 +43,7 @@ import com.shengyu.module.bpm.controller.admin.vo.vo.TaskTransferConfigureVO;
 import com.shengyu.module.bpm.controller.admin.vo.vo.formtemplate.BpmFormTemplateVO;
 import com.shengyu.module.bpm.dal.dataobject.BpmPrintTemplate;
 import com.shengyu.module.bpm.framework.bpm.BpmHelper;
+import com.shengyu.module.bpm.framework.bpm.BpmIdempotencyGuard;
 import com.shengyu.module.bpm.framework.bpm.UserSession;
 import com.shengyu.module.bpm.service.BpmDataSourceService;
 import com.shengyu.module.bpm.service.IBpmAiService;
@@ -87,9 +88,6 @@ import static com.shengyu.framework.common.pojo.CommonResult.success;
 @Validated
 public class AppBpmController {
 
-    private static final String HEADER_IDEMPOTENCY_KEY = "X-Idempotency-Key";
-    private static final Duration IDEMPOTENCY_TTL = Duration.ofSeconds(30);
-
     @Resource
     private IBpmProcessService bpmProcessService;
     @Resource
@@ -103,11 +101,15 @@ public class AppBpmController {
     @Resource
     private BpmDataSourceService bpmDataSourceService;
     @Resource
+    private com.shengyu.module.system.api.permission.RoleApi roleApi;
+    @Resource
     private IBpmAiService bpmAiService;
     @Resource
     private IBpmPrintTemplateService bpmPrintTemplateService;
     @Resource
     private com.shengyu.framework.bpm.core.BpmEngine bpmEngine;
+    @Autowired(required = false)
+    private BpmIdempotencyGuard bpmIdempotencyGuard;
     @Autowired(required = false)
     private StringRedisTemplate stringRedisTemplate;
 
@@ -320,6 +322,12 @@ public class AppBpmController {
         return success(bpmProcessTaskService.countPendingApproval());
     }
 
+    @Operation(summary = "获取可用角色精简列表（用于流程自选角色审批人）")
+    @GetMapping("/role/simple-list")
+    public CommonResult<List<com.shengyu.module.system.api.permission.dto.RoleSimpleRespDTO>> getSimpleRoleList() {
+        return success(roleApi.getRoleListByStatus(java.util.Collections.singleton(0)));
+    }
+
     // ==================== 3. 审批详情与办理动作 ====================
 
     @Operation(summary = "获取流程审批详情（含表单、字段权限、子表单、父子实例与审批记录）")
@@ -428,13 +436,15 @@ public class AppBpmController {
 
     @Operation(summary = "撤销流程")
     @PostMapping("/revoke")
-    public CommonResult<Boolean> revoke(@Validated @RequestBody ProcessApprovalDTO dto) {
+    public CommonResult<Boolean> revoke(@Validated @RequestBody ProcessApprovalDTO dto, HttpServletRequest request) {
+        guardIdempotency(request, "revoke");
         return success(bpmProcessTaskService.revoke(dto, BpmHelper.getBpmCreator(), false));
     }
 
     @Operation(summary = "已办任务收回")
     @PostMapping("/reclaim")
-    public CommonResult<Boolean> reclaim(@Validated @RequestBody TaskReclaimDTO dto) {
+    public CommonResult<Boolean> reclaim(@Validated @RequestBody TaskReclaimDTO dto, HttpServletRequest request) {
+        guardIdempotency(request, "reclaim");
         return success(bpmProcessTaskService.reclaim(dto, BpmHelper.getBpmCreator(), false));
     }
 
@@ -507,20 +517,10 @@ public class AppBpmController {
     }
 
     private void guardIdempotency(HttpServletRequest request, String action) {
-        if (request == null || stringRedisTemplate == null) {
-            return;
-        }
-        String key = request.getHeader(HEADER_IDEMPOTENCY_KEY);
-        if (CharSequenceUtil.isBlank(key)) {
-            return;
-        }
-        LoginUser loginUser = UserSession.getLoginUser();
-        String uid = loginUser != null && loginUser.getId() != null ? String.valueOf(loginUser.getId()) : "0";
-        String tid = TenantContextHolder.getTenantId() != null ? String.valueOf(TenantContextHolder.getTenantId()) : "0";
-        String redisKey = "bpm:idem:" + tid + ":" + uid + ":" + action + ":" + key.trim();
-        Boolean acquired = stringRedisTemplate.opsForValue().setIfAbsent(redisKey, "1", IDEMPOTENCY_TTL);
-        if (Boolean.FALSE.equals(acquired)) {
-            throw new ServiceException(429, "请勿重复提交，请求正在处理中");
+        if (bpmIdempotencyGuard != null) {
+            bpmIdempotencyGuard.guard(request, action);
+        } else {
+            BpmIdempotencyGuard.guardWithRedis(request, action, stringRedisTemplate);
         }
     }
 }

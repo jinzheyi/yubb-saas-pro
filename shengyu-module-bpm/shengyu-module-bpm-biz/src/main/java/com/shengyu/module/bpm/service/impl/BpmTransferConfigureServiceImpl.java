@@ -83,18 +83,27 @@ public class BpmTransferConfigureServiceImpl extends
     public boolean saveInfo(TaskTransferConfigureDTO dto) {
         String userId = dto.getUserId();
         BpmAssert.isEmpty(userId, "指定用户ID不能为空");
-        boolean paramsIsNull = null == dto.getBeginTime() || null == dto.getEndTime()
-                || null == dto.getTransferId();
+        boolean transferIdEmpty = cn.hutool.core.text.CharSequenceUtil.isBlank(dto.getTransferId());
+        BpmTransferConfigure dbFtc = this.getByUserId(userId);
+        // 仅当明确清空代理人（transferId 为空）时视为删除已有委托配置；
+        // 起止时间为空分别代表“立即生效”和“长期有效”，绝不静默删库。
+        if (transferIdEmpty) {
+            if (null != dbFtc) {
+                return super.removeById(dbFtc.getId());
+            }
+            BpmAssert.isTrue(true, "代理人不能为空");
+        }
+        if (dto.getBeginTime() == null) {
+            dto.setBeginTime(DateUtils.toDate(LocalDateTime.now()));
+        }
+        if (dto.getEndTime() == null) {
+            dto.setEndTime(DateUtils.toDate(LocalDateTime.of(2099, 12, 31, 23, 59, 59)));
+        }
         BpmTransferConfigure ftc = com.shengyu.framework.bpm.common.base.core.util.BpmBeanUtils.toBean(dto, BpmTransferConfigure.class);
         if (ftc.getEnable() == null) {
             ftc.setEnable(1);
         }
-        BpmTransferConfigure dbFtc = this.getByUserId(userId);
         if (null != dbFtc) {
-            if (paramsIsNull) {
-                // 删除
-                return super.removeById(dbFtc.getId());
-            }
             validateTransferRule(userId, dto.getTransferId(), dto.getBeginTime(), dto.getEndTime());
 
             // 更新
@@ -108,7 +117,6 @@ public class BpmTransferConfigureServiceImpl extends
         }
 
         // 保存
-        BpmAssert.isTrue(paramsIsNull, "转办时间或待办人不能为空");
         validateTransferRule(userId, dto.getTransferId(), dto.getBeginTime(), dto.getEndTime());
         ftc.setUserId(userId);
         boolean saved = super.save(ftc);
@@ -386,6 +394,8 @@ public class BpmTransferConfigureServiceImpl extends
                 assignee.setUserId(entity.getTransferId());
                 assignee.setUsername(targetName);
                 transferDTO.setAssigneeList(Collections.singletonList(assignee));
+                // 已在上层校验当前用户本人或 bpm:transfer:config 管理权限，此处系统级代转传入 isMonitor=true，
+                // 避免管理员代配他人委托时被 assertTaskAssignee 静默拦截。
                 processTaskService.transfer(transferDTO, true);
             } catch (Exception ignored) {
                 // 个别已办结或无权限任务忽略，避免阻断规则保存

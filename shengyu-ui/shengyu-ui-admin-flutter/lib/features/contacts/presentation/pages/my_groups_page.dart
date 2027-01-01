@@ -117,13 +117,18 @@ class _MyGroupsPageState extends ConsumerState<MyGroupsPage> {
                               visibleGroups[index].myRole > 0 &&
                                   visibleGroups[index].pendingJoinRequestCount >
                                       0
-                              ? () => context.pushNamed(
-                                  RouteNames.groupJoinRequests,
-                                  extra: GroupContextArgs(
-                                    groupId: visibleGroups[index].groupId,
-                                    groupName: visibleGroups[index].name,
-                                  ),
-                                )
+                              ? () async {
+                                  await context.pushNamed(
+                                    RouteNames.groupJoinRequests,
+                                    extra: GroupContextArgs(
+                                      groupId: visibleGroups[index].groupId,
+                                      groupName: visibleGroups[index].name,
+                                    ),
+                                  );
+                                  if (mounted) {
+                                    ref.invalidate(myGroupsProvider);
+                                  }
+                                }
                               : null,
                           pendingCount:
                               visibleGroups[index].pendingJoinRequestCount,

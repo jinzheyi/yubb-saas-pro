@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.shengyu.framework.bpm.common.enums.PerformType;
 import com.shengyu.framework.bpm.core.BpmEngine;
+import com.shengyu.framework.bpm.kernel.SyBpmOutboxDispatcher;
 import com.shengyu.framework.bpm.core.core.BpmCreator;
 import com.shengyu.framework.bpm.core.entity.BpmExtInstance;
 import com.shengyu.framework.bpm.core.entity.BpmTask;
@@ -65,6 +66,9 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
 
     @Autowired(required = false)
     private RedissonClient redissonClient;
+
+    @Autowired(required = false)
+    private SyBpmOutboxDispatcher syBpmOutboxDispatcher;
 
     @Resource
     private BpmTriggerLogMapper bpmTriggerLogMapper;
@@ -262,6 +266,19 @@ public class BpmTimerTaskJob implements com.shengyu.framework.bpm.core.spi.BpmTr
     @Scheduled(fixedDelay = 30000)
     public void scanAndRecoverPendingTriggers() {
         runWithJobLock("trigger-outbox", this::doScanAndRecoverPendingTriggers);
+    }
+
+    /**
+     * SyBpm 内核 Outbox 事件消费调度（Stage C）：定期投递 sy_bpm_outbox_event 待处理事件
+     */
+    @Scheduled(fixedDelay = 15000)
+    public void dispatchKernelOutboxEvents() {
+        if (syBpmOutboxDispatcher == null) {
+            return;
+        }
+        runWithJobLock("sybpm-kernel-outbox", () ->
+                TenantUtils.executeIgnore(() -> syBpmOutboxDispatcher.dispatchPending(50))
+        );
     }
 
     private void doScanAndRecoverPendingTriggers() {

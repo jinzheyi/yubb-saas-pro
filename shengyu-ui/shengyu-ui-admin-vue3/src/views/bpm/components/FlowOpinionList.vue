@@ -115,7 +115,7 @@ import { computed, ref, nextTick, onMounted } from 'vue';
 import dayjs from 'dayjs';
 import { useUserStoreWithOut } from '@/store/modules/user';
 import { erFormPreview } from '@/components/flowComponents/packages/formEditor';
-import { getUploadUrl } from '@/utils/upload';
+import { getUploadUrl, normalizeFileAssetUrl } from '@/utils/upload';
 import { ensureUserAvatarsLoaded, lookupUserAvatar } from '@/components/flowComponents/Flow/userAvatarCache';
 
 const props = defineProps<{
@@ -183,9 +183,11 @@ const normalizedList = computed(() => {
         operatorName,
         operatorAvatar: content.operatorAvatar || item.operatorAvatar || '',
         deptName: content.operatorDeptName || '',
-        signatureUrl: content.signatureUrl || '',
+        signatureUrl: normalizeFileAssetUrl(content.signatureUrl),
         opinionText: content.opinion || '',
-        fileArgs: Array.isArray(content.fileArgs) ? content.fileArgs : [],
+        fileArgs: Array.isArray(content.fileArgs)
+          ? content.fileArgs.map((f: any) => (f?.url ? { ...f, url: normalizeFileAssetUrl(f.url) } : f))
+          : [],
         subFormSnapshot: content.subFormSnapshot || '',
         receivers,
         receiversText,

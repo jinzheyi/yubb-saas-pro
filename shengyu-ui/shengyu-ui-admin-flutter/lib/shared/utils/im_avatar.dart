@@ -1,33 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:shengyu_ui_admin_im/shared/enums/conversation_type.dart';
 
-int _hashToInt(String value) {
-  var hash = 0;
+const List<Color> _enterpriseAvatarPalette = <Color>[
+  Color(0xFF2563EB), // 蓝
+  Color(0xFF0EA5E9), // 天蓝
+  Color(0xFF0D9488), // 青绿
+  Color(0xFF10B981), // 翠绿
+  Color(0xFFF59E0B), // 琥珀
+  Color(0xFFEA580C), // 橙红
+  Color(0xFFEF4444), // 珊瑚红
+  Color(0xFFDB2777), // 玫瑰粉
+  Color(0xFF8B5CF6), // 紫罗兰
+  Color(0xFF4F46E5), // 靛蓝
+  Color(0xFF0891B2), // 深青
+  Color(0xFF059669), // 森林绿
+];
+
+int _avalancheHash(String value, int salt) {
+  var hash = (0x811c9dc5 ^ salt) & 0xffffffff;
   for (final codeUnit in value.codeUnits) {
-    hash = ((hash * 31) + codeUnit) & 0xffffffff;
+    hash ^= codeUnit;
+    hash = (hash * 0x01000193) & 0xffffffff;
   }
-  return hash;
+  hash ^= hash >> 16;
+  hash = (hash * 0x85ebca6b) & 0xffffffff;
+  hash ^= hash >> 13;
+  hash = (hash * 0xc2b2ae35) & 0xffffffff;
+  hash ^= hash >> 16;
+  return hash & 0x7fffffff;
 }
 
-String _toHex2(int value) => value.toRadixString(16).padLeft(2, '0');
-
-Color _hashToPastelColor(String value, int salt) {
-  final hash = (_hashToInt(value) ^ salt) & 0xffffffff;
-  var red = (hash >> 16) & 0xff;
-  var green = (hash >> 8) & 0xff;
-  var blue = hash & 0xff;
-  red = ((red + 255) / 2).floor();
-  green = ((green + 255) / 2).floor();
-  blue = ((blue + 255) / 2).floor();
-  return Color(
-    int.parse('0xff${_toHex2(red)}${_toHex2(green)}${_toHex2(blue)}'),
-  );
+Color _hashToPaletteColor(String value, int salt) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return _enterpriseAvatarPalette[0];
+  final idx = _avalancheHash(trimmed, salt) % _enterpriseAvatarPalette.length;
+  return _enterpriseAvatarPalette[idx];
 }
 
-Color getUserAvatarColor(String userId) => _hashToPastelColor(userId, 0);
+Color getUserAvatarColor(String userId) => _hashToPaletteColor(userId, 0);
 
 Color getGroupAvatarColor(String groupId) =>
-    _hashToPastelColor(groupId, 100000);
+    _hashToPaletteColor(groupId, 100003);
 
 Color getConversationAvatarColor(
   ConversationType conversationType,

@@ -1,8 +1,11 @@
 package com.shengyu.module.bpm.job;
 
 import cn.hutool.core.collection.CollUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.shengyu.framework.bpm.core.entity.BpmProcess;
 import com.shengyu.framework.tenant.core.util.TenantUtils;
 import com.shengyu.module.bpm.controller.admin.vo.vo.MonitorMetricsVO;
+import com.shengyu.module.bpm.dal.mysql.BpmProcessExtMapper;
 import com.shengyu.module.bpm.framework.bpm.BpmMonitorAlertProperties;
 import com.shengyu.module.bpm.framework.bpm.BpmTraceUtils;
 import com.shengyu.module.bpm.service.IBpmProcessMonitorService;
@@ -52,6 +55,9 @@ public class BpmMonitorAlertJob {
     @Autowired(required = false)
     private RedissonClient redissonClient;
 
+    @Resource
+    private BpmProcessExtMapper bpmProcessExtMapper;
+
     private final AtomicLong lastAlertAt = new AtomicLong(0L);
 
     @Scheduled(fixedDelay = 60000)
@@ -66,22 +72,45 @@ public class BpmMonitorAlertJob {
         if (!tryAcquireThrottle()) {
             return;
         }
-        List<String> alerts;
         try {
-            AtomicReference<List<String>> ref = new AtomicReference<>();
-            TenantUtils.executeIgnore(() -> ref.set(evaluateAlerts()));
-            alerts = ref.get();
+            AtomicReference<List<Long>> tenantIdsRef = new AtomicReference<>();
+            TenantUtils.executeIgnore(() -> {
+                List<BpmProcess> processes = bpmProcessExtMapper.selectList(
+                        new LambdaQueryWrapper<BpmProcess>().select(BpmProcess::getTenantId));
+                List<Long> ids = processes == null ? java.util.Collections.emptyList() : processes.stream()
+                        .map(BpmProcess::getTenantId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .collect(java.util.stream.Collectors.toList());
+                tenantIdsRef.set(ids);
+            });
+            List<Long> tenantIds = tenantIdsRef.get();
+            if (CollUtil.isEmpty(tenantIds)) {
+                releaseThrottle();
+                return;
+            }
+            boolean anyAlert = false;
+            for (Long tenantId : tenantIds) {
+                List<String> tenantAlerts = new ArrayList<>();
+                TenantUtils.execute(tenantId, () -> {
+                    List<String> found = evaluateAlerts();
+                    if (CollUtil.isNotEmpty(found)) {
+                        tenantAlerts.addAll(found);
+                        doSendAlerts(found);
+                    }
+                });
+                if (!tenantAlerts.isEmpty()) {
+                    anyAlert = true;
+                }
+            }
+            if (!anyAlert) {
+                // 本轮无告警：释放节流，下一轮可及时感知新告警
+                releaseThrottle();
+            }
         } catch (Exception e) {
             log.error("[BpmMonitorAlertJob] 评估监控告警指标失败", e);
             releaseThrottle();
-            return;
         }
-        if (CollUtil.isEmpty(alerts)) {
-            // 本轮无告警：释放节流，下一轮可及时感知新告警
-            releaseThrottle();
-            return;
-        }
-        sendAlerts(alerts);
     }
 
     /**

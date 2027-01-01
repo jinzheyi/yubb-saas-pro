@@ -329,7 +329,8 @@
             <!-- <el-button v-if="currentTaskType === 'pendingClaim'" :icon="Close" @click="claimTaskEv">认领</el-button> -->
 
             <template v-if="isDraftInstance">
-              <el-button :icon="Check" type="primary" @click="handleFormValid('launch')">{{ $t('ui.startApproval') }}</el-button>
+              <el-button :loading="resubmitLoading" :icon="Check" type="primary" @click="handleFormValid('launch')">{{ $t('ui.startApproval') }}</el-button>
+              <el-button :loading="resubmitLoading" type="info" @click="handleFormValid('saveDraft')">{{ $t('ui.saveDraft') }}</el-button>
               <el-button type="danger" icon="Delete" @click="handleDelete">{{ $t('ui.delete') }}</el-button>
             </template>
 
@@ -500,6 +501,7 @@
   import { reviewSummaryApi } from '@/api/bpm/ai';
   import { processTaskApprovalInfo, processClaimTaskApi, progressUrgeApi } from '@/api/bpm/processTask';
   import { processInstanceRemoveApi } from '@/api/bpm/processInstance';
+  import { processLaunchApi } from '@/api/bpm/process';
   import { formatTimestamp } from '@/utils/datetime';
   import dayjs from 'dayjs';
   import ReviewDialog from './reviewDialog.vue';
@@ -656,6 +658,8 @@
         if (node?.id != null && hiddenIds.has(String(node.id))) return false;
         if (Array.isArray(node?.list)) node.list = filterLayoutNodes(node.list);
         if (Array.isArray(node?.columns)) node.columns = filterLayoutNodes(node.columns);
+        if (Array.isArray(node?.rows)) node.rows = filterLayoutNodes(node.rows);
+        if (Array.isArray(node?.children)) node.children = filterLayoutNodes(node.children);
         return true;
       });
     const permById: Record<string, any> = {};
@@ -674,6 +678,8 @@
       }
       if (Array.isArray(node.list)) node.list.forEach(applyNode);
       if (Array.isArray(node.columns)) node.columns.forEach(applyNode);
+      if (Array.isArray(node.rows)) node.rows.forEach(applyNode);
+      if (Array.isArray(node.children)) node.children.forEach(applyNode);
     };
     (structure.fields || []).forEach(applyNode);
     return {
@@ -1084,31 +1090,34 @@ import { bt } from '@/utils/bpmI18n'
     try {
       const { processType } = currentDataDetail.value || {};
       const isSystemForm = processType === 'business' && currentObj.value?.formTemplate?.type === 1;
-      if (item == 'launch') {
+      if (item == 'launch' || item == 'saveDraft') {
+        const isSaveDraftOnly = item === 'saveDraft';
         resubmitLoading.value = true;
         resubmit.value = true;
         let processFormPayload: any;
         if (isSystemForm) {
-          const formDataC = await dyVueComponentRef.value.validateForm(true);
+          const formDataC = await dyVueComponentRef.value.validateForm(!isSaveDraftOnly);
           processFormPayload = { formData: formDataC };
         } else {
-          if (EReditorRef.value?.validateLogic) {
+          if (!isSaveDraftOnly && EReditorRef.value?.validateLogic) {
             const logicRes = EReditorRef.value.validateLogic();
             if (!logicRes.valid) {
               ElMessage.error(logicRes.messages?.[0] || '表单逻辑校验未通过');
               return;
             }
           }
-          if (EReditorRef.value?.validateEnhance) {
+          if (!isSaveDraftOnly && EReditorRef.value?.validateEnhance) {
             const enhanceRes = await EReditorRef.value.validateEnhance();
             if (!enhanceRes.valid) {
               ElMessage.error(enhanceRes.message || '自定义提交前校验未通过');
               return;
             }
           }
-          const form = EReditorRef.value?.getSelfFormRef?.();
-          if (form?.validate) {
-            await form.validate();
+          if (!isSaveDraftOnly) {
+            const form = EReditorRef.value?.getSelfFormRef?.();
+            if (form?.validate) {
+              await form.validate();
+            }
           }
           const formData = EReditorRef.value?.getData?.() || {};
           let parsedForm: any = {};
@@ -1119,11 +1128,24 @@ import { bt } from '@/utils/bpmI18n'
           }
           processFormPayload = { ...parsedForm, formData };
         }
-        await processConsentTaskApi({
-          resubmit: true,
-          taskId: currentDataDetail.value?.taskId,
-          processForm: JSON.stringify(processFormPayload),
-        });
+        if (isDraftInstance.value || isSaveDraftOnly) {
+          await processLaunchApi({
+            processId: currentDataDetail.value?.processId,
+            instanceId: props.instanceId,
+            processName: currentDataDetail.value?.processName,
+            title: currentDataDetail.value?.title,
+            urgent: currentDataDetail.value?.urgent,
+            processForm: JSON.stringify(processFormPayload),
+            saveAsDraft: isSaveDraftOnly,
+          });
+          ElMessage.success(isSaveDraftOnly ? '已暂存至草稿箱' : '提交成功');
+        } else {
+          await processConsentTaskApi({
+            resubmit: true,
+            taskId: currentDataDetail.value?.taskId,
+            processForm: JSON.stringify(processFormPayload),
+          });
+        }
         closeDetailEv();
       } else {
         if (isSystemForm) {
@@ -1191,8 +1213,9 @@ import { bt } from '@/utils/bpmI18n'
     // 根据不同的弹窗类型执行不同的逻辑
     switch (visibleType) {
       case 'TakeBack':
-        //收回弹窗
-      takeBackVisible.value = !takeBackVisible.value
+        //收回弹窗：重置 currentType 避免受上次评论/抄送状态残留影响
+        currentType.value = '';
+        takeBackVisible.value = !takeBackVisible.value
         break;
       // 打开评论弹窗
       case 'reviewVisible':
@@ -1203,6 +1226,7 @@ import { bt } from '@/utils/bpmI18n'
         break;
       // 打开加签弹窗
       case 'addSignVisible':
+        currentType.value = '';
         // 切换加签弹窗的显示状态
         addSignVisible.value = !addSignVisible.value;
         break;
@@ -1260,11 +1284,13 @@ import { bt } from '@/utils/bpmI18n'
         break;
       // 打开转交审批弹窗
       case 'deliverToReviewVisible':
+        currentType.value = '';
         // 切换转交审批弹窗的显示状态
         deliverToReviewVisible.value = !deliverToReviewVisible.value;
         break;
       // 打开减签弹窗
       case 'loseSignVisible':
+        currentType.value = '';
         // 切换减签弹窗的显示状态
         loseSignVisible.value = !loseSignVisible.value;
         break;
@@ -1521,10 +1547,16 @@ import { bt } from '@/utils/bpmI18n'
   };
 
   //删除流程
+  const deletingFlow = ref(false);
   const onDeleteFLow = async () => {
-    await deleteFlow([currentDataDetail.value.instanceId]).then((res) => {
-      closeDetailEv()
-    })
+    if (deletingFlow.value) return;
+    deletingFlow.value = true;
+    try {
+      await deleteFlow([currentDataDetail.value.instanceId]);
+      closeDetailEv();
+    } finally {
+      deletingFlow.value = false;
+    }
   }
 
   /**

@@ -244,7 +244,7 @@ void _handleConversationSocketEvent(Ref ref, ImSocketEvent event) {
       debugPrint('[ConversationRealtime] Reconnecting, will sync on authSucceeded');
       break;
     case SocketEventTypes.authSucceeded:
-      _initBadgeFromServer(ref);
+      // 角标初始化已统一收口至 globalBadgeSocketBindingProvider，避免重复并发请求
       if (_pendingSyncAfterReconnect) {
         _pendingSyncAfterReconnect = false;
         _triggerConversationSyncWithTrailing(ref);
@@ -346,15 +346,12 @@ void _handleUserAvatarChanged(Ref ref, ImSocketEvent event) {
 
 void _handleBadgeUpdated(Ref ref, ImSocketEvent event) {
   final payload = event.payload;
+  final isIncremental = payload['incremental'] == true;
 
-  // 1. 同步到全局角标服务（驱动 Tab 栏角标）
-  ref.read(badgeServiceProvider.notifier).applyWebSocketPayload(payload);
-
-  // 2. 同步到会话列表控制器（驱动会话列表中的角标）
+  // 注：BadgeService 更新已统一收口至 globalBadgeSocketBindingProvider，
+  // 此处仅同步会话列表控制器，并严格区分增量与全量，避免增量推送清零其他会话角标。
   final rawBadges = payload['conversationBadges'];
   if (rawBadges is! List) {
-    // 优化：不触发完整 sync，仅记录日志
-    // 原因：payload 格式异常时，应等待下一次正常推送，避免频繁请求
     debugPrint(
       '[ConversationRealtime] badgeUpdated: conversationBadges not a list, skipping sync',
     );
@@ -376,7 +373,7 @@ void _handleBadgeUpdated(Ref ref, ImSocketEvent event) {
   }
   ref
       .read(conversationListControllerProvider.notifier)
-      .applyBadgeSnapshot(badges);
+      .applyBadgeSnapshot(badges, incremental: isIncremental);
 }
 
 void _handleConversationSystemNotify(Ref ref, ImSocketEvent event) {

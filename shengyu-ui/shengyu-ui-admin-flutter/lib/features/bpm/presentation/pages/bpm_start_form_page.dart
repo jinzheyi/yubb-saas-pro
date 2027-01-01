@@ -70,6 +70,31 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
       return;
     }
 
+    if (cfg.assigneeType == 3) {
+      try {
+        final roles = await ref.read(bpmApiClientProvider).fetchSimpleRoles();
+        if (!mounted) return;
+        if (roles.isEmpty) {
+          showImSnackBar(context, '暂无可选角色');
+          return;
+        }
+        final picked = await _showCandidatePickerSheet(
+          title: '${node.nodeName}（角色）',
+          candidates: roles,
+          current: cfg.assignees,
+          maxSelected: cfg.maxSelected,
+        );
+        if (picked != null && mounted) {
+          setState(() => _userPickedAssignees[node.nodeKey] = picked);
+        }
+      } catch (e) {
+        if (mounted && !imIsAuthExpiredError(e)) {
+          showImSnackBar(context, imFriendlyErrorMessage(e));
+        }
+      }
+      return;
+    }
+
     final contacts = await pickOrgContacts(
       context,
       ref,
@@ -307,38 +332,27 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
   }) async {
     if (_submitting) return;
     Map<String, dynamic> submitFormData = Map<String, dynamic>.from(_formData);
-    if (_formController.isWebViewActive) {
-      if (saveAsDraft) {
+    if (saveAsDraft) {
+      if (_formController.isWebViewActive) {
         final exported = await _formController.exportData();
         if (exported.isNotEmpty) submitFormData = exported;
-      } else {
-        final res = await _formController.validateAndExport();
-        if (!mounted) return;
-        if (!res.valid) {
-          showImSnackBar(context, res.message ?? '请检查表单填写内容');
-          return;
-        }
-        if (res.formData.isNotEmpty) submitFormData = res.formData;
-        final assigneeErr = BpmLaunchRouteEngine.validateBeforeSubmit(
-          processFormJson: null,
-          formData: submitFormData,
-          startFormPermissions: const [],
-          timeline: timeline,
-        );
-        if (assigneeErr != null) {
-          showImSnackBar(context, assigneeErr);
-          return;
-        }
       }
-    } else if (!saveAsDraft) {
-      final validationError = BpmLaunchRouteEngine.validateBeforeSubmit(
-        processFormJson: schemaJson,
+    } else {
+      final res = await _formController.validateAndExport();
+      if (!mounted) return;
+      if (!res.valid) {
+        showImSnackBar(context, res.message ?? '请检查表单填写内容');
+        return;
+      }
+      if (res.formData.isNotEmpty) submitFormData = res.formData;
+      final assigneeErr = BpmLaunchRouteEngine.validateBeforeSubmit(
+        processFormJson: null,
         formData: submitFormData,
-        startFormPermissions: parsedModel.startFormPermissions,
+        startFormPermissions: const [],
         timeline: timeline,
       );
-      if (validationError != null) {
-        showImSnackBar(context, validationError);
+      if (assigneeErr != null) {
+        showImSnackBar(context, assigneeErr);
         return;
       }
     }
@@ -346,6 +360,52 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
     setState(() => _submitting = true);
     try {
       final assigneeMap = BpmLaunchRouteEngine.buildSubmitAssigneeMap(timeline);
+      if (!saveAsDraft) {
+        try {
+          final nextNodes = await ref.read(bpmApiClientProvider).fetchNextNodes(
+                processId: widget.process.id,
+                formData: submitFormData,
+              );
+          if (!mounted) return;
+          for (final next in nextNodes) {
+            if (!next.needSelfSelect) continue;
+            final existing = assigneeMap[next.nodeKey];
+            final hasPicked = existing is Map &&
+                existing['assigneeList'] is List &&
+                (existing['assigneeList'] as List).isNotEmpty;
+            if (hasPicked) continue;
+            final candidates = next.candidates.isNotEmpty
+                ? next.candidates
+                : (next.selectMode == 3
+                    ? await ref.read(bpmApiClientProvider).fetchSimpleRoles()
+                    : (await pickOrgContacts(context, ref))
+                        .map((e) => BpmLaunchPerson(id: e.id, name: e.name))
+                        .toList());
+            if (!mounted) return;
+            List<BpmLaunchPerson>? picked;
+            if (next.candidates.isNotEmpty || next.selectMode == 3) {
+              picked = await _showCandidatePickerSheet(
+                title: next.nodeName,
+                candidates: candidates,
+                current: const [],
+              );
+            } else {
+              picked = candidates;
+            }
+            if (picked == null || picked.isEmpty) {
+              if (!mounted) return;
+              showImSnackBar(context, '请先为「${next.nodeName}」选择处理人');
+              return;
+            }
+            assigneeMap[next.nodeKey] = {
+              'assigneeList': picked.map((e) => e.toJson()).toList(),
+              'type': next.selectMode == 3 ? 1 : 0,
+            };
+          }
+        } catch (_) {
+          // 预览接口异常时不阻断主提交流程
+        }
+      }
 
       await ref.read(bpmApiClientProvider).launchProcess(
             processId: widget.process.id,
@@ -528,6 +588,9 @@ class _BpmStartFormPageState extends ConsumerState<BpmStartFormPage> {
                       : null,
                   onChanged: (key, value) {
                     setState(() => _formData[key] = value);
+                  },
+                  onFormDataChanged: (data) {
+                    _formData.addAll(data);
                   },
                 ),
               ),

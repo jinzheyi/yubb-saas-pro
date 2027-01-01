@@ -58,7 +58,8 @@ class _BpmCardMessageBubbleState extends ConsumerState<BpmCardMessageBubble> {
   @override
   void didUpdateWidget(covariant BpmCardMessageBubble oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_localOverride != null && widget.card.rev > _localOverride!.rev) {
+    if (oldWidget.card.instanceId != widget.card.instanceId ||
+        (_localOverride != null && widget.card.rev >= _localOverride!.rev)) {
       _localOverride = null;
     }
   }
@@ -115,41 +116,46 @@ class _BpmCardMessageBubbleState extends ConsumerState<BpmCardMessageBubble> {
   Future<void> _handleQuickRefuse() async {
     final card = _effectiveCard;
     if (_submitting || !card.canQuickApprove) return;
+    String? reason;
     final ctrl = TextEditingController();
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('拒绝审批'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: '请填写拒绝原因',
-            border: OutlineInputBorder(),
+    try {
+      reason = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('拒绝审批'),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              hintText: '请填写拒绝原因',
+              border: OutlineInputBorder(),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () {
+                final text = ctrl.text.trim();
+                if (text.isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('请填写拒绝原因')),
+                  );
+                  return;
+                }
+                Navigator.of(ctx).pop(text);
+              },
+              child: const Text('确认拒绝'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () {
-              final text = ctrl.text.trim();
-              if (text.isEmpty) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('请填写拒绝原因')),
-                );
-                return;
-              }
-              Navigator.of(ctx).pop(text);
-            },
-            child: const Text('确认拒绝'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      ctrl.dispose();
+    }
     if (reason == null || !mounted) return;
 
     setState(() => _submitting = true);

@@ -6,7 +6,7 @@
  * 不用等后端报错再猜是哪一个节点的问题。
  */
 
-const VALID_OPERATORS = ['==', '!=', '>', '>=', '<', '<=', 'include', 'notinclude'];
+const VALID_OPERATORS = ['==', '!=', '>', '>=', '<', '<=', 'include', 'notinclude', 'empty', 'not_empty'];
 
 const TYPE_LABELS = {
   0: '发起人',

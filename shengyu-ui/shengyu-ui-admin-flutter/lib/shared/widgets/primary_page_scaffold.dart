@@ -303,6 +303,7 @@ class PrimaryMenuTile extends StatelessWidget {
     required this.iconColor,
     required this.title,
     this.onTap,
+    this.showDot = false,
     this.horizontalPadding = 20,
     this.verticalPadding = 16,
     this.iconBoxSize = 30,
@@ -314,6 +315,7 @@ class PrimaryMenuTile extends StatelessWidget {
   final Color iconColor;
   final String title;
   final VoidCallback? onTap;
+  final bool showDot;
   final double horizontalPadding;
   final double verticalPadding;
   final double iconBoxSize;
@@ -356,6 +358,16 @@ class PrimaryMenuTile extends StatelessWidget {
                 ),
               ),
             ),
+            if (showDot)
+              Container(
+                width: 8,
+                height: 8,
+                margin: const EdgeInsets.only(right: 8),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF54A45),
+                  shape: BoxShape.circle,
+                ),
+              ),
             AppIcon(
               AppIconKind.chevronRight,
               color: ThemeColors.chevronColor(context),

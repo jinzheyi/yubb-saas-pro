@@ -200,12 +200,16 @@ class _BpmDelegationPageState extends ConsumerState<BpmDelegationPage> {
       return;
     }
     if (_enabled &&
-        (_beginTime == null ||
-            _beginTime!.trim().isEmpty ||
-            _endTime == null ||
-            _endTime!.trim().isEmpty)) {
-      showImSnackBar(context, '请选择委托生效的开始时间和结束时间');
-      return;
+        _beginTime != null &&
+        _beginTime!.trim().isNotEmpty &&
+        _endTime != null &&
+        _endTime!.trim().isNotEmpty) {
+      final beginDt = DateTime.tryParse(_beginTime!.replaceFirst(' ', 'T'));
+      final endDt = DateTime.tryParse(_endTime!.replaceFirst(' ', 'T'));
+      if (beginDt != null && endDt != null && !endDt.isAfter(beginDt)) {
+        showImSnackBar(context, '委托结束时间必须晚于开始时间');
+        return;
+      }
     }
     setState(() => _saving = true);
     try {

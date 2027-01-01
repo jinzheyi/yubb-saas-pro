@@ -13,6 +13,7 @@ import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
 import 'package:shengyu_ui_admin_im/shared/utils/im_avatar.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_icon.dart';
+import 'package:shengyu_ui_admin_im/shared/widgets/badge_widgets.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/sy_ui_kit.dart';
 
 class ContactsPage extends ConsumerStatefulWidget {
@@ -47,15 +48,18 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
     final strings = AppLocalizations.of(context);
     final state = ref.watch(contactsPageControllerProvider);
     final myGroupsAsync = ref.watch(myGroupsProvider);
-    // 红点数据源：优先使用 BadgeService 后端推送数据（实时、全局），
-    // 兼容本地 myGroups 数据（无网络或首次加载时）
+    // 角标数据源：与通讯录 Tab 严格保持单一真源（显示精确数字而非仅小红点），
+    // 仅在尚未拿到服务端权威快照时兼容本地 myGroups 汇总值。
     final badgeState = ref.watch(badgeServiceProvider);
-    final backendPending = badgeState.menuBadges[BadgeMenuIds.contactsGroupJoinRequest] ?? 0;
-    final localPending = myGroupsAsync.valueOrNull?.any(
-          (item) => item.pendingJoinRequestCount > 0,
+    final backendPending = badgeState.contactsTabBadge;
+    final localPendingCount = myGroupsAsync.valueOrNull?.fold<int>(
+          0,
+          (sum, item) => sum + item.pendingJoinRequestCount,
         ) ??
-        false;
-    final hasPendingGroupRequest = backendPending > 0 || localPending;
+        0;
+    final pendingGroupRequestCount = badgeState.hasServerSnapshot
+        ? backendPending
+        : (backendPending > 0 ? backendPending : localPendingCount);
 
     final sections = _buildSections(state);
     _syncKeyword(state.keyword);
@@ -125,7 +129,7 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
                               title: strings.contactsMyGroups,
                               icon: AppIconKind.groupsFill,
                               color: const Color(0xFFFB923C),
-                              showDot: hasPendingGroupRequest,
+                              badgeCount: pendingGroupRequestCount,
                               onTap: () => context.pushNamed(
                                 RouteNames.contactsMyGroups,
                               ),
@@ -441,23 +445,6 @@ class _CategoryTile extends StatelessWidget {
                   alignment: Alignment.center,
                   child: AppIcon(item.icon, size: 18, color: item.color),
                 ),
-                if (item.showDot)
-                  Positioned(
-                    top: -2,
-                    right: -2,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE5484D),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: ThemeColors.surface(context),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
             const SizedBox(width: 12),
@@ -471,6 +458,10 @@ class _CategoryTile extends StatelessWidget {
                 ),
               ),
             ),
+            if (item.badgeCount > 0) ...[
+              BadgeCount(count: item.badgeCount),
+              const SizedBox(width: 6),
+            ],
             Icon(
               Icons.chevron_right_rounded,
               size: 18,
@@ -625,14 +616,14 @@ class _CategoryEntry {
     required this.icon,
     required this.color,
     required this.onTap,
-    this.showDot = false,
+    this.badgeCount = 0,
   });
 
   final String title;
   final AppIconKind icon;
   final Color color;
   final VoidCallback onTap;
-  final bool showDot;
+  final int badgeCount;
 }
 
 class _ContactItem {

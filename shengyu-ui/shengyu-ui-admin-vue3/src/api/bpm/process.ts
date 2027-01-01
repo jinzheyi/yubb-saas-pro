@@ -60,13 +60,22 @@ function processNodeModelApi(id: string) {
   });
 }
 
+function createIdempotencyHeaders() {
+  const key = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return { 'X-Idempotency-Key': key };
+}
+
 function processLaunchApi(data) {
   return defHttp.request({
     url: api.processLaunch,
     method: 'post',
     data,
+    headers: createIdempotencyHeaders(),
   });
 }
+export { processLaunchApi };
 
 function progressCloneApi(data: any) {
   return defHttp.request({

@@ -8,7 +8,7 @@ import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_signature_pad_dialog.dart';
 import 'package:shengyu_ui_admin_im/shared/widgets/app_avatar.dart';
-import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_dynamic_form.dart';
+import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/presentation/widgets/workbench_ui_kit.dart';
 
 class BpmTimeline extends StatelessWidget {
@@ -154,7 +154,7 @@ class BpmTimeline extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 8),
                                 if (structure != null)
-                                  BpmDynamicForm(
+                                  BpmHybridFormRenderer(
                                     formConfigJson: structure is String
                                         ? structure
                                         : jsonEncode(structure),

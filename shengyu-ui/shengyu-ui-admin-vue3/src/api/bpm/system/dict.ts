@@ -2,6 +2,10 @@ import request from '@/config/axios';
 
 const dictOptionsCache = new Map<string, Promise<any[]>>();
 
+export function clearDictOptionsCache() {
+  dictOptionsCache.clear();
+}
+
 function dictPageApi(params: any) {
   return request.get({ url: '/system/dict-type/page', params });
 }
@@ -57,6 +61,10 @@ async function dictListSelectOptionApi(code: string) {
         return [];
       })
       .catch(async () => {
+        dictOptionsCache.delete(code);
+        if ((window as any).__BPM_MOBILE_AUTH__) {
+          return [];
+        }
         const list = await getSimpleDictDataList();
         return list
           .filter((item: any) => (item.dictType || item.type) === code)

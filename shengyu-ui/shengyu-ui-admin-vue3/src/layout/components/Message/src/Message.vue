@@ -114,9 +114,11 @@ onBeforeUnmount(() => {
   <div class="message">
     <ElPopover :width="400" placement="bottom" trigger="click">
       <template #reference>
-        <ElBadge :is-dot="unreadCount > 0" class="item">
-          <Icon :size="18" class="cursor-pointer" icon="ep:bell" :color="color" @click="getList" />
-        </ElBadge>
+        <span class="message-trigger cursor-pointer" @click="getList">
+          <ElBadge :is-dot="unreadCount > 0" class="item">
+            <Icon :size="18" icon="ep:bell" :color="color" />
+          </ElBadge>
+        </span>
       </template>
       <ElTabs v-model="activeName">
         <ElTabPane :label="t('layout.myInbox')" name="notice">
@@ -145,6 +147,34 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style lang="scss" scoped>
+.message {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+
+  .message-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
+
+  :deep(.el-badge) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: auto !important;
+    line-height: 1;
+    vertical-align: middle;
+  }
+
+  :deep(.el-badge__content.is-dot) {
+    top: 2px;
+    right: 2px;
+  }
+}
+
 .message-empty {
   display: flex;
   flex-direction: column;

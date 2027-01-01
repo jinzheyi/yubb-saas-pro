@@ -418,7 +418,7 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
                     ? _selectedConversation!.title.trim()
                     : _selectedConversation?.chatId ?? '',
                 pinned: _selectedConversation?.isPinned ?? false,
-                unread: (_selectedConversation?.unreadCount ?? 0) > 0,
+                unread: _effectiveUnreadFor(_selectedConversation) > 0,
                 isGroupRemoved:
                     _selectedConversation?.isGroupKicked == true ||
                     _selectedConversation?.isGroupDisbanded == true ||
@@ -961,11 +961,24 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
           );
           break;
         case _ConversationMenuAction.unread:
-          if (conversation.unreadCount > 0) {
+          final badgeState = ref.read(badgeServiceProvider);
+          final effectiveUnread = badgeState.hasServerSnapshot
+              ? (badgeState.conversationBadges[conversation.chatId] ?? 0)
+              : (badgeState.conversationBadges[conversation.chatId] ??
+                  conversation.unreadCount);
+          if (effectiveUnread > 0) {
             await controller.markConversationReadRemotely(conversation.chatId);
+            ref.read(badgeServiceProvider.notifier).clearConversationBadge(
+              conversation.chatId,
+              isMuted: conversation.isMuted,
+            );
             _showInlineNotice(strings.conversationMarkedReadNotice);
           } else {
             controller.markConversationUnreadLocally(conversation.chatId);
+            ref.read(badgeServiceProvider.notifier).markConversationUnread(
+              conversation.chatId,
+              isMuted: conversation.isMuted,
+            );
             _showInlineNotice(strings.conversationMarkedUnreadNotice);
           }
           break;
@@ -989,6 +1002,10 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
           );
           if (confirmed == true) {
             await controller.deleteConversation(conversation.chatId);
+            ref.read(badgeServiceProvider.notifier).clearConversationBadge(
+              conversation.chatId,
+              isMuted: conversation.isMuted,
+            );
             _showInlineNotice(strings.conversationDeletedNotice);
           }
           break;
@@ -1001,6 +1018,15 @@ class _ConversationListPageState extends ConsumerState<ConversationListPage>
         SnackBar(content: Text(strings.operationFailed(error.toString()))),
       );
     }
+  }
+
+  int _effectiveUnreadFor(Conversation? conversation) {
+    if (conversation == null) return 0;
+    final badgeState = ref.read(badgeServiceProvider);
+    return badgeState.hasServerSnapshot
+        ? (badgeState.conversationBadges[conversation.chatId] ?? 0)
+        : (badgeState.conversationBadges[conversation.chatId] ??
+            conversation.unreadCount);
   }
 
   Future<void> _consumeGroupRemovalNotice() async {

@@ -690,8 +690,8 @@ public class ImConversationServiceImpl implements ImConversationService {
         }
         Boolean newPinned = updateReqVO.getIsPinned() != null ? updateReqVO.getIsPinned() : chatUser.getIsPinned();
         Boolean newNoDisturb = updateReqVO.getNoDisturb() != null ? updateReqVO.getNoDisturb() : chatUser.getNoDisturb();
-        if (Objects.equals(chatUser.getIsPinned(), newPinned)
-                && Objects.equals(chatUser.getNoDisturb(), newNoDisturb)) {
+        boolean noDisturbChanged = !Objects.equals(chatUser.getNoDisturb(), newNoDisturb);
+        if (Objects.equals(chatUser.getIsPinned(), newPinned) && !noDisturbChanged) {
             return;
         }
         chatUserMapper.updateSettings(userId, updateReqVO.getChatId(), updateReqVO.getIsPinned(), updateReqVO.getNoDisturb());
@@ -710,8 +710,13 @@ public class ImConversationServiceImpl implements ImConversationService {
                     chatUser.getDraft()
             );
             final Long finalChatId = updateReqVO.getChatId();
-            runAfterCommit(() -> pushConversationStateNotify(userId, tenantId, finalChatId, cursorVersion,
-                    "设置变更", "[ImConversationService] 推送会话设置变更事件失败"));
+            runAfterCommit(() -> {
+                pushConversationStateNotify(userId, tenantId, finalChatId, cursorVersion,
+                        "设置变更", "[ImConversationService] 推送会话设置变更事件失败");
+                if (noDisturbChanged) {
+                    pushBadgeUpdateSafely(userId, finalChatId, "免打扰设置变更");
+                }
+            });
         } catch (Exception e) {
             log.warn("[ImConversationService] 写入会话-用户态设置变更失败, userId: {}, chatId: {}, error: {}",
                     userId, updateReqVO.getChatId(), e);
@@ -788,8 +793,10 @@ public class ImConversationServiceImpl implements ImConversationService {
         }
         chatUserMapper.markReadToSequence(userId, chatId, seq);
 
-        // 幂等：未推进水位时不产生 cursorVersion 与跨端事件（避免乱序/重复上报导致无意义扩散）
+        // 幂等：未推进水位时不产生 cursorVersion 与会话态扩散；
+        // 但若本次清理了历史残留的 oldUnread > 0，仍同步推送角标刷新避免跨端残留。
         if (!advanced) {
+            pushBadgeUpdateSafely(userId, chatId, "清理残留未读数");
             return;
         }
 
@@ -899,16 +906,27 @@ public class ImConversationServiceImpl implements ImConversationService {
 
     @Override
     public List<ConversationBadge> getConversationBadges(Long userId) {
-        // 优化: 使用 SQL 直接查询 unread_count > 0 的会话，避免全表扫描
+        // 与 selectTotalUnreadCount 保持同一套 sequence 水位单口径真源，避免总未读数与列表角标撕裂
         List<ImChatUserDO> chatUsers = chatUserMapper.selectListWithUnread(userId);
-        
-        return chatUsers.stream()
-                .filter(cu -> cu.getUnreadCount() != null && cu.getUnreadCount() > 0)
-                .map(cu -> ConversationBadge.newBuilder()
+        List<ConversationBadge> badges = new ArrayList<>();
+        for (ImChatUserDO cu : chatUsers) {
+            if (cu == null || cu.getChatId() == null) {
+                continue;
+            }
+            long lastMsgSeq = cu.getLastMessageSequence() != null ? cu.getLastMessageSequence() : 0L;
+            long lastReadSeq = cu.getLastReadSequence() != null ? cu.getLastReadSequence() : 0L;
+            int seqUnread = (int) Math.max(lastMsgSeq - lastReadSeq, 0L);
+            int effectiveUnread = seqUnread > 0
+                    ? seqUnread
+                    : (cu.getUnreadCount() != null ? Math.max(cu.getUnreadCount(), 0) : 0);
+            if (effectiveUnread > 0) {
+                badges.add(ConversationBadge.newBuilder()
                         .setConversationId(cu.getChatId())
-                        .setUnreadCount(cu.getUnreadCount())
-                        .build())
-                .collect(Collectors.toList());
+                        .setUnreadCount(effectiveUnread)
+                        .build());
+            }
+        }
+        return badges;
     }
 
     @Override

@@ -181,7 +181,8 @@ public class BpmWorkCalendarServiceImpl implements IBpmWorkCalendarService, Work
     }
 
     private void evictCache() {
-        cache.clear();
+        Long tenantId = TenantContextHolder.getTenantId();
+        cache.remove(tenantId != null ? tenantId : 0L);
     }
 
     private static class CalendarCache {

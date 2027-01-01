@@ -70,6 +70,25 @@ service.interceptors.request.use(
       const tenantId = getTenantId()
       if (tenantId) config.headers['tenant-id'] = tenantId
     }
+    // 移动端 WebView 表单容器内存态鉴权与同源 apiBaseUrl 覆盖（不污染 localStorage）
+    const mobileAuth = typeof window !== 'undefined' ? (window as any).__BPM_MOBILE_AUTH__ : null
+    if (mobileAuth) {
+      if (
+        mobileAuth.apiBaseUrl &&
+        config.url &&
+        !config.url.startsWith('http://') &&
+        !config.url.startsWith('https://') &&
+        !config.url.startsWith(platformPrefix)
+      ) {
+        config.baseURL = mobileAuth.apiBaseUrl
+      }
+      if (!isToken && mobileAuth.accessToken) {
+        config.headers.Authorization = 'Bearer ' + mobileAuth.accessToken
+      }
+      if (mobileAuth.tenantId) {
+        config.headers['tenant-id'] = String(mobileAuth.tenantId)
+      }
+    }
     const method = config.method?.toUpperCase()
     // 防止 GET 请求缓存
     if (method === 'GET') {
@@ -153,6 +172,15 @@ service.interceptors.response.use(
       // 如果是忽略的错误码，直接返回 msg 异常
       return Promise.reject(msg)
     } else if (code === 401) {
+      const mobileAuth = typeof window !== 'undefined' ? (window as any).__BPM_MOBILE_AUTH__ : null
+      if (mobileAuth) {
+        try {
+          ;(window as any).BpmFormBridge?.postMessage?.(
+            JSON.stringify({ type: 'authError', status: 401, message: msg })
+          )
+        } catch {}
+        return Promise.reject(new Error(msg || '登录状态已过期'))
+      }
       // 如果未认证，并且未进行刷新令牌，说明可能是访问令牌过期了
       if (!isRefreshToken) {
         // 1. 如果获取不到刷新令牌，则直接执行登出操作，避免锁死 isRefreshToken
@@ -228,6 +256,15 @@ service.interceptors.response.use(
   },
   (error: AxiosError) => {
     console.log('err' + error) // for debug
+    // 移动端 WebView 内遇 HTTP 401 时同样上报 authError 给 Flutter 宿主静默刷新 Token
+    if (error.response?.status === 401 && (window as any).__BPM_MOBILE_AUTH__) {
+      try {
+        const bridge = (window as any).BpmFormBridge
+        if (bridge && typeof bridge.postMessage === 'function') {
+          bridge.postMessage(JSON.stringify({ type: 'authError', code: 401 }))
+        }
+      } catch {}
+    }
     let { message } = error
     const { t } = useI18n()
     if (message === 'Network Error') {

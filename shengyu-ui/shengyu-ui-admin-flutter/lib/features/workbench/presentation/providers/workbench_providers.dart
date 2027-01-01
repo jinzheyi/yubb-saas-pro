@@ -3,6 +3,7 @@ import 'package:shengyu_ui_admin_im/core/auth/auth_session_provider.dart';
 import 'package:shengyu_ui_admin_im/core/error/app_error_mapper.dart';
 import 'package:shengyu_ui_admin_im/core/network/api_exception.dart';
 import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
+import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/domain/entities/workbench_entities.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/infrastructure/datasources/workbench_local_cache_datasource.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/infrastructure/datasources/workbench_remote_datasource.dart';
@@ -53,6 +54,7 @@ class WorkbenchHomeController extends StateNotifier<WorkbenchHomeState> {
     this._cache, {
     required this.tenantId,
     required this.userId,
+    this.onSummarySynced,
   }) : super(const WorkbenchHomeState(isLoading: true)) {
     _bootstrap();
   }
@@ -61,6 +63,7 @@ class WorkbenchHomeController extends StateNotifier<WorkbenchHomeState> {
   final WorkbenchLocalCacheDataSource _cache;
   final String tenantId;
   final String userId;
+  final void Function(WorkbenchSummary summary)? onSummarySynced;
 
   Future<void> _bootstrap() async {
     // 1. Stale-While-Revalidate：0ms 先读本地租户快照
@@ -88,6 +91,9 @@ class WorkbenchHomeController extends StateNotifier<WorkbenchHomeState> {
       final fresh = await _remote.fetchHome();
       if (!mounted) return;
       state = WorkbenchHomeState(snapshot: fresh);
+      // 双向对齐：工作台首页拿到最新服务端汇总后立即同步至全局 BadgeService，
+      // 彻底消除“工作台页内有角标、底部 Tab 无角标或数字滞后”的割裂问题。
+      onSummarySynced?.call(fresh.summary);
       await _cache.write(
         tenantId: tenantId,
         userId: userId,
@@ -147,5 +153,12 @@ final workbenchHomeProvider =
     ref.watch(workbenchLocalCacheDataSourceProvider),
     tenantId: session.tenantId,
     userId: session.userId,
+    onSummarySynced: (summary) {
+      ref.read(badgeServiceProvider.notifier).syncWorkbenchSummary(
+        pendingBpm: summary.pendingApprovalCount,
+        unreadNotice: summary.unreadNoticeCount,
+        unreadNotify: summary.unreadNotifyCount,
+      );
+    },
   );
 });

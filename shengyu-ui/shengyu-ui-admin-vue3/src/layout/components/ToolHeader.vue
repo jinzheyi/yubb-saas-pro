@@ -137,12 +137,18 @@ $prefix-cls: #{$namespace}-tool-header;
       height: 100% !important;
     }
 
-    .el-badge,
     .el-tooltip__trigger,
     .el-dropdown {
       display: inline-flex !important;
       align-items: center !important;
       height: 100% !important;
+    }
+
+    .el-badge {
+      display: inline-flex !important;
+      align-items: center !important;
+      height: auto !important;
+      line-height: 1 !important;
     }
 
     .el-icon,

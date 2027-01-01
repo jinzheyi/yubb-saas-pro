@@ -7,6 +7,7 @@ import 'package:shengyu_ui_admin_im/core/websocket/im_socket_client.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event.dart';
 import 'package:shengyu_ui_admin_im/core/websocket/socket_event_types.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/presentation/providers/bpm_providers.dart';
+import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/presentation/providers/workbench_providers.dart';
 
@@ -68,22 +69,35 @@ void _handleGlobalBadgeEvent(Ref ref, ImSocketEvent event) {
       // WebSocket badge 推送：区分增量/全量更新
       final payload = event.payload as Map<String, dynamic>?;
       if (payload != null) {
-        final prevWorkbenchBadge =
-            ref.read(badgeServiceProvider).workbenchTabBadge;
+        final prevState = ref.read(badgeServiceProvider);
+        final prevWorkbenchTuple = (
+          prevState.workbenchPendingApprovalCount,
+          prevState.workbenchUnreadNoticeCount,
+          prevState.workbenchUnreadNotifyCount,
+        );
+        final prevContactsBadge = prevState.contactsTabBadge;
         final bool incremental = payload['incremental'] == true;
 
         if (incremental) {
-          // 增量更新: 合并变化的会话角标
+          // 增量更新: 合并变化的会话角标，保留其他会话与菜单角标
           ref.read(badgeServiceProvider.notifier).applyIncrementalPayload(payload);
         } else {
           // 全量更新: 覆盖所有角标数据
           ref.read(badgeServiceProvider.notifier).applyWebSocketPayload(payload);
         }
-        final nextWorkbenchBadge =
-            ref.read(badgeServiceProvider).workbenchTabBadge;
-        if (nextWorkbenchBadge != prevWorkbenchBadge) {
+        final nextState = ref.read(badgeServiceProvider);
+        final nextWorkbenchTuple = (
+          nextState.workbenchPendingApprovalCount,
+          nextState.workbenchUnreadNoticeCount,
+          nextState.workbenchUnreadNotifyCount,
+        );
+        // 只要待审批/未读公告/未读站内信任一计数变化，均刷新工作台首页数据保持页内外闭环
+        if (nextWorkbenchTuple != prevWorkbenchTuple) {
           ref.invalidate(bpmPendingCountProvider);
           unawaited(ref.read(workbenchHomeProvider.notifier).refresh());
+        }
+        if (nextState.contactsTabBadge != prevContactsBadge) {
+          ref.invalidate(myGroupsProvider);
         }
       }
       break;

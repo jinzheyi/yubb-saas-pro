@@ -103,8 +103,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(flwProcessService.getVariableByInstanceId(instanceId));
     }
     @Operation(summary ="作废流程实例：流程信息不会被删除，只是调整为作废状态，此流程也不会进行流转了")
-//    @RequiresPermissions("flw:processInstanceMonitor:destroy")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:operate')")
     @PostMapping("/destroy")
     public CommonResult<Boolean> destroy(@Validated @RequestBody DestroyInstanceDTO dto) {
         Boolean ok = flwProcessService.destroyProcessByInstanceId(dto);
@@ -115,8 +114,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="根据流程实例ID删除审流程实例")
-    //@RequiresPermissions("flw:processInstanceMonitor:remove")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:delete')")
     @PostMapping("/remove")
     public CommonResult<Boolean> remove(@NotEmpty @RequestBody List<Long> instanceIds) {
         Boolean ok = flwProcessService.removeProcessByInstanceIds(instanceIds, null, true);
@@ -129,8 +127,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="根据流程实例ID终止流程实例：强制终止（拒绝）活动实例,并强制完成活动任务")
-//    @RequiresPermissions("flw:processInstanceMonitor:terminate")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:operate')")
     @PostMapping("/terminate/{instanceId}")
     public CommonResult<Boolean> terminate(
             @PathVariable("instanceId") @Parameter(description = "instanceId", name = "流程实例ID") Long instanceId,
@@ -143,7 +140,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="强制归档：自动完成全部在途任务并正常归档流程实例（运维兜底）")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:operate')")
     @PostMapping("/force-archive/{instanceId}")
     public CommonResult<Boolean> forceArchive(
             @PathVariable("instanceId") @Parameter(description = "instanceId", name = "流程实例ID") Long instanceId,
@@ -156,8 +153,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="根据流程实例ID唤醒撤销拒审终止流程实例")
-    //@RequiresPermissions("flw:processInstanceMonitor:resume")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:operate')")
     @PostMapping("/resume/{instanceId}")
     public CommonResult<Boolean> resume(
             @PathVariable("instanceId") @Parameter(description = "instanceId", name = "流程实例ID") Long instanceId,
@@ -170,8 +166,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="修改流程表单信息")
-    //@RequiresPermissions("flw:processInstanceMonitor:updateProcessForm")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:update')")
     @PostMapping("/updateProcessForm")
     public CommonResult<Boolean> updateProcessForm(@Validated @RequestBody ApiUpdateFormDTO apiUpdateFormDTO) {
         Map<String, Object> beforeVars = flwProcessService.getVariableByInstanceId(apiUpdateFormDTO.getInstanceId());
@@ -183,8 +178,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="转交任务")
-    //@RequiresPermissions("flw:processInstanceMonitor:transfer")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:operate')")
     @PostMapping("/transfer")
     public CommonResult<Boolean> transfer(@Validated @RequestBody TaskTransferDTO dto) {
         Boolean ok = processTaskService.transfer(dto, true);
@@ -195,8 +189,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="跳到指定节点任务,配合当前approvedNodes接口一起使用")
-    //@RequiresPermissions("flw:processInstanceMonitor:jump")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:operate')")
     @PostMapping("/jump")
     public CommonResult<Boolean> jump(@Validated @RequestBody TaskJumpDTO dto) {
         Boolean ok = processTaskService.jump(dto, true);
@@ -214,8 +207,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(processTaskService.listApprovedNodes(instanceId));
     }
     @Operation(summary ="修改流程模型配置")
-    //@RequiresPermissions("flw:processInstanceMonitor:updateProcessModel")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:update')")
     @PostMapping("/updateProcessModel")
     public CommonResult<Boolean> updateAssigneeMap(@Validated @RequestBody UpdateProcessModelDTO dto) {
         Boolean ok = flwProcessService.updateProcessModel(dto);
@@ -226,7 +218,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="修改流程基础信息（名称/分类，仅影响新发起实例）")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:update')")
     @PostMapping("/updateProcessInfo")
     public CommonResult<Boolean> updateProcessInfo(@Validated @RequestBody UpdateProcessInfoDTO dto) {
         Boolean ok = flwProcessService.updateProcessInfo(dto);
@@ -237,8 +229,7 @@ public class ProcessInstanceMonitorController extends ApiController {
         return CommonResult.success(ok);
     }
     @Operation(summary ="手动抄送任务")
-    //@RequiresPermissions("flw:processInstanceMonitor:carbonCopy")
-    @PreAuthorize("@ss.hasPermission('bpm:monitor:query')")
+    @PreAuthorize("@ss.hasPermission('bpm:monitor:operate')")
     @PostMapping("/carbon-copy")
     public CommonResult<Boolean> carbonCopy(@Validated @RequestBody TaskCarbonCopyDTO dto) {
         Boolean ok = processTaskService.carbonCopy(dto, true);

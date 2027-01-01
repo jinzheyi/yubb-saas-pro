@@ -6,7 +6,6 @@ import 'package:shengyu_ui_admin_im/app/router/route_paths.dart';
 import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/core/responsive/app_breakpoints.dart';
 import 'package:shengyu_ui_admin_im/features/bpm/data/bpm_models.dart';
-import 'package:shengyu_ui_admin_im/features/bpm/presentation/widgets/bpm_hybrid_form_renderer.dart';
 import 'package:shengyu_ui_admin_im/features/profile/presentation/pages/tenant_switch_page.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/domain/entities/workbench_entities.dart';
 import 'package:shengyu_ui_admin_im/features/workbench/domain/launchers/workbench_app_launcher.dart';
@@ -22,9 +21,6 @@ class WorkbenchPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      BpmHybridWebViewPool.instance.prewarm();
-    });
     final state = ref.watch(workbenchHomeProvider);
     final snapshot = state.snapshot;
     final isWide = context.isWideLayout;
@@ -519,7 +515,12 @@ class _NoticeStripSection extends ConsumerWidget {
               ),
             ),
             GestureDetector(
-              onTap: () => context.push(RoutePaths.noticeList),
+              onTap: () async {
+                await context.push(RoutePaths.noticeList);
+                if (context.mounted) {
+                  ref.read(workbenchHomeProvider.notifier).refresh();
+                }
+              },
               child: Padding(
                 padding: const EdgeInsets.only(left: 8),
                 child: Row(

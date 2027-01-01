@@ -1,13 +1,9 @@
-import axios from 'axios'
-import { ElMessage } from 'element-plus'
 import _ from 'lodash-es'
-const instance = axios.create({
-	baseURL: import.meta.env.VITE_BASE_URL || '',
-	timeout: 20000
-})
+import { service } from '@/config/axios/service'
+
 export const useFetch = (url, config = {}) => {
 	return new Promise((resolve, reject) => {
-		instance({
+		service({
 			url,
 			...config
 		})

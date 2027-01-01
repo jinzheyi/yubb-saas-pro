@@ -130,15 +130,25 @@ public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
     }
 
     /**
-     * 仅查询 unread_count > 0 的会话，减少数据量
+     * 仅查询存在未读消息的有效会话（与总未读数口径对齐，排除已删除/已离群/孤儿会话）
      */
-    @Select("SELECT * FROM im_chat_user WHERE user_id = #{userId} AND unread_count > 0 AND deleted_by_user = 0")
+    @Select("SELECT cu.* " +
+            "FROM im_chat_user cu " +
+            "JOIN im_chat c ON c.id = cu.chat_id AND c.deleted = 0 " +
+            "WHERE cu.user_id = #{userId} " +
+            "  AND cu.deleted_by_user = 0 " +
+            "  AND cu.deleted = 0 " +
+            "  AND (cu.group_member_status IS NULL OR cu.group_member_status = 0) " +
+            "  AND (COALESCE(cu.last_message_sequence, 0) > COALESCE(cu.last_read_sequence, 0) OR cu.unread_count > 0)")
     List<ImChatUserDO> selectListWithUnread(@Param("userId") Long userId);
 
     /**
      * 获取单个会话的未读数（SQL 查询，不加载整个对象）
      */
-    @Select("SELECT COALESCE(last_message_sequence - last_read_sequence, 0) FROM im_chat_user WHERE user_id = #{userId} AND chat_id = #{chatId} AND deleted_by_user = 0 AND deleted = 0 LIMIT 1")
+    @Select("SELECT GREATEST(COALESCE(last_message_sequence, 0) - COALESCE(last_read_sequence, 0), 0) " +
+            "FROM im_chat_user " +
+            "WHERE user_id = #{userId} AND chat_id = #{chatId} AND deleted_by_user = 0 AND deleted = 0 " +
+            "LIMIT 1")
     Integer selectUnreadCountByUserIdAndChatId(@Param("userId") Long userId, @Param("chatId") Long chatId);
 
     @Select({"<script>",
@@ -218,7 +228,8 @@ public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
                 .eq(ImChatUserDO::getUserId, userId)
                 .eq(ImChatUserDO::getChatId, chatId)
                 .set(ImChatUserDO::getUnreadCount, 0)
-                .set(ImChatUserDO::getLastReadMessageId, null));
+                .set(ImChatUserDO::getLastReadMessageId, null)
+                .setSql("last_read_sequence = GREATEST(COALESCE(last_read_sequence, 0), COALESCE(last_message_sequence, 0))"));
     }
 
     default int softDelete(Long userId, Long chatId) {
@@ -326,9 +337,20 @@ public interface ImChatUserMapper extends BaseMapperX<ImChatUserDO> {
                 .set(ImChatUserDO::getLastMessageContent, lastMessageContent));
     }
 
-    @Select("SELECT COALESCE(SUM(GREATEST(COALESCE(last_message_sequence, 0) - COALESCE(last_read_sequence, 0), 0)), 0) " +
-            "FROM im_chat_user " +
-            "WHERE user_id = #{userId} AND deleted_by_user = 0 AND deleted = 0")
+    /**
+     * 查询用户消息 Tab 强未读总数：
+     * 1. 排除免打扰会话（no_disturb = 1 仅在会话行显示红点，不计入 Tab 数字）
+     * 2. 排除已离群/被踢/已解散会话（group_member_status != 0）
+     * 3. 关联 im_chat 排除已删除孤儿会话，杜绝幽灵角标
+     */
+    @Select("SELECT COALESCE(SUM(GREATEST(COALESCE(cu.last_message_sequence, 0) - COALESCE(cu.last_read_sequence, 0), 0)), 0) " +
+            "FROM im_chat_user cu " +
+            "JOIN im_chat c ON c.id = cu.chat_id AND c.deleted = 0 " +
+            "WHERE cu.user_id = #{userId} " +
+            "  AND cu.deleted_by_user = 0 " +
+            "  AND cu.deleted = 0 " +
+            "  AND (cu.no_disturb IS NULL OR cu.no_disturb = 0) " +
+            "  AND (cu.group_member_status IS NULL OR cu.group_member_status = 0)")
     Integer selectTotalUnreadCount(@Param("userId") Long userId);
 
     @Update("UPDATE im_chat_user SET last_read_sequence = GREATEST(COALESCE(last_read_sequence, 0), #{readSequence}), unread_count = 0 " +

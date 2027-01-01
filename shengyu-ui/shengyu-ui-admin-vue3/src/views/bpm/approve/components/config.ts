@@ -199,7 +199,7 @@ export const sanitizeHtml = (html: string): string => {
     if (typeof DOMParser !== 'undefined') {
       const parser = new DOMParser()
       const doc = parser.parseFromString(String(html), 'text/html')
-      const forbiddenTags = ['script', 'iframe', 'object', 'embed', 'applet', 'form', 'base', 'meta', 'link']
+      const forbiddenTags = ['script', 'iframe', 'object', 'embed', 'applet', 'form', 'base', 'meta', 'link', 'svg', 'math', 'style']
       forbiddenTags.forEach((tag) => {
         doc.querySelectorAll(tag).forEach((el) => el.remove())
       })
@@ -209,6 +209,7 @@ export const sanitizeHtml = (html: string): string => {
           const val = (attr.value || '').trim().toLowerCase().replace(/\s+/g, '')
           if (
             name.startsWith('on') ||
+            name === 'srcdoc' ||
             ((name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') &&
               (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html')))
           ) {

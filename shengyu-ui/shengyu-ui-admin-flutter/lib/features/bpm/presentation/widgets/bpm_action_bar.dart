@@ -23,6 +23,7 @@ class BpmActionBar extends StatelessWidget {
     required this.onRevoke,
     required this.onReclaim,
     required this.onDelete,
+    this.onSaveDraft,
   });
 
   final BpmApprovalDetail detail;
@@ -41,6 +42,7 @@ class BpmActionBar extends StatelessWidget {
   final VoidCallback onRevoke;
   final VoidCallback onReclaim;
   final VoidCallback onDelete;
+  final VoidCallback? onSaveDraft;
 
   List<_SheetAction> _buildMoreActions() {
     return [
@@ -196,7 +198,16 @@ class BpmActionBar extends StatelessWidget {
                 onPressed: busy ? null : onDelete,
               ),
             ),
-            const SizedBox(width: 10),
+            if (onSaveDraft != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: ImSoftButton(
+                  label: '存草稿',
+                  onPressed: busy ? null : onSaveDraft,
+                ),
+              ),
+            ],
+            const SizedBox(width: 8),
             Expanded(
               flex: 2,
               child: ImPrimaryButton(

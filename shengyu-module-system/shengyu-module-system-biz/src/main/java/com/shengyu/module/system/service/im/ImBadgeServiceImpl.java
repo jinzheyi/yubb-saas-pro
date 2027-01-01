@@ -7,8 +7,8 @@ import com.shengyu.framework.websocket.core.protocol.MenuBadge;
 import com.shengyu.framework.websocket.core.protocol.MessageType;
 import com.shengyu.framework.websocket.core.sender.NettyMessageSender;
 import com.shengyu.framework.websocket.core.session.NettySessionManager;
+import com.shengyu.module.system.api.plug.PlugTenantApi;
 import com.shengyu.module.system.api.workbench.WorkbenchBpmSummarySpi;
-import com.shengyu.module.system.api.workbench.dto.WorkbenchBpmSummaryDTO;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImBadgeRespVO;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImConversationBadgeRespVO;
 import com.shengyu.module.system.controller.app.im.vo.badge.AppImMenuBadgeRespVO;
@@ -55,6 +55,9 @@ public class ImBadgeServiceImpl implements ImBadgeService {
     @Autowired(required = false)
     @Lazy
     private NotifyMessageService notifyMessageService;
+
+    @Autowired(required = false)
+    private PlugTenantApi plugTenantApi;
 
     @Override
     public BadgeUpdateMessage getBadgeData(Long userId) {
@@ -118,9 +121,12 @@ public class ImBadgeServiceImpl implements ImBadgeService {
                     .build());
         }
 
-        // 接入工作台待办 + 未读企业公告 + 未读站内信实时角标聚合
+        // 接入工作台强待办（审批）与弱提醒（企业公告 / 站内通知）分离角标
+        // 规则对齐企微/飞书：
+        // - workbenchTodo / workbenchBpmPending：仅统计强待办（且校验 BPM 插件授权）
+        // - workbenchNoticeUnread / workbenchNotifyUnread：独立下发，供端侧在无强待办时降级渲染小红点
         int pendingBpm = 0;
-        if (workbenchBpmSummarySpi != null && userId != null) {
+        if (workbenchBpmSummarySpi != null && userId != null && isPlugAllowed(userId, "BPM")) {
             try {
                 long pendingCount = workbenchBpmSummarySpi.countPendingApproval(userId);
                 pendingBpm = (int) Math.min(Math.max(pendingCount, 0L), Integer.MAX_VALUE);
@@ -147,14 +153,11 @@ public class ImBadgeServiceImpl implements ImBadgeService {
                 log.warn("[ImBadgeService] 查询未读站内通知角标失败, userId={}", userId, e);
             }
         }
-        int totalWorkbenchTodo = pendingBpm + unreadNotice + unreadNotify;
-        if (totalWorkbenchTodo > 0) {
+        if (pendingBpm > 0) {
             badges.add(MenuBadge.newBuilder()
                     .setMenuId("workbenchTodo")
-                    .setBadgeCount(totalWorkbenchTodo)
+                    .setBadgeCount(pendingBpm)
                     .build());
-        }
-        if (pendingBpm > 0) {
             badges.add(MenuBadge.newBuilder()
                     .setMenuId("workbenchBpmPending")
                     .setBadgeCount(pendingBpm)
@@ -174,6 +177,14 @@ public class ImBadgeServiceImpl implements ImBadgeService {
         }
 
         return badges;
+    }
+
+    private boolean isPlugAllowed(Long userId, String plugSn) {
+        try {
+            return plugTenantApi == null || plugTenantApi.hasAllPlugApp(userId, plugSn);
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     @Override
@@ -213,29 +224,37 @@ public class ImBadgeServiceImpl implements ImBadgeService {
         if (userId == null || !sessionManager.hasActiveSession(userId)) {
             return;
         }
-        log.debug("[ImBadgeService] 增量推送角标, userId: {}, chatId: {}, unread: {}", 
-                userId, chatId, newUnreadCount);
-        
         try {
-            // 构建增量角标
+            // 统一以 DB 权威未读数为准，避免调用方传入增量值 1 时覆盖端侧真实未读数
+            int authoritativeUnread;
+            if (newUnreadCount <= 0) {
+                authoritativeUnread = 0;
+            } else {
+                Integer dbUnread = conversationService.getConversationUnreadCount(userId, chatId);
+                authoritativeUnread = (dbUnread != null && dbUnread > 0) ? dbUnread : newUnreadCount;
+            }
+            log.debug("[ImBadgeService] 增量推送角标, userId: {}, chatId: {}, hintUnread: {}, actualUnread: {}",
+                    userId, chatId, newUnreadCount, authoritativeUnread);
+
+            // 构建增量角标（下发该会话的权威绝对未读数）
             ConversationBadge badge = ConversationBadge.newBuilder()
                     .setConversationId(chatId)
-                    .setUnreadCount(newUnreadCount)
+                    .setUnreadCount(authoritativeUnread)
                     .build();
-            
-            // 获取总未读数 (仅用于 Tab 栏)
+
+            // 获取总未读数 (已排除免打扰/离群/孤儿会话，仅用于消息 Tab 栏)
             Integer totalUnread = conversationService.getTotalUnreadCount(userId);
-            
+
             // 构建角标更新消息，标记为增量推送
             BadgeUpdateMessage badgeUpdate = BadgeUpdateMessage.newBuilder()
-                    .setUnreadCount(totalUnread != null ? totalUnread : 0)
+                    .setUnreadCount(totalUnread != null ? Math.max(totalUnread, 0) : 0)
                     .addConversationBadges(badge)
                     .setIncremental(true)
                     .build();
-            
+
             messageSender.sendToUser(userId, MessageType.BADGE_UPDATE, badgeUpdate);
         } catch (Exception e) {
-            log.error("[ImBadgeService] 增量推送角标失败, userId: {}, chatId: {}", 
+            log.error("[ImBadgeService] 增量推送角标失败, userId: {}, chatId: {}",
                     userId, chatId, e);
         }
     }

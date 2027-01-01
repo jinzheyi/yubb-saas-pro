@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shengyu_ui_admin_im/app/router/route_args/group_context_args.dart';
+import 'package:shengyu_ui_admin_im/core/network/dio_client.dart';
+import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
+import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/domain/entities/group_join_request_item.dart';
 import 'package:shengyu_ui_admin_im/features/im/group_settings/presentation/providers/group_settings_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
@@ -336,6 +341,7 @@ class _GroupJoinRequestsPageState extends ConsumerState<GroupJoinRequestsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(strings.groupJoinRequestsApproved)),
       );
+      _syncContactsAndBadgeAfterAction();
       await _loadRequests();
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -400,6 +406,7 @@ class _GroupJoinRequestsPageState extends ConsumerState<GroupJoinRequestsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(strings.groupJoinRequestsRejected)),
       );
+      _syncContactsAndBadgeAfterAction();
       await _loadRequests();
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -415,6 +422,16 @@ class _GroupJoinRequestsPageState extends ConsumerState<GroupJoinRequestsPage> {
         context,
       ).showSnackBar(SnackBar(content: Text(strings.operationFailed(error.toString()))));
     }
+  }
+
+  void _syncContactsAndBadgeAfterAction() {
+    ref.invalidate(myGroupsProvider);
+    ref.read(badgeServiceProvider.notifier).forceRefresh();
+    unawaited(
+      ref
+          .read(badgeServiceProvider.notifier)
+          .initBadgeData(ref.read(dioProvider)),
+    );
   }
 
   String _formatTime(DateTime? value) {

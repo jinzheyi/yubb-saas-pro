@@ -274,6 +274,9 @@
   };
 
   const onSubmit = async (saveAsDraft = false) => {
+    if (validateForm.value.loading) {
+      return;
+    }
     if (saveAsDraft) {
       await doSubmit(true);
       return;
@@ -396,10 +399,10 @@
                   assigneeDesc.value[config.nodeKey] = config.examineLevel === 1 ? '直接主管' : `发起人的第${config.examineLevel}级主管`;
                   break;
                 case 3:
-                  // 角色 选择角色 (允许重新选择)
+                  // 指定角色（预设审批角色不允许发起人自行篡改替换）
                   const _key = config.nodeKey;
                   if (!assigneeMap.value[_key]) {
-                    assigneeMap.value[_key] = { assignees: config.nodeAssigneeList, type: 3 };
+                    assigneeMap.value[_key] = { assignees: config.nodeAssigneeList, type: 3, disabled: true };
                   }
                   break;
                 case 4:

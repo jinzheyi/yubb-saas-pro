@@ -159,7 +159,7 @@ class BpmCardPayload {
     final incomingRev = incomingRevRaw is num
         ? incomingRevRaw.toInt()
         : int.tryParse('${incomingRevRaw ?? 0}') ?? 0;
-    if (incomingRev > 0 && incomingRev <= rev) {
+    if (rev > 0 && incomingRev <= rev) {
       return this;
     }
     final nextCardState =

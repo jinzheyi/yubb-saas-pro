@@ -45,9 +45,12 @@ export function setDataSourceRuntimeContext(context) {
   runtimeContext.processInstanceId = context?.processInstanceId != null ? String(context.processInstanceId) : '';
 }
 
-/** 清空运行时流程上下文（发起单/离开详情页时调用，避免上下文串页） */
+/** 清空运行时流程上下文及动态选项缓存（发起单/离开详情页/切租户时调用，避免上下文与错误缓存串页） */
 export function clearDataSourceRuntimeContext() {
   runtimeContext.processInstanceId = '';
+  Object.keys(store).forEach((k) => {
+    delete store[k];
+  });
 }
 
 /** 当前注入的流程实例 ID（无则返回空串） */

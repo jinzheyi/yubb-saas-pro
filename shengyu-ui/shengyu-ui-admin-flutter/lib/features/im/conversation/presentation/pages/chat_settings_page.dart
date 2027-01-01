@@ -7,6 +7,7 @@ import 'package:shengyu_ui_admin_im/app/theme/theme_colors.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:shengyu_ui_admin_im/features/contacts/presentation/widgets/contacts_section_widgets.dart';
 import 'package:shengyu_ui_admin_im/features/im/chat/presentation/providers/chat_providers.dart';
+import 'package:shengyu_ui_admin_im/features/im/badge/badge_service.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/domain/entities/conversation.dart';
 import 'package:shengyu_ui_admin_im/features/im/conversation/presentation/providers/conversation_providers.dart';
 import 'package:shengyu_ui_admin_im/l10n/generated/app_localizations.dart';
@@ -294,6 +295,9 @@ class _ChatSettingsPageState extends ConsumerState<ChatSettingsPage> {
             chatId: widget.args.chatId,
             isMuted: value,
           );
+      ref
+          .read(badgeServiceProvider.notifier)
+          .toggleConversationMuted(widget.args.chatId, isMuted: value);
       if (!mounted) {
         return;
       }

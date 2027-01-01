@@ -203,10 +203,11 @@ public class OpenApiBpmController {
                 throw new BpmException("OpenAPI 鉴权失败：应用无 " + scope + " 权限");
             }
         }
-        // 恢复租户上下文（开放接口无登录态）
-        if (app.getTenantId() != null) {
-            TenantContextHolder.setTenantId(app.getTenantId());
+        // 恢复租户上下文（开放接口无登录态，必须绑定有效租户）
+        if (app.getTenantId() == null) {
+            throw new BpmException("OpenAPI 鉴权失败：应用未绑定租户");
         }
+        TenantContextHolder.setTenantId(app.getTenantId());
         return app;
     }
 

@@ -82,6 +82,12 @@ class BpmTaskOperationsAndSubFormTest {
         task.setInstanceId(1000L);
         task.setTaskKey("approve_1");
         when(queryService.getTask(10L)).thenReturn(task);
+        BpmTaskActor actor = new BpmTaskActor();
+        actor.setActorId("100");
+        actor.setActorType(0);
+        when(bpmTaskActorMapper.selectListByTaskId(10L)).thenReturn(Collections.singletonList(actor));
+        when(queryService.getActiveTaskActorsByTaskId(10L)).thenReturn(Optional.of(Collections.singletonList(actor)));
+        lenient().when(engineTaskService.isAllowed(task, "100", false)).thenReturn(actor);
         when(bpmEngine.executeRejectTask(eq(task), eq("start"), any(BpmCreator.class), any(), eq(false)))
                 .thenReturn(Optional.of(Collections.singletonList(task)));
 
@@ -102,7 +108,8 @@ class BpmTaskOperationsAndSubFormTest {
 
         BpmTaskActor currentActor = new BpmTaskActor();
         currentActor.setActorId("100");
-        when(bpmTaskActorMapper.selectListByTaskId(20L)).thenReturn(Collections.singletonList(currentActor));
+        lenient().when(bpmTaskActorMapper.selectListByTaskId(20L)).thenReturn(Collections.singletonList(currentActor));
+        lenient().when(queryService.getTaskActorsByTaskId(20L)).thenReturn(Collections.singletonList(currentActor));
 
         TaskTransferDTO overlapDto = new TaskTransferDTO();
         overlapDto.setTaskId(20L);
