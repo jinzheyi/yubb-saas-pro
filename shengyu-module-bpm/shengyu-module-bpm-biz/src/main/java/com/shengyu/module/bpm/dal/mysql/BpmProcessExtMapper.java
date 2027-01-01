@@ -34,6 +34,7 @@ public interface BpmProcessExtMapper extends BpmProcessMapper {
                           BpmProcess::getRemark,
                           BpmProcess::getUseScope,
                           BpmProcess::getProcessState,
+                          BpmProcess::getIsPreset,
                           BpmProcess::getCreateTime)
                         .selectAs(BpmProcess::getSort, BpmProcessVO::getProcessSort)
                         .innerJoin(BpmProcessConfigure.class, BpmProcessConfigure::getProcessId, BpmProcess::getId)
@@ -69,6 +70,7 @@ public interface BpmProcessExtMapper extends BpmProcessMapper {
                           BpmProcess::getRemark,
                           BpmProcess::getUseScope,
                           BpmProcess::getProcessState,
+                          BpmProcess::getIsPreset,
                           BpmProcess::getCreateTime)
                         .selectAs(BpmProcess::getSort, BpmProcessVO::getProcessSort)
                         .innerJoin(BpmProcessConfigure.class, BpmProcessConfigure::getProcessId, BpmProcess::getId)
